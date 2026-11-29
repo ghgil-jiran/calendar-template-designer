@@ -282,11 +282,11 @@
         </div>
     </header>
 <dialog id="familyTimelineDialog" class="w-[min(24rem,92vw)] rounded-xl border border-zinc-600 bg-zinc-900 p-5 text-gray-100 backdrop:bg-black/70" aria-labelledby="familyTimelineTitle">
-    <form method="dialog" class="grid gap-4">
+    <form class="grid gap-4">
         <h2 id="familyTimelineTitle" class="text-lg font-semibold">가족 연대기 설정</h2>
         <label class="grid gap-1">세대원 구성 수<select name="generations" class="rounded border border-zinc-600 bg-zinc-800 p-2"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
         <label class="grid gap-1">기록 카드 수 (세대당)<select name="records" class="rounded border border-zinc-600 bg-zinc-800 p-2"><option>4</option><option selected>5</option><option>6</option><option>7</option></select></label>
-        <div class="flex justify-end gap-2"><button value="cancel" class="rounded border border-zinc-600 px-3 py-2">취소</button><button value="apply" class="rounded bg-amber-900 px-3 py-2">적용</button></div>
+        <div class="flex justify-end gap-2"><button type="button" data-timeline-action="cancel" class="rounded border border-zinc-600 px-3 py-2">취소</button><button type="button" data-timeline-action="apply" class="rounded bg-amber-900 px-3 py-2">적용</button></div>
     </form>
 </dialog>
 <dialog id="newDraftDialog" aria-labelledby="newDraftHeading" class="w-[min(44rem,94vw)] max-h-[90vh] rounded-xl border border-studioBorder bg-studioCard text-gray-100 p-0 backdrop:bg-black/70">
@@ -930,6 +930,10 @@
             timelineDialog.returnValue = '';
             timelineDialog.showModal();
         }
+        timelineDialog.addEventListener('click', event => {
+            const action = event.target.closest('[data-timeline-action]')?.dataset.timelineAction;
+            if (action) timelineDialog.close(action);
+        });
         timelineDialog.addEventListener('close', () => {
             const side = timelineTarget;
             if (!side) return;
@@ -951,7 +955,13 @@
             configure.hidden = true;
             select.after(configure);
             configure.onclick = () => openTimelineSettings(side);
-            const update = () => { configure.hidden = select.value !== 'family-timeline'; };
+            const update = () => {
+                configure.hidden = select.value !== 'family-timeline';
+                const settings = timelineValues.get(side);
+                configure.textContent = settings
+                    ? `가족 연대기 설정 · ${settings.generations}세대 × ${settings.records}카드`
+                    : '가족 연대기 설정';
+            };
             select.addEventListener('change', () => {
                 update();
                 if (select.value === 'family-timeline') openTimelineSettings(side);
