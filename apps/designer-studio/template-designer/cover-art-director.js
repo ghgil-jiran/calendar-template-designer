@@ -38,7 +38,7 @@
     function recommendCover(values, variation = 0, seen = []) {
         const brief = [values.title, values.description, values.direction].filter(Boolean).join(' ');
         const onlyYear = /(?:연도|숫자)\s*(?:만|로만|외에는\s*없이)/.test(brief);
-        const largeYear = /(?:연도|숫자)(?:\s*(?:만|를|을|는|가|은|도|숫자))*\s*(?:아주\s*|더\s*)?(?:크게|큰|크다|크고|커야|대형)/.test(brief);
+        const largeYear = /(?:연도|숫자)(?:\s*(?:만|를|을|는|가|은|도|숫자))*\s*(?:아주\s*|더\s*)?(?:크게|큰|크다|크고|커야|대형)|(?:큰|대형)\s*(?:연도|숫자)/.test(brief);
         const yearFocus = (onlyYear || largeYear) && !['numeric','multi'].includes(values.coverType)
             ? onlyYear ? 'only' : 'large' : null;
         if (!yearFocus && (values.coverType === 'numeric' || (!values.coverType && /숫자형|숫자로\s*표현|연도\s*(그래픽|조형)/.test(brief)))) {
@@ -114,7 +114,8 @@
         const brief = [values.direction, values.title, values.description].filter(Boolean).join(' · ');
         const architect = window.LayoutArchitect;
         const yearChoices = design.yearFocus ? architect.recommendYearCoverArchetypes(design.photos,design.yearFocus === 'only') : [];
-        const choices = yearChoices.length ? yearChoices : architect.recommendCoverArchetypes(brief,design.photos,design.type);
+        const named = window.DesignerSampleCatalog.forPage('cover').filter(sample => sample.layout.photoCount === design.photos && (brief.includes(sample.layout.label) || brief.includes(sample.style.label)));
+        const choices = yearChoices.length ? [...new Set([...named.map(sample => sample.layout.id), ...yearChoices])] : architect.recommendCoverArchetypes(brief,design.photos,design.type);
         const eligible = choices.filter(choice => !excluded.includes(choice));
         const keepPhotoStrip = choices[0] === 'three_photo_strip' && /사진\s*(띠|스트립)|동일\s*크기|같은\s*크기/.test(brief);
         const archetype = keepPhotoStrip ? choices[0] : eligible[0] ?? choices[0];
@@ -209,10 +210,18 @@
             alternatives.splice(alternatives.indexOf(requestedHabit), 1);
             alternatives.unshift(requestedHabit);
         }
+        const brief = [values.title, values.description, values.direction].filter(Boolean).join(' ');
+        const flexiblePhotos = !values.coverType && (values.coverCount === '' || values.coverCount == null)
+            && !['numeric','multi'].includes(selected.type) && values.preset !== 'habits'
+            && selected.yearFocus !== 'only'
+            && !/사진|이미지\s*\d|무사진|\d\s*(?:장|컷)|숫자형/.test(brief)
+            && !window.DesignerSampleCatalog.forPage('cover').some(sample => sample.layout.keywords?.test(brief));
         const previousYearAssets = [selected.yearArt?.assetId].filter(Boolean);
         const usedArchetypes = [selected.archetype].filter(Boolean);
         return [1,2].map((offset, index) => {
-            const design = recommendCover({...values, coverType:selected.type, coverCount:selected.photos, previousYearAsset:previousYearAssets},
+            const varyPhotoCount = flexiblePhotos && index === 0;
+            const design = recommendCover({...values, coverType:varyPhotoCount ? '' : selected.type,
+                coverCount:varyPhotoCount ? 1 - selected.photos : selected.photos, previousYearAsset:previousYearAssets},
                 variation + offset, history);
             if (design.yearArt) {
                 history.push(design.yearArt.digits);

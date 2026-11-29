@@ -435,11 +435,11 @@ test('short large-year briefs use sample geometry and respect the requested cove
         assert.equal(new Set(candidates.map(candidate => candidate.archetype)).size, 3, title);
         for (const candidate of candidates) {
             assert.ok(candidate.wireframe.sampleId, title);
-            assert.equal(candidate.photos, photos, title);
+            assert.equal(candidate.photos, !only && photos === 0 && candidate === candidates[1] ? 1 : photos, title);
             assert.ok(candidate.wireframe.slots.find(slot => slot.role === 'year').wPct >= 45, title);
             const preview = director.renderRecommendedCover({title}, candidate, {escapeHtml:String});
             assert.match(preview, /aria-label="2027"/);
-            assert.equal([...preview.matchAll(/aria-label="사진"/g)].length, photos, title);
+            assert.equal([...preview.matchAll(/aria-label="사진"/g)].length, candidate.photos, title);
             if (only) {
                 assert.deepEqual(Array.from(candidate.wireframe.slots, slot => slot.role), ['year']);
                 assert.ok(!preview.includes(title));
@@ -448,7 +448,7 @@ test('short large-year briefs use sample geometry and respect the requested cove
         if (!only && photos === 0) {
             assert.ok(candidates[0].yearOnly);
             assert.ok(candidates[1].wireframe.slots.some(slot => slot.role === 'title'));
-            assert.ok(candidates[2].wireframe.slots.some(slot => ['symbol','panel','card'].includes(slot.role)));
+            assert.ok(candidates[2].wireframe.slots.some(slot => slot.role === 'title'));
         }
     }
 });
@@ -488,5 +488,19 @@ test('reference number treatments render and scoped cover recommendations preser
                 assert.notEqual(render(title, number), render(title, candidate));
             }
         }
+    }
+});
+
+test('automatic cover options compare photo-free and single-photo layouts', () => {
+    const {CoverArtDirector: director} = engines();
+    const values = {title:'No. 2027', description:'표지에 큰 숫자가 들어가고, 그 아래에 Calendar 영문 문구',coverType:'',coverCount:''};
+    const first = director.composeCover(values,director.recommendCover(values));
+    const candidates = [first,...director.recommendCoverAlternatives(values,first)];
+    assert.deepEqual(candidates.map(candidate => candidate.photos),[0,1,0]);
+    assert.ok(candidates.every(candidate => candidate.wireframe.slots.some(slot => slot.role === 'year' && slot.wPct >= 45)));
+    for (const coverCount of ['0','1']) {
+        const fixed = {...values,coverCount};
+        const selected = director.composeCover(fixed,director.recommendCover(fixed));
+        assert.ok(director.recommendCoverAlternatives(fixed,selected).every(candidate => candidate.photos === Number(coverCount)));
     }
 });
