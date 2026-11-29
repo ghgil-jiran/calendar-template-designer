@@ -644,7 +644,7 @@ test('preview image matching chooses themed assets and keeps same-ratio common i
     assert.match(family.fallback,/common-4x3\.webp$/);
     assert.equal(assets.select('unknown theme',.75).matched,null);
     assert.match(assets.render('unknown theme',.75),/common-3x4\.webp/);
-    assert.match(assets.render('고양이',1),/common-1x1\.webp.*prev_cat_row_group_1x1\.webp.*data-preview-match/);
+    assert.match(assets.render('고양이',1),/common-1x1\.webp.*prev2?_cat_[\w]+_1x1\.webp.*data-preview-match/);
 });
 
 test('year images match eligible cover and inside slots, with year bindings kept in the spec', () => {
@@ -742,7 +742,7 @@ test('child growth previews keep a child subject across aspect ratios and multip
     }
     assert.match(assets.select(query,1).matched,/baby_sofa_1x1/);
     assert.match(assets.select(query,3/4).matched,/toddlers2_3x4/);
-    assert.match(assets.select({title:'내 사랑 냥이',description:'아이와 함께 보는 고양이 달력',detail:'봄 벚꽃'},1).matched,/prev_cat_/);
+    assert.match(assets.select({title:'내 사랑 냥이',description:'아이와 함께 보는 고양이 달력',detail:'봄 벚꽃'},1).matched,/prev2?_cat_/);
     assert.equal(assets.select({title:'한 해의 사진 기록'},1).matched,null);
 });
 
@@ -757,4 +757,12 @@ test('tag ranking expands a theme and only recommends portrait images in portrai
     assert.match(assets.select({title:'고양이',detail:'소파 낮잠'},.75).matched,/_3x4/);
     const fallback = assets.select({title:'우리 가족'},.6);
     assert.equal(fallback.fit,'contain');
+});
+
+test('new catalog images use scene and style tags alongside the original pool', () => {
+    const {DesignerPreviewAssets: assets} = engines();
+    assert.match(assets.select('학교 졸업 학사모',.75).matched,/prev2_school_gouache_graduation/);
+    assert.match(assets.select('가족 유모차 모노라인',4/3).matched,/prev2_people1_monoline_stroller/);
+    assert.match(assets.select('비 오는 날 우비',.75).matched,/prev2_people2_gouache_raincoat/);
+    assert.doesNotMatch(assets.select('학교 졸업 학사모',4/3).matched,/_3x4/);
 });

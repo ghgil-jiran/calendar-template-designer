@@ -53,7 +53,111 @@
         ["prev_fest_birthday_hat_1x1.webp", "1:1", ["축제", "축제", "생일", "파티모자", "축하"]],
         ["prev_school_walk_4x3.webp", "4:3", ["학교/학교활동", "학교", "등교", "학생", "친구", "책가방"]],
         ["prev_school_classroom_1x1.webp", "1:1", ["학교/학교활동", "학교", "교실", "칠판", "책상", "공부"]],
-        ["prev_school_field_day_3x4.webp", "3:4", ["학교/학교활동", "학교", "운동장", "체육", "달리기", "응원"]]
+        ["prev_school_field_day_3x4.webp", "3:4", ["학교/학교활동", "학교", "운동장", "체육", "달리기", "응원"]],
+        ["prev2_people1_gouache_picnic_4x3.webp", "4:3", ["가족", "피크닉", "소풍", "나들이", "소프트과슈", "사람 1", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_people1_gouache_couple_1x1.webp", "1:1", ["연인", "커플", "벚꽃", "봄데이트", "소프트과슈", "사람 1", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_people1_gouache_friends_3x4.webp", "3:4", ["친구", "우정", "음료", "웃음", "소프트과슈", "사람 1", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_people1_monoline_stroller_4x3.webp", "4:3", ["가족", "유모차", "산책", "육아", "모노라인", "사람 1", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_people1_monoline_embrace_1x1.webp", "1:1", ["연인", "커플", "포옹", "기념일", "모노라인", "사람 1", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_people1_monoline_coffee_3x4.webp", "3:4", ["친구", "카페", "커피", "대화", "모노라인", "사람 1", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_people2_gouache_bubbles_4x3.webp", "4:3", ["어린아이", "비눗방울", "놀이", "성장", "소프트과슈", "사람 2", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_people2_gouache_baby_1x1.webp", "1:1", ["아기", "영유아", "낮잠", "구름이불", "소프트과슈", "사람 2", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_people2_gouache_raincoat_3x4.webp", "3:4", ["유아", "우비", "장화", "비오는날", "소프트과슈", "사람 2", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_people2_clay3d_bike_4x3.webp", "4:3", ["유아", "균형자전거", "야외놀이", "클레이3D", "사람 2", "소프트 클레이 3D", "clay3d"]],
+        ["prev2_people2_clay3d_teddy_1x1.webp", "1:1", ["아기", "곰인형", "딸랑이", "출산", "클레이3D", "사람 2", "소프트 클레이 3D", "clay3d"]],
+        ["prev2_people2_clay3d_balloon_3x4.webp", "3:4", ["어린아이", "풍선", "멜빵바지", "클레이3D", "사람 2", "소프트 클레이 3D", "clay3d"]],
+        ["prev2_dog_gouache_running_4x3.webp", "4:3", ["강아지", "골든리트리버", "잔디밭", "산책", "소프트과슈", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_dog_gouache_basket_1x1.webp", "1:1", ["강아지", "바구니", "낮잠", "반려견", "소프트과슈", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_dog_gouache_corgi_3x4.webp", "3:4", ["강아지", "웰시코기", "산책", "리드줄", "소프트과슈", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_dog_clay3d_ball_4x3.webp", "4:3", ["강아지", "공놀이", "두마리", "반려견", "클레이3D", "소프트 클레이 3D", "clay3d"]],
+        ["prev2_dog_clay3d_dachshund_1x1.webp", "1:1", ["강아지", "닥스훈트", "목도리", "겨울", "클레이3D", "소프트 클레이 3D", "clay3d"]],
+        ["prev2_dog_clay3d_poodle_3x4.webp", "3:4", ["강아지", "푸들", "앞발인사", "반려견", "클레이3D", "소프트 클레이 3D", "clay3d"]],
+        ["prev2_cat_gouache_stretch_4x3.webp", "4:3", ["고양이", "치즈냥", "기지개", "햇살", "소프트과슈", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_cat_gouache_box_1x1.webp", "1:1", ["고양이", "삼색냥", "박스", "반려묘", "소프트과슈", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_cat_gouache_blackcat_3x4.webp", "3:4", ["고양이", "검은고양이", "화분", "실내", "소프트과슈", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_cat_riso_armchair_4x3.webp", "4:3", ["고양이", "소파", "두마리", "휴식", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_cat_riso_yarn_1x1.webp", "1:1", ["고양이", "털실", "낮잠", "반려묘", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_cat_riso_books_3x4.webp", "3:4", ["고양이", "책", "독서", "빈티지", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_shape_riso_bauhaus_4x3.webp", "4:3", ["도형", "바우하우스", "아치", "추상", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_shape_riso_pebbles_1x1.webp", "1:1", ["도형", "조약돌", "초승달", "균형", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_shape_riso_totem_3x4.webp", "3:4", ["도형", "토템", "별", "수직", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_shape_monoline_waves_4x3.webp", "4:3", ["도형", "물결", "원", "미니멀", "모노라인", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_shape_monoline_celestial_1x1.webp", "1:1", ["도형", "태양", "달", "궤도", "모노라인", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_shape_monoline_arch_3x4.webp", "3:4", ["도형", "아치", "나뭇잎", "수직", "모노라인", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_art_gouache_hills_4x3.webp", "4:3", ["그림", "풍경", "언덕", "작은집", "소프트과슈", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_art_gouache_moonsea_1x1.webp", "1:1", ["그림", "초승달", "별", "밤바다", "소프트과슈", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_art_gouache_cypress_3x4.webp", "3:4", ["그림", "사이프러스", "오솔길", "풍경화", "소프트과슈", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_art_riso_lighthouse_4x3.webp", "4:3", ["그림", "등대", "돛단배", "바다", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_art_riso_palette_1x1.webp", "1:1", ["그림", "팔레트", "붓", "스케치북", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_art_riso_stilllife_3x4.webp", "3:4", ["그림", "정물화", "액자", "식물", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_nature_gouache_forest_4x3.webp", "4:3", ["자연", "숲", "오솔길", "버섯", "소프트과슈", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_nature_gouache_lake_1x1.webp", "1:1", ["자연", "산", "호수", "나룻배", "소프트과슈", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_nature_gouache_pines_3x4.webp", "3:4", ["자연", "소나무", "새", "안개숲", "소프트과슈", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_nature_monoline_mountain_4x3.webp", "4:3", ["자연", "산", "일출", "강", "모노라인", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_nature_monoline_wave_1x1.webp", "1:1", ["자연", "파도", "조개", "바다", "모노라인", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_nature_monoline_waterfall_3x4.webp", "3:4", ["자연", "폭포", "고사리", "계곡", "모노라인", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_eco_riso_planting_4x3.webp", "4:3", ["환경", "나무심기", "식목", "에코", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_eco_riso_totebag_1x1.webp", "1:1", ["환경", "에코백", "텀블러", "제로웨이스트", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_eco_riso_solarhouse_3x4.webp", "3:4", ["환경", "태양광", "풍력발전", "친환경집", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_eco_monoline_bicycle_4x3.webp", "4:3", ["환경", "자전거", "꽃바구니", "친환경이동", "모노라인", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_eco_monoline_earth_1x1.webp", "1:1", ["환경", "지구", "새싹", "보호", "모노라인", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_eco_monoline_terrarium_3x4.webp", "3:4", ["환경", "테라리움", "새싹", "식물", "모노라인", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_act_riso_camping_4x3.webp", "4:3", ["액티비티", "캠핑", "텐트", "모닥불", "리소그래프", "Activity", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_act_riso_luggage_1x1.webp", "1:1", ["액티비티", "여행", "캐리어", "카메라", "리소그래프", "Activity", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_act_riso_hiking_3x4.webp", "3:4", ["액티비티", "등산", "트레킹", "하이킹", "리소그래프", "Activity", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_act_monoline_campervan_4x3.webp", "4:3", ["액티비티", "캠퍼밴", "로드트립", "서핑", "모노라인", "Activity", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_act_monoline_journal_1x1.webp", "1:1", ["액티비티", "다이어리", "만년필", "헤드폰", "모노라인", "Activity", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_act_monoline_yoga_3x4.webp", "3:4", ["액티비티", "요가", "스트레칭", "웰니스", "모노라인", "Activity", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_season_gouache_spring_4x3.webp", "4:3", ["사계절", "봄", "벚꽃", "나비", "소프트과슈", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_season_gouache_summer_1x1.webp", "1:1", ["사계절", "여름", "수박", "밀짚모자", "소프트과슈", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_season_gouache_autumn_3x4.webp", "3:4", ["사계절", "가을", "단풍", "목도리", "소프트과슈", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_season_gouache_winter_1x1.webp", "1:1", ["사계절", "겨울", "눈사람", "눈송이", "소프트과슈", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_season_riso_spring_4x3.webp", "4:3", ["사계절", "봄", "튤립", "피크닉바구니", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_season_riso_summer_1x1.webp", "1:1", ["사계절", "여름", "아이스음료", "선글라스", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_season_riso_autumn_3x4.webp", "3:4", ["사계절", "가을", "호박", "도토리", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_season_riso_winter_1x1.webp", "1:1", ["사계절", "겨울", "오두막", "리스", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_food_riso_bakery_4x3.webp", "4:3", ["음식", "카페", "바게트", "딸기잼", "리소그래프", "음식/카페", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_food_riso_mokapot_1x1.webp", "1:1", ["카페", "모카포트", "에스프레소", "비스코티", "리소그래프", "음식/카페", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_food_riso_icedcake_3x4.webp", "3:4", ["카페", "아이스커피", "케이크", "디저트", "리소그래프", "음식/카페", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_food_gouache_pancakes_4x3.webp", "4:3", ["음식", "브런치", "팬케이크", "베리", "소프트과슈", "음식/카페", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_food_gouache_soup_1x1.webp", "1:1", ["음식", "단호박스프", "빵", "따뜻한", "소프트과슈", "음식/카페", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_food_gouache_macarons_3x4.webp", "3:4", ["카페", "디저트", "마카롱", "티타임", "소프트과슈", "음식/카페", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_fruit_gouache_crate_4x3.webp", "4:3", ["과일", "복숭아", "무화과", "청포도", "소프트과슈", "과일/채소", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_fruit_gouache_citrus_1x1.webp", "1:1", ["과일", "오렌지", "레몬", "시트러스", "소프트과슈", "과일/채소", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_fruit_gouache_veggies_3x4.webp", "3:4", ["채소", "당근", "래디시", "수확", "소프트과슈", "과일/채소", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_fruit_clay3d_berries_4x3.webp", "4:3", ["과일", "딸기", "블루베리", "체리", "클레이3D", "과일/채소", "소프트 클레이 3D", "clay3d"]],
+        ["prev2_fruit_clay3d_avocado_1x1.webp", "1:1", ["과일", "채소", "아보카도", "캐릭터", "클레이3D", "과일/채소", "소프트 클레이 3D", "clay3d"]],
+        ["prev2_fruit_clay3d_banana_3x4.webp", "3:4", ["과일", "바나나", "사과", "클레이3D", "과일/채소", "소프트 클레이 3D", "clay3d"]],
+        ["prev2_plant_gouache_windowsill_4x3.webp", "4:3", ["식물", "화분", "다육이", "선반", "소프트과슈", "식물/꽃/화원", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_plant_gouache_bouquet_1x1.webp", "1:1", ["꽃", "튤립", "데이지", "꽃다발", "소프트과슈", "식물/꽃/화원", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_plant_gouache_monstera_3x4.webp", "3:4", ["식물", "몬스테라", "라탄바구니", "플랜테리어", "소프트과슈", "식물/꽃/화원", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_plant_monoline_herbs_4x3.webp", "4:3", ["식물", "화원", "물뿌리개", "허브", "모노라인", "식물/꽃/화원", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_plant_monoline_wildflower_1x1.webp", "1:1", ["꽃", "들꽃", "부케", "리본", "모노라인", "식물/꽃/화원", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_plant_monoline_vase_3x4.webp", "3:4", ["식물", "유칼립투스", "올리브", "화병", "모노라인", "식물/꽃/화원", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_obj_riso_lamp_4x3.webp", "4:3", ["오브제", "스탠드", "라디오", "LP", "리소그래프", "일상 오브제", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_obj_riso_polaroid_1x1.webp", "1:1", ["오브제", "필름카메라", "폴라로이드", "추억", "리소그래프", "일상 오브제", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_obj_riso_bookshelf_3x4.webp", "3:4", ["오브제", "책장", "시계", "캔들", "리소그래프", "일상 오브제", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_obj_monoline_glasses_4x3.webp", "4:3", ["오브제", "안경", "책", "머그컵", "모노라인", "일상 오브제", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_obj_monoline_clock_1x1.webp", "1:1", ["오브제", "알람시계", "열쇠", "트레이", "모노라인", "일상 오브제", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_obj_monoline_armchair_3x4.webp", "3:4", ["오브제", "플로어램프", "안락의자", "리빙", "모노라인", "일상 오브제", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_biz_monoline_storefront_4x3.webp", "4:3", ["건축", "카페외관", "유럽", "어닝", "모노라인", "비즈니스/건축", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_biz_monoline_laptop_1x1.webp", "1:1", ["비즈니스", "노트북", "만년필", "노트", "모노라인", "비즈니스/건축", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_biz_monoline_doorway_3x4.webp", "3:4", ["건축", "아치문", "클래식", "랜턴", "모노라인", "비즈니스/건축", "모노라인 에디토리얼", "monoline"]],
+        ["prev2_biz_riso_skyline_4x3.webp", "4:3", ["건축", "도시", "스카이라인", "빌딩", "리소그래프", "비즈니스/건축", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_biz_riso_desk_1x1.webp", "1:1", ["비즈니스", "탁상달력", "커피", "오피스", "리소그래프", "비즈니스/건축", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_biz_riso_townhouse_3x4.webp", "3:4", ["건축", "타운하우스", "벽돌건물", "어닝", "리소그래프", "비즈니스/건축", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_fest_clay3d_cake_4x3.webp", "4:3", ["축제", "생일케이크", "초", "가랜드", "클레이3D", "소프트 클레이 3D", "clay3d"]],
+        ["prev2_fest_clay3d_giftbox_1x1.webp", "1:1", ["축제", "선물상자", "리본", "기념일", "클레이3D", "소프트 클레이 3D", "clay3d"]],
+        ["prev2_fest_clay3d_xmastree_3x4.webp", "3:4", ["축제", "크리스마스", "트리", "오너먼트", "클레이3D", "소프트 클레이 3D", "clay3d"]],
+        ["prev2_fest_riso_fireworks_4x3.webp", "4:3", ["축제", "불꽃놀이", "샴페인", "신년", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_fest_riso_crown_1x1.webp", "1:1", ["축제", "파티왕관", "콘페티", "별봉", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_fest_riso_lanterns_3x4.webp", "3:4", ["축제", "풍선", "등불", "가랜드", "리소그래프", "리소그래프 2~3도 판화", "risograph"]],
+        ["prev2_school_gouache_bus_4x3.webp", "4:3", ["학교", "스쿨버스", "등굣길", "아이들", "소프트과슈", "학교/학교활동", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_school_gouache_supplies_1x1.webp", "1:1", ["학교", "그림책", "색연필", "사과", "소프트과슈", "학교/학교활동", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_school_gouache_graduation_3x4.webp", "3:4", ["학교", "졸업", "학사모", "졸업장", "소프트과슈", "학교/학교활동", "소프트 과슈 그림책", "gouache"]],
+        ["prev2_school_clay3d_backpack_4x3.webp", "4:3", ["학교", "책가방", "공책", "연필", "클레이3D", "학교/학교활동", "소프트 클레이 3D", "clay3d"]],
+        ["prev2_school_clay3d_globe_1x1.webp", "1:1", ["학교", "지구본", "연필꽂이", "공부", "클레이3D", "학교/학교활동", "소프트 클레이 3D", "clay3d"]],
+        ["prev2_school_clay3d_trophy_3x4.webp", "3:4", ["학교", "트로피", "별", "시상식", "클레이3D", "학교/학교활동", "소프트 클레이 3D", "clay3d"]]
     ];
     const ratios = {'4:3':4/3,'1:1':1,'3:4':3/4};
     const directory = './template-designer/preview-assets/';
@@ -78,12 +182,14 @@
         사계절:['봄','여름','가을','겨울','자연']
     };
     const genericTags = new Set(['기록','사진','추억','성장','디자인','집','사람 1','사람 2']);
-    const catalogTags = [...new Set(assets.flatMap(([, , tags])=>tags.flatMap(tag=>tag.split('/'))))];
+    const searchAssets = assets.map(([file,shape,tags]) =>
+        [file,shape,[...new Set(tags.flatMap(tag=>tag.split('/')))]]);
+    const catalogTags = [...new Set(searchAssets.flatMap(([, , tags])=>tags))];
 
     function extract(value) {
-        const words = String(value ?? '').toLowerCase();
+        const words = String(value ?? '').toLowerCase().replace(/([가-힣])\s+(?=[가-힣])/g,'$1');
         return new Set(catalogTags.filter(tag => !genericTags.has(tag) &&
-            (aliases[tag]?.test(words) || (tag !== '아이' && words.includes(tag.toLowerCase())))));
+            (aliases[tag]?.test(words) || (tag !== '아이' && words.includes(tag.toLowerCase().replace(/([가-힣])\s+(?=[가-힣])/g,'$1'))))));
     }
 
     function select(query,ratio,index=0) {
@@ -97,9 +203,8 @@
         const distance = shape => Math.abs(Math.log(ratios[shape]/target));
         const format = portrait ? '3:4' : target >= Math.sqrt(4/3) ? '4:3' : '1:1';
         const fallback = directory + 'common-' + format.replace(':','x') + '.webp';
-        const ranked = assets.flatMap(([file,shape,tags]) => {
+        const ranked = searchAssets.flatMap(([file,shape,keywords]) => {
             if (!portrait && shape === '3:4') return [];
-            const keywords = [...new Set(tags.flatMap(tag=>tag.split('/')))];
             const hits = set => keywords.filter(tag=>set.has(tag)).length;
             const directHits = hits(direct), relatedHits = hits(related), sceneHits = hits(scene);
             if (!directHits && !relatedHits && (direct.size || !sceneHits)) return [];
@@ -124,11 +229,19 @@
         const image = (src, extra='', sizing='cover') => `<img class="pointer-events-none absolute inset-0 h-full w-full object-${sizing}" loading="lazy" decoding="async" alt="" src="${src}" ${extra}>`;
         const common = source(fallback);
         const themed = matched && source(matched);
-        return (common ? image(common) : '') + (themed ? image(themed,'data-preview-match',fit) : '');
+        return (common ? image(common,'data-preview-fallback') : '') + (themed ? image(themed,'data-preview-match',fit) : '');
     }
-    if (typeof document !== 'undefined') document.addEventListener('error', event => {
-        if (event.target?.hasAttribute?.('data-preview-match')) event.target.remove();
-    },true);
+    if (typeof document !== 'undefined') {
+        document.addEventListener('load', event => {
+            const target = event.target;
+            if (target?.hasAttribute?.('data-preview-match') && target.previousElementSibling?.hasAttribute('data-preview-fallback')) {
+                target.previousElementSibling.hidden = true;
+            }
+        },true);
+        document.addEventListener('error', event => {
+            if (event.target?.hasAttribute?.('data-preview-match')) event.target.remove();
+        },true);
+    }
 
     window.DesignerPreviewAssets = Object.freeze({select,render});
 })();
