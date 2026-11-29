@@ -534,3 +534,23 @@ test('an upgraded habit preset uses editable cover candidates instead of legacy 
     assert.ok(director.recommendCoverAlternatives(input,upgraded).every(candidate => candidate.wireframe));
     assert.equal(director.reviseCover(input,upgraded,'layout',0,[],3).length,3);
 });
+
+test('family timelines on the two inside faces keep independent counts and schedule-year bindings', () => {
+    const {LayoutArchitect:layout} = engines();
+    const values = {title:'Family Story',insideFront:'family-timeline',insideBack:'family-timeline',
+        insideFrontGenerations:3,insideFrontRecords:4,insideBackGenerations:6,insideBackRecords:7,
+        front:'1',back:'1',imageCount:1,imageCountMode:'fixed'};
+    const {draftLayout} = layout.generatePageLayout(values,'family-story');
+    assert.equal(draftLayout.pages.length,28);
+    for (const [index, groups, records] of [[1,3,4],[26,6,7]]) {
+        const page = draftLayout.pages[index];
+        const slots = layout.familyTimelineSlots(page);
+        assert.equal(page.composition.arrangement,'family-timeline');
+        assert.equal(slots.filter(slot => slot.type === 'image').length,groups*(records+1));
+        const years = slots.filter(slot => slot.role === 'event-year');
+        assert.equal(years.length,groups*records);
+        assert.ok(years.every(slot => slot.binding.source === 'template-editor.schedule' &&
+            slot.binding.field === 'year' && slot.previewText && slot.defaultText === undefined));
+        assert.equal(new Set(slots.map(slot => slot.slotId)).size,slots.length);
+    }
+});

@@ -21,7 +21,7 @@
         const noImages = ['4','5'].includes(back);
         const imageCount = noImages ? 0 : (back === '1' && imageCountMax === 4) || values.imageCount === 'auto' ? 1 : Number(values.imageCount);
         const imageCountMode = imageCount > 0 && !(back === '1' && imageCountMax === 4) && imageCount < imageCountMax && values.imageCountMode === 'random-plus' ? 'random-plus' : 'fixed';
-        if (!values.title.trim() || !['annual','scheduler','photo'].includes(insideFront) || !['annual','scheduler','photo'].includes(insideBack)
+        if (!values.title.trim() || !['annual','scheduler','photo','family-timeline'].includes(insideFront) || !['annual','scheduler','photo','family-timeline'].includes(insideBack)
             || !['1','2','3','4','5'].includes(front) || !['1','2','3','4','5','6','7'].includes(back)
             || !Number.isInteger(imageCount) || imageCount < (noImages ? 0 : 1) || imageCount > imageCountMax) {
             throw new Error('제목과 면 구성을 확인해 주세요.');
@@ -37,7 +37,15 @@
                 [imageCounts[i],imageCounts[j]] = [imageCounts[j],imageCounts[i]];
             }
         }
-        const pages = [{ number: 1, role: 'cover' }, { number: 2, role: 'inside-front', layout: insideFront, ...(insideFront === 'photo' ? {image_count:1} : {}) },
+        const insideOptions = (kind, side) => {
+            if (kind === 'photo') return {image_count:1};
+            if (kind !== 'family-timeline') return {};
+            const count = (value,min,max,fallback) =>
+                Number.isInteger(Number(value)) && Number(value) >= min && Number(value) <= max ? Number(value) : fallback;
+            return {generation_count:count(values[side+'Generations'],2,6,4),
+                record_count:count(values[side+'Records'],4,7,5)};
+        };
+        const pages = [{ number: 1, role: 'cover' }, { number: 2, role: 'inside-front', layout: insideFront, ...insideOptions(insideFront,'insideFront') },
             ...imageCounts.flatMap((count, index) => {
                 const month = index + 1;
                 return [
@@ -45,7 +53,7 @@
                     { number: month * 2 + 2, role: 'month-back', month, layout: back, image_count: count }
                 ];
             }),
-            { number: totalPages - 1, role: 'inside-back', layout: insideBack, ...(insideBack === 'photo' ? {image_count:1} : {}) }, { number: totalPages, role: 'back-cover' }];
+            { number: totalPages - 1, role: 'inside-back', layout: insideBack, ...insideOptions(insideBack,'insideBack') }, { number: totalPages, role: 'back-cover' }];
         return {pages, imageCounts, imageCount, imageCountMode, imageCountMax, insideFront, insideBack, front, back};
     }
 

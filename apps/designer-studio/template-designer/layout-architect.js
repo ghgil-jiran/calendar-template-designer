@@ -17,6 +17,7 @@
         if (role === 'cover') return {arrangement:preset === 'habits' ? 'habit-cover' : 'cover', main:['title','artwork']};
         if (role === 'back-cover') return {arrangement:preset === 'habits' ? 'habit-ending' : 'ending', main:['year','title']};
         if (role === 'inside-front' || role === 'inside-back') {
+            if (layout === 'family-timeline') return {arrangement:layout, rows:page.generation_count, columns:page.record_count, main:['family-records']};
             if (layout === 'photo') return {arrangement:'photo-focus', main:['images'], imageCount:1};
             if (layout === 'annual') {
                 const arrangement = preset === 'numbers' ? 'number-annual' : preset === 'habits' ? 'habit-annual' : 'annual';
@@ -39,6 +40,40 @@
         return {arrangement:'columns', tracks:[2,1], main:['images'], imageCount,
             side:['3','7'].includes(layout) ? ['memo','adjacent-months'] : ['memo'],
             ...(['6','7'].includes(layout) ? {imageSide:'right'} : {})};
+    }
+
+    function familyTimelineSlots(page) {
+        const rows = page.generation_count;
+        const columns = page.record_count;
+        const rowHeight = 77 / rows;
+        const cardWidth = 75 / columns;
+        const slot = (id,role,xPct,yPct,wPct,hPct,extra = {}) =>
+            ({slotId:`p${page.number}.family.${id}`, role, type:role === 'photo' ? 'image' : 'text',
+                xPct,yPct,wPct,hPct,...extra});
+        return [slot('title','title',4,4,92,8,{defaultText:'우리 가족의 연대기'}),
+            slot('subtitle','subtitle',4,12,92,5,{defaultText:'세대가 함께 쌓아온 소중한 순간들'}),
+            ...Array.from({length:rows},(_,row) => {
+                const y = 19 + row * rowHeight;
+                return [
+                    slot(`g${row+1}.photo`,'photo',4,y+rowHeight*.17,15,rowHeight*.54),
+                    slot(`g${row+1}.name`,'generation-name',4,y+rowHeight*.73,15,rowHeight*.23,
+                        {defaultText:`${row+1}세대`}),
+                    ...Array.from({length:columns},(_,column) => {
+                        const id = `g${row+1}.r${column+1}`;
+                        const x = 21+column*cardWidth;
+                        return [
+                            slot(id+'.year','event-year',x,y,cardWidth-1,rowHeight*.22,{
+                                previewText:String(1968+row*9+column*2),
+                                binding:{source:'template-editor.schedule', field:'year', group:row+1, record:column+1}
+                            }),
+                            slot(id+'.photo','photo',x,y+rowHeight*.24,cardWidth-1,rowHeight*.48),
+                            slot(id+'.text','event-title',x,y+rowHeight*.74,cardWidth-1,rowHeight*.22,
+                                {defaultText:'기록 제목'})
+                        ];
+                    }).flat()
+                ];
+            }).flat()
+        ];
     }
 
     // Only accept known compositions. Legacy drafts derive the same layout
@@ -174,5 +209,5 @@
         return {firstDayOfWeek, offset, days, weekRows};
     }
 
-    window.LayoutArchitect = Object.freeze({monthGrid, coverLayoutFor, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
+    window.LayoutArchitect = Object.freeze({familyTimelineSlots, monthGrid, coverLayoutFor, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
 })();

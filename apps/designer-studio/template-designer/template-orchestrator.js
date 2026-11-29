@@ -40,6 +40,7 @@
     };
 
     function pageSlots(draft, page, composition) {
+        if (composition.arrangement === 'family-timeline') return layout.familyTimelineSlots(page);
         const month = draft.months?.find(entry => entry.month === page.month);
         const coverPage = page.role === 'cover';
         if (coverPage && draft.cover?.cover_design?.wireframe) {
