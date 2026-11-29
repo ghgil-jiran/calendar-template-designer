@@ -189,7 +189,7 @@ test('review renders the six representative faces, including both January sides'
     const summary = {};
     const review = {open:false, showModal() { this.open = true; }};
     const context = vm.createContext({
-        draft, draftReview:review, document:{getElementById:() => summary},
+        window, draft, draftReview:review, document:{getElementById:() => summary},
         renderCoverCandidates:() => '', renderCoverReview:() => '', renderDesignCopyReview:() => '',
         renderDraftFace: (item, back, dataset, face) => `<div data-rendered-face="${face.number}"></div>`,
         escapeHtml:String
@@ -552,5 +552,25 @@ test('family timelines on the two inside faces keep independent counts and sched
         assert.ok(years.every(slot => slot.binding.source === 'template-editor.schedule' &&
             slot.binding.field === 'year' && slot.previewText && slot.defaultText === undefined));
         assert.equal(new Set(slots.map(slot => slot.slotId)).size,slots.length);
+    }
+});
+
+test('new monthly back options produce distinct page specs and alternate images by month', () => {
+    const {ACDLDesignerOrchestrator: designer, ThemeCurator: curator} = engines();
+    assert.equal(curator.monthBackOptions.length,12);
+    for (const [back, arrangement] of [['8','columns'],['9','columns'],['10','columns'],['11','full'],['12','monthly-planner']]) {
+        const context = designer.createContext({title:'월력',description:'',insideFront:'annual',insideBack:'scheduler',
+            front:'1',back,imageCount:'2',imageCountMode:'fixed'});
+        const draft = designer.generateDraft(context,'month-back-test',[],()=>[]);
+        const pages = designer.withDesignSpec(draft).design_spec.pages.filter(page => page.pageRole === 'month-back');
+        assert.equal(pages.length,12);
+        for (const page of pages) {
+            assert.equal(page.arrangement,arrangement);
+            assert.equal(page.slots.filter(slot => slot.type === 'image').length,back === '12' ? 0 : 2);
+            if (['8','9'].includes(back)) assert.equal(page.composition.imageSide,page.month % 2 ? 'left' : 'right');
+            if (back === '9') assert.ok(page.slots.some(slot => slot.type === 'mini-calendar'));
+            if (back === '10') assert.ok(page.slots.some(slot => slot.role === 'text-box' && slot.type === 'text'));
+            if (back === '12') assert.ok(page.calendarSpec && page.slots.some(slot => slot.type === 'schedule'));
+        }
     }
 });

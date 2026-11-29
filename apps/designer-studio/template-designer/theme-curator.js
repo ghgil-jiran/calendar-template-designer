@@ -9,6 +9,22 @@
         '가을의 깊이와 수확', '한 해를 돌아보는 기록', '한 해의 마무리와 다음 해의 기대'
     ];
 
+    const monthBackOptions = Object.freeze([
+        ['1','왼쪽(고정) 이미지 + 메모'],
+        ['6','오른쪽(고정) 이미지 + 메모'],
+        ['8','왼쪽·오른쪽(월별 교차) 이미지 + 메모'],
+        ['3','왼쪽 이미지 + 메모 + 미니 월력'],
+        ['7','오른쪽 이미지 + 메모 + 미니 월력'],
+        ['9','왼쪽·오른쪽(월별 교차) 이미지 + 메모 + 미니 월력'],
+        ['2','상단 이미지 + 하단 띠 월력'],
+        ['10','이미지 + 텍스트 박스'],
+        ['11','이미지'],
+        ['12','월간 플래너'],
+        ['4','프리셋 구성 1 · 숫자 중심 + 일 메모'],
+        ['5','프리셋 구성 2 · 일일 기록표']
+    ]);
+    const monthBackUsesImages = layout => !['4','5','12'].includes(layout);
+
     function planPages(values, id) {
         const preset = designerPresets[values.preset]?.layout ?? {};
         const insideFront = values.insideFront === 'auto'
@@ -18,11 +34,11 @@
         const front = values.front === 'auto' ? preset.front ?? '1' : values.front;
         const back = values.back === 'auto' ? preset.back ?? '1' : values.back;
         const imageCountMax = values.imageCountMax === 10 ? 10 : 4;
-        const noImages = ['4','5'].includes(back);
+        const noImages = !monthBackUsesImages(back);
         const imageCount = noImages ? 0 : (back === '1' && imageCountMax === 4) || values.imageCount === 'auto' ? 1 : Number(values.imageCount);
         const imageCountMode = imageCount > 0 && !(back === '1' && imageCountMax === 4) && imageCount < imageCountMax && values.imageCountMode === 'random-plus' ? 'random-plus' : 'fixed';
         if (!values.title.trim() || !['annual','scheduler','photo','family-timeline'].includes(insideFront) || !['annual','scheduler','photo','family-timeline'].includes(insideBack)
-            || !['1','2','3','4','5'].includes(front) || !['1','2','3','4','5','6','7'].includes(back)
+            || !['1','2','3','4','5'].includes(front) || !monthBackOptions.some(([id]) => id === back)
             || !Number.isInteger(imageCount) || imageCount < (noImages ? 0 : 1) || imageCount > imageCountMax) {
             throw new Error('제목과 면 구성을 확인해 주세요.');
         }
@@ -91,10 +107,10 @@
                 monthlyBackImageCounts:pagePlan.filter(page => page.role === 'month-back').map(page => page.image_count)
             },
             hasUserPhoto: Boolean(draft.cover?.photo_slots || pagePlan.some(page => page.image_count > 0)),
-            backPagePurpose: draft.draft_layout.month_back === '5' ? 'habit_tracker' : 'free_memo',
+            backPagePurpose: ({'5':'habit_tracker','11':'image','12':'monthly_planner'})[draft.draft_layout.month_back] ?? 'free_memo',
             monthlyPlan: monthlyDirections.map((crossKeyword, index) => ({month:index + 1, crossKeyword, assetHint:`${draft.title} · ${crossKeyword}를 보여주는 장면`}))
         };
     }
 
-    window.ThemeCurator = Object.freeze({createBrief, describeCoverDirection, describeParticipation, planPages, designerPresets, monthlyDirections:Object.freeze(monthlyDirections)});
+    window.ThemeCurator = Object.freeze({createBrief, describeCoverDirection, describeParticipation, planPages, monthBackOptions, monthBackUsesImages, designerPresets, monthlyDirections:Object.freeze(monthlyDirections)});
 })();

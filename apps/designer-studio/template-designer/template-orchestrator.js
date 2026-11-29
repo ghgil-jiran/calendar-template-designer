@@ -36,7 +36,7 @@
         artwork:'illustration', illustration:'illustration', calendar:'monthly-calendar',
         'calendar-with-daily-memo':'monthly-calendar', 'monthly-calendars':'annual-calendar',
         'adjacent-months':'mini-calendar', 'date-strip':'date-strip', events:'schedule',
-        memo:'memo', 'habit-tracker':'tracker'
+        memo:'memo', 'text-box':'text', 'habit-tracker':'tracker'
     };
 
     function pageSlots(draft, page, composition) {
@@ -60,15 +60,15 @@
             title:coverPage ? draft.cover?.title : draft.back_cover?.title,
             subtitle:draft.cover?.cover_subtitle,
             'theme-text':month?.theme_text, caption:month?.back_text ?? month?.theme_text,
-            'habit-prompt':month?.front_text
+            'habit-prompt':month?.front_text, 'text-box':month?.back_text ?? month?.theme_text
         };
         return [...roles.map(role=>({role, zone:'main'})), ...(composition.side ?? []).map(role=>({role, zone:'side'}))]
             .flatMap(({role, zone})=>{
                 if (role === 'images' || role === 'photos') {
                     return Array.from({length:photoCount}, (_,index)=>({
                         slotId:`p${page.number}.${role}.${index+1}`, role, zone, type:'image',
-                        displayLabel:'사진 이미지', uploadGuideText:copy.uploadGuideText('photo'),
-                        assetSpec:{assetType:'photo',intent:month?.prompt_subject ?? draft.cover?.prompt_subject ?? draft.title}
+                        displayLabel:page.role === 'month-back' ? '사진 또는 일러스트 이미지' : '사진 이미지', uploadGuideText:copy.uploadGuideText('photo'),
+                        assetSpec:{assetType:'photo', ...(page.role === 'month-back' ? {acceptedAssetTypes:['photo','illustration']} : {}),intent:month?.prompt_subject ?? draft.cover?.prompt_subject ?? draft.title}
                     }));
                 }
                 return [{slotId:`p${page.number}.${role}`, role, zone, type:slotTypes[role],
@@ -116,7 +116,7 @@
                             sourceSampleId:draft.cover.cover_design.wireframe.sampleId,
                             sourceStyleId:draft.cover.cover_design.coverStyleTokens.styleSampleId
                         } : {})} : {}),
-                ...(['number-month','number-memo'].includes(composition.arrangement)
+                ...(['number-month','number-memo','monthly-planner'].includes(composition.arrangement)
                     ? {calendarSpec:layout.monthGrid(2027, page.month)} : {}),
                 slots:pageSlots(draft, page, composition), style:style.describePageStyle(draft, page)
             };

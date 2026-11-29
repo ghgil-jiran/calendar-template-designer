@@ -5,9 +5,9 @@
     const backThemeAreas = ['memo-heading','image-caption','memo-heading'];
     const draftRecommendations = [
         ['annual','scheduler','2','2',1], ['scheduler','annual','1','1',1],
-        ['annual','scheduler','3','2',2], ['scheduler','annual','4','3',1],
-        ['annual','scheduler','1','2',4], ['scheduler','annual','2','3',3],
-        ['annual','scheduler','4','2',3]
+        ['annual','scheduler','3','8',2], ['scheduler','annual','4','9',1],
+        ['annual','scheduler','1','10',4], ['scheduler','annual','2','11',3],
+        ['annual','scheduler','4','12',3], ['annual','scheduler','2','2',2], ['scheduler','annual','1','3',1]
     ];
 
     // Areas are ordered within their grid. Relative tracks preserve the preview
@@ -36,10 +36,14 @@
         if (role !== 'month-back') return null;
         if (layout === '4') return {arrangement:'number-memo', main:['calendar-with-daily-memo']};
         if (layout === '5') return {arrangement:'habit-tracker', main:['habit-tracker']};
+        if (layout === '12') return {arrangement:'monthly-planner', main:['month','events','memo']};
+        if (layout === '11') return {arrangement:'full', main:['images'], imageCount};
+        if (layout === '10') return {arrangement:'columns', tracks:[2,1], main:['images'], side:['text-box'], imageCount};
         if (layout === '2') return {arrangement:'rows', tracks:[1,'auto'], main:['images','date-strip','caption'], imageCount};
         return {arrangement:'columns', tracks:[2,1], main:['images'], imageCount,
-            side:['3','7'].includes(layout) ? ['memo','adjacent-months'] : ['memo'],
-            ...(['6','7'].includes(layout) ? {imageSide:'right'} : {})};
+            side:['3','7','9'].includes(layout) ? ['memo','adjacent-months'] : ['memo'],
+            ...(['8','9'].includes(layout) ? {imageSide:page.month % 2 === 0 ? 'right' : 'left'}
+                : ['6','7'].includes(layout) ? {imageSide:'right'} : {})};
     }
 
     function familyTimelineSlots(page) {
@@ -92,7 +96,7 @@
             ...(imageCountMax === 10 ? {image_count_max:imageCountMax} : {}),
             pages: pages.map(page => {
                 const themeArea = page.role === 'month-front' ? frontThemeAreas[Number(front) - 1]
-                    : page.role === 'month-back' ? backThemeAreas[Number(back) - 1] ?? (['6','7'].includes(back) ? 'memo-heading' : undefined) : undefined;
+                    : page.role === 'month-back' ? backThemeAreas[Number(back) - 1] ?? (['6','7','8','9','12'].includes(back) ? 'memo-heading' : back === '10' ? 'text-box' : undefined) : undefined;
                 const configuredPage = themeArea === undefined ? page : {...page, theme_area:themeArea};
                 return {...configuredPage, composition:describePage(configuredPage, values.preset)};
             })};
