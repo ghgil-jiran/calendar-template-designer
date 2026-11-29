@@ -35,7 +35,7 @@
         'theme-text':'text', caption:'text', 'habit-prompt':'text', 'month-watermark':'text',
         artwork:'illustration', illustration:'illustration', calendar:'monthly-calendar',
         'calendar-with-daily-memo':'monthly-calendar', 'monthly-calendars':'annual-calendar',
-        'adjacent-months':'mini-calendar', 'date-strip':'date-strip', events:'schedule',
+        'adjacent-months':'mini-calendar', 'mini-current':'mini-calendar', 'weekly-plan':'schedule', goals:'text', checklist:'tracker', 'date-strip':'date-strip', events:'schedule',
         memo:'memo', 'text-box':'text', 'habit-tracker':'tracker'
     };
 
@@ -72,7 +72,8 @@
                     }));
                 }
                 return [{slotId:`p${page.number}.${role}`, role, zone, type:slotTypes[role],
-                    ...(defaultText[role] ? {defaultText:defaultText[role]} : {})}];
+                    ...(defaultText[role] ? {defaultText:defaultText[role]} : {}),
+                    ...(page.role === 'month-back' && role === 'events' ? {binding:{source:'template-editor.schedule',field:'events',month:page.month}} : {})}];
             });
     }
 
@@ -105,7 +106,7 @@
     function withDesignSpec(draft) {
         if (!draft.draft_layout?.pages) return draft;
         const pages = draft.draft_layout.pages.map(page=>{
-            const composition = layout.pageComposition(page, draft.design_preset);
+            const composition = layout.monthBackComposition(page, draft.design_preset, draft.month_back_design);
             return {
                 pageIndex:page.number, pageRole:page.role, ...(page.month ? {month:page.month} : {}),
                 arrangement:composition.arrangement, composition,

@@ -60,7 +60,34 @@
             ...(backgroundType === 'paper' ? {assetSpec:{assetType:'texture', intent:'색을 방해하지 않는 매트 종이의 미세한 결'}} : {})};
     }
 
+    const monthBackStyles = [
+        {id:'editorial',label:'계절 화보 · 월별 포인트',pattern:'solid',zone:'page',rhythm:'monthly',type:'serif',samples:[3,9,20]},
+        {id:'album',label:'사진 앨범 · 고정 종이 질감',pattern:'paper',zone:'page',rhythm:'fixed',type:'serif',samples:[8,10,16]},
+        {id:'blocks',label:'컬러 블록 · 월별 정보 영역',pattern:'block',zone:'information',rhythm:'monthly',type:'sans',samples:[2,6,15]},
+        {id:'planner',label:'기록 중심 · 계절별 색면',pattern:'band',zone:'header',rhythm:'seasonal',type:'sans',samples:[5,12,13,18]},
+        {id:'motifs',label:'테마 일러스트 · 계절 모티프와 특별 월',pattern:'motif',zone:'margin',rhythm:'seasonal-with-special-months',type:'sans',samples:[1,4,7,11,14,17]}
+    ];
+    function monthBackStyle(draft,page) {
+        const style = monthBackStyles.find(item => item.id === draft.month_back_design?.style);
+        if (!style || page.role !== 'month-back' || ['4','5'].includes(page.layout)) return null;
+        const season = Math.floor((page.month % 12) / 3);
+        const seasonal = [['#F0F4FA','#37567B'],['#F6EEF1','#88495F'],['#ECF5F2','#276956'],['#F9F0E4','#875328']];
+        const [seasonPaper,seasonInk] = seasonal[season];
+        const monthColor = draft.months?.find(month => month.month === page.month)?.accent;
+        const accent = style.rhythm === 'monthly' ? (/^#[\da-f]{6}$/i.test(monthColor) ? monthColor : monthAccent(page.month-1)) : style.rhythm === 'fixed' ? '#68503B' : seasonInk;
+        const special = style.id === 'motifs' && (page.month === 2 || page.month === 12);
+        return {id:style.id,referenceSamples:style.samples, ink:'#23211E', accent,
+            headingStyle:{font:style.type, emphasis:style.id === 'blocks' ? 'large' : 'standard'},
+            background:{pattern:style.pattern, zone:style.zone, rhythm:style.rhythm,
+                color:style.id === 'album' ? '#F7F3E9' : special ? '#FFF0E5' : style.id === 'editorial' || style.id === 'blocks' ? '#FFFCF8' : seasonPaper,
+                edge:style.pattern === 'block' || style.pattern === 'band' ? 'straight' : 'none',
+                texture:style.pattern === 'paper' ? 'paper-grain' : null,
+                motif:style.pattern === 'motif' ? special ? 'celebration' : ['snow','petals','leaves','dots'][season] : null}};
+    }
+
     function describePageStyle(draft, page) {
+        const backStyle = monthBackStyle(draft,page);
+        if (backStyle) return backStyle;
         const cover = page.role === 'cover' ? draft.cover?.cover_design : null;
         const month = page.month ? draft.months?.find(entry => entry.month === page.month) : null;
         const shared = draft.global_style_lock ?? {};
@@ -74,6 +101,6 @@
         };
     }
 
-    window.VisualStylist = Object.freeze({defaultPaperStyle, monthAccent, monthPrimary, coverStyle, describeBookStyle, describePageStyle,
+    window.VisualStylist = Object.freeze({monthBackStyles, monthBackStyle, defaultPaperStyle, monthAccent, monthPrimary, coverStyle, describeBookStyle, describePageStyle,
         recommendYearVector:window.ACDLDesignerYearStyle.recommendVectorYearStyle});
 })();

@@ -103,6 +103,36 @@
         return {draftLayout, imageCounts};
     }
 
+    const monthBackVariants = [
+        {id:'memo',label:'줄 메모',layouts:['1','6','8','3','7','9'],samples:[6],information:'memo',mini:'none'},
+        {id:'calendar',label:'현재 월 + 전달·다음 달',layouts:['3','7','9'],samples:[20],information:'calendar',mini:'adjacent'},
+        {id:'schedule',label:'월 일정 + 미니 월력',layouts:['3','7','9'],samples:[],information:'events',mini:'adjacent'},
+        {id:'current-mini',label:'짧은 문구 + 현재 월 미니 월력',layouts:['3','7','9'],samples:[7,14],information:'text-box',mini:'current'},
+        {id:'strip-feature',label:'대표 이미지 + 한 줄 띠 월력',layouts:['2'],samples:[1,3]},
+        {id:'strip-collage',label:'콜라주 + 한 줄 띠 월력',layouts:['2'],samples:[10],imageTreatment:'feature'},
+        {id:'strip-two-row',label:'두 줄 띠 월력',layouts:['2'],samples:[15],stripRows:2},
+        {id:'caption',label:'전폭 이미지 + 하단 캡션',layouts:['10'],samples:[9],placement:'below'},
+        {id:'top-note',label:'상단 문구 + 하단 이미지',layouts:['10'],samples:[2,16],placement:'above'},
+        {id:'image-quote',label:'이미지 위 인용문',layouts:['10'],samples:[4,11,17],placement:'overlay'},
+        {id:'editorial',label:'큰 이미지 + 옆쪽 설명',layouts:['10'],samples:[8],imageTreatment:'feature'},
+        {id:'planner-goals',label:'할 일과 월간 목표',layouts:['12'],samples:[12],planner:'goals'},
+        {id:'planner-weekly',label:'요일별 계획과 월간 목표',layouts:['12'],samples:[13],planner:'weekly'},
+        {id:'planner-tracker',label:'목표 추적과 줄 메모',layouts:['12'],samples:[5,18],planner:'tracker'},
+        {id:'full-bleed',label:'전면 이미지',layouts:['11'],samples:[],placement:'bleed'},
+        {id:'gallery-frame',label:'여백을 둔 이미지',layouts:['11'],samples:[],placement:'framed'}
+    ];
+    function monthBackComposition(page,preset,design) {
+        const composition = pageComposition(page,preset);
+        if (page.role !== 'month-back') return composition;
+        const variant = monthBackVariants.find(item => item.id === design?.variant && item.layouts.includes(page.layout));
+        if (!variant) return composition;
+        const {id,samples,information,mini,stripRows,placement,imageTreatment,planner} = variant;
+        return {...composition,variant:id,referenceSamples:samples,
+            ...(information ? {side:[information,...(mini === 'none' ? [] : [mini === 'current' ? 'mini-current' : 'adjacent-months'])],mini} : {}),
+            ...(stripRows ? {stripRows} : {}), ...(placement ? {placement} : {}),
+            ...(imageTreatment ? {imageTreatment} : {}), ...(planner ? {planner,main:['month',...(planner === 'weekly' ? ['weekly-plan'] : []),'goals','checklist','memo']} : {})};
+    }
+
     function recommendPageLayout(values, current, id, previousIndex) {
         const keys = ['insideFront','insideBack','front','back','imageCount'];
         const signature = layout => JSON.stringify(layout.pages.map(page => [page.layout, page.image_count]));
@@ -213,5 +243,5 @@
         return {firstDayOfWeek, offset, days, weekRows};
     }
 
-    window.LayoutArchitect = Object.freeze({familyTimelineSlots, monthGrid, coverLayoutFor, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
+    window.LayoutArchitect = Object.freeze({monthBackVariants, monthBackComposition, familyTimelineSlots, monthGrid, coverLayoutFor, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
 })();

@@ -190,7 +190,7 @@ test('review renders the six representative faces, including both January sides'
     const review = {open:false, showModal() { this.open = true; }};
     const context = vm.createContext({
         window, draft, draftReview:review, document:{getElementById:() => summary},
-        renderCoverCandidates:() => '', renderCoverReview:() => '', renderDesignCopyReview:() => '',
+        renderMonthBackRecommendations:() => '', renderCoverCandidates:() => '', renderCoverReview:() => '', renderDesignCopyReview:() => '',
         renderDraftFace: (item, back, dataset, face) => `<div data-rendered-face="${face.number}"></div>`,
         escapeHtml:String
     });
@@ -573,4 +573,26 @@ test('new monthly back options produce distinct page specs and alternate images 
             if (back === '12') assert.ok(page.calendarSpec && page.slots.some(slot => slot.type === 'schedule'));
         }
     }
+});
+
+test('monthly back recommendations keep layout and visual choices independent across the year', () => {
+    const {ACDLDesignerOrchestrator: designer} = engines();
+    const context = designer.createContext({title:'사계절',description:'',insideFront:'annual',insideBack:'scheduler',
+        front:'1',back:'9',imageCount:'1',imageCountMode:'fixed'});
+    const draft = designer.generateDraft(context,'monthly-recommendations',[],()=>[]);
+    const backs = () => designer.withDesignSpec(draft).design_spec.pages.filter(page => page.pageRole === 'month-back');
+    draft.month_back_design = {variant:'schedule',style:'blocks'};
+    const blocks = backs();
+    assert.ok(blocks.every(page => page.slots.some(slot => slot.binding?.field === 'events' && slot.binding.month === page.month)));
+    assert.ok(blocks.every(page => page.composition.imageSide === (page.month % 2 ? 'left' : 'right')));
+    assert.ok(blocks.every(page => page.style.background.zone === 'information'));
+    draft.month_back_design.style = 'motifs';
+    const motifs = backs();
+    assert.deepEqual(motifs.map(page => page.composition),blocks.map(page => page.composition));
+    assert.equal(motifs[1].style.background.motif,'celebration');
+    assert.notEqual(motifs[0].style.background.motif,motifs[3].style.background.motif);
+    draft.month_back_design.variant = 'calendar';
+    const calendar = backs();
+    assert.deepEqual(calendar.map(page => page.style),motifs.map(page => page.style));
+    assert.ok(calendar.every(page => page.slots.some(slot => slot.type === 'monthly-calendar')));
 });
