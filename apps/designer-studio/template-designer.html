@@ -537,14 +537,14 @@
     </div>
 
     <!-- JAVASCRIPT LOGIC -->
-    <script src="./template-designer/sample-catalog.js?v=20261129.sample-reference7"></script>
-    <script src="./template-designer/year-style.js?v=20261128.sample-reference7"></script>
-    <script src="./template-designer/cover-art-director.js?v=20261128.sample-reference7"></script>
-    <script src="./template-designer/theme-curator.js?v=20261128.sample-reference7"></script>
-    <script src="./template-designer/layout-architect.js?v=20261128.sample-reference7"></script>
-    <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference7"></script>
-    <script src="./template-designer/visual-stylist.js?v=20261128.sample-reference7"></script>
-    <script src="./template-designer/template-orchestrator.js?v=20261128.sample-reference7"></script>
+    <script src="./template-designer/sample-catalog.js?v=20261129.cover-refinements"></script>
+    <script src="./template-designer/year-style.js?v=20261128.cover-refinements"></script>
+    <script src="./template-designer/cover-art-director.js?v=20261128.cover-refinements"></script>
+    <script src="./template-designer/theme-curator.js?v=20261128.cover-refinements"></script>
+    <script src="./template-designer/layout-architect.js?v=20261128.cover-refinements"></script>
+    <script src="./template-designer/theme-copywriter.js?v=20261128.cover-refinements"></script>
+    <script src="./template-designer/visual-stylist.js?v=20261128.cover-refinements"></script>
+    <script src="./template-designer/template-orchestrator.js?v=20261128.cover-refinements"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
         const CALENDAR_SETS_REGISTRY = [
@@ -855,6 +855,7 @@
         let coverVariation = 0;
         let layoutVariation = -1;
         let coverCandidates = [];
+        const refinementSteps = {layout:0,number:0,background:0};
         let selectedCoverIndex = 0;
         let yearVariation = 0;
         let numericCoverHistory = [];
@@ -1013,6 +1014,7 @@
                 }
                 coverInput = values;
                 coverVariation = 0;
+                for (const key of Object.keys(refinementSteps)) refinementSteps[key] = 0;
                 yearVariation = 0;
                 layoutVariation = -1;
                 const json = JSON.stringify(designer.withDesignSpec(draft), null, 2);
@@ -1116,7 +1118,26 @@
 
         function refreshCoverCandidates(overrides = {}) {
             const selected = generatedDraft.cover.cover_design;
-            const alternatives = window.CoverArtDirector.reviseCover(
+            const mode = overrides.mode;
+            const director = window.CoverArtDirector;
+            if (Object.hasOwn(refinementSteps, mode)) {
+                const step = refinementSteps[mode];
+                const input = {...coverInput, ...overrides};
+                if (mode === 'layout') {
+                    coverCandidates = director.reviseCover(input,selected,mode,step,numericCoverHistory,3);
+                    selectedCoverIndex = -1;
+                } else {
+                    coverCandidates = coverCandidates.map((candidate,index) =>
+                        director.reviseCover(input,candidate,mode,step+index,numericCoverHistory,1)[0]);
+                    if (selectedCoverIndex >= 0) {
+                        generatedDraft = designer.selectCoverCandidate(generatedDraft,coverCandidates[selectedCoverIndex]);
+                        draftOutput.value = JSON.stringify(designer.withDesignSpec(generatedDraft), null, 2);
+                    }
+                }
+                refinementSteps[mode] += 3;
+                return;
+            }
+            const alternatives = director.reviseCover(
                 {...coverInput, ...overrides}, selected, overrides.mode, coverVariation, numericCoverHistory);
             coverCandidates = [selected, ...alternatives];
             selectedCoverIndex = 0;
@@ -1248,7 +1269,7 @@
             };
             refreshCoverCandidates({direction, numericOptions, mode:recommendation.dataset.nextCover});
             showDraftReview(generatedDraft);
-            document.getElementById('coverChange').textContent = '선택한 표지와 비교할 새 후보를 추가했습니다.';
+            document.getElementById('coverChange').textContent = ({layout:'새 구성 3개를 제안했습니다. 기존 선택은 아래 미리보기에 유지됩니다.',number:'현재 후보의 숫자 표현을 바꿨습니다.',background:'현재 후보의 배경을 바꿨습니다.'})[recommendation.dataset.nextCover] ?? '선택한 표지와 비교할 새 후보를 추가했습니다.';
             document.getElementById('coverDirection').value = direction;
             document.querySelector(`[data-next-cover="${recommendation.dataset.nextCover}"]`)?.focus();
         });

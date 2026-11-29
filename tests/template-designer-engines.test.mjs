@@ -504,3 +504,23 @@ test('automatic cover options compare photo-free and single-photo layouts', () =
         assert.ok(director.recommendCoverAlternatives(fixed,selected).every(candidate => candidate.photos === Number(coverCount)));
     }
 });
+
+test('cover refinements produce three distinct layouts and preserve each candidate for style changes', () => {
+    const {CoverArtDirector: director} = engines();
+    const values = {title:'가족 사진 4장', coverType:'multi', coverCount:'4'};
+    const selected = director.composeCover(values,director.recommendCover(values));
+    const render = candidate => director.renderRecommendedCover(values,candidate,{escapeHtml:String});
+    const candidates = director.reviseCover(values,selected,'layout',0,[],3);
+    const next = director.reviseCover(values,selected,'layout',3,[],3);
+    assert.equal(new Set([...candidates,...next].map(render)).size,6);
+    const numbers = candidates.map((candidate,index) => director.reviseCover(values,candidate,'number',index,[],1)[0]);
+    const backgrounds = numbers.map((candidate,index) => director.reviseCover(values,candidate,'background',index,[],1)[0]);
+    assert.equal(new Set(numbers.map(candidate => candidate.coverStyleTokens.yearTreatment)).size,3);
+    assert.equal(new Set(backgrounds.map(candidate => candidate.coverStyleTokens.backgroundType)).size,3);
+    for (const [index, candidate] of backgrounds.entries()) {
+        assert.equal(candidate.wireframe.slots,candidates[index].wireframe.slots);
+        assert.equal(candidate.coverStyleTokens.yearTreatment,numbers[index].coverStyleTokens.yearTreatment);
+        assert.equal([...render(candidate).matchAll(/aria-label="사진"/g)].length,4);
+        assert.match(render(candidate),/pointer-events-none absolute inset-0/);
+    }
+});

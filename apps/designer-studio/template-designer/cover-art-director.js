@@ -140,63 +140,93 @@
                 : layout.label}};
     }
 
-    function reviseCover(values, selected, mode, variation, history) {
+    const yearTreatmentLabels = {
+        outline:'윤곽선', 'two-tone':'두 가지 색', overprint:'숫자 겹침', serif:'명조체',
+        solid:'굵은 단색', light:'가는 숫자', shadow:'입체 그림자', stencil:'절개형'
+    };
+    const backgroundLabels = {
+        wave:'물결 색면', ribbon:'가로 띠', blocks:'비대칭 색면', window:'창문 그림자',
+        motifs:'테마 패턴', gradient:'그라데이션', arc:'곡선 색면'
+    };
+
+    function reviseCover(values, selected, mode, variation, history, count = 2) {
         const wireframe = selected.wireframe;
         if (!mode || mode === 'new' || !wireframe) {
             return recommendCoverAlternatives(values,selected,variation,history);
         }
         const style = selected.coverStyleTokens;
-        const offsets = [0,1];
-        if (mode === 'number') {
-            const treatments = ['outline','two-tone','overprint','serif','solid'].filter(treatment => treatment !== (style.yearTreatment ?? 'solid'));
-            return offsets.map(offset => {
-                const yearTreatment = treatments[(variation + offset) % treatments.length];
-                return {...selected,coverStyleTokens:{...style,yearTreatment},
+        return Array.from({length:count}, (_, offset) => {
+            const step = variation + offset;
+            if (mode === 'number') {
+                if (!wireframe.slots.some(slot => slot.role === 'year')) return selected;
+                const treatments = Object.keys(yearTreatmentLabels);
+                const current = style.yearTreatment ?? 'solid';
+                const proposed = treatments[step % treatments.length];
+                const yearTreatment = proposed === current ? treatments[(step+1)%treatments.length] : proposed;
+                const yearWeight = [800,600,900][Math.floor(step / treatments.length) % 3];
+                return {...selected,coverStyleTokens:{...style,yearTreatment,yearWeight},
                     wireframe:{...wireframe,label:'숫자 표현 · ' + yearTreatmentLabels[yearTreatment]}};
-            });
-        }
-        if (mode === 'background') {
-            const papers = ['#FFF4E2','#E9EFF9','#F0E9F6','#20242B','#173332','#322337'];
-            const luminance = color => [.2126,.7152,.0722].reduce((sum,weight,index) => {
-                const channel = parseInt(color.slice(1+index*2,3+index*2),16)/255;
-                return sum + weight*(channel <= .04045 ? channel/12.92 : ((channel+.055)/1.055)**2.4);
-            },0);
-            const colors = [style.ink, ...(['two-tone','overprint','accent'].includes(style.yearTreatment) ? [style.accent] : [])];
-            const contrast = (a,b) => (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
-            const candidates = papers.filter(paper => paper !== style.paper &&
-                colors.every(color => contrast(luminance(paper),luminance(color)) >= 3));
-            return offsets.map(offset => {
-                const paper = candidates.length ? candidates[(variation+offset)%candidates.length] : style.paper;
-                const backgroundType = ['solid','paper','grid'].filter(type => type !== style.backgroundType)[offset];
-                return {...selected,coverStyleTokens:{...style,paper,backgroundType},
-                    wireframe:{...wireframe,label:'다른 배경 · ' + ({solid:'단색',paper:'종이 질감',grid:'격자'})[backgroundType]}};
-            });
-        }
-        const alternatives = recommendCoverAlternatives(values,selected,variation,history);
-        return offsets.map(offset => {
-            const other = alternatives[offset]?.wireframe;
-            const signature = frame => frame?.slots.map(slot => slot.role).sort().join(',');
-            const geometry = frame => frame.slots.map(({xPct,yPct,wPct,hPct}) => [xPct,yPct,wPct,hPct]).join(';');
-            const reuse = other && signature(other) === signature(wireframe) &&
-                geometry(other) !== geometry(wireframe);
-            const slotGroups = new Map();
+            }
+            if (mode === 'background') {
+                const types = Object.keys(backgroundLabels);
+                const proposed = types[step % types.length];
+                const backgroundType = proposed === style.backgroundType ? types[(step+1)%types.length] : proposed;
+                const brief = [values.title,values.description].join(' ');
+                const motif = /기업|회사|company/i.test(brief) ? 'city' : /생일|축하|birthday/i.test(brief) ? 'confetti' : 'leaves';
+                const photo = wireframe.slots.find(slot => ['photo','art'].includes(slot.role));
+                const beat = Math.floor(step / types.length);
+                const anchor = photo ? Math.round(photo.yPct + photo.hPct/2) : 53;
+                const boundary = Math.min(76,Math.max(28,anchor + [0,-9,9][beat % 3]));
+                return {...selected,coverStyleTokens:{...style,backgroundType,backgroundDesign:{motif,boundary,
+                    angle:20+(beat*29)%150, density:8+(beat*3)%17, intensity:15+(beat*7)%18}},
+                    wireframe:{...wireframe,label:'다른 배경 · '+backgroundLabels[backgroundType]}};
+            }
+            const media = wireframe.slots.filter(slot => ['photo','art','symbol','blank','index','scatter'].includes(slot.role));
+            const copy = wireframe.slots.filter(slot => !media.includes(slot));
+            const placements = [
+                [[7,7,86,61],[12,72,76,22]],
+                [[7,32,86,61],[12,6,76,22]],
+                [[6,9,62,82],[72,15,22,70]],
+                [[32,9,62,82],[6,15,22,70]],
+                [[17,23,66,57],[10,5,80,15]],
+                [[9,14,48,74],[62,14,29,74]]
+            ];
+            const variant = step % placements.length;
+            const [mediaBox,copyBox] = placements[variant];
+            const names = ['상단 이미지','하단 이미지','왼쪽 이미지','오른쪽 이미지','중앙 이미지','비대칭 분할'];
+            const inset = 1 + Math.floor(step / placements.length)%6;
+            const fit = (slot,box,index,length) => {
+                const [x,y,w,h] = box;
+                const horizontal = length > 1 && w/h > 2;
+                const width = horizontal ? w/length : w;
+                const height = horizontal ? h : h/length;
+                return {...slot,xPct:x+(horizontal ? index*width : 0)+inset/2,
+                    yPct:y+(horizontal ? 0 : index*height)+inset/2,
+                    wPct:Math.max(1,width-inset),hPct:Math.max(1,height-inset)};
+            };
             const slots = wireframe.slots.map(slot => {
-                if (reuse) {
-                    const index = slotGroups.get(slot.role) ?? 0;
-                    slotGroups.set(slot.role,index+1);
-                    const {xPct,yPct,wPct,hPct} = other.slots.filter(part => part.role === slot.role)[index];
-                    return {...slot,xPct,yPct,wPct,hPct};
+                if (!media.length && copy.length === 1) {
+                    const [xPct,yPct,wPct,hPct] = [[8,12,84,51],[8,26,84,51],[8,42,84,48],
+                        [12,19,76,62],[19,15,62,68],[6,33,88,34]][variant];
+                    return {...slot,xPct:xPct+inset/2,yPct:yPct+inset/2,wPct:wPct-inset,hPct:hPct-inset};
                 }
-                const scale = offset ? .9 : .84;
-                return {...slot,xPct:offset ? 100-(slot.xPct+slot.wPct)*scale-5 : slot.xPct*scale+8,
-                    yPct:offset ? slot.yPct*scale+5 : 100-(slot.yPct+slot.hPct)*scale-8,
-                    wPct:slot.wPct*scale,hPct:slot.hPct*scale};
+                const group = media.includes(slot) ? media : copy;
+                const box = group === media ? mediaBox : media.length ? copyBox : [[8,9,84,82],[12,18,76,65],
+                    [7,12,66,76],[27,12,66,76],[19,9,62,82],[8,22,84,59]][variant];
+                const index = group.indexOf(slot);
+                if (group === media && media.length > 1) {
+                    const columns = [2,3,1,2,3,2][variant];
+                    const rows = Math.ceil(media.length/columns);
+                    const [x,y,w,h] = box;
+                    return fit(slot,[x+(index%columns)*w/columns,y+Math.floor(index/columns)*h/rows,w/columns,h/rows],0,1);
+                }
+                const arranged = fit(slot,box,index,group.length);
+                return slot.role === 'art' ? {...arranged,frameColumns:[2,3,2,1,3,1][variant]} : arranged;
             });
-            return {...selected,wireframe:{...wireframe,slots,label:reuse ? '다른 구성 · ' + other.label : offset ? '다른 구성 · 좌우 재배치' : '다른 구성 · 상하 재배치'}};
+            const label = media.length ? names[variant] : ['상단 강조','중앙 강조','하단 강조','오른쪽 정렬','좁은 중앙','가로 강조'][variant];
+            return {...selected,wireframe:{...wireframe,slots,label:'다른 구성 · '+label}};
         });
     }
-
-    const yearTreatmentLabels = {outline:'윤곽선', 'two-tone':'두 가지 색',overprint:'숫자 겹침',serif:'명조체',solid:'굵은 단색'};
 
     function recommendCoverAlternatives(values, selected, variation = 0, seen = []) {
         const history = [...seen, selected.yearArt?.digits].filter(Boolean);
@@ -338,12 +368,40 @@
             ruled:`repeating-linear-gradient(0deg,transparent 0 10px,${ink}19 10px 11px),${paper}`,
             grid:`repeating-linear-gradient(0deg,transparent 0 9px,${ink}19 9px 10px),repeating-linear-gradient(90deg,transparent 0 9px,${ink}19 9px 10px),${paper}`
         };
+        const backgroundDesign = style.backgroundDesign;
+        const layer = backgroundDesign && Object.hasOwn(backgroundLabels,backgroundType) ? (() => {
+            const bound = (value,min,max,defaultValue) => Number.isFinite(value) ? Math.min(max,Math.max(min,value)) : defaultValue;
+            const boundary = bound(backgroundDesign.boundary,28,76,53);
+            const angle = bound(backgroundDesign.angle,0,180,45);
+            const density = bound(backgroundDesign.density,8,24,12);
+            const intensity = bound(backgroundDesign.intensity,15,32,18);
+            const tint = `color-mix(in srgb,${paper},${accent} ${intensity}%)`;
+            const layers = {
+                wave:`<path d="M0 ${boundary} Q25 ${boundary-12} 50 ${boundary} T100 ${boundary} V100 H0Z" fill="${tint}"/>`,
+                ribbon:`<rect y="${boundary-11}" width="100" height="22" fill="${tint}"/>`,
+                blocks:`<path d="M0 0H${boundary}V100H0Z" fill="${tint}"/><path d="M${boundary} 70H100V100H${boundary}Z" fill="${accent}" opacity=".23"/>`,
+                window:`<path d="M12 -28H24V132H12ZM38 -28H41V132H38ZM54 -28H57V132H54Z" transform="rotate(${angle/3} 50 50)" fill="${ink}" opacity=".09"/>`,
+                motifs:backgroundDesign.motif === 'city'
+                    ? Array.from({length:density},(_,i)=>`<rect x="${100*i/density}" y="${82-(i*7%17)}" width="${100/density-.4}" height="${18+i*7%17}" fill="${tint}"/>`).join('')
+                    : Array.from({length:density},(_,i)=>{
+                        const x = i%2 ? 95-i%3*3 : 5+i%3*3;
+                        const y = 6+(i*19)%88;
+                        return backgroundDesign.motif === 'confetti'
+                            ? `<path d="M${x-2} ${y}h4m-2 -2v4" stroke="${accent}" opacity=".35"/>`
+                            : `<ellipse cx="${x}" cy="${y}" rx="2" ry="4" transform="rotate(${angle} ${x} ${y})" fill="${tint}"/>`;
+                    }).join(''),
+                arc:`<ellipse cx="82" cy="105" rx="${boundary}" ry="53" fill="${tint}"/>`,
+                gradient:''
+            };
+            background.gradient = `linear-gradient(${angle}deg,${paper},${tint})`;
+            return `<svg aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">${layers[backgroundType]}</svg>`;
+        })() : '';
         const palette = monthlyPalette?.length === 12 && monthlyPalette.every(hex) ? monthlyPalette : Array(12).fill(accent);
         const tiles = (dots = false) => palette.map((color,i) =>
             `<span class="grid place-items-center ${dots ? 'rounded-full aspect-square' : 'rounded'}" style="background:${color}33">${dots ? '' : i+1}</span>`).join('');
         const graphic = design.yearArt ? window.ACDLDesignerYearStyle.renderNumericCover(item,design,
             {numericCanvas,escapeHtml,monthlyPalette,artworkOnly:true}) : '';
-        const label = slot => `<div class="grid h-full auto-rows-fr gap-1" style="grid-template-columns:repeat(${Math.ceil(Math.sqrt(slot.role === 'art' ? Math.max(1,design.photos) : 1))},minmax(0,1fr))">
+        const label = slot => `<div class="grid h-full auto-rows-fr gap-1" style="grid-template-columns:repeat(${slot.frameColumns || Math.ceil(Math.sqrt(slot.role === 'art' ? Math.max(1,design.photos) : 1))},minmax(0,1fr))">
             ${Array.from({length:slot.role === 'art' ? Math.max(1,design.photos) : 1}, () =>
                 `<div class="design-object-frame grid place-items-center min-h-0 min-w-0 overflow-hidden rounded border border-dashed" style="background:${paper};border-color:${accent}">${renderObjectHint((slot.role === 'photo' || slot.role === 'art' && design.photos) ? 'photo' : 'illustration')}</div>`).join('')}</div>`;
         const content = {
@@ -370,14 +428,17 @@
                 if (treatment === 'two-tone') layers = text('20',1,48,`fill="${accent}"`) + text('27',51,48,`fill="${ink}"`);
                 if (treatment === 'outline') layers = text('2027',2,96,`fill="none" stroke="${ink}" stroke-width="2"`);
                 if (treatment === 'overprint') layers += text('2027',5,90,`fill="none" stroke="${accent}" stroke-width="1" font-family="cursive" font-style="italic" font-weight="400" font-size="63"`);
-                return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-label="2027" role="img" font-size="105" font-weight="800" font-family="${treatment === 'serif' ? 'serif' : 'sans-serif'}">${layers}</svg>`;
+                if (treatment === 'shadow') layers = text('2027',4,95,`fill="${accent}" opacity=".68"`) + layers;
+                if (treatment === 'stencil') layers += '<path d="M0 47h100v4H0z" fill="'+paper+'"/>';
+                const weight = treatment === 'light' ? 300 : [600,800,900].includes(style.yearWeight) ? style.yearWeight : 800;
+                return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-label="2027" role="img" font-size="105" font-weight="${weight}" font-family="${treatment === 'serif' ? 'serif' : 'sans-serif'}">${layers}</svg>`;
             },
             line:() => '<div class="border-t border-current"></div>',
             blank:() => `<div class="design-object-frame grid h-full place-items-center rounded border border-dashed border-current">${renderObjectHint('shape')}</div>`,
             index:() => `<div class="grid h-full grid-cols-4 grid-rows-3 gap-1">${tiles()}</div>`,
             scatter:() => `<div class="grid grid-cols-12 gap-1">${tiles(true)}</div>`
         };
-        return `<div data-cover-archetype="${layout.archetype}" class="relative h-full overflow-hidden" style="container-type:inline-size;background:${background[backgroundType] ?? paper};color:${ink};font-size:3cqw">${layout.slots.filter(slot => !design.yearOnly || slot.role === 'year').map(slot =>
+        return `<div data-cover-archetype="${layout.archetype}" class="relative h-full overflow-hidden" style="container-type:inline-size;background:${background[backgroundType] ?? paper};color:${ink};font-size:3cqw">${layer}${layout.slots.filter(slot => !design.yearOnly || slot.role === 'year').map(slot =>
             `<div class="absolute overflow-hidden" style="left:${slot.xPct}%;top:${slot.yPct}%;width:${slot.wPct}%;height:${slot.hPct}%;z-index:${slot.zIndex}">${content[slot.role](slot)}</div>`).join('')}</div>`;
     }
 
