@@ -938,13 +938,16 @@
             const side = timelineTarget;
             if (!side) return;
             const fields = timelineDialog.querySelector('form').elements;
-            if (timelineDialog.returnValue === 'apply') {
+            const applied = timelineDialog.returnValue === 'apply';
+            timelineTarget = undefined;
+            if (applied) {
                 timelineValues.set(side,{generations:fields.generations.value,records:fields.records.value});
                 previousInsideValues.set(side,'family-timeline');
             } else {
                 draftForm.elements[side].value = previousInsideValues.get(side) ?? 'auto';
             }
             invalidateDraft();
+            if (applied) generateDraft.click();
         });
         for (const side of timelineSides) {
             const select = draftForm.elements[side];
@@ -1103,8 +1106,10 @@
             const revision = draftRevision;
             generateDraft.disabled = true;
             draftProgress.hidden = false;
-            draftProgress.value = 25;
-            draftStatus.textContent = ['numbers','habits'].includes(draftForm.elements.preset.value) ? '테마 시안을 구성하고 있습니다.' : 'AI가 테마에 맞는 페이지별 문구와 이미지 프롬프트를 만들고 있습니다.';
+            const familyTimeline = timelineSides.some(side => draftForm.elements[side].value === 'family-timeline');
+            draftProgress.value = 20;
+            draftStatus.textContent = familyTimeline ? '선택한 세대와 기록 카드로 가족 연대기를 배치하고 있습니다.'
+                : ['numbers','habits'].includes(draftForm.elements.preset.value) ? '테마 시안을 구성하고 있습니다.' : 'AI가 테마에 맞는 페이지별 문구와 이미지 프롬프트를 만들고 있습니다.';
             // Allow the sandboxed viewer to paint progress before generating the draft.
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             if (revision !== draftRevision) return;
@@ -1134,7 +1139,7 @@
                 let usedDefaultCopy = false;
                 if (values.preset === 'habits') {
                     applyHabitCopy(draft,editedDesign?.design_preset === 'habits' ? editedDesign : null);
-                } else if (values.preset !== 'numbers' && !(presetSource &&
+                } else if (!familyTimeline && values.preset !== 'numbers' && !(presetSource &&
                     ['title','description'].every(key => values[key] === initialDraftValues[key]))) {
                     if (window.parent === window) throw new Error('템플릿 에디터에서 디자이너를 열어 AI 문구를 생성해 주세요.');
                     const copy = await requestReviewCopy(draft, values).catch(() => null);
@@ -1145,6 +1150,12 @@
                     } else {
                         usedDefaultCopy = true;
                     }
+                }
+                if (familyTimeline) {
+                    draftProgress.value = 70;
+                    draftStatus.textContent = '28면 구성과 일정 연결 개체를 확인하고 있습니다.';
+                    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                    if (revision !== draftRevision) return;
                 }
                 coverInput = values;
                 coverVariation = 0;
@@ -1161,6 +1172,7 @@
                 draftProgress.value = 100;
                 draftStatus.textContent = usedDefaultCopy
                     ? 'JSON 생성 완료 · AI 문구를 받지 못해 기본 문구를 사용했습니다. 시안 구성 검토에서 다시 추천받을 수 있습니다.'
+                    : familyTimeline ? '가족 연대기 시안 생성 완료 · 문구는 시안 구성 검토에서 다시 추천받을 수 있습니다.'
                     : 'JSON 생성 완료 · 28면 검증을 통과했습니다.';
                 showDraftReview(generatedDraft);
             } catch (error) {
