@@ -1104,9 +1104,11 @@
                     ...originalCover, ...draft.cover,
                     title: values.title === initialDraftValues.title ? originalCover.title : draft.cover.title,
                     concept_text: values.description === initialDraftValues.description ? originalCover.concept_text : draft.cover.concept_text,
+                    cover_subtitle: values.coverSubtitle === initialDraftValues.coverSubtitle ? originalCover.cover_subtitle ?? draft.cover.cover_subtitle : draft.cover.cover_subtitle,
                     prompt_subject: originalCover.prompt_subject || draft.cover.prompt_subject,
                     ...(keepCoverDesign ? { cover_design: originalCover.cover_design } : {})
                 },
+                back_cover:{...draft.back_cover,...source.back_cover},
                 months: draft.months.map(month => {
                     const previous = previousMonths.get(month.month);
                     return {...month, ...previous, theme_text: previous?.theme_text || (previous?.memo_title !== '메모' && previous?.memo_title) || month.theme_text, photo_slots: month.photo_slots};
@@ -1190,10 +1192,9 @@
                 let usedDefaultCopy = false;
                 if (values.preset === 'habits') {
                     applyHabitCopy(draft,editedDesign?.design_preset === 'habits' ? editedDesign : null);
-                } else if (!familyTimeline && values.preset !== 'numbers' && !(presetSource &&
-                    ['title','description'].every(key => values[key] === initialDraftValues[key]))) {
-                    if (window.parent === window) throw new Error('템플릿 에디터에서 디자이너를 열어 AI 문구를 생성해 주세요.');
-                    const copy = await requestReviewCopy(draft, values).catch(() => null);
+                } else if (values.preset !== 'numbers' && !(source &&
+                    ['title','description','language'].every(key => values[key] === initialDraftValues[key]))) {
+                    const copy = window.parent === window ? null : await requestReviewCopy(draft, values).catch(() => null);
                     if (revision !== draftRevision) return;
                     if (copy) {
                         draft.copy_language = values.language;
@@ -1519,9 +1520,8 @@
             const layout = draft.draft_layout;
             return generateDesignCopy({
                 title:values.title, description:values.description, language:values.language,
-                coverLayout:draft.cover.cover_design?.layout, front:layout.month_front, back:layout.month_back,
                 insideFront:layout.inside_front, insideBack:layout.inside_back,
-                backImageCounts:draft.months.map(month => month.photo_slots)
+                monthlyDirections:designer.createContext(values).monthlyDirections
             });
         }
 
@@ -1529,6 +1529,8 @@
             return {
                 cover:draft.cover.title, backCover:draft.back_cover?.title, coverImagePrompt:draft.cover.prompt_subject,
                 annual:draft.inside_copy?.annual, scheduler:draft.inside_copy?.scheduler,
+                insideFrontText:window.ThemeCopywriter.insideFaceText(draft,{role:'inside-front',layout:draft.draft_layout.inside_front}),
+                insideBackText:window.ThemeCopywriter.insideFaceText(draft,{role:'inside-back',layout:draft.draft_layout.inside_back}),
                 months:draft.months.map(month => ({front:month.front_text ?? month.theme_text,
                     back:month.back_text, scheduler:month.scheduler_text, imagePrompt:month.prompt_subject}))
             };
@@ -1538,7 +1540,9 @@
             draft.cover.title = copy.cover;
             draft.cover.prompt_subject = copy.coverImagePrompt;
             draft.back_cover = {...draft.back_cover, title:copy.backCover};
-            draft.inside_copy = {annual:copy.annual, scheduler:copy.scheduler};
+            draft.inside_copy = {...draft.inside_copy,annual:copy.annual,scheduler:copy.scheduler,
+                ...(copy.insideFrontText === undefined ? {} : {front:copy.insideFrontText}),
+                ...(copy.insideBackText === undefined ? {} : {back:copy.insideBackText})};
             draft.months = draft.months.map((month, index) => {
                 const entry = copy.months[index];
                 return {...month, theme_text:entry.front, front_text:entry.front, back_text:entry.back,
@@ -1560,8 +1564,8 @@
                     ${field('cover','title','표지 제목',copy.cover,48)}
                     ${field('back_cover','title','뒷표지 문구',copy.backCover,52)}
                     ${field('cover','prompt_subject','표지 이미지 프롬프트',copy.coverImagePrompt,400)}
-                    ${['annual','scheduler'].filter(kind => [draft.draft_layout.inside_front,draft.draft_layout.inside_back].includes(kind))
-                        .map(kind => field('inside_copy',kind,kind === 'annual' ? '연력 메시지' : '스케줄러 메시지',copy[kind],40)).join('')}
+                    ${field('inside_copy','insideFrontText','표지 뒷면 문구',copy.insideFrontText,40)}
+                    ${field('inside_copy','insideBackText','뒷표지 앞면 문구',copy.insideBackText,40)}
                 </div>
                 ${copy.months.map((entry,index) => {
                     const month = index + 1;
@@ -1727,8 +1731,8 @@
                 }).join('')}</div>
             </div>`;
         }
-        function renderHabitAnnual(draft, yearBadge) {
-            return `<div class="habit-face habit-annual"><h2>${escapeHtml(draft.inside_copy?.annual || '한 해를 한눈에')} ${yearBadge}</h2>
+        function renderHabitAnnual(draft, yearBadge, page) {
+            return `<div class="habit-face habit-annual"><h2>${escapeHtml(window.ThemeCopywriter.insideFaceText(draft,page) || '한 해를 한눈에')} ${yearBadge}</h2>
                 <div class="habit-year-grid">${Array.from({length:12},(_,i)=>`<section><h3>${i+1}월</h3>${habitCalendar(i+1)}</section>`).join('')}</div></div>`;
         }
         function renderHabitSettings(draft) {
@@ -1770,11 +1774,11 @@
                         return `<div class="absolute grid content-center overflow-hidden ${heading || slot.role === 'subtitle' ? '' : 'text-center'}"
                             style="left:${slot.xPct+(composition.reviewInset ?? 0)}%;top:${slot.yPct}%;width:${slot.wPct*(1-(composition.reviewInset ?? 0)/50)}%;height:${slot.hPct}%;font-size:${heading ? 4 : 1.5}cqw;${style}"
                             ${year ? 'title="일정 연결 개체 · 예시 연도"' : ''}>${photo
-                                ? window.CoverArtDirector.renderObjectHint('photo') : escapeHtml(slot.previewText ?? slot.defaultText)}</div>`;
+                                ? window.CoverArtDirector.renderObjectHint('photo') : escapeHtml(slot.role === 'subtitle' ? window.ThemeCopywriter.insideFaceText(dataset,page) ?? slot.defaultText : slot.previewText ?? slot.defaultText)}</div>`;
                     }).join('')}
                 </section>`;
             }
-            if (composition?.arrangement === 'habit-annual') return '<div class="habit-page">' + renderHabitAnnual(dataset,yearBadge) + '</div>';
+            if (composition?.arrangement === 'habit-annual') return '<div class="habit-page">' + renderHabitAnnual(dataset,yearBadge,page) + '</div>';
             if (composition?.arrangement === 'habit-ending') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'};--habit-ink:${backStyle?.ink ?? '#274638'}"><div class="habit-face habit-end">${habitMarks(1)}<h2>${escapeHtml(dataset.back_cover?.title)}</h2><small>${yearBadge || '2027'}</small></div></div>`;
             if (composition?.arrangement === 'habit-cover' && !item.cover_design?.wireframe) return '<div class="habit-page">' + renderHabitCover(item) + '</div>';
             if (composition?.arrangement === 'habit-tracker') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'};--habit-ink:${backStyle?.ink ?? '#274638'}">` + renderHabitTracker(item,dataset.habit_rows) + '</div>';
@@ -1945,7 +1949,7 @@
                     ? `linear-gradient(to right,${accent}22 0 25%,transparent 25%),${paper}` : paper;
             const headingFont = backStyle?.headingStyle?.font === 'serif' ? 'font-family:Georgia,serif' : '';
             const motif = backdrop?.motif ? ({snow:'❄',petals:'✿',leaves:'❧',dots:'•',celebration:'✦'})[backdrop.motif] : '';
-            const heading = monthName ? `<b style="font-size:${backStyle?.headingStyle?.emphasis === 'large' ? 9 : 7}cqw;line-height:1;color:var(--page-accent);${headingFont}">${monthNumber}</b> <span style="font-size:4cqw">${monthName.toUpperCase()}</span>` : `<b style="font-size:4cqw">${escapeHtml(dataset.inside_copy?.[page.layout] || (yearBadge ? label : label + ' · ' + year))}</b> ${page.role.startsWith('inside-') ? yearBadge : ''}`;
+            const heading = monthName ? `<b style="font-size:${backStyle?.headingStyle?.emphasis === 'large' ? 9 : 7}cqw;line-height:1;color:var(--page-accent);${headingFont}">${monthNumber}</b> <span style="font-size:4cqw">${monthName.toUpperCase()}</span>` : `<b style="font-size:4cqw">${escapeHtml(window.ThemeCopywriter.insideFaceText(dataset,page) || (yearBadge ? label : label + ' · ' + year))}</b> ${page.role.startsWith('inside-') ? yearBadge : ''}`;
             return `<div class="h-full w-full overflow-hidden" style="container-type:inline-size;--page-accent:${accent};background:${background};color:${ink}"><div class="h-full grid grid-rows-[auto_minmax(0,1fr)] gap-[1cqw] p-[3cqw]" style="font-size:2.65cqw"><header class="flex items-baseline justify-between border-b border-current/20 pb-1"><div><span class="whitespace-nowrap">${heading}</span>${themeArea === 'month-heading' ? topic(themeArea) : ''}</div><span>${motif ? `<span aria-hidden="true" style="color:var(--page-accent);margin-right:1cqw">${motif}</span>` : ''}${page.number}면 · ${label}</span></header><div class="min-h-0" style="padding:${composition.reviewInset ?? 0}cqw">${body}</div></div></div>`;
         }
 

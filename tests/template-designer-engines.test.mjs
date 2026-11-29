@@ -670,3 +670,21 @@ test('year images match eligible cover and inside slots, with year bindings kept
     const changed = director.reviseCover({title},draft.cover.cover_design,'number',0,[],1)[0];
     assert.deepEqual(changed.wireframe.slots,draft.cover.cover_design.wireframe.slots);
 });
+
+test('copy set retains an independent message for each of the 28 faces', () => {
+    const {ACDLDesignerOrchestrator: orchestrator} = engines();
+    const values = {title:'Family Story',description:'함께 쌓은 이야기',front:'2',back:'2',
+        insideFront:'family-timeline',insideBack:'family-timeline',imageCount:1};
+    const draft = orchestrator.generateDraft(orchestrator.createContext(values),'copy-faces',[],()=>[]);
+    const initial = orchestrator.withDesignSpec(draft).design_spec.roleOutputs.copySet.pages;
+    assert.equal(initial.length,28);
+    assert.ok(initial.every(page=>page.text));
+    assert.notEqual(initial[1].text,initial[26].text);
+    assert.notEqual(initial[2].text,initial[3].text);
+    draft.inside_copy = {front:'첫 번째 이야기를 적어 보세요.',back:'기억에 남는 한 장면을 골라 보세요.'};
+    const spec = orchestrator.withDesignSpec(draft).design_spec;
+    assert.equal(spec.roleOutputs.copySet.pages[1].text,draft.inside_copy.front);
+    assert.equal(spec.roleOutputs.copySet.pages[26].text,draft.inside_copy.back);
+    assert.equal(spec.pages[1].slots.find(slot=>slot.role==='subtitle').defaultText,draft.inside_copy.front);
+    assert.equal(spec.pages[26].slots.find(slot=>slot.role==='subtitle').defaultText,draft.inside_copy.back);
+});

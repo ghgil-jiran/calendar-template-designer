@@ -6,6 +6,8 @@
         const months = Array.from({ length: 12 }, (_, i) => ({
             month: i + 1, title: (i + 1) + '월',
             theme_text: /THE YEAR IN OBJECTS/i.test(title) ? referenceMonths[i].memo_title : monthlyDirections[i], concept_text: title + ' · ' + monthlyDirections[i],
+            back_text:monthlyDirections[i] + ' · 기억에 남기고 싶은 순간은?',
+            scheduler_text:monthlyDirections[i] + ' · 이번 달 계획',
             memo_title: '메모', prompt_subject: theme + ' · ' + (i + 1) + '월 · ' + monthlyDirections[i]
         }));
         return {theme, months};
@@ -51,8 +53,33 @@
         return type === 'photo' ? '대표 사진을 넣어 주세요' : '테마 일러스트를 넣어 주세요';
     }
 
+    function insideFaceText(draft, page) {
+        const side = page.role === 'inside-front' ? 'front' : 'back';
+        const saved = draft.inside_copy?.[side] ?? draft.inside_copy?.[page.layout];
+        if (saved !== undefined && saved !== null) return saved;
+        const theme = String(draft.title ?? '').trim().slice(0,22);
+        if (!theme) return undefined;
+        const purpose = page.layout === 'family-timeline'
+            ? (side === 'front' ? '함께 기억하고 싶은 순간' : '다시 꺼내 보고 싶은 이야기')
+            : (side === 'front' ? '한 해의 첫 장' : '오래 남기고 싶은 순간');
+        return theme + ' · ' + purpose;
+    }
+
     function describeDraftCopy(draft) {
+        const pages = (draft.draft_layout?.pages ?? []).map(page => {
+            const month = draft.months?.[page.month - 1];
+            const text = ({
+                cover:draft.cover?.title,
+                'back-cover':draft.back_cover?.title,
+                'inside-front':insideFaceText(draft,page),
+                'inside-back':insideFaceText(draft,page),
+                'month-front':month?.front_text ?? month?.theme_text,
+                'month-back':month?.back_text ?? month?.theme_text
+            })[page.role];
+            return {pageIndex:page.number, pageRole:page.role, ...(page.month ? {month:page.month} : {}), text:text ?? ''};
+        });
         return {
+            pages,
             cover:{title:draft.cover?.title, subtitle:draft.cover?.cover_subtitle},
             backCover:draft.back_cover?.title,
             inside:draft.inside_copy,
@@ -63,5 +90,5 @@
         };
     }
 
-    window.ThemeCopywriter = Object.freeze({generateThemeCopy, recommendCoverTitle, describeDraftCopy, uploadGuideText, habitMonths, applyHabitCopy});
+    window.ThemeCopywriter = Object.freeze({generateThemeCopy, recommendCoverTitle, insideFaceText, describeDraftCopy, uploadGuideText, habitMonths, applyHabitCopy});
 })();

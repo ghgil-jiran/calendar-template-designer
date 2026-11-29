@@ -40,7 +40,11 @@
     };
 
     function pageSlots(draft, page, composition) {
-        if (composition.arrangement === 'family-timeline') return layout.familyTimelineSlots(page);
+        if (composition.arrangement === 'family-timeline') {
+            const message = copy.insideFaceText(draft,page);
+            return layout.familyTimelineSlots(page).map(slot =>
+                slot.role === 'subtitle' && message !== undefined ? {...slot,defaultText:message} : slot);
+        }
         const month = draft.months?.find(entry => entry.month === page.month);
         const coverPage = page.role === 'cover';
         if (coverPage && draft.cover?.cover_design?.wireframe) {

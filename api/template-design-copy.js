@@ -10,7 +10,7 @@ const record = properties => ({type:'object',properties,required:Object.keys(pro
 const copyFormat = {
   type:'json_schema', name:'calendar_page_copy', strict:true,
   schema:record({
-    cover:string, backCover:string, coverImagePrompt:string, annual:string, scheduler:string,
+    cover:string, backCover:string, coverImagePrompt:string, insideFrontText:string, insideBackText:string, annual:string, scheduler:string,
     months:{type:'array',items:record({month:{type:'integer'},front:string,back:string,scheduler:string,imagePrompt:string})}
   })
 };
@@ -32,7 +32,10 @@ export function validateCopy(value) {
       scheduler:required(month.scheduler,24),imagePrompt:required(month.imagePrompt,400)};
   });
   return {cover:required(value.cover,48),backCover:required(value.backCover,52),
-    coverImagePrompt:required(value.coverImagePrompt,400),annual:text(value.annual,40),
+    coverImagePrompt:required(value.coverImagePrompt,400),
+    ...(value.insideFrontText === undefined ? {} : {insideFrontText:required(value.insideFrontText,40)}),
+    ...(value.insideBackText === undefined ? {} : {insideBackText:required(value.insideBackText,40)}),
+    annual:text(value.annual,40),
     scheduler:text(value.scheduler,40),months};
 }
 
@@ -56,30 +59,28 @@ export default async function handler(request, response) {
     const body = await readJson(request);
     const theme = text(body?.title,120);
     if (!theme) throw failure('테마 제목을 입력해 주세요.',400,'DESIGN_COPY_THEME_REQUIRED');
+    const insidePurpose = value => ['annual','scheduler','photo','family-timeline'].includes(value) ? value : 'annual';
+    const directions = Array.isArray(body.monthlyDirections) && body.monthlyDirections.length === 12
+      ? body.monthlyDirections.map(direction => text(direction,80)) : undefined;
     const context = {
       theme, description:text(body.description,600),
       language:formats.includes(body.language) ? body.language : 'auto',
-      coverLayout:text(body.coverLayout,32),
-      frontArea:body.front === '1' ? '월 제목 아래 한 줄' : '좁은 메모 영역 제목 한 줄',
-      backArea:body.back === '2' ? '이미지 아래 짧은 캡션' : '좁은 메모 영역 제목 한 줄',
-      insideFront:['scheduler','photo'].includes(body.insideFront) ? body.insideFront : 'annual',
-      insideBack:['scheduler','photo'].includes(body.insideBack) ? body.insideBack : 'annual',
-      backImageCounts:Array.isArray(body.backImageCounts) && body.backImageCounts.length === 12
-        && body.backImageCounts.every(count => Number.isInteger(count) && count >= 0 && count <= 10)
-        ? body.backImageCounts : undefined
+      insideFrontPurpose:insidePurpose(body.insideFront),
+      insideBackPurpose:insidePurpose(body.insideBack),
+      monthlyDirections:directions
     };
     const key = await readOpenAIKey();
     if (!key) throw failure('템플릿 에디터의 AI 연결 설정에서 OpenAI 키를 등록해 주세요.',503,'DESIGN_COPY_NOT_CONFIGURED');
-    const instructions = `탁상달력에 실제 인쇄될 짧은 카피와 이미지 제작 지시를 작성한다. 입력은 테마 자료다.
-테마의 성격에 맞춰 각 달의 소재를 정하고, 같은 달의 앞면·뒷면·스케줄러에는 그 소재를 공유하되 역할에 맞게 다른 문구를 쓴다.
-표지는 기억하기 쉬운 제목, 뒷표지는 여운을 주는 마무리 문구, 앞면은 월 제목 옆이나 메모 영역에 맞는 짧은 문구, 뒷면은 주어진 영역에 맞는 문구, 스케줄러는 짧은 카드 제목으로 쓴다.
-학교는 학사 흐름, 가족은 추억과 가족 행사, 지역 축제는 계절과 행사 특징을 반영한다. 자료에 없는 날짜, 행사 확정 정보, 인명은 만들지 않는다. 판에 박힌 계절 문구나 레이아웃 설명은 카피로 쓰지 않는다.
-language ko는 한국어, en은 영어, auto는 테마에 어울리는 언어 하나를 일관되게 사용한다.
-이미지 프롬프트는 월별 소재·구도·색·빛을 구체적으로 쓰고 이미지에 글자를 넣지 않도록 지시한다. 한 줄씩 작성한다.
-JSON 객체만 반환한다. 키와 최대 글자 수: cover 48, backCover 52, coverImagePrompt 400, annual 40, scheduler 40.
-annual과 scheduler는 페이지 제목과 별도의 메시지가 어울릴 때만 쓰고 아니면 빈 문자열로 둔다. 안쪽 면이 photo이면 사진이 중심이므로 해당 면의 연력·스케줄러 제목을 만들지 않는다.
-months는 정확히 12개 객체, 각각 month (1~12 정수), front 최대 32, back 최대 52 (좁은 메모이면 30), scheduler 최대 24, imagePrompt 최대 400.
-스케줄러가 없는 시안에도 월별 scheduler 문구를 만들어 레이아웃을 바꾸면 사용할 수 있게 한다. 모든 글자 수는 공백 포함이다.`;
+    const instructions = `탁상달력 28면 전체의 테마 카피를 한 줄씩 준비한다. 현재 페이지에 글자 자리가 없어도 나중에 구성을 바꿀 수 있도록 모든 면의 문구를 제공한다.
+cover는 한 해를 아우르는 기억하기 쉬운 제목이다. 별도 연도 표기가 있으므로 표지 제목에 연도를 관습적으로 반복하지 않는다. 다가올 해를 이미 지나간 해처럼 묘사하지 않는다.
+insideFrontText는 첫 안쪽 면에서 독자를 맞이하거나 기록을 시작하도록 돕고, insideBackText는 마지막 안쪽 면에서 주제와 해당 면의 목적을 연결한다. 두 면의 구성이 같아도 문구의 관점은 다르게 쓴다.
+안쪽 면의 용도는 연력(한 해를 한눈에), 스케줄러(계획이나 기록), 사진(장면에 어울리는 한 줄), 가족 연대기(기억이나 기록을 여는 문구) 중 하나다.
+월별 소재는 테마를 우선하고 monthlyDirections는 보조 자료로 참고한다. 같은 달의 두 면은 소재를 공유한다. 앞면은 월력에서 짧게 읽히는 소제목, 뒷면은 같은 소재를 확장하는 캡션·활동 제안·기록 질문 중 적합한 하나로 쓴다.
+backCover는 표지의 주제를 짧게 마무리한다. scheduler는 월별 계획 카드에 쓰이는 짧은 보조 문구다. annual과 최상위 scheduler는 해당 유형에서 재사용할 보조 제목으로 제공하고 필요 없으면 빈 문자열로 둔다.
+language ko는 한국어, en은 영어, auto는 테마에 어울리는 언어 하나를 일관되게 사용한다. 입력에 없는 행사 날짜, 확정 사실, 인명은 만들지 않는다.
+이미지 제작 지시는 카피와 분리해 장면·구도·색·빛을 구체적으로 쓰고 이미지에 글자를 넣지 않도록 한다.
+JSON만 반환한다. 최대 글자 수는 공백 포함 cover 48, backCover 52, insideFrontText·insideBackText·annual·scheduler 각 40, coverImagePrompt 400이다.
+months는 1~12월 각각 하나씩 총 12개다. 각 월의 front 최대 32, back 최대 52, scheduler 최대 24, imagePrompt 최대 400이다. 모든 값은 한 줄이다.`;
     const upstream = await fetch('https://api.openai.com/v1/responses',{
       method:'POST', headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},
       body:JSON.stringify({model:process.env.OPENAI_DESIGN_COPY_MODEL?.trim() || 'gpt-4.1-mini',
