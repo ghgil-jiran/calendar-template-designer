@@ -10,7 +10,7 @@ function engines() {
     const window = {};
     const context = vm.createContext({window});
     const scripts = [...html.matchAll(/<script src="(\.\/template-designer\/[^?]+)\?[^"]+"><\/script>/g)];
-    assert.equal(scripts.length, 9);
+    assert.equal(scripts.length, 10);
     for (const [,path] of scripts) {
         vm.runInContext(readFileSync(new URL(path, studio), 'utf8'), context);
     }
@@ -645,4 +645,28 @@ test('preview image matching chooses themed assets and keeps same-ratio common i
     assert.equal(assets.select('unknown theme',.75).matched,null);
     assert.match(assets.render('unknown theme',.75),/common-3x4\.webp/);
     assert.match(assets.render('고양이',1),/common-1x1\.webp.*prev_cat_row_group_1x1\.webp.*data-preview-match/);
+});
+
+test('year images match eligible cover and inside slots, with year bindings kept in the spec', () => {
+    const {DesignerYearAssets: assets, ACDLDesignerOrchestrator: orchestrator, CoverArtDirector: director} = engines();
+    const largeCover = {wireframe:{slots:[{role:'year',wPct:80,hPct:55}]},photos:0};
+    assert.equal(assets.forCover(largeCover,'사계절').group,'Hero_Cover');
+    assert.equal(assets.forCover({...largeCover,yearOnly:true},'사계절').group,'Pure_Number');
+    assert.equal(assets.forCover(largeCover,'2027 스플릿 플랩'),undefined);
+    const frameCover = {...largeCover, photos:1, yearFill:'photo'};
+    const frame = assets.forCover(frameCover,'가족');
+    assert.equal(frame.group,'Photo_Frame');
+    assert.match(assets.render(frame,{frameContent:'PHOTO'}),/mask:url.*opening.webp.*PHOTO/);
+    const title = '내 사랑 냥이';
+    const draft = orchestrator.generateDraft(orchestrator.createContext({title,description:'',insideFront:'annual',insideBack:'scheduler',front:'2',back:'2',imageCount:1}),'cat-year',[],()=>[]);
+    const pages = orchestrator.withDesignSpec(draft).design_spec.pages;
+    for (const page of [pages[1],pages[26],pages[27]]) {
+        const yearSlot = page.slots.find(slot=>slot.role==='year');
+        assert.equal(yearSlot.displayYear,2027);
+        assert.equal(yearSlot.previewAsset.group,'Multi_Use');
+        assert.equal(yearSlot.binding.field,'year');
+    }
+    assert.equal(assets.forPage({...draft,year:2028},{role:'inside-front'},{arrangement:'annual'}),null);
+    const changed = director.reviseCover({title},draft.cover.cover_design,'number',0,[],1)[0];
+    assert.deepEqual(changed.wireframe.slots,draft.cover.cover_design.wireframe.slots);
 });

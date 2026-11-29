@@ -108,6 +108,19 @@
         if (!draft.draft_layout?.pages) return draft;
         const pages = draft.draft_layout.pages.map(page=>{
             const composition = layout.reviewComposition(page, draft);
+            const yearLibrary = window.DesignerYearAssets;
+            const yearImage = yearLibrary.describe(yearLibrary.forPage(draft,page,composition));
+            const slots = pageSlots(draft,page,composition);
+            if (yearImage) {
+                const yearSlot = slots.find(slot => ['year','year-art','year-watermark'].includes(slot.role));
+                const yearSpec = {
+                    displayYear:yearImage.year,
+                    previewAsset:yearImage,
+                    binding:{source:'template-editor.schedule',field:'year'}
+                };
+                if (yearSlot) Object.assign(yearSlot,yearSpec);
+                else slots.push({slotId:`p${page.number}.year`,role:'year',zone:'heading',type:'text',...yearSpec});
+            }
             return {
                 pageIndex:page.number, pageRole:page.role, ...(page.month ? {month:page.month} : {}),
                 arrangement:composition.arrangement, composition,
@@ -120,7 +133,7 @@
                         } : {})} : {}),
                 ...(['number-month','number-memo','monthly-planner'].includes(composition.arrangement)
                     ? {calendarSpec:layout.monthGrid(2027, page.month)} : {}),
-                slots:pageSlots(draft, page, composition), style:style.describePageStyle(draft, page)
+                slots, style:style.describePageStyle(draft, page)
             };
         });
         const brief = curator.createBrief({

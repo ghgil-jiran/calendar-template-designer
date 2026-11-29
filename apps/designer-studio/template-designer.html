@@ -553,15 +553,16 @@
     </div>
 
     <!-- JAVASCRIPT LOGIC -->
-    <script src="./template-designer/sample-catalog.js?v=20261129.preview-assets"></script>
-    <script src="./template-designer/year-style.js?v=20261128.preview-assets"></script>
+    <script src="./template-designer/sample-catalog.js?v=20261129.sample-reference6"></script>
+    <script src="./template-designer/year-style.js?v=20261128.sample-reference6"></script>
     <script src="./template-designer/preview-assets.js?v=preview-assets1"></script>
-    <script src="./template-designer/cover-art-director.js?v=20261128.preview-assets"></script>
-    <script src="./template-designer/theme-curator.js?v=20261128.preview-assets"></script>
-    <script src="./template-designer/layout-architect.js?v=20261128.preview-assets"></script>
-    <script src="./template-designer/theme-copywriter.js?v=20261128.preview-assets"></script>
-    <script src="./template-designer/visual-stylist.js?v=20261128.preview-assets"></script>
-    <script src="./template-designer/template-orchestrator.js?v=20261128.preview-assets"></script>
+    <script src="./template-designer/year-assets.js?v=year-assets1"></script>
+    <script src="./template-designer/cover-art-director.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/theme-curator.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/layout-architect.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/visual-stylist.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/template-orchestrator.js?v=20261128.sample-reference6"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
         const CALENDAR_SETS_REGISTRY = [
@@ -1242,18 +1243,17 @@
             link.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         };
-        function coverYearControls(cover) {
+        function coverYearControls(cover, yearImage) {
             const design = cover.cover_design;
-            if (design?.type !== 'type') return '';
+            if (design?.type !== 'type' && !yearImage?.maskFile) return '';
             const select = (field,label,options,value) => `<label class="grid gap-1">${label}<select data-year-option="${field}" class="rounded border border-zinc-600 bg-zinc-900 p-2">
                 ${Object.entries(options).map(([key,name]) => `<option value="${key}" ${key===value?'selected':''}>${name}</option>`).join('')}
             </select></label>`;
-            const photo = design.yearFill === 'photo';
-            const tiles = usesDigitTiles(design.yearLayout);
+            const photo = design.yearFill === 'photo' || !!yearImage?.maskFile;
+            const tiles = !yearImage?.maskFile && usesDigitTiles(design.yearLayout);
             const digits = tiles && design.yearPhotoMode === 'digits';
             return `<div class="mt-3 grid gap-2 rounded border border-zinc-600 p-3">
-                ${select('yearLayout','연도 배치',yearLayouts,design.yearLayout || 'label')}
-                ${select('yearFill','숫자 표현',yearFills,design.yearFill || 'solid')}
+                ${yearImage?.maskFile ? '' : select('yearLayout','연도 배치',yearLayouts,design.yearLayout || 'label') + select('yearFill','숫자 표현',yearFills,design.yearFill || 'solid')}
                 ${photo && tiles ? select('yearPhotoMode','사진 배치',{single:'연도 전체에 사진 한 장',digits:'숫자마다 사진 한 장'},digits?'digits':'single') : ''}
                 ${photo ? (digits ? [1,2,3,4] : [0]).map(index => {
                     const image = yearPhoto(cover,index);
@@ -1359,6 +1359,7 @@
         function renderCoverReview(cover,draft) {
             const design = cover.cover_design;
             const yearAsset = window.ACDLDesignerYearStyle.vectorYearLibrary.find(asset => asset.id === design.yearArt?.assetId);
+            const yearImage = window.DesignerYearAssets.forPage(draft,{role:'cover'});
             const hasTitle = !design.wireframe || design.wireframe.slots.some(slot => ['title','bubble'].includes(slot.role));
             const hasYear = design.wireframe?.slots.some(slot => slot.role === 'year');
             const actions = [...(design.wireframe ? [['layout','다른 구성'], ...(hasYear ? [['number','다른 숫자 표현']] : []), ['background','다른 배경']] : []), ['new','새로운 추천']];
@@ -1369,7 +1370,8 @@
                     <p>${escapeHtml(design.conceptNote)}</p>
                     ${design.wireframe.slots.filter(slot => slot.assetSpec).map(slot => `<p>${escapeHtml(slot.displayLabel ?? '연도 그래픽')} · ${escapeHtml(slot.assetSpec.intent)}${slot.uploadGuideText ? ' · ' + escapeHtml(slot.uploadGuideText) : ''}</p>`).join('')}
                 </details>` : ''}
-                ${coverYearControls(cover)}
+                ${yearImage ? `<p class="mt-1 text-sm">연도 이미지 · ${escapeHtml(yearImage.description)}</p>` : ''}
+                ${coverYearControls(cover,yearImage)}
                 ${numericCoverControls(design)}
                 <div class="mt-2 flex flex-wrap gap-2">
                     ${hasTitle ? '<button type="button" data-refresh-cover-title class="rounded border border-zinc-600 px-3 py-1">표지 제목만 다시 추천</button>' : ''}
@@ -1703,10 +1705,10 @@
                 ${Array.from({length:42},(_,i)=>`<span>${i>=offset&&i<offset+days?i-offset+1:''}</span>`).join('')}
             </div>`;
         }
-        function renderHabitFront(item) {
+        function renderHabitFront(item, yearBadge) {
             const accent = /^#[0-9a-f]{6}$/i.test(item.accent) ? item.accent : '#416b59';
             return `<div class="habit-face habit-front" style="--habit-ink:${accent}">
-                <header><h2>${item.month}월</h2><small>2027</small></header>
+                <header><h2>${item.month}월</h2><small>${yearBadge || '2027'}</small></header>
                 <div class="habit-front-body">${habitCalendar(item.month)}
                     <div class="habit-front-copy"><p>${escapeHtml(item.front_text??habitMonths[item.month-1][0])}</p>${habitMarks(item.month,false,accent)}<div><small>이번 달에 지킬 한 가지</small><div class="habit-write-line"></div></div></div>
                 </div>
@@ -1725,8 +1727,8 @@
                 }).join('')}</div>
             </div>`;
         }
-        function renderHabitAnnual(draft) {
-            return `<div class="habit-face habit-annual"><h2>${escapeHtml(draft.inside_copy?.annual || '한 해를 한눈에')}</h2>
+        function renderHabitAnnual(draft, yearBadge) {
+            return `<div class="habit-face habit-annual"><h2>${escapeHtml(draft.inside_copy?.annual || '한 해를 한눈에')} ${yearBadge}</h2>
                 <div class="habit-year-grid">${Array.from({length:12},(_,i)=>`<section><h3>${i+1}월</h3>${habitCalendar(i+1)}</section>`).join('')}</div></div>`;
         }
         function renderHabitSettings(draft) {
@@ -1752,6 +1754,9 @@
             const page = selectedPage ?? dataset.draft_layout.pages[index + Number(backFace)];
             const composition = window.LayoutArchitect.reviewComposition(page,dataset);
             const backStyle = window.VisualStylist.reviewFaceStyle(dataset,page);
+            const yearLibrary = window.DesignerYearAssets;
+            const yearAsset = page.role === 'cover' ? null : yearLibrary.forPage(dataset,page,composition);
+            const yearBadge = yearLibrary.render(yearAsset,{width:'14cqw',height:'7cqw'});
             if (composition?.arrangement === 'family-timeline') {
                 const slots = window.LayoutArchitect.familyTimelineSlots(page);
                 return `<section class="relative h-full w-full overflow-hidden bg-stone-50 text-stone-800" style="container-type:inline-size;background:${backStyle?.background.color ?? '#fafaf9'};color:${backStyle?.ink ?? '#292524'}">
@@ -1769,12 +1774,13 @@
                     }).join('')}
                 </section>`;
             }
-            if (composition?.arrangement === 'habit-annual') return '<div class="habit-page">' + renderHabitAnnual(dataset) + '</div>';
-            if (composition?.arrangement === 'habit-ending') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'};--habit-ink:${backStyle?.ink ?? '#274638'}"><div class="habit-face habit-end">${habitMarks(1)}<h2>${escapeHtml(dataset.back_cover?.title)}</h2><small>2027</small></div></div>`;
+            if (composition?.arrangement === 'habit-annual') return '<div class="habit-page">' + renderHabitAnnual(dataset,yearBadge) + '</div>';
+            if (composition?.arrangement === 'habit-ending') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'};--habit-ink:${backStyle?.ink ?? '#274638'}"><div class="habit-face habit-end">${habitMarks(1)}<h2>${escapeHtml(dataset.back_cover?.title)}</h2><small>${yearBadge || '2027'}</small></div></div>`;
             if (composition?.arrangement === 'habit-cover' && !item.cover_design?.wireframe) return '<div class="habit-page">' + renderHabitCover(item) + '</div>';
             if (composition?.arrangement === 'habit-tracker') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'};--habit-ink:${backStyle?.ink ?? '#274638'}">` + renderHabitTracker(item,dataset.habit_rows) + '</div>';
-            if (composition?.arrangement === 'habit-month') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'}">` + renderHabitFront(item) + '</div>';
+            if (composition?.arrangement === 'habit-month') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'}">` + renderHabitFront(item,yearBadge) + '</div>';
             const coverOptions = () => ({
+                yearQuery:Number(dataset.year ?? 2027) === 2027 ? [dataset.title,dataset.description].filter(Boolean).join(" ") : undefined,
                 previewQuery:[dataset.title,dataset.description,item.title,item.prompt_subject].join(" "),
                 monthlyPalette:window.VisualStylist.describeBookStyle(dataset).monthlyStyleTokens.map(token => token.primary)
             });
@@ -1803,9 +1809,9 @@
             };
             if (composition?.arrangement === 'number-annual') {
                 return `<div class="number-page number-annual" style="${backStyle ? `background:${backStyle.background.color};color:${backStyle.ink};` : ''}${composition.reviewInset ? `padding:${composition.reviewInset}cqw` : ''}" aria-label="${year} 연력">
-                    <svg class="number-annual-year" aria-hidden="true" viewBox="0 0 400 300" preserveAspectRatio="none">
+                    ${yearAsset ? `<div class="number-annual-year" aria-hidden="true">${yearLibrary.render(yearAsset,{decorative:true})}</div>` : `<svg class="number-annual-year" aria-hidden="true"  viewBox="0 0 400 300" preserveAspectRatio="none">
                         <text x="200" y="211" text-anchor="middle" textLength="372" lengthAdjust="spacingAndGlyphs" fill="currentColor" font-family="Georgia, serif" font-size="178" font-weight="700">${year}</text>
-                    </svg>
+                    </svg>`}
                     ${Array.from({length:12},(_,i)=>`<section aria-label="${i+1}월" style="--month-ink:${colors[i]}">
                         <b>${String(i+1).padStart(2,'0')}</b>${dayGrid(i+1,'mini')}</section>`).join('')}
                 </div>`;
@@ -1840,7 +1846,7 @@
                     break;
                 case 'back-cover':
                     label = '뒷표지';
-                    body = `<div class="grid h-full gap-2 ${composition.reviewInset === 2 ? 'content-center justify-items-start pl-[8cqw]' : composition.reviewInset === 4 ? 'content-end justify-items-end pb-[7cqw] pr-[8cqw]' : 'place-content-center text-center'}"><span style="font-size:5cqw;color:var(--page-accent)">2027</span><b style="font-size:4cqw">${escapeHtml(dataset.back_cover?.title ?? dataset.title)}</b></div>`;
+                    body = `<div class="grid h-full gap-2 ${composition.reviewInset === 2 ? 'content-center justify-items-start pl-[8cqw]' : composition.reviewInset === 4 ? 'content-end justify-items-end pb-[7cqw] pr-[8cqw]' : 'place-content-center text-center'}"><span style="font-size:5cqw;color:var(--page-accent)">${yearBadge || year}</span><b style="font-size:4cqw">${escapeHtml(dataset.back_cover?.title ?? dataset.title)}</b></div>`;
                     break;
                 case 'inside-front':
                 case 'inside-back':
@@ -1939,7 +1945,7 @@
                     ? `linear-gradient(to right,${accent}22 0 25%,transparent 25%),${paper}` : paper;
             const headingFont = backStyle?.headingStyle?.font === 'serif' ? 'font-family:Georgia,serif' : '';
             const motif = backdrop?.motif ? ({snow:'❄',petals:'✿',leaves:'❧',dots:'•',celebration:'✦'})[backdrop.motif] : '';
-            const heading = monthName ? `<b style="font-size:${backStyle?.headingStyle?.emphasis === 'large' ? 9 : 7}cqw;line-height:1;color:var(--page-accent);${headingFont}">${monthNumber}</b> <span style="font-size:4cqw">${monthName.toUpperCase()}</span>` : `<b style="font-size:4cqw">${escapeHtml(dataset.inside_copy?.[page.layout] || (label + ' · ' + year))}</b>`;
+            const heading = monthName ? `<b style="font-size:${backStyle?.headingStyle?.emphasis === 'large' ? 9 : 7}cqw;line-height:1;color:var(--page-accent);${headingFont}">${monthNumber}</b> <span style="font-size:4cqw">${monthName.toUpperCase()}</span>` : `<b style="font-size:4cqw">${escapeHtml(dataset.inside_copy?.[page.layout] || (yearBadge ? label : label + ' · ' + year))}</b> ${page.role.startsWith('inside-') ? yearBadge : ''}`;
             return `<div class="h-full w-full overflow-hidden" style="container-type:inline-size;--page-accent:${accent};background:${background};color:${ink}"><div class="h-full grid grid-rows-[auto_minmax(0,1fr)] gap-[1cqw] p-[3cqw]" style="font-size:2.65cqw"><header class="flex items-baseline justify-between border-b border-current/20 pb-1"><div><span class="whitespace-nowrap">${heading}</span>${themeArea === 'month-heading' ? topic(themeArea) : ''}</div><span>${motif ? `<span aria-hidden="true" style="color:var(--page-accent);margin-right:1cqw">${motif}</span>` : ''}${page.number}면 · ${label}</span></header><div class="min-h-0" style="padding:${composition.reviewInset ?? 0}cqw">${body}</div></div></div>`;
         }
 

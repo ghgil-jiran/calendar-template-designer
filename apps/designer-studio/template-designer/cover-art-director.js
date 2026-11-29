@@ -164,8 +164,14 @@
                 const proposed = treatments[step % treatments.length];
                 const yearTreatment = proposed === current ? treatments[(step+1)%treatments.length] : proposed;
                 const yearWeight = [800,600,900][Math.floor(step / treatments.length) % 3];
-                return {...selected,coverStyleTokens:{...style,yearTreatment,yearWeight},
-                    wireframe:{...wireframe,label:'숫자 표현 · ' + yearTreatmentLabels[yearTreatment]}};
+                const query = [values.title, values.description, values.direction].filter(Boolean).join(' ');
+                const library = window.DesignerYearAssets;
+                const currentAsset = library.forCover(selected,query);
+                const choices = library.coverChoices(selected,query,true).filter(asset => asset.id !== currentAsset?.id);
+                const option = step % (choices.length + 1);
+                const asset = choices[option];
+                return {...selected,yearImageId:asset?.id ?? null,coverStyleTokens:{...style,yearTreatment,yearWeight},
+                    wireframe:{...wireframe,label:'숫자 표현 · ' + (asset?.description ?? yearTreatmentLabels[yearTreatment])}};
             }
             if (mode === 'background') {
                 const types = Object.keys(backgroundLabels);
@@ -355,7 +361,7 @@
             <span aria-hidden="true">${label}</span></span>`;
     }
 
-    function renderCoverWireframe(item, design, {escapeHtml, monthlyPalette, previewQuery}) {
+    function renderCoverWireframe(item, design, {escapeHtml, monthlyPalette, previewQuery, yearQuery, yearPhoto}) {
         const layout = design.wireframe;
         const style = design.coverStyleTokens;
         const hex = value => /^#[\da-f]{6}$/i.test(value);
@@ -429,6 +435,13 @@
             rules:() => `<div class="h-full" style="background:repeating-linear-gradient(to bottom,${accent}80 0 1px,transparent 1px 16.6%)"></div>`,
             card:() => '<div class="h-full border-4 border-double border-current bg-white/75"></div>',
             year:() => {
+                const asset = yearQuery === undefined ? null : window.DesignerYearAssets.forCover(design,yearQuery);
+                const photo = asset?.maskFile && yearPhoto?.(item,0);
+                const frameContent = asset?.maskFile ? (photo?.src
+                    ? `<img class="absolute inset-0 h-full w-full object-cover" src="${escapeHtml(photo.src)}" alt="" style="object-position:${photo.x}% ${photo.y}%;transform:scale(${photo.zoom / 100})">`
+                    : window.DesignerPreviewAssets.render(previewQuery,asset.width/asset.height,0)) : '';
+                const image = window.DesignerYearAssets.render(asset,{frameContent});
+                if (image) return image;
                 const treatment = style.yearTreatment;
                 if (!design.yearFocus && !treatment) return graphic || `<b style="font-size:${layout.archetype === 'hello_year_ruled' ? 13 : 8}cqw">${layout.archetype === 'hello_year_ruled' ? 'Hello ' : ''}2027</b>`;
                 const text = (digits,x,length,attributes) => `<text x="${x}" y="79" textLength="${length}" lengthAdjust="spacingAndGlyphs" ${attributes}>${digits}</text>`;
@@ -450,9 +463,9 @@
             `<div class="absolute overflow-hidden" style="left:${slot.xPct}%;top:${slot.yPct}%;width:${slot.wPct}%;height:${slot.hPct}%;z-index:${slot.zIndex}">${content[slot.role](slot)}</div>`).join('')}</div>`;
     }
 
-    function renderRecommendedCover(item, theme, {escapeHtml, illustrationSource, illustrationPlaceholder, yearPhoto, monthlyPalette, previewQuery}) {
+    function renderRecommendedCover(item, theme, {escapeHtml, illustrationSource, illustrationPlaceholder, yearPhoto, monthlyPalette, previewQuery, yearQuery}) {
         if (theme?.wireframe) {
-            const preview = renderCoverWireframe(item,theme,{escapeHtml,monthlyPalette,previewQuery});
+            const preview = renderCoverWireframe(item,theme,{escapeHtml,monthlyPalette,previewQuery,yearQuery,yearPhoto});
             if (preview) return preview;
         }
         if (theme?.type === 'numeric') return window.ACDLDesignerYearStyle.renderNumericCover(item, theme, {numericCanvas, escapeHtml, monthlyPalette});

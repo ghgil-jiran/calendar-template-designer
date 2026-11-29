@@ -35,10 +35,17 @@ const previewImages = Object.fromEntries(await Promise.all(
 if (!['4x3', '1x1', '3x4'].every(ratio => previewImages[`common-${ratio}.webp`])) {
   throw new Error('Template designer preview fallback images are missing');
 }
+const yearAssetsDirectory = resolve(studioSource, 'template-designer/year-assets');
+const yearImages = Object.fromEntries(await Promise.all(
+  (await readdir(yearAssetsDirectory)).filter(name => /^[\w-]+\.webp$/.test(name))
+    .map(async name => [name, 'data:image/webp;base64,' + (await readFile(resolve(yearAssetsDirectory, name))).toString('base64')])
+));
 const embeddedScripts = new Map(await Promise.all(scripts.map(async ([tag, path]) => {
   const source = await readFile(resolve(studioSource, path), 'utf8');
   const imageData = path === 'template-designer/preview-assets.js'
-    ? `window.DesignerPreviewImageFiles = ${JSON.stringify(previewImages)};\n` : '';
+    ? `window.DesignerPreviewImageFiles = ${JSON.stringify(previewImages)};\n`
+    : path === 'template-designer/year-assets.js'
+      ? `window.DesignerYearImageFiles = ${JSON.stringify(yearImages)};\n` : '';
   return [tag, `<script data-designer-module="${path}">${imageData}${source.replace(/<\/script/gi, '<\\/script')}</script>`];
 })));
 const bundledDesigner = designerHtml.replace(designerScripts, tag => embeddedScripts.get(tag));
