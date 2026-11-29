@@ -5,9 +5,9 @@
         ["prev_people1_family3_4x3.webp", "4:3", ["사람 1", "가족", "부모", "아이", "3명", "나들이"]],
         ["prev_people1_couple_1x1.webp", "1:1", ["사람 1", "연인", "커플", "데이트", "사랑", "커피"]],
         ["prev_people1_teens_bball_3x4.webp", "3:4", ["사람 1", "친구", "우정", "청소년", "농구", "스포츠"]],
-        ["prev_people2_kid_park_4x3.webp", "4:3", ["사람 2", "어린아이", "공원", "놀이", "성장"]],
-        ["prev_people2_baby_sofa_1x1.webp", "1:1", ["사람 2", "영유아", "아기", "1살", "육아", "집"]],
-        ["prev_people2_toddlers2_3x4.webp", "3:4", ["사람 2", "유아", "2살", "형제", "자매", "블록"]],
+        ["prev_people2_kid_park_4x3.webp", "4:3", ["아이", "사람 2", "어린아이", "공원", "놀이", "성장"]],
+        ["prev_people2_baby_sofa_1x1.webp", "1:1", ["아이", "사람 2", "영유아", "아기", "1살", "육아", "집"]],
+        ["prev_people2_toddlers2_3x4.webp", "3:4", ["아이", "사람 2", "유아", "2살", "형제", "자매", "블록", "놀이"]],
         ["prev_dog_park_group_4x3.webp", "4:3", ["강아지", "강아지", "반려견", "공원", "여러마리"]],
         ["prev_dog_sleeping_1x1.webp", "1:1", ["강아지", "강아지", "낮잠", "휴식", "반려견"]],
         ["prev_dog_two_owner_3x4.webp", "3:4", ["강아지", "강아지", "산책", "사람", "두마리"]],
@@ -33,9 +33,9 @@
         ["prev_season_summer_beach_1x1.webp", "1:1", ["사계절", "사계절", "여름", "해변", "파라솔", "7월", "8월"]],
         ["prev_season_autumn_walk_3x4.webp", "3:4", ["사계절", "사계절", "가을", "단풍", "스웨터", "10월", "11월"]],
         ["prev_season_winter_mug_1x1.webp", "1:1", ["사계절", "사계절", "겨울", "눈", "머그컵", "12월", "1월"]],
-        ["prev_food_coffee_croissant_1x1.webp", "1:1", ["음식/카페", "음식", "카페", "커피", "빵", "여유"]],
+        ["prev_food_coffee_croissant_1x1.webp", "1:1", ["음식/카페", "음식", "카페", "커피", "빵", "베이킹", "디저트", "여유"]],
         ["prev_food_dinner_table_4x3.webp", "4:3", ["음식/카페", "음식", "식탁", "가족", "저녁", "모임"]],
-        ["prev_food_cake_candle_3x4.webp", "3:4", ["음식/카페", "음식", "디저트", "케이크", "기념일", "축하"]],
+        ["prev_food_cake_candle_3x4.webp", "3:4", ["음식/카페", "음식", "디저트", "케이크", "베이킹", "디저트", "기념일", "축하"]],
         ["prev_produce_fruit_basket_1x1.webp", "1:1", ["과일/채소", "과일", "바구니", "사과", "귤", "건강"]],
         ["prev_produce_veggie_stand_4x3.webp", "4:3", ["과일/채소", "채소", "마켓", "토마토", "당근", "요리"]],
         ["prev_produce_citrus_branch_3x4.webp", "3:4", ["과일/채소", "과일", "귤", "체리", "나뭇가지", "싱그러움"]],
@@ -56,57 +56,75 @@
         ["prev_school_field_day_3x4.webp", "3:4", ["학교/학교활동", "학교", "운동장", "체육", "달리기", "응원"]]
     ];
     const ratios = {'4:3':4/3,'1:1':1,'3:4':3/4};
-    const aliases = {family:'가족',children:'아이',school:'학교',spring:'봄',summer:'여름',
-        autumn:'가을',winter:'겨울',nature:'자연',coffee:'커피',travel:'여행',dog:'강아지',
-        cat:'고양이',business:'비즈니스',flower:'꽃',food:'음식',objects:'오브제'};
     const directory = './template-designer/preview-assets/';
-    const subjects = [
-        {prefix:'prev_people2_', pattern:/아이(?!디어|콘|템|돌)|아기|어린이|영유아|육아|유아|첫돌|\b(children|child|kids?|bab(?:y|ies)|toddlers?)\b/i},
-        {prefix:'prev_cat_', pattern:/고양이|냥이|반려묘|\b(cats?|kittens?)\b/i},
-        {prefix:'prev_dog_', pattern:/강아지|반려견|댕댕이|\b(dogs?|pupp(?:y|ies))\b/i},
-        {prefix:'prev_school_', pattern:/학교|학교생활|등교|학사|\bschool\b/i},
-        {prefix:'prev_people1_family', pattern:/가족|\bfamily\b/i}
-    ];
-    const genericTags = new Set(['기록','사진','추억','성장','디자인','집']);
+    const aliases = {
+        가족:/\bfamily\b/i, 아이:/아이(?!디어|콘|템|돌)|아기|어린이|영유아|육아|유아|첫돌|\b(children|child|kids?|bab(?:y|ies)|toddlers?)\b/i,
+        고양이:/냥이|반려묘|\b(cats?|kittens?)\b/i, 강아지:/반려견|댕댕이|\b(dogs?|pupp(?:y|ies))\b/i,
+        학교:/학기|학사|\bschool\b/i, 봄:/\bspring\b/i, 여름:/\bsummer\b/i,
+        가을:/\b(autumn|fall)\b/i, 겨울:/\bwinter\b/i, 자연:/\bnature\b/i,
+        커피:/\bcoffee\b/i, 카페:/\bcaf[eé]/i, 여행:/\btravel\b/i,
+        음식:/\bfood\b/i, 베이킹:/제과|제빵|쿠키|\bbaking\b/i, 디저트:/\bdesserts?\b/i,
+        비즈니스:/\bbusiness\b/i, 꽃:/\bflowers?\b/i, 오브제:/\bobjects?\b/i
+    };
+    const relatedTags = {
+        가족:['아이','강아지','고양이','식탁','카페'],
+        아이:['가족','놀이','성장','공원','집'],
+        고양이:['집','소파','낮잠','휴식'],
+        강아지:['산책','공원','나들이','휴식'],
+        학교:['학생','친구','교실','운동장','책가방'],
+        베이킹:['빵','디저트','케이크','카페','커피'],
+        여행:['나들이','풍경','거리','마을','여권'],
+        건축:['건물','도시','거리','아치','빌딩'],
+        사계절:['봄','여름','가을','겨울','자연']
+    };
+    const genericTags = new Set(['기록','사진','추억','성장','디자인','집','사람 1','사람 2']);
+    const catalogTags = [...new Set(assets.flatMap(([, , tags])=>tags.flatMap(tag=>tag.split('/'))))];
 
-    function expand(value) {
+    function extract(value) {
         const words = String(value ?? '').toLowerCase();
-        return words + ' ' + Object.entries(aliases).filter(([english]) =>
-            new RegExp('\\b'+english+'\\b').test(words)).map(([,korean])=>korean).join(' ');
+        return new Set(catalogTags.filter(tag => !genericTags.has(tag) &&
+            (aliases[tag]?.test(words) || (tag !== '아이' && words.includes(tag.toLowerCase())))));
     }
 
     function select(query,ratio,index=0) {
         const {title,description,detail} = typeof query === 'string' ? {title:query} : (query ?? {});
-        const theme = expand(title) + ' ' + expand(description);
-        const scene = expand(detail);
-        const primary = subjects.filter(subject => subject.pattern.test(title ?? ''));
-        const relevant = primary.length ? primary : subjects.filter(subject => subject.pattern.test(description ?? ''));
+        const primary = extract(title);
+        const direct = new Set([...primary,...extract(description)]);
+        const related = new Set([...new Set([...direct].flatMap(tag=>relatedTags[tag] ?? []))].filter(tag=>!direct.has(tag)).slice(0,5));
+        const scene = extract(detail);
         const target = Number.isFinite(ratio) && ratio > 0 ? ratio : 4/3;
+        const portrait = target < .9;
         const distance = shape => Math.abs(Math.log(ratios[shape]/target));
-        const format = Object.keys(ratios).sort((a,b)=>distance(a)-distance(b))[0];
+        const format = portrait ? '3:4' : target >= Math.sqrt(4/3) ? '4:3' : '1:1';
         const fallback = directory + 'common-' + format.replace(':','x') + '.webp';
-        const rank = (file,shape,tags) => {
-            const thematic = [...new Set(tags)].filter(tag => !genericTags.has(tag) && theme.includes(tag.toLowerCase())).length;
-            const contextual = [...new Set(tags)].filter(tag => !genericTags.has(tag) && scene.includes(tag.toLowerCase())).length;
-            const subject = relevant.some(entry=>file.startsWith(entry.prefix));
-            if (relevant.length ? !subject : !thematic && !contextual) return null;
-            return {file,shape,score:thematic*2 + Math.min(2,contextual)*.35 - distance(shape)*5};
-        };
-        const ranked = assets.map(args=>rank(...args)).filter(Boolean).sort((a,b)=>b.score-a.score);
+        const ranked = assets.flatMap(([file,shape,tags]) => {
+            if (!portrait && shape === '3:4') return [];
+            const keywords = [...new Set(tags.flatMap(tag=>tag.split('/')))];
+            const hits = set => keywords.filter(tag=>set.has(tag)).length;
+            const directHits = hits(direct), relatedHits = hits(related), sceneHits = hits(scene);
+            if (!directHits && !relatedHits && (direct.size || !sceneHits)) return [];
+            return [{file,shape,directHits,titleHits:hits(primary),contextScore:Math.min(1,relatedHits) + sceneHits*2}];
+        }).sort((a,b)=>b.directHits-a.directHits || b.titleHits-a.titleHits ||
+            b.contextScore-a.contextScore || distance(a.shape)-distance(b.shape));
+
         const best = ranked[0];
-        const alternatives = ranked.filter(asset=>asset.shape === best?.shape || asset.score >= best.score-1);
-        const selected = alternatives[index % alternatives.length];
-        return {fallback,matched:selected ? directory + selected.file : null};
+        if (!best) return {fallback,matched:null};
+        // Preserve the highest subject tier while rotating eligible images across slots.
+        const alternatives = ranked.filter(asset=>asset.directHits === best.directHits && asset.titleHits === best.titleHits &&
+            asset.contextScore === best.contextScore);
+        const selected = alternatives[index % alternatives.length] ?? best;
+        return {fallback,matched:directory + selected.file,
+            ...(portrait && selected.shape !== '3:4' ? {fit:'contain'} : {})};
     }
 
     function render(query,ratio,index) {
-        const {fallback,matched} = select(query,ratio,index);
+        const {fallback,matched,fit} = select(query,ratio,index);
         const embedded = window.DesignerPreviewImageFiles;
         const source = path => embedded ? embedded[path.slice(directory.length)] : path;
-        const image = (src, extra='') => `<img class="pointer-events-none absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" alt="" src="${src}" ${extra}>`;
+        const image = (src, extra='', sizing='cover') => `<img class="pointer-events-none absolute inset-0 h-full w-full object-${sizing}" loading="lazy" decoding="async" alt="" src="${src}" ${extra}>`;
         const common = source(fallback);
         const themed = matched && source(matched);
-        return (common ? image(common) : '') + (themed ? image(themed,'data-preview-match') : '');
+        return (common ? image(common) : '') + (themed ? image(themed,'data-preview-match',fit) : '');
     }
     if (typeof document !== 'undefined') document.addEventListener('error', event => {
         if (event.target?.hasAttribute?.('data-preview-match')) event.target.remove();

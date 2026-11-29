@@ -737,11 +737,24 @@ test('child growth previews keep a child subject across aspect ratios and multip
         detail:'가을 숲의 나뭇잎과 창가의 화분, 카메라'};
     for (const ratio of [4/3,1,3/4,.55]) {
         for (let slot=0;slot<10;slot++) {
-            assert.match(assets.select(query,ratio,slot).matched,/prev_people2_/);
+            assert.match(assets.select(query,ratio,slot).matched,/prev_people2_|prev_people1_family3/);
         }
     }
     assert.match(assets.select(query,1).matched,/baby_sofa_1x1/);
     assert.match(assets.select(query,3/4).matched,/toddlers2_3x4/);
     assert.match(assets.select({title:'내 사랑 냥이',description:'아이와 함께 보는 고양이 달력',detail:'봄 벚꽃'},1).matched,/prev_cat_/);
     assert.equal(assets.select({title:'한 해의 사진 기록'},1).matched,null);
+});
+
+test('tag ranking expands a theme and only recommends portrait images in portrait slots', () => {
+    const {DesignerPreviewAssets: assets} = engines();
+    assert.match(assets.select({title:'주말 베이킹',description:'디저트와 쿠키',detail:'봄 들판'},4/3).matched,/coffee_croissant/);
+    assert.match(assets.select({title:'우리 가족',detail:'가족과 함께 저녁 식탁'},4/3).matched,/dinner_table/);
+    assert.match(assets.select({title:'사계절',detail:'겨울 눈'},4/3).matched,/winter_mug/);
+    for (const ratio of [1,4/3,2]) {
+        assert.doesNotMatch(assets.select({title:'고양이',detail:'소파 낮잠'},ratio).matched,/_3x4/);
+    }
+    assert.match(assets.select({title:'고양이',detail:'소파 낮잠'},.75).matched,/_3x4/);
+    const fallback = assets.select({title:'우리 가족'},.6);
+    assert.equal(fallback.fit,'contain');
 });
