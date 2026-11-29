@@ -688,3 +688,23 @@ test('copy set retains an independent message for each of the 28 faces', () => {
     assert.equal(spec.pages[1].slots.find(slot=>slot.role==='subtitle').defaultText,draft.inside_copy.front);
     assert.equal(spec.pages[26].slots.find(slot=>slot.role==='subtitle').defaultText,draft.inside_copy.back);
 });
+
+test('short copy is exported as styled text boxes and excluded from image-only layouts', () => {
+    const {ACDLDesignerOrchestrator: orchestrator,CoverArtDirector: director} = engines();
+    const values = {title:'우리 가족의 특별한 순간들',description:'함께한 이야기',coverSubtitle:'한 장씩 남기는 가족의 히스토리',
+        coverType:'split',coverCount:1,insideFront:'annual',insideBack:'scheduler',front:'2',back:'11',imageCount:1};
+    const draft = orchestrator.generateDraft(orchestrator.createContext(values),'text-boxes',[],()=>[]);
+    const spec = orchestrator.withDesignSpec(draft).design_spec;
+    const title = spec.pages[0].slots.find(slot=>slot.role==='title');
+    const subtitle = spec.pages[0].slots.find(slot=>slot.role==='subtitle');
+    assert.ok(title.textStyle.sizeCqw >= title.minimumSize);
+    assert.ok(subtitle.textStyle && subtitle.slotId !== title.slotId);
+    for (const box of [title,subtitle]) {
+        const markup = director.renderRecommendedCover(draft.cover,draft.cover.cover_design,{escapeHtml:String});
+        assert.ok(markup.includes('data-copy-box="'+box.slotId+'"'));
+    }
+    assert.ok(spec.pages[2].slots.some(slot=>slot.role==='memo-heading' && slot.textStyle));
+    assert.ok(!spec.pages[3].slots.some(slot=>slot.textStyle));
+    assert.ok(spec.roleOutputs.copySet.pages[3].text);
+    assert.equal(spec.pages[26].slots.filter(slot=>slot.role==='scheduler-card').length,12);
+});

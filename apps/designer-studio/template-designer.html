@@ -1709,18 +1709,18 @@
                 ${Array.from({length:42},(_,i)=>`<span>${i>=offset&&i<offset+days?i-offset+1:''}</span>`).join('')}
             </div>`;
         }
-        function renderHabitFront(item, yearBadge) {
+        function renderHabitFront(item, yearBadge, heading) {
             const accent = /^#[0-9a-f]{6}$/i.test(item.accent) ? item.accent : '#416b59';
             return `<div class="habit-face habit-front" style="--habit-ink:${accent}">
                 <header><h2>${item.month}월</h2><small>${yearBadge || '2027'}</small></header>
                 <div class="habit-front-body">${habitCalendar(item.month)}
-                    <div class="habit-front-copy"><p>${escapeHtml(item.front_text??habitMonths[item.month-1][0])}</p>${habitMarks(item.month,false,accent)}<div><small>이번 달에 지킬 한 가지</small><div class="habit-write-line"></div></div></div>
+                    <div class="habit-front-copy"><div>${heading || escapeHtml(habitMonths[item.month-1][0])}</div>${habitMarks(item.month,false,accent)}<div><small>이번 달에 지킬 한 가지</small><div class="habit-write-line"></div></div></div>
                 </div>
             </div>`;
         }
-        function renderHabitTracker(item,rows) {
+        function renderHabitTracker(item,rows,heading) {
             const count = new Date(2027,item.month,0).getDate();
-            return `<div class="habit-face habit-tracker"><header><h2>${item.month}월 기록표</h2><p>${escapeHtml(item.back_text??habitMonths[item.month-1][1])}</p></header>
+            return `<div class="habit-face habit-tracker"><header><h2>${item.month}월 기록표</h2><div>${heading || escapeHtml(habitMonths[item.month-1][1])}</div></header>
                 <div class="habit-periods">${Array.from({length:4},(_,i)=>{
                     const first=i*8+1, last=Math.min(first+7,count);
                     const dates=Array.from({length:last-first+1},(_,j)=>first+j);
@@ -1731,8 +1731,8 @@
                 }).join('')}</div>
             </div>`;
         }
-        function renderHabitAnnual(draft, yearBadge, page) {
-            return `<div class="habit-face habit-annual"><h2>${escapeHtml(window.ThemeCopywriter.insideFaceText(draft,page) || '한 해를 한눈에')} ${yearBadge}</h2>
+        function renderHabitAnnual(draft, yearBadge, heading) {
+            return `<div class="habit-face habit-annual"><h2>${heading || '한 해를 한눈에'} ${yearBadge}</h2>
                 <div class="habit-year-grid">${Array.from({length:12},(_,i)=>`<section><h3>${i+1}월</h3>${habitCalendar(i+1)}</section>`).join('')}</div></div>`;
         }
         function renderHabitSettings(draft) {
@@ -1758,6 +1758,9 @@
             const page = selectedPage ?? dataset.draft_layout.pages[index + Number(backFace)];
             const composition = window.LayoutArchitect.reviewComposition(page,dataset);
             const backStyle = window.VisualStylist.reviewFaceStyle(dataset,page);
+            const textBoxes = designer.pageCopyBoxes(dataset,page,composition);
+            const renderTextBox = (role, month) => window.VisualStylist.renderCopyBox(
+                textBoxes.find(box=>box.role === role && box.month === month),escapeHtml);
             const yearLibrary = window.DesignerYearAssets;
             const yearAsset = page.role === 'cover' ? null : yearLibrary.forPage(dataset,page,composition);
             const yearBadge = yearLibrary.render(yearAsset,{width:'14cqw',height:'7cqw'});
@@ -1774,15 +1777,15 @@
                         return `<div class="absolute grid content-center overflow-hidden ${heading || slot.role === 'subtitle' ? '' : 'text-center'}"
                             style="left:${slot.xPct+(composition.reviewInset ?? 0)}%;top:${slot.yPct}%;width:${slot.wPct*(1-(composition.reviewInset ?? 0)/50)}%;height:${slot.hPct}%;font-size:${heading ? 4 : 1.5}cqw;${style}"
                             ${year ? 'title="일정 연결 개체 · 예시 연도"' : ''}>${photo
-                                ? window.CoverArtDirector.renderObjectHint('photo') : escapeHtml(slot.role === 'subtitle' ? window.ThemeCopywriter.insideFaceText(dataset,page) ?? slot.defaultText : slot.previewText ?? slot.defaultText)}</div>`;
+                                ? window.CoverArtDirector.renderObjectHint('photo') : slot.role === 'subtitle' ? renderTextBox('subtitle') : escapeHtml(slot.previewText ?? slot.defaultText)}</div>`;
                     }).join('')}
                 </section>`;
             }
-            if (composition?.arrangement === 'habit-annual') return '<div class="habit-page">' + renderHabitAnnual(dataset,yearBadge,page) + '</div>';
-            if (composition?.arrangement === 'habit-ending') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'};--habit-ink:${backStyle?.ink ?? '#274638'}"><div class="habit-face habit-end">${habitMarks(1)}<h2>${escapeHtml(dataset.back_cover?.title)}</h2><small>${yearBadge || '2027'}</small></div></div>`;
+            if (composition?.arrangement === 'habit-annual') return '<div class="habit-page">' + renderHabitAnnual(dataset,yearBadge,renderTextBox('page-heading')) + '</div>';
+            if (composition?.arrangement === 'habit-ending') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'};--habit-ink:${backStyle?.ink ?? '#274638'}"><div class="habit-face habit-end">${habitMarks(1)}<h2>${renderTextBox('title')}</h2><small>${yearBadge || '2027'}</small></div></div>`;
             if (composition?.arrangement === 'habit-cover' && !item.cover_design?.wireframe) return '<div class="habit-page">' + renderHabitCover(item) + '</div>';
-            if (composition?.arrangement === 'habit-tracker') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'};--habit-ink:${backStyle?.ink ?? '#274638'}">` + renderHabitTracker(item,dataset.habit_rows) + '</div>';
-            if (composition?.arrangement === 'habit-month') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'}">` + renderHabitFront(item,yearBadge) + '</div>';
+            if (composition?.arrangement === 'habit-tracker') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'};--habit-ink:${backStyle?.ink ?? '#274638'}">` + renderHabitTracker(item,dataset.habit_rows,renderTextBox('month-heading')) + '</div>';
+            if (composition?.arrangement === 'habit-month') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'}">` + renderHabitFront(item,yearBadge,renderTextBox('month-heading')) + '</div>';
             const coverOptions = () => ({
                 yearQuery:Number(dataset.year ?? 2027) === 2027 ? [dataset.title,dataset.description].filter(Boolean).join(" ") : undefined,
                 previewQuery:[dataset.title,dataset.description,item.title,item.prompt_subject].join(" "),
@@ -1824,14 +1827,12 @@
             if (dailyMemo || composition?.arrangement === 'number-month') {
                 const fonts = ['Arial Black,system-ui,sans-serif','Cooper Black,Georgia,serif','Arial Rounded MT Bold,system-ui,sans-serif','Impact,system-ui,sans-serif'];
                 return `<div class="number-page number-month ${dailyMemo?'number-back':'number-front'}" style="${composition.reviewInset ? 'padding:'+composition.reviewInset+'cqw;' : ''}--number-accent:${backStyle?.accent ?? colors[month-1]};--number-paper:${backStyle?.background.color ?? palette[month-1]};--number-font:${fonts[(month-1)%fonts.length]}">
-                    <header>${dailyMemo?monthName.toUpperCase():monthName.slice(0,3).toUpperCase()}${(dailyMemo ? item.back_text : item.front_text) ? ` <small>${escapeHtml(dailyMemo ? item.back_text : item.front_text)}</small>` : ''}</header>
+                    <header>${dailyMemo?monthName.toUpperCase():monthName.slice(0,3).toUpperCase()}${renderTextBox('month-heading')}</header>
                     <div class="number-grid-wrap">${dailyMemo?'':'<i aria-hidden="true">'+month+'</i>'}${dayGrid(month,dailyMemo?'daily-memo':'large')}</div>
                 </div>`;
             }
             const themeArea = page.theme_area ?? (page.role === 'month-front' ? frontThemeAreas[Number(page.layout)-1] : backThemeAreas[Number(page.layout)-1]);
-            const displayText = (area, monthItem) => area === 'scheduler-card' ? monthItem.scheduler_text
-                : page.role === 'month-back' ? monthItem.back_text : monthItem.front_text;
-            const topic = (area, monthItem = item) => `<b data-theme-area="${area}" class="block line-clamp-2 break-words leading-tight" style="color:var(--page-accent)">${escapeHtml(displayText(area,monthItem) ?? monthlyTheme(monthItem))}</b>`;
+            const topic = (area, monthItem) => renderTextBox(area,monthItem?.month);
             const memo = `<div class="${box} grid content-start gap-[2cqw]" style="background:color-mix(in srgb,var(--page-accent) 10%,white)">${topic('memo-heading')}${Array.from({length: 4}, () => '<div class="border-b border-current/20"></div>').join('')}</div>`;
             const grid = (m, tiny = false) => {
                 const date = new Date(Date.UTC(year, m - 1, 1));
@@ -1850,7 +1851,7 @@
                     break;
                 case 'back-cover':
                     label = '뒷표지';
-                    body = `<div class="grid h-full gap-2 ${composition.reviewInset === 2 ? 'content-center justify-items-start pl-[8cqw]' : composition.reviewInset === 4 ? 'content-end justify-items-end pb-[7cqw] pr-[8cqw]' : 'place-content-center text-center'}"><span style="font-size:5cqw;color:var(--page-accent)">${yearBadge || year}</span><b style="font-size:4cqw">${escapeHtml(dataset.back_cover?.title ?? dataset.title)}</b></div>`;
+                    body = `<div class="grid h-full gap-2 ${composition.reviewInset === 2 ? 'content-center justify-items-start pl-[8cqw]' : composition.reviewInset === 4 ? 'content-end justify-items-end pb-[7cqw] pr-[8cqw]' : 'place-content-center text-center'}"><span style="font-size:5cqw;color:var(--page-accent)">${yearBadge || year}</span>${renderTextBox('title')}</div>`;
                     break;
                 case 'inside-front':
                 case 'inside-back':
@@ -1949,7 +1950,7 @@
                     ? `linear-gradient(to right,${accent}22 0 25%,transparent 25%),${paper}` : paper;
             const headingFont = backStyle?.headingStyle?.font === 'serif' ? 'font-family:Georgia,serif' : '';
             const motif = backdrop?.motif ? ({snow:'❄',petals:'✿',leaves:'❧',dots:'•',celebration:'✦'})[backdrop.motif] : '';
-            const heading = monthName ? `<b style="font-size:${backStyle?.headingStyle?.emphasis === 'large' ? 9 : 7}cqw;line-height:1;color:var(--page-accent);${headingFont}">${monthNumber}</b> <span style="font-size:4cqw">${monthName.toUpperCase()}</span>` : `<b style="font-size:4cqw">${escapeHtml(window.ThemeCopywriter.insideFaceText(dataset,page) || (yearBadge ? label : label + ' · ' + year))}</b> ${page.role.startsWith('inside-') ? yearBadge : ''}`;
+            const heading = monthName ? `<b style="font-size:${backStyle?.headingStyle?.emphasis === 'large' ? 9 : 7}cqw;line-height:1;color:var(--page-accent);${headingFont}">${monthNumber}</b> <span style="font-size:4cqw">${monthName.toUpperCase()}</span>` : `${renderTextBox('page-heading') || `<b style="font-size:4cqw">${escapeHtml(yearBadge ? label : label + ' · ' + year)}</b>`} ${page.role.startsWith('inside-') ? yearBadge : ''}`;
             return `<div class="h-full w-full overflow-hidden" style="container-type:inline-size;--page-accent:${accent};background:${background};color:${ink}"><div class="h-full grid grid-rows-[auto_minmax(0,1fr)] gap-[1cqw] p-[3cqw]" style="font-size:2.65cqw"><header class="flex items-baseline justify-between border-b border-current/20 pb-1"><div><span class="whitespace-nowrap">${heading}</span>${themeArea === 'month-heading' ? topic(themeArea) : ''}</div><span>${motif ? `<span aria-hidden="true" style="color:var(--page-accent);margin-right:1cqw">${motif}</span>` : ''}${page.number}면 · ${label}</span></header><div class="min-h-0" style="padding:${composition.reviewInset ?? 0}cqw">${body}</div></div></div>`;
         }
 

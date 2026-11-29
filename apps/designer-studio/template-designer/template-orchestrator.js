@@ -39,20 +39,64 @@
         memo:'memo', 'text-box':'text', 'habit-tracker':'tracker'
     };
 
-    function pageSlots(draft, page, composition) {
-        if (composition.arrangement === 'family-timeline') {
+    function pageCopyBoxes(draft, page, composition) {
+        const month = draft.months?.[page.month - 1];
+        const pageStyle = style.describePageStyle(draft,page);
+        const add = (role, text, width, monthNumber, bounds, slotId) => {
+            if (!text) return [];
+            const placement = layout.copyBoxPlacement(role,width,bounds);
+            return [{...placement,role,type:'text',slotId:slotId ?? `p${page.number}.${role}${monthNumber ? '.'+monthNumber : ''}`,
+                ...(monthNumber ? {month:monthNumber} : {}),defaultText:text,
+                textStyle:style.styleCopyBox(placement,text,{font:pageStyle.headingStyle?.font,ink:pageStyle.ink})}];
+        };
+        const arrangement = composition.arrangement;
+        if (page.role === 'cover') return [];
+        if (page.role === 'back-cover') return add('title',draft.back_cover?.title,80);
+        if (page.role.startsWith('inside-')) {
+            if (arrangement === 'photo-focus' || arrangement === 'number-annual') return [];
             const message = copy.insideFaceText(draft,page);
+            if (arrangement === 'family-timeline') {
+                const subtitle = layout.familyTimelineSlots(page).find(slot => slot.role === 'subtitle');
+                return add('subtitle',message ?? subtitle.defaultText,subtitle.wPct,undefined,
+                    {xPct:subtitle.xPct,yPct:subtitle.yPct,wPct:subtitle.wPct,hPct:subtitle.hPct},subtitle.slotId);
+            }
+            return [...add('page-heading',message,74), ...(arrangement === 'scheduler' ?
+                (draft.months ?? []).flatMap(entry => add('scheduler-card',entry.scheduler_text ?? entry.theme_text,21,entry.month)) : [])];
+        }
+        if (!month || (arrangement === 'full' && composition.main[0] === 'images')) return [];
+        const text = page.role === 'month-back' ? month.back_text ?? month.theme_text : month.front_text ?? month.theme_text;
+        if (arrangement === 'number-month' || arrangement === 'number-memo' || arrangement === 'habit-tracker' || arrangement === 'habit-month') {
+            return add('month-heading',text,76);
+        }
+        const elements = [...composition.main,...(composition.side ?? [])];
+        const sideWidth = composition.tracks?.length === 2 && composition.tracks.every(Number.isFinite)
+            ? 90 * composition.tracks[1] / (composition.tracks[0] + composition.tracks[1]) : 90;
+        return [
+            ...(page.theme_area === 'month-heading' ? add('month-heading',text,76) : []),
+            ...(arrangement === 'rows' ? add('image-caption',text,90) : []),
+            ...(elements.includes('memo') && !composition.planner ? add('memo-heading',text,sideWidth) : []),
+            ...(elements.includes('text-box') ? add('text-box',text,composition.placement ? 76 : sideWidth) : [])
+        ];
+    }
+
+    function arrangementHasSchedulerCopy(composition, copyBoxes) {
+        return composition.arrangement === 'scheduler' && copyBoxes.some(box => box.role === 'scheduler-card');
+    }
+
+    function pageSlots(draft, page, composition) {
+        const copyBoxes = pageCopyBoxes(draft,page,composition);
+        if (composition.arrangement === 'family-timeline') {
             return layout.familyTimelineSlots(page).map(slot =>
-                slot.role === 'subtitle' && message !== undefined ? {...slot,defaultText:message} : slot);
+                slot.role === 'subtitle' && copyBoxes.length ? {...slot,...copyBoxes[0],slotId:slot.slotId} : slot);
         }
         const month = draft.months?.find(entry => entry.month === page.month);
         const coverPage = page.role === 'cover';
         if (coverPage && draft.cover?.cover_design?.wireframe) {
-            return draft.cover.cover_design.wireframe.slots.map(slot => ({
-                ...slot, slotId:`p1.${slot.role}${slot.frameIndex ? '.' + slot.frameIndex : '.' + slot.zIndex}`, type:['title','caption'].includes(slot.role) ? 'text' : slot.role === 'photo' ? 'image' : 'graphic',
-                ...(slot.role === 'title' ? {defaultText:draft.cover.title, subtitle:draft.cover.cover_subtitle} : {}),
+            return draft.cover.cover_design.wireframe.slots.flatMap(slot => ['title','caption','bubble'].includes(slot.role)
+                ? cover.coverCopyBoxes(draft.cover,draft.cover.cover_design,slot) : [{
+                ...slot, slotId:`p1.${slot.role}${slot.frameIndex ? '.' + slot.frameIndex : '.' + slot.zIndex}`, type:['title','caption','bubble'].includes(slot.role) ? 'text' : slot.role === 'photo' ? 'image' : 'graphic',
                 ...(slot.role === 'art' ? {frameCount:draft.cover.photo_slots} : {})
-            }));
+            }]);
         }
         const areas = coverPage && draft.cover?.cover_design && composition.arrangement !== 'habit-cover'
             ? cover.resolveCoverComposition(draft.cover.cover_design).areas : composition.main;
@@ -66,7 +110,7 @@
             'theme-text':month?.theme_text, caption:month?.back_text ?? month?.theme_text,
             'habit-prompt':month?.front_text, 'text-box':month?.back_text ?? month?.theme_text
         };
-        return [...roles.map(role=>({role, zone:'main'})), ...(composition.side ?? []).map(role=>({role, zone:'side'}))]
+        const slots = [...roles.map(role=>({role, zone:'main'})), ...(composition.side ?? []).map(role=>({role, zone:'side'}))]
             .flatMap(({role, zone})=>{
                 if (role === 'images' || role === 'photos') {
                     return Array.from({length:photoCount}, (_,index)=>({
@@ -80,6 +124,9 @@
                     ...(defaultText[role] ? {defaultText:defaultText[role]} : {}),
                     ...(page.role === 'month-back' && role === 'events' ? {binding:{source:'template-editor.schedule',field:'events',month:page.month}} : {})}];
             });
+        const replaced = new Set(copyBoxes.map(box => box.role === 'image-caption' ? 'caption' :
+            box.role === 'month-heading' ? 'habit-prompt' : box.role));
+        return [...slots.filter(slot => !replaced.has(slot.role) && !(arrangementHasSchedulerCopy(composition,copyBoxes) && slot.role === 'theme-text')),...copyBoxes];
     }
 
     function selectCoverCandidate(draft, candidate) {
@@ -163,5 +210,5 @@
         }};
     }
 
-    window.ACDLDesignerOrchestrator = Object.freeze({createContext:curator.createBrief, generateDraft, selectCoverCandidate, recommendCoverYear, withDesignSpec});
+    window.ACDLDesignerOrchestrator = Object.freeze({pageCopyBoxes, createContext:curator.createBrief, generateDraft, selectCoverCandidate, recommendCoverYear, withDesignSpec});
 })();

@@ -79,6 +79,9 @@
             return {pageIndex:page.number, pageRole:page.role, ...(page.month ? {month:page.month} : {}), text:text ?? ''};
         });
         return {
+            copyKind:'short-page-copy',
+            input:{theme:{title:draft.title,description:draft.description ?? ''},language:draft.copy_language ?? 'auto',
+                monthlyDirections:[...window.ThemeCurator.monthlyDirections]},
             pages,
             cover:{title:draft.cover?.title, subtitle:draft.cover?.cover_subtitle},
             backCover:draft.back_cover?.title,

@@ -322,5 +322,15 @@
         return {firstDayOfWeek, offset, days, weekRows};
     }
 
-    window.LayoutArchitect = Object.freeze({nextMonthBackImageLayout, reviewComposition, recommendFaceType, monthBackVariants, monthBackComposition, familyTimelineSlots, monthGrid, coverLayoutFor, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
+    function copyBoxPlacement(anchor, widthPct, bounds) {
+        const heading = anchor === 'title' || anchor === 'page-heading';
+        return {
+            anchor, widthPct, ...(bounds ?? {}),
+            preferredSize:heading ? 4 : anchor === 'scheduler-card' ? 2 : 2.65,
+            minimumSize:heading ? 2.4 : anchor === 'scheduler-card' ? 1.35 : 1.65,
+            maxLines:anchor === 'title' ? 3 : 2
+        };
+    }
+
+    window.LayoutArchitect = Object.freeze({copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, recommendFaceType, monthBackVariants, monthBackComposition, familyTimelineSlots, monthGrid, coverLayoutFor, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
 })();

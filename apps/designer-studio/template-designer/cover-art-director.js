@@ -361,6 +361,30 @@
             <span aria-hidden="true">${label}</span></span>`;
     }
 
+    function coverCopyBoxes(item, design, slot) {
+        const title = slot.role === 'caption' ? item.cover_subtitle : item.title;
+        const separateCaption = design.wireframe.slots.some(entry => entry.role === 'caption');
+        const subtitle = slot.role === 'title' && !separateCaption ? item.cover_subtitle : '';
+        const strip = design.archetype === 'three_photo_strip';
+        const titleShare = Array.from(title ?? '').length > 22 ? .76 : .68;
+        const subtitleShare = 1 - titleShare;
+        const regions = subtitle ? [
+            {role:'title',text:title,yPct:slot.yPct + (strip ? slot.hPct*subtitleShare : 0),hPct:slot.hPct*titleShare},
+            {role:'subtitle',text:subtitle,yPct:slot.yPct + (strip ? 0 : slot.hPct*titleShare),hPct:slot.hPct*subtitleShare}
+        ] : [{role:slot.role,text:title,yPct:slot.yPct,hPct:slot.hPct}];
+        return regions.filter(region => region.text).map(region => {
+            const role = region.role === 'caption' ? 'subtitle' : region.role === 'bubble' ? 'title' : region.role;
+            const bounds = {xPct:slot.xPct,yPct:region.yPct,wPct:slot.wPct,hPct:region.hPct,zIndex:slot.zIndex};
+            const placement = window.LayoutArchitect.copyBoxPlacement(role,slot.wPct,bounds);
+            if (role === 'subtitle') placement.maxLines = 1;
+            const textStyle = window.VisualStylist.styleCopyBox(placement,region.text,{
+                font:strip || design.serif ? 'serif' : 'sans',
+                ink:design.coverStyleTokens.ink ?? design.ink, align:strip || slot.role === 'bubble' ? 'center' : 'left'
+            });
+            return {...placement,role,type:'text',slotId:`p1.${role}.${slot.zIndex}`,defaultText:region.text,textStyle};
+        });
+    }
+
     function renderCoverWireframe(item, design, {escapeHtml, monthlyPalette, previewQuery, yearQuery, yearPhoto}) {
         const layout = design.wireframe;
         const style = design.coverStyleTokens;
@@ -418,20 +442,16 @@
                 ${Array.from({length:count}, () =>
                     `<div class="design-object-frame relative grid place-items-center min-h-0 min-w-0 overflow-hidden rounded border border-dashed" style="background:${paper};border-color:${accent}">${sample(slot,slot.role === 'art' && design.photos ? 'photo' : 'illustration',columns,rows)}</div>`).join('')}</div>`;
         };
+        const renderCopy = slot => coverCopyBoxes(item,design,slot).map(box =>
+            `<div class="absolute grid content-center" style="top:${100*(box.yPct-slot.yPct)/slot.hPct}%;width:100%;height:${100*box.hPct/slot.hPct}%">${window.VisualStylist.renderCopyBox(box,escapeHtml)}</div>`).join('');
         const content = {
             art:label, symbol:label,
-            caption:() => `<small>${escapeHtml(item.cover_subtitle)}</small>`,
+            caption:slot => renderCopy(slot),
             photo:slot => `<div class="design-object-frame relative grid h-full place-items-center overflow-hidden" style="background:${accent}20;border-radius:${Number(style.frameEffects?.radius) || 0}px">${sample(slot,'photo')}</div>` ,
-            title:() => layout.archetype === 'three_photo_strip'
-                ? `<div class="grid h-full place-content-center gap-1 overflow-hidden text-center">
-                    <small style="font-size:1.6cqw;letter-spacing:.28em">${escapeHtml(item.cover_subtitle || 'Calendar')}</small>
-                    <span class="truncate" style="font:italic 4cqw Georgia,serif">${escapeHtml(item.title)}</span></div>`
-                : `<div class="grid h-full content-center overflow-hidden" style="background:${design.archetype === 'full_bleed_overlay' ? paper : 'transparent'}">
-                <strong class="line-clamp-3 leading-tight break-words" style="font-size:${design.archetype === 'typo_poster' ? 8 : 4}cqw">${escapeHtml(item.title)}</strong>
-                <small class="truncate" style="font-size:2cqw">${escapeHtml(item.cover_subtitle)}</small></div>`,
+            title:slot => design.archetype === 'full_bleed_overlay' ? `<div class="h-full" style="background:${paper}">${renderCopy(slot)}</div>` : renderCopy(slot),
             panel:() => `<div class="h-full" style="background:${accent}66"></div>`,
             circle:() => '<div class="mx-auto h-full aspect-square rounded-full bg-white"></div>',
-            bubble:() => `<div class="grid h-full place-items-center rounded-full border border-current bg-white px-1 text-center text-[2cqw]">${escapeHtml(item.title)}</div>`,
+            bubble:slot => `<div class="h-full rounded-full border border-current bg-white">${renderCopy(slot)}</div>`,
             rules:() => `<div class="h-full" style="background:repeating-linear-gradient(to bottom,${accent}80 0 1px,transparent 1px 16.6%)"></div>`,
             card:() => '<div class="h-full border-4 border-double border-current bg-white/75"></div>',
             year:() => {
@@ -520,5 +540,5 @@
     }
 
 
-    window.CoverArtDirector = Object.freeze({coverTypes, coverLayouts, coverBackgrounds, coverTitleStyles, numericCanvas, renderObjectHint, recommendCover, composeCover, recommendCoverAlternatives, reviseCover, resolveCoverComposition, renderRecommendedCover});
+    window.CoverArtDirector = Object.freeze({coverTypes, coverLayouts, coverBackgrounds, coverTitleStyles, numericCanvas, renderObjectHint, recommendCover, coverCopyBoxes, composeCover, recommendCoverAlternatives, reviseCover, resolveCoverComposition, renderRecommendedCover});
 })();
