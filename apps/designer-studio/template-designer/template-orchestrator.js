@@ -67,6 +67,7 @@
                 if (role === 'images' || role === 'photos') {
                     return Array.from({length:photoCount}, (_,index)=>({
                         slotId:`p${page.number}.${role}.${index+1}`, role, zone, type:'image',
+                        ...(composition.imageFrames?.[index] ?? {}),
                         displayLabel:page.role === 'month-back' ? '사진 또는 일러스트 이미지' : '사진 이미지', uploadGuideText:copy.uploadGuideText('photo'),
                         assetSpec:{assetType:'photo', ...(page.role === 'month-back' ? {acceptedAssetTypes:['photo','illustration']} : {}),intent:month?.prompt_subject ?? draft.cover?.prompt_subject ?? draft.title}
                     }));

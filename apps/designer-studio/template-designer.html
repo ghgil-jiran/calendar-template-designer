@@ -553,14 +553,14 @@
     </div>
 
     <!-- JAVASCRIPT LOGIC -->
-    <script src="./template-designer/sample-catalog.js?v=20261129.face-recommendations"></script>
-    <script src="./template-designer/year-style.js?v=20261128.face-recommendations"></script>
-    <script src="./template-designer/cover-art-director.js?v=20261128.face-recommendations"></script>
-    <script src="./template-designer/theme-curator.js?v=20261128.face-recommendations"></script>
-    <script src="./template-designer/layout-architect.js?v=20261128.face-recommendations"></script>
-    <script src="./template-designer/theme-copywriter.js?v=20261128.face-recommendations"></script>
-    <script src="./template-designer/visual-stylist.js?v=20261128.face-recommendations"></script>
-    <script src="./template-designer/template-orchestrator.js?v=20261128.face-recommendations"></script>
+    <script src="./template-designer/sample-catalog.js?v=20261129.image-back-gallery"></script>
+    <script src="./template-designer/year-style.js?v=20261128.image-back-gallery"></script>
+    <script src="./template-designer/cover-art-director.js?v=20261128.image-back-gallery"></script>
+    <script src="./template-designer/theme-curator.js?v=20261128.image-back-gallery"></script>
+    <script src="./template-designer/layout-architect.js?v=20261128.image-back-gallery"></script>
+    <script src="./template-designer/theme-copywriter.js?v=20261128.image-back-gallery"></script>
+    <script src="./template-designer/visual-stylist.js?v=20261128.image-back-gallery"></script>
+    <script src="./template-designer/template-orchestrator.js?v=20261128.image-back-gallery"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
         const CALENDAR_SETS_REGISTRY = [
@@ -1176,7 +1176,8 @@
                 const savedLayout = (presetSource ?? editedDesign)?.draft_layout;
                 const keepLegacyCap = savedLayout && !savedLayout.image_count_max &&
                     ['back','imageCount','imageCountMode'].every(name => values[name] === initialDraftValues[name]);
-                const next = buildDesignerDraft({...values,imageCountMax:keepLegacyCap ? 4 : 10,habitRows:editedDesign?.habit_rows}, id);
+                const next = buildDesignerDraft({...values,imageCountMax:keepLegacyCap ? 4 : 10,habitRows:editedDesign?.habit_rows,
+                    monthBackImageRotation:values.back === savedLayout?.month_back ? savedLayout.image_count_rotation : undefined}, id);
                 const source = presetSource ?? editedDesign;
                 const draft = source ? rebuildCurrentDesign(source,next,values) : next;
                 if (presetSource) draft.preset_registered = editedDesign ? isDesignPreset(editedDesign) : false;
@@ -1387,7 +1388,8 @@
                 const page = draft.draft_layout.pages.find(face => face.role === role);
                 const face = {...draft.face_designs?.[role]};
                 const back = {...draft.month_back_design};
-                const variants = architect.monthBackVariants.filter(option => option.layouts.includes(page.layout));
+                const variants = architect.monthBackVariants.filter(option => option.layouts.includes(page.layout)
+                    && (page.layout !== '11' || draft.draft_layout.image_count < 2 || option.gallery));
                 if (action === 'layout') {
                     const next = architect.recommendFaceType(coverInput ?? {},draft,role);
                     if (next) {
@@ -1399,6 +1401,11 @@
                     } else if (role === 'month-back' && variants.length) {
                         const index = variants.findIndex(option => option.id === back.variant);
                         back.variant = variants[(index+1)%variants.length].id;
+                        const redistributed = architect.nextMonthBackImageLayout(draft.draft_layout);
+                        if (redistributed !== draft.draft_layout) {
+                            draft.draft_layout = redistributed;
+                            draft.months = draft.months.map(month => ({...month,photo_slots:redistributed.pages[month.month*2+1].image_count}));
+                        }
                     } else {
                         face.variant = ((face.variant ?? 0)+1)%3;
                     }
@@ -1820,7 +1827,8 @@
                 const count = new Date(Date.UTC(year, m, 0)).getUTCDate();
                 return `<div class="${box} h-full grid content-stretch" style="font-size:${tiny ? '1.5' : '2.65'}cqw">${tiny ? '<b style="color:var(--page-accent)">' + (date.getUTCMonth()+1) + '월</b>' : ''}<div class="grid grid-cols-7 text-center items-center tabular-nums">${[...'일월화수목금토'].map((d,i) => '<b style="color:'+(i===0?'#a63d39':i===6?'#355e80':'inherit')+'">' + d + '</b>').join('')}${Array.from({length: 42}, (_, i) => '<span class="border-t border-current/10" style="color:'+(i%7===0?'#a63d39':i%7===6?'#355e80':'inherit')+'">' + (i < offset || i >= offset+count ? '&nbsp;' : i - offset + 1) + '</span>').join('')}</div></div>`;
             };
-            const imageFrames = n => `<div class="grid min-h-0 h-full gap-1 ${n>6?'grid-cols-4':n>4?'grid-cols-3':n>1?'grid-cols-2':''}">${Array.from({length:n},(_,i)=>`<div class="design-object-frame relative min-h-0 overflow-hidden grid place-items-center border border-dashed border-current/30 rounded ${(n===3 || composition?.imageTreatment === 'feature' && n>1)&&i===0?'row-span-2':''}" style="background:color-mix(in srgb,var(--page-accent) 12%,white)">${i === 0 && illustrationSource(item.illustration_image) ? `<img class="absolute inset-0 w-full h-full object-cover" src="${escapeHtml(item.illustration_image)}" alt="${escapeHtml(item.title)} 일러스트">` : dataset.cover?.cover_design?.wireframe ? window.CoverArtDirector.renderObjectHint('photo') : i === 0 && item.svgType ? generateSVGVisual({...item,photo_slots:0}) : illustrationPlaceholder(i,accent)}</div>`).join('')}</div>`;
+            const framePosition = frame => `position:absolute;left:calc(${frame.xPct}% + 1px);top:calc(${frame.yPct}% + 1px);width:calc(${frame.wPct}% - 2px);height:calc(${frame.hPct}% - 2px);`;
+            const imageFrames = n => `<div class="${composition.imageFrames ? 'relative' : ''} grid min-h-0 h-full gap-1 ${n>6?'grid-cols-4':n>4?'grid-cols-3':n>1?'grid-cols-2':''}">${Array.from({length:n},(_,i)=>`<div class="design-object-frame relative min-h-0 overflow-hidden grid place-items-center border border-dashed border-current/30 rounded ${(n===3 || composition?.imageTreatment === 'feature' && n>1)&&i===0?'row-span-2':''}" style="${composition.imageFrames ? framePosition(composition.imageFrames[i]) : ''}background:color-mix(in srgb,var(--page-accent) 12%,white)">${i === 0 && illustrationSource(item.illustration_image) ? `<img class="absolute inset-0 w-full h-full object-cover" src="${escapeHtml(item.illustration_image)}" alt="${escapeHtml(item.title)} 일러스트">` : dataset.cover?.cover_design?.wireframe ? window.CoverArtDirector.renderObjectHint('photo') : i === 0 && item.svgType ? generateSVGVisual({...item,photo_slots:0}) : illustrationPlaceholder(i,accent)}</div>`).join('')}</div>`;
             const minis = () => `<div class="grid grid-cols-2 min-h-0 gap-1">${grid(month-1,true)}${grid(month+1,true)}</div>`;
             let body, label;
             switch (page.role) {
@@ -2799,7 +2807,7 @@
                     insideFront: layout.inside_front, insideBack: layout.inside_back,
                     insideFrontGenerations:layout.pages?.[1]?.generation_count, insideFrontRecords:layout.pages?.[1]?.record_count,
                     insideBackGenerations:layout.pages?.[26]?.generation_count, insideBackRecords:layout.pages?.[26]?.record_count,
-                    front: layout.month_front, back: layout.month_back, imageCount: layout.image_count, imageCountMode: layout.image_count_mode, imageCountMax:layout.image_count_max
+                    front: layout.month_front, back: layout.month_back, imageCount: layout.image_count, imageCountMode: layout.image_count_mode, imageCountMax:layout.image_count_max, monthBackImageRotation:layout.image_count_rotation
                 }, set.set_id).draftLayout;
                 const validPages = Array.isArray(layout.pages) && layout.pages.length === 28 &&
                     expected.pages.every((page, index) => Object.entries(page).every(([key, value]) => key === 'composition' || (key === 'theme_area' && layout.pages[index]?.[key] === undefined) || layout.pages[index]?.[key] === value));

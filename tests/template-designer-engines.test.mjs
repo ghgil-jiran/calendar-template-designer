@@ -612,3 +612,27 @@ test('review recommendations change only the targeted face role and respect fixe
     assert.ok(pages.filter(page=>page.pageRole === 'month-front').every(page=>page.composition.tracks[0] === 3 && page.style.background.color === '#EAF1FA'));
     assert.notEqual(pages[0].style.background.color,'#EAF1FA');
 });
+
+test('image-only recommendations preserve fixed counts and persist redistributed counts and frame geometry', () => {
+    const {LayoutArchitect: architect, ACDLDesignerOrchestrator: designer} = engines();
+    const input = {title:'사진',description:'',insideFront:'annual',insideBack:'scheduler',front:'1',back:'11',
+        imageCount:'3',imageCountMode:'random-plus',imageCountMax:10};
+    const id = 'gallery-recommendation';
+    const original = architect.generatePageLayout(input,id).draftLayout;
+    const next = architect.nextMonthBackImageLayout(original);
+    const reopened = architect.generatePageLayout({...input,monthBackImageRotation:next.image_count_rotation},id).draftLayout;
+    assert.deepEqual(next,reopened);
+    assert.notDeepEqual(next.pages,original.pages);
+    const fixed = architect.generatePageLayout({...input,imageCountMode:'fixed'},id).draftLayout;
+    assert.equal(architect.nextMonthBackImageLayout(fixed),fixed);
+    const draft = designer.generateDraft(designer.createContext(input),id,[],()=>[]);
+    draft.draft_layout = next;
+    draft.month_back_design = {variant:'gallery-hero-left'};
+    const backs = designer.withDesignSpec(draft).design_spec.pages.filter(page=>page.pageRole === 'month-back');
+    for (const page of backs) {
+        const images = page.slots.filter(slot=>slot.type === 'image');
+        assert.equal(images.length,next.pages[page.pageIndex-1].image_count);
+        assert.equal(images[0].wPct,56);
+        assert.ok(images.every(image=>image.xPct+image.wPct<=100.001 && image.yPct+image.hPct<=100.001));
+    }
+});

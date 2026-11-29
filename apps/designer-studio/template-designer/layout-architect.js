@@ -91,16 +91,61 @@
 
     function generatePageLayout(values, id, plan = curator.planPages(values, id)) {
         const {insideFront, insideBack, front, back, pages, imageCounts, imageCount, imageCountMode, imageCountMax} = plan;
+        const rotation = insideImageRotation(values.monthBackImageRotation,back,imageCountMode);
+        const rotated = rotateMonthlyImages(pages,rotation);
         const draftLayout = {page_count: pages.length, inside_front: insideFront, inside_back: insideBack,
             month_front: front, month_back: back, image_count: imageCount, image_count_mode: imageCountMode,
             ...(imageCountMax === 10 ? {image_count_max:imageCountMax} : {}),
-            pages: pages.map(page => {
+            ...(rotation ? {image_count_rotation:rotation} : {}),
+            pages: rotated.map(page => {
                 const themeArea = page.role === 'month-front' ? frontThemeAreas[Number(front) - 1]
                     : page.role === 'month-back' ? backThemeAreas[Number(back) - 1] ?? (['6','7','8','9','12'].includes(back) ? 'memo-heading' : back === '10' ? 'text-box' : undefined) : undefined;
                 const configuredPage = themeArea === undefined ? page : {...page, theme_area:themeArea};
                 return {...configuredPage, composition:describePage(configuredPage, values.preset)};
             })};
-        return {draftLayout, imageCounts};
+        return {draftLayout, imageCounts:rotation ? rotated.filter(page=>page.role === 'month-back').map(page=>page.image_count) : imageCounts};
+    }
+
+    function insideImageRotation(value,layout,mode) {
+        return layout === '11' && mode === 'random-plus' && Number.isInteger(value) && value >= 1 && value < 12 ? value : 0;
+    }
+
+    function rotateMonthlyImages(pages,rotation) {
+        if (!rotation) return pages;
+        const counts = pages.filter(page=>page.role === 'month-back').map(page=>page.image_count);
+        return pages.map(page => {
+            if (page.role !== 'month-back') return page;
+            const image_count = counts[(page.month-1+rotation)%12];
+            return {...page,image_count,...(page.composition ? {composition:{...page.composition,imageCount:image_count}} : {})};
+        });
+    }
+
+    function nextMonthBackImageLayout(layout) {
+        if (layout.month_back !== '11' || layout.image_count_mode !== 'random-plus') return layout;
+        const pages = rotateMonthlyImages(layout.pages,1);
+        const rotation = ((layout.image_count_rotation ?? 0)+1)%12;
+        const next = {...layout,pages};
+        if (rotation) next.image_count_rotation = rotation;
+        else delete next.image_count_rotation;
+        return next;
+    }
+
+    function galleryFrames(count,arrangement) {
+        if (count < 1) return [];
+        const frame = (x,y,w,h) => ({xPct:x,yPct:y,wPct:w,hPct:h});
+        const grid = (size,cols,x,y,w,h) => {
+            const rows = Math.ceil(size/cols);
+            return Array.from({length:size},(_,index)=>{
+                const row = Math.floor(index/cols);
+                const rowSize = Math.min(cols,size-row*cols);
+                return frame(x+index%cols*w/rowSize,y+row*h/rows,w/rowSize,h/rows);
+            });
+        };
+        if (count === 1) return [frame(0,0,100,100)];
+        if (arrangement === 'hero-left') return [frame(0,0,56,100),...grid(count-1,count>5?2:1,56,0,44,100)];
+        if (arrangement === 'hero-top') return [frame(0,0,100,55),...grid(count-1,count>5?4:count-1,0,55,100,45)];
+        if (arrangement === 'rows') return grid(count,2,0,0,100,100);
+        return grid(count,count>6?4:count>=3?3:2,0,0,100,100);
     }
 
     const monthBackVariants = [
@@ -120,15 +165,19 @@
         {id:'planner-weekly',label:'요일별 계획과 월간 목표',layouts:['12'],samples:[13],planner:'weekly'},
         {id:'planner-tracker',label:'목표 추적과 줄 메모',layouts:['12'],samples:[5,18],planner:'tracker'},
         {id:'full-bleed',label:'전면 이미지',layouts:['11'],samples:[],placement:'bleed'},
-        {id:'gallery-frame',label:'여백을 둔 이미지',layouts:['11'],samples:[],placement:'framed'}
+        {id:'gallery-frame',label:'여백을 둔 이미지',layouts:['11'],samples:[],placement:'framed'},
+        {id:'gallery-grid',label:'균등 격자',layouts:['11'],samples:[],gallery:'grid'},
+        {id:'gallery-hero-left',label:'왼쪽 대표 이미지',layouts:['11'],samples:[],gallery:'hero-left'},
+        {id:'gallery-hero-top',label:'상단 대표 이미지',layouts:['11'],samples:[],gallery:'hero-top'},
+        {id:'gallery-rows',label:'가로 줄 배열',layouts:['11'],samples:[],gallery:'rows'}
     ];
     function monthBackComposition(page,preset,design) {
         const composition = pageComposition(page,preset);
         if (page.role !== 'month-back') return composition;
         const variant = monthBackVariants.find(item => item.id === design?.variant && item.layouts.includes(page.layout));
         if (!variant) return composition;
-        const {id,samples,information,mini,stripRows,placement,imageTreatment,planner,tracks} = variant;
-        return {...composition,variant:id,referenceSamples:samples, ...(tracks ? {tracks} : {}),
+        const {id,samples,information,mini,stripRows,placement,imageTreatment,planner,tracks,gallery} = variant;
+        return {...composition,variant:id,referenceSamples:samples, ...(gallery ? {imageFrames:galleryFrames(page.image_count,gallery)} : {}), ...(tracks ? {tracks} : {}),
             ...(information ? {side:[information,...(mini === 'none' ? [] : [mini === 'current' ? 'mini-current' : 'adjacent-months'])],mini} : {}),
             ...(stripRows ? {stripRows} : {}), ...(placement ? {placement} : {}),
             ...(imageTreatment ? {imageTreatment} : {}), ...(planner ? {planner,main:['month',...(planner === 'weekly' ? ['weekly-plan'] : []),'goals','checklist','memo']} : {})};
@@ -160,7 +209,7 @@
             insideBackGenerations:current.pages[26].generation_count,insideBackRecords:current.pages[26].record_count,
             imageCount:role === 'month-back' ? values.imageCount ?? 'auto' : current.image_count || 'auto',
             imageCountMode:role === 'month-back' ? values.imageCountMode : current.image_count_mode,
-            imageCountMax:current.image_count_max,[key]:next},draft.set_id).draftLayout;
+            imageCountMax:current.image_count_max, monthBackImageRotation:current.image_count_rotation,[key]:next},draft.set_id).draftLayout;
     }
 
     function recommendPageLayout(values, current, id, previousIndex) {
@@ -168,7 +217,7 @@
         const signature = layout => JSON.stringify(layout.pages.map(page => [page.layout, page.image_count]));
         for (let step = 1; step <= draftRecommendations.length; step++) {
             const index = (previousIndex + step) % draftRecommendations.length;
-            const next = {...values, imageCountMax:current.image_count_max};
+            const next = {...values, imageCountMax:current.image_count_max,monthBackImageRotation:current.image_count_rotation};
             keys.forEach((key, position) => {
                 if (values[key] === 'auto') next[key] = draftRecommendations[index][position];
             });
@@ -273,5 +322,5 @@
         return {firstDayOfWeek, offset, days, weekRows};
     }
 
-    window.LayoutArchitect = Object.freeze({reviewComposition, recommendFaceType, monthBackVariants, monthBackComposition, familyTimelineSlots, monthGrid, coverLayoutFor, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
+    window.LayoutArchitect = Object.freeze({nextMonthBackImageLayout, reviewComposition, recommendFaceType, monthBackVariants, monthBackComposition, familyTimelineSlots, monthGrid, coverLayoutFor, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
 })();
