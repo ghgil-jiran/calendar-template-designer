@@ -421,3 +421,34 @@ test('all 84 additional cover samples recommend their layout and style and rende
         }
     }
 });
+
+test('short large-year briefs use sample geometry and respect the requested cover elements', () => {
+    const {CoverArtDirector: director} = engines();
+    for (const [title, photos, only] of [
+        ['숫자만 크게 있는 표지', 0, true],
+        ['숫자가 큰 표지', 0, false],
+        ['숫자는 크게, 사진도 한 장', 1, false]
+    ]) {
+        const values = {title, coverType:'', coverCount:''};
+        const first = director.composeCover(values, director.recommendCover(values));
+        const candidates = [first, ...director.recommendCoverAlternatives(values, first)];
+        assert.equal(new Set(candidates.map(candidate => candidate.archetype)).size, 3, title);
+        for (const candidate of candidates) {
+            assert.ok(candidate.wireframe.sampleId, title);
+            assert.equal(candidate.photos, photos, title);
+            assert.ok(candidate.wireframe.slots.find(slot => slot.role === 'year').wPct >= 45, title);
+            const preview = director.renderRecommendedCover({title}, candidate, {escapeHtml:String});
+            assert.match(preview, /textLength="100"/);
+            assert.equal([...preview.matchAll(/aria-label="사진"/g)].length, photos, title);
+            if (only) {
+                assert.deepEqual(Array.from(candidate.wireframe.slots, slot => slot.role), ['year']);
+                assert.ok(!preview.includes(title));
+            }
+        }
+        if (!only && photos === 0) {
+            assert.ok(candidates[0].yearOnly);
+            assert.ok(candidates[1].wireframe.slots.some(slot => slot.role === 'title'));
+            assert.ok(candidates[2].wireframe.slots.some(slot => ['symbol','panel','card'].includes(slot.role)));
+        }
+    }
+});

@@ -130,6 +130,22 @@
         return {archetype,label,slots};
     }
 
+    function recommendYearCoverArchetypes(photos, onlyYear) {
+        const ranked = window.DesignerSampleCatalog.forPage('cover').flatMap(sample => {
+            const {photoCount, observed} = sample.layout;
+            const slots = observed.slots ?? [];
+            const year = slots.find(([role]) => role === 'year');
+            if (photoCount !== photos || !year || year[3] < 45 || year[4] < 20) return [];
+            const [, , y, w, h] = year;
+            const decoration = slots.some(([role]) => ['symbol','panel','card','bubble'].includes(role));
+            return [{id:sample.layout.id, area:w*h, verticalBand:Math.floor((y+h/2)/25), decoration}];
+        }).sort((a,b) => b.area - a.area);
+        if (!ranked.length) return [];
+        const distinct = ranked.filter((entry,index) => ranked.findIndex(other => other.verticalBand === entry.verticalBand) === index);
+        const decorative = !onlyYear && ranked.find(entry => entry.decoration);
+        return [...new Set([distinct[0], distinct[1], decorative, ...distinct, ...ranked].filter(Boolean).map(entry => entry.id))];
+    }
+
     function recommendCoverArchetypes(text, photos, type) {
         const matches = window.DesignerSampleCatalog.forPage('cover').filter(sample =>
             sample.layout.photoCount === photos && sample.layout.keywords?.test(text)
@@ -158,5 +174,5 @@
         return {firstDayOfWeek, offset, days, weekRows};
     }
 
-    window.LayoutArchitect = Object.freeze({monthGrid, coverLayoutFor, recommendCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
+    window.LayoutArchitect = Object.freeze({monthGrid, coverLayoutFor, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
 })();

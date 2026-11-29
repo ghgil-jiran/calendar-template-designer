@@ -37,7 +37,11 @@
 
     function recommendCover(values, variation = 0, seen = []) {
         const brief = [values.title, values.description, values.direction].filter(Boolean).join(' ');
-        if (values.coverType === 'numeric' || (!values.coverType && /숫자형|숫자로\s*표현|연도\s*(그래픽|조형)/.test(brief))) {
+        const onlyYear = /(?:연도|숫자)\s*(?:만|로만|외에는\s*없이)/.test(brief);
+        const largeYear = /(?:연도|숫자)(?:\s*(?:만|를|을|는|가|은|도|숫자))*\s*(?:아주\s*|더\s*)?(?:크게|큰|크다|크고|커야|대형)/.test(brief);
+        const yearFocus = (onlyYear || largeYear) && !['numeric','multi'].includes(values.coverType)
+            ? onlyYear ? 'only' : 'large' : null;
+        if (!yearFocus && (values.coverType === 'numeric' || (!values.coverType && /숫자형|숫자로\s*표현|연도\s*(그래픽|조형)/.test(brief)))) {
             if (values.coverCount && Number(values.coverCount) !== 0) {
                 throw new Error('숫자형 표지는 사진 장수를 자동 또는 0장으로 지정해 주세요.');
             }
@@ -57,8 +61,9 @@
         const sampleSuggestsNoPhotos = !values.coverType && !countMatch && !suggestsThreePhotos
             && window.DesignerSampleCatalog.forPage('cover').some(sample =>
                 sample.layout.photoCount === 0 && sample.layout.keywords?.test(brief));
+        const onePhoto = /사진\s*(?:도|은|는|을)?\s*한\s*(?:장|컷)/.test(brief);
         const count = values.coverCount !== '' && values.coverCount != null ? Number(values.coverCount)
-            : noPhoto ? 0 : countMatch ? Number(countMatch[1]) : suggestsThreePhotos ? 3 : namedSample ? namedSample.layout.photoCount : sampleSuggestsNoPhotos ? 0 : null;
+            : noPhoto ? 0 : countMatch ? Number(countMatch[1]) : suggestsThreePhotos ? 3 : onePhoto ? 1 : yearFocus && !values.coverType ? 0 : namedSample ? namedSample.layout.photoCount : sampleSuggestsNoPhotos ? 0 : null;
         const locked = values.coverType || '';
         const zeroType = ['illustration','type'].includes(locked);
         if (count !== null && ![0,1,2,3,4,8].includes(count)) throw new Error('표지 사진 수는 0~4장 또는 8장으로 지정해 주세요.');
@@ -96,7 +101,7 @@
             pick(type === 'type' ? ['year','stacked','editorial'] : type === 'split' ? ['stacked','editorial','year'] : ['editorial','stacked','year']);
         const yearStyle = type === 'type' ? recommendYearStyle(variation) : {};
         return withComposition({type,layout,photos,background,paper,ink,accent,serif,titleStyle,
-            ...yearStyle,
+            ...yearStyle, yearFocus,
             reason: type === 'multi' ? '여러 장면을 한 면에 모아 주제의 흐름을 보여줍니다.'
                 : type === 'full' ? '대표 장면을 표지 전체로 펼쳐 첫인상을 만듭니다.'
                 : type === 'illustration' ? '사진 없이 도형과 장식으로 주제를 표현합니다.'
@@ -108,13 +113,17 @@
     function composeCover(values, design, variation = 0, excluded = []) {
         const brief = [values.direction, values.title, values.description].filter(Boolean).join(' · ');
         const architect = window.LayoutArchitect;
-        const choices = architect.recommendCoverArchetypes(brief,design.photos,design.type);
+        const yearChoices = design.yearFocus ? architect.recommendYearCoverArchetypes(design.photos,design.yearFocus === 'only') : [];
+        const choices = yearChoices.length ? yearChoices : architect.recommendCoverArchetypes(brief,design.photos,design.type);
         const eligible = choices.filter(choice => !excluded.includes(choice));
         const keepPhotoStrip = choices[0] === 'three_photo_strip' && /사진\s*(띠|스트립)|동일\s*크기|같은\s*크기/.test(brief);
         const archetype = keepPhotoStrip ? choices[0] : eligible[0] ?? choices[0];
         const layout = architect.coverLayoutFor(archetype,design.photos,variation);
         const style = window.VisualStylist.coverStyle(archetype,design,values.direction ?? '',variation);
-        const slots = layout.slots.map(slot => {
+        const yearOnly = design.yearFocus === 'only'
+            || (yearChoices.length > 0 && design.yearFocus === 'large' && design.photos === 0 && excluded.length === 0);
+        const visibleSlots = yearOnly ? layout.slots.filter(slot => slot.role === 'year') : layout.slots;
+        const slots = visibleSlots.map(slot => {
             if (!slot.displayLabel && slot.role !== 'year') return slot;
             const assetType = slot.role === 'year' ? 'year_graphic' : (slot.role === 'photo' || slot.role === 'art' && design.photos) ? 'photo' : 'illustration';
             const intent = assetType === 'year_graphic'
@@ -124,6 +133,7 @@
                 ...(slot.displayLabel ? {frameEffects:style.frameEffects, uploadGuideText:window.ThemeCopywriter.uploadGuideText(assetType)} : {})};
         });
         return {...design, archetype, coverStyleTokens:style,
+            yearOnly,
             conceptNote:`${layout.label} · ${style.backgroundType} 배경으로 ‘${values.title}’ 표현`, wireframe:{...layout,slots}};
     }
 
@@ -282,13 +292,13 @@
             bubble:() => `<div class="grid h-full place-items-center rounded-full border border-current bg-white px-1 text-center text-[2cqw]">${escapeHtml(item.title)}</div>`,
             rules:() => `<div class="h-full" style="background:repeating-linear-gradient(to bottom,${accent}80 0 1px,transparent 1px 16.6%)"></div>`,
             card:() => '<div class="h-full border-4 border-double border-current bg-white/75"></div>',
-            year:() => graphic || `<b style="font-size:${layout.archetype === 'hello_year_ruled' ? 13 : 8}cqw">${layout.archetype === 'hello_year_ruled' ? 'Hello ' : ''}2027</b>`,
+            year:slot => design.yearFocus ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-label="2027" role="img"><text x="0" y="79" textLength="100" lengthAdjust="spacingAndGlyphs" fill="${ink}" font-size="105" font-weight="800" font-family="sans-serif">2027</text></svg>` : graphic || `<b style="font-size:${layout.archetype === 'hello_year_ruled' ? 13 : 8}cqw">${layout.archetype === 'hello_year_ruled' ? 'Hello ' : ''}2027</b>`,
             line:() => '<div class="border-t border-current"></div>',
             blank:() => `<div class="design-object-frame grid h-full place-items-center rounded border border-dashed border-current">${renderObjectHint('shape')}</div>`,
             index:() => `<div class="grid h-full grid-cols-4 grid-rows-3 gap-1">${tiles()}</div>`,
             scatter:() => `<div class="grid grid-cols-12 gap-1">${tiles(true)}</div>`
         };
-        return `<div data-cover-archetype="${layout.archetype}" class="relative h-full overflow-hidden" style="container-type:inline-size;background:${background[backgroundType] ?? paper};color:${ink};font-size:3cqw">${layout.slots.map(slot =>
+        return `<div data-cover-archetype="${layout.archetype}" class="relative h-full overflow-hidden" style="container-type:inline-size;background:${background[backgroundType] ?? paper};color:${ink};font-size:3cqw">${layout.slots.filter(slot => !design.yearOnly || slot.role === 'year').map(slot =>
             `<div class="absolute overflow-hidden" style="left:${slot.xPct}%;top:${slot.yPct}%;width:${slot.wPct}%;height:${slot.hPct}%;z-index:${slot.zIndex}">${content[slot.role](slot)}</div>`).join('')}</div>`;
     }
 
