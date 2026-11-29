@@ -134,7 +134,8 @@
         const matches = window.DesignerSampleCatalog.forPage('cover').filter(sample =>
             sample.layout.photoCount === photos && sample.layout.keywords?.test(text)
             && (!/연도.{0,12}(표시|크게|두 줄|강조)/.test(text) || sample.layout.yearVisible));
-        return [...new Set([...matches.map(sample => sample.layout.id), ...defaultCoverArchetypes(text,photos,type)])];
+        const named = matches.filter(sample => text.includes(sample.layout.label) || text.includes(sample.style.label));
+        return [...new Set([...named.map(sample => sample.layout.id), ...matches.map(sample => sample.layout.id), ...defaultCoverArchetypes(text,photos,type)])];
     }
 
     function defaultCoverArchetypes(text, photos, type) {

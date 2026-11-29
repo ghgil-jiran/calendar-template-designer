@@ -52,11 +52,13 @@
         const noPhoto = /사진\s*(없이|없는|없음)|무사진|0\s*(장|컷)/.test(brief);
         const countMatch = brief.match(/(?:사진|이미지)\s*(?:은|는)?\s*([0-9]+)\s*(?:장|컷)/);
         const suggestsThreePhotos = /(?:사진\s*세\s*장|3\s*컷\s*사진)/.test(brief);
+        const namedSample = !values.coverType && window.DesignerSampleCatalog.forPage('cover').find(sample =>
+            brief.includes(sample.layout.label) || brief.includes(sample.style.label));
         const sampleSuggestsNoPhotos = !values.coverType && !countMatch && !suggestsThreePhotos
             && window.DesignerSampleCatalog.forPage('cover').some(sample =>
                 sample.layout.photoCount === 0 && sample.layout.keywords?.test(brief));
         const count = values.coverCount !== '' && values.coverCount != null ? Number(values.coverCount)
-            : noPhoto ? 0 : countMatch ? Number(countMatch[1]) : suggestsThreePhotos ? 3 : sampleSuggestsNoPhotos ? 0 : null;
+            : noPhoto ? 0 : countMatch ? Number(countMatch[1]) : suggestsThreePhotos ? 3 : namedSample ? namedSample.layout.photoCount : sampleSuggestsNoPhotos ? 0 : null;
         const locked = values.coverType || '';
         const zeroType = ['illustration','type'].includes(locked);
         if (count !== null && ![0,1,2,3,4,8].includes(count)) throw new Error('표지 사진 수는 0~4장 또는 8장으로 지정해 주세요.');

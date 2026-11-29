@@ -387,10 +387,10 @@ test('the contact sheet links twelve distinct cover layouts and styles to render
 test('eleven illustrated and typographic samples are indexed without adding photo frames', () => {
     const {DesignerSampleCatalog: catalog, CoverArtDirector: director} = engines();
     const covers = catalog.forPage('cover');
-    const added = covers.slice(12);
+    const added = covers.slice(12,23);
     const inputs = ['계절 아이콘','두들','파스텔 모티프','흑백 인물','원형 배지','줄노트','중앙 연도','월별 일러스트','목표 트래커','말풍선','인셋 색면'];
-    assert.equal(covers.length, 23);
-    assert.equal(new Set(covers.map(sample => sample.layout.id)).size, 23);
+    assert.equal(covers.length, 107);
+    assert.equal(new Set(covers.map(sample => sample.layout.id)).size, 107);
     for (const [index,sample] of added.entries()) {
         const values = {title:inputs[index],coverType:'',coverCount:''};
         const candidate = director.composeCover(values,director.recommendCover(values));
@@ -399,5 +399,25 @@ test('eleven illustrated and typographic samples are indexed without adding phot
         assert.equal(candidate.photos,0);
         assert.doesNotMatch(director.renderRecommendedCover({title:values.title},candidate,{escapeHtml:String}),/aria-label="사진"/);
         assert.equal(sample.source.sheetPosition,index+1);
+    }
+});
+
+test('all 84 additional cover samples recommend their layout and style and render their photo slots', () => {
+    const {DesignerSampleCatalog: catalog, CoverArtDirector: director} = engines();
+    const added = catalog.forPage('cover').slice(23);
+    assert.equal(added.length, 84);
+    assert.equal(new Set(added.map(sample => sample.source.filename)).size, 7);
+    for (const [index, sample] of added.entries()) {
+        assert.equal(sample.source.sheetPosition, index % 12 + 1);
+        const values = {title: sample.layout.label, coverType:'', coverCount:''};
+        const candidate = director.composeCover(values, director.recommendCover(values));
+        assert.equal(candidate.wireframe.sampleId, sample.id, values.title);
+        assert.equal(candidate.coverStyleTokens.styleSampleId, sample.style.id, values.title);
+        assert.equal(candidate.photos, sample.layout.photoCount, values.title);
+        const markup = director.renderRecommendedCover(values, candidate, {escapeHtml:String});
+        assert.equal([...markup.matchAll(/aria-label="사진"/g)].length, sample.layout.photoCount, values.title);
+        for (const [,x,y,w,h] of sample.layout.observed.slots) {
+            assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x+w <= 100 && y+h <= 100);
+        }
     }
 });
