@@ -730,3 +730,18 @@ test('copy v4 uses separate typography, family headings, and image guides', () =
     assert.equal(copySet.input.language,'mixed');
     assert.equal(copySet.pages.length,28);
 });
+
+test('child growth previews keep a child subject across aspect ratios and multiple slots', () => {
+    const {DesignerPreviewAssets: assets} = engines();
+    const query = {title:'우리 아이의 2027년',description:'우리 아이의 성장 포토, 기록 달력',
+        detail:'가을 숲의 나뭇잎과 창가의 화분, 카메라'};
+    for (const ratio of [4/3,1,3/4,.55]) {
+        for (let slot=0;slot<10;slot++) {
+            assert.match(assets.select(query,ratio,slot).matched,/prev_people2_/);
+        }
+    }
+    assert.match(assets.select(query,1).matched,/baby_sofa_1x1/);
+    assert.match(assets.select(query,3/4).matched,/toddlers2_3x4/);
+    assert.match(assets.select({title:'내 사랑 냥이',description:'아이와 함께 보는 고양이 달력',detail:'봄 벚꽃'},1).matched,/prev_cat_/);
+    assert.equal(assets.select({title:'한 해의 사진 기록'},1).matched,null);
+});

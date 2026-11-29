@@ -60,17 +60,43 @@
         autumn:'가을',winter:'겨울',nature:'자연',coffee:'커피',travel:'여행',dog:'강아지',
         cat:'고양이',business:'비즈니스',flower:'꽃',food:'음식',objects:'오브제'};
     const directory = './template-designer/preview-assets/';
-    function select(query,ratio,index=0) {
-        const words = String(query ?? '').toLowerCase();
-        const expanded = words + ' ' + Object.entries(aliases).filter(([english]) =>
+    const subjects = [
+        {prefix:'prev_people2_', pattern:/아이(?!디어|콘|템|돌)|아기|어린이|영유아|육아|유아|첫돌|\b(children|child|kids?|bab(?:y|ies)|toddlers?)\b/i},
+        {prefix:'prev_cat_', pattern:/고양이|냥이|반려묘|\b(cats?|kittens?)\b/i},
+        {prefix:'prev_dog_', pattern:/강아지|반려견|댕댕이|\b(dogs?|pupp(?:y|ies))\b/i},
+        {prefix:'prev_school_', pattern:/학교|학교생활|등교|학사|\bschool\b/i},
+        {prefix:'prev_people1_family', pattern:/가족|\bfamily\b/i}
+    ];
+    const genericTags = new Set(['기록','사진','추억','성장','디자인','집']);
+
+    function expand(value) {
+        const words = String(value ?? '').toLowerCase();
+        return words + ' ' + Object.entries(aliases).filter(([english]) =>
             new RegExp('\\b'+english+'\\b').test(words)).map(([,korean])=>korean).join(' ');
+    }
+
+    function select(query,ratio,index=0) {
+        const {title,description,detail} = typeof query === 'string' ? {title:query} : (query ?? {});
+        const theme = expand(title) + ' ' + expand(description);
+        const scene = expand(detail);
+        const primary = subjects.filter(subject => subject.pattern.test(title ?? ''));
+        const relevant = primary.length ? primary : subjects.filter(subject => subject.pattern.test(description ?? ''));
         const target = Number.isFinite(ratio) && ratio > 0 ? ratio : 4/3;
-        const format = Object.keys(ratios).sort((a,b)=>Math.abs(Math.log(ratios[a]/target))-Math.abs(Math.log(ratios[b]/target)))[0];
+        const distance = shape => Math.abs(Math.log(ratios[shape]/target));
+        const format = Object.keys(ratios).sort((a,b)=>distance(a)-distance(b))[0];
         const fallback = directory + 'common-' + format.replace(':','x') + '.webp';
-        const ranked = assets.filter(([,shape])=>shape === format).map(([file,,tags])=>({
-            file,score:tags.reduce((score,tag)=>score+(expanded.includes(tag.toLowerCase()) ? 1 : 0),0)
-        })).filter(asset=>asset.score>0).sort((a,b)=>b.score-a.score);
-        return {fallback,matched:ranked[index % ranked.length] ? directory + ranked[index % ranked.length].file : null};
+        const rank = (file,shape,tags) => {
+            const thematic = [...new Set(tags)].filter(tag => !genericTags.has(tag) && theme.includes(tag.toLowerCase())).length;
+            const contextual = [...new Set(tags)].filter(tag => !genericTags.has(tag) && scene.includes(tag.toLowerCase())).length;
+            const subject = relevant.some(entry=>file.startsWith(entry.prefix));
+            if (relevant.length ? !subject : !thematic && !contextual) return null;
+            return {file,shape,score:thematic*2 + Math.min(2,contextual)*.35 - distance(shape)*5};
+        };
+        const ranked = assets.map(args=>rank(...args)).filter(Boolean).sort((a,b)=>b.score-a.score);
+        const best = ranked[0];
+        const alternatives = ranked.filter(asset=>asset.shape === best?.shape || asset.score >= best.score-1);
+        const selected = alternatives[index % alternatives.length];
+        return {fallback,matched:selected ? directory + selected.file : null};
     }
 
     function render(query,ratio,index) {
