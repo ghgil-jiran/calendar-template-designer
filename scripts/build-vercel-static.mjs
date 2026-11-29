@@ -27,9 +27,19 @@ const designerHtml = await readFile(resolve(studioSource, designerFile), 'utf8')
 const designerScripts = /<script src="\.\/(template-designer\/[\w-]+\.js)\?[^"]+"><\/script>/g;
 const scripts = Array.from(designerHtml.matchAll(designerScripts));
 if (!scripts.length) throw new Error('Template designer modules are missing');
+const previewImagesDirectory = resolve(studioSource, 'template-designer/preview-assets');
+const previewImages = Object.fromEntries(await Promise.all(
+  (await readdir(previewImagesDirectory)).filter(name => /^(?:prev_|common-)[\w-]+\.webp$/.test(name))
+    .map(async name => [name, 'data:image/webp;base64,' + (await readFile(resolve(previewImagesDirectory, name))).toString('base64')])
+));
+if (!['4x3', '1x1', '3x4'].every(ratio => previewImages[`common-${ratio}.webp`])) {
+  throw new Error('Template designer preview fallback images are missing');
+}
 const embeddedScripts = new Map(await Promise.all(scripts.map(async ([tag, path]) => {
   const source = await readFile(resolve(studioSource, path), 'utf8');
-  return [tag, `<script data-designer-module="${path}">${source.replace(/<\/script/gi, '<\\/script')}</script>`];
+  const imageData = path === 'template-designer/preview-assets.js'
+    ? `window.DesignerPreviewImageFiles = ${JSON.stringify(previewImages)};\n` : '';
+  return [tag, `<script data-designer-module="${path}">${imageData}${source.replace(/<\/script/gi, '<\\/script')}</script>`];
 })));
 const bundledDesigner = designerHtml.replace(designerScripts, tag => embeddedScripts.get(tag));
 await Promise.all([output, studioOutput].map(directory =>

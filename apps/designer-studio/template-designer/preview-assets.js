@@ -75,8 +75,12 @@
 
     function render(query,ratio,index) {
         const {fallback,matched} = select(query,ratio,index);
+        const embedded = window.DesignerPreviewImageFiles;
+        const source = path => embedded ? embedded[path.slice(directory.length)] : path;
         const image = (src, extra='') => `<img class="pointer-events-none absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" alt="" src="${src}" ${extra}>`;
-        return image(fallback) + (matched ? image(matched,'data-preview-match') : '');
+        const common = source(fallback);
+        const themed = matched && source(matched);
+        return (common ? image(common) : '') + (themed ? image(themed,'data-preview-match') : '');
     }
     if (typeof document !== 'undefined') document.addEventListener('error', event => {
         if (event.target?.hasAttribute?.('data-preview-match')) event.target.remove();
