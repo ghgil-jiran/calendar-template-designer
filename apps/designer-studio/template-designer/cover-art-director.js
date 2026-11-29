@@ -52,8 +52,11 @@
         const noPhoto = /사진\s*(없이|없는|없음)|무사진|0\s*(장|컷)/.test(brief);
         const countMatch = brief.match(/(?:사진|이미지)\s*(?:은|는)?\s*([0-9]+)\s*(?:장|컷)/);
         const suggestsThreePhotos = /(?:사진\s*세\s*장|3\s*컷\s*사진)/.test(brief);
+        const sampleSuggestsNoPhotos = !values.coverType && !countMatch && !suggestsThreePhotos
+            && window.DesignerSampleCatalog.forPage('cover').some(sample =>
+                sample.layout.photoCount === 0 && sample.layout.keywords?.test(brief));
         const count = values.coverCount !== '' && values.coverCount != null ? Number(values.coverCount)
-            : noPhoto ? 0 : countMatch ? Number(countMatch[1]) : suggestsThreePhotos ? 3 : null;
+            : noPhoto ? 0 : countMatch ? Number(countMatch[1]) : suggestsThreePhotos ? 3 : sampleSuggestsNoPhotos ? 0 : null;
         const locked = values.coverType || '';
         const zeroType = ['illustration','type'].includes(locked);
         if (count !== null && ![0,1,2,3,4,8].includes(count)) throw new Error('표지 사진 수는 0~4장 또는 8장으로 지정해 주세요.');
@@ -272,8 +275,12 @@
                 : `<div class="grid h-full content-center overflow-hidden" style="background:${design.archetype === 'full_bleed_overlay' ? paper : 'transparent'}">
                 <strong class="line-clamp-3 leading-tight break-words" style="font-size:${design.archetype === 'typo_poster' ? 8 : 4}cqw">${escapeHtml(item.title)}</strong>
                 <small class="truncate" style="font-size:2cqw">${escapeHtml(item.cover_subtitle)}</small></div>`,
+            panel:() => `<div class="h-full" style="background:${accent}66"></div>`,
+            circle:() => '<div class="mx-auto h-full aspect-square rounded-full bg-white"></div>',
+            bubble:() => `<div class="grid h-full place-items-center rounded-full border border-current bg-white px-1 text-center text-[2cqw]">${escapeHtml(item.title)}</div>`,
+            rules:() => `<div class="h-full" style="background:repeating-linear-gradient(to bottom,${accent}80 0 1px,transparent 1px 16.6%)"></div>`,
             card:() => '<div class="h-full border-4 border-double border-current bg-white/75"></div>',
-            year:() => graphic || '<b style="font-size:8cqw">2027</b>',
+            year:() => graphic || `<b style="font-size:${layout.archetype === 'hello_year_ruled' ? 13 : 8}cqw">${layout.archetype === 'hello_year_ruled' ? 'Hello ' : ''}2027</b>`,
             line:() => '<div class="border-t border-current"></div>',
             blank:() => `<div class="design-object-frame grid h-full place-items-center rounded border border-dashed border-current">${renderObjectHint('shape')}</div>`,
             index:() => `<div class="grid h-full grid-cols-4 grid-rows-3 gap-1">${tiles()}</div>`,

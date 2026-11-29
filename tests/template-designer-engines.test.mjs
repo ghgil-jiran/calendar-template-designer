@@ -366,7 +366,7 @@ test('the first reference drives the recommended cover and preserves the three e
 
 test('the contact sheet links twelve distinct cover layouts and styles to renderable recommendations', () => {
     const {DesignerSampleCatalog: catalog, LayoutArchitect: architect, CoverArtDirector: director} = engines();
-    const samples = catalog.forPage('cover');
+    const samples = catalog.forPage('cover').slice(0,12);
     assert.equal(samples.length, 12);
     assert.equal(new Set(samples.map(sample => sample.layout.id)).size, 12);
     assert.equal(new Set(samples.map(sample => sample.style.id)).size, 12);
@@ -381,5 +381,23 @@ test('the contact sheet links twelve distinct cover layouts and styles to render
         assert.equal(candidate.coverStyleTokens.styleSampleId,style.id);
         const markup = director.renderRecommendedCover({title:'Calendar'},candidate,{escapeHtml:String});
         assert.equal([...markup.matchAll(/aria-label="사진"/g)].length,layout.photoCount);
+    }
+});
+
+test('eleven illustrated and typographic samples are indexed without adding photo frames', () => {
+    const {DesignerSampleCatalog: catalog, CoverArtDirector: director} = engines();
+    const covers = catalog.forPage('cover');
+    const added = covers.slice(12);
+    const inputs = ['계절 아이콘','두들','파스텔 모티프','흑백 인물','원형 배지','줄노트','중앙 연도','월별 일러스트','목표 트래커','말풍선','인셋 색면'];
+    assert.equal(covers.length, 23);
+    assert.equal(new Set(covers.map(sample => sample.layout.id)).size, 23);
+    for (const [index,sample] of added.entries()) {
+        const values = {title:inputs[index],coverType:'',coverCount:''};
+        const candidate = director.composeCover(values,director.recommendCover(values));
+        assert.equal(candidate.wireframe.sampleId,sample.id);
+        assert.equal(candidate.coverStyleTokens.styleSampleId,sample.style.id);
+        assert.equal(candidate.photos,0);
+        assert.doesNotMatch(director.renderRecommendedCover({title:values.title},candidate,{escapeHtml:String}),/aria-label="사진"/);
+        assert.equal(sample.source.sheetPosition,index+1);
     }
 });

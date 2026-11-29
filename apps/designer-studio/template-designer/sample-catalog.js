@@ -53,11 +53,51 @@
             'sky_storybook_split','하늘색 동화 일러스트 + 생활 사진','#B3DDE8','#294551','#E29A4D','동물 일러스트와 따뜻한 실내 사진','작은 흰 영문과 한글 보조 문구',0]
     ];
 
-    for (const [index,reference] of references.entries()) {
+    const illustrationGrid = (cols,rows,x,y,w,h) => grid(cols,rows,x,y,w,h)
+        .map(([,left,top,width,height]) => ['symbol',left,top,width,height]);
+    const illustratedReferences = [
+        ['calendar_icon_grid','상단 타이틀 + 12개 계절 아이콘',/계절 아이콘|미니 아이콘|사계절 소품/,
+            [['year',42,13,16,5],['title',17,19,66,17],...illustrationGrid(4,3,32,45,9,13),['caption',25,86,50,7]],
+            'white_season_icon_index','흰 바탕·파스텔 계절 아이콘','#FFFFFF','#303030','#F5A985','작은 계절·생활 아이콘 12종','굵은 검정 타이틀',0],
+        ['surrounding_doodles','가장자리 낙서 + 중앙 연도와 제목',/낙서|두들|doodle|손그림 기호/i,
+            [['symbol',0,4,18,30],['symbol',26,0,26,28],['symbol',73,0,27,28],['symbol',9,32,26,25],['symbol',49,25,27,24],['symbol',78,53,22,26],['symbol',0,66,20,32],['year',34,52,32,12],['title',22,65,56,18],['caption',22,84,56,8]],
+            'rainbow_doodle','원색 손그림 선과 흰 바탕','#FFFFFF','#232323','#219BDA','다채로운 손그림 기호를 가장자리에 배치','둥근 손글씨',0],
+        ['pastel_scatter_year','좌상단 큰 연도 + 흩어진 모티프',/연두.{0,8}모티프|파스텔.{0,8}모티프|별과 꽃|파스텔 산포/,
+            [['title',6,14,43,14],['year',6,29,48,23],['symbol',49,0,19,16],['symbol',78,11,17,20],['symbol',52,43,19,24],['symbol',0,57,15,22],['symbol',71,74,18,24],['caption',6,86,34,8]],
+            'lime_white_scatter','연두 타이포와 흰 모티프','#F3F7D4','#386A3C','#8FD88E','꽃·별·눈꽃의 밝은 실루엣','좌측 정렬 대형 산세리프 연도',0],
+        ['four_illustrated_portraits','상단 문구와 연도 + 하단 인물 4컷',/일러스트.{0,8}4컷|인물.{0,6}(4컷|네 컷)|흑백 인물/,
+            [['title',5,10,49,30],['year',75,9,20,16],...illustrationGrid(4,1,6,56,22,30),['caption',35,90,30,6]],
+            'yellow_monochrome_portraits','노란색과 흑백 인물 카드','#FFEB80','#25221D','#68593A','흑백 인물 일러스트 네 컷','굵고 짧은 좌측 영문',4],
+        ['green_round_badge','단색 바탕 + 중앙 원형 연도 배지',/원형 배지|원형.{0,6}연도|중앙 원형/,
+            [['circle',29,20,42,59],['year',36,38,28,15],['title',34,53,32,15],['caption',36,66,28,7]],
+            'green_white_badge','연두 바탕과 흰 원형 배지','#ABD080','#294638','#FDFDF7','원형 배지 이외 장식 최소화','가운데 정렬 굵은 산세리프',0],
+        ['hello_year_ruled','상단 대형 연도 인사 + 하단 줄노트',/줄노트|hello\s*2027|노트형 표지/i,
+            [['year',5,9,90,24],['title',4,63,92,9],['rules',4,72,92,26]],
+            'blue_notebook_minimal','선명한 블루 타이포와 가는 노트선','#FFFFFF','#126AB2','#1C83DB','하단 가로 노트선','상단 대형 굵은 산세리프',0],
+        ['minimal_year_center','흰 여백 + 중앙 연도·타이틀·구분선',/흰 여백|화이트 미니멀|중앙 연도|미니멀 연도/,
+            [['year',33,38,34,12],['title',32,51,36,9],['line',34,64,32,2],['caption',22,69,56,9]],
+            'white_black_center_type','흰 여백과 검정 중앙 타이포','#FFFFFF','#202020','#C6C4C1','가는 회색 구분선','굵은 연도와 작은 자간 넓은 영문',0],
+        ['monthly_illustration_border','12개 월별 카드 테두리 + 중앙 연도',/12.{0,6}(월별 카드|일러스트 카드)|월별.{0,8}(테두리|둘레)|월별 일러스트/,
+            [...illustrationGrid(4,1,5,11,22.5,20),...illustrationGrid(1,2,5,32,22.5,20),...illustrationGrid(1,2,72.5,32,22.5,20),...illustrationGrid(4,1,5,72,22.5,20),['year',29,40,42,22],['title',28,62,44,8]],
+            'colorful_monthly_cards','월별 컬러 카드와 굵은 중앙 숫자','#FFFFFF','#252525','#C28442','월별 소재가 담긴 컬러 프레임 12개','중앙 대형 연도',0],
+        ['blue_goal_tracker','블루 단색 + 중앙 두 줄 제목·연도',/골 트래커|목표 트래커|goal tracker|블루 단색/i,
+            [['caption',26,26,48,9],['title',18,37,64,15],['year',28,52,44,15],['line',4,90,92,2]],
+            'blue_white_goal_type','블루 바탕과 흰 중앙 타이포','#5085CA','#FFFFFF','#DCEBFF','장식 없는 단색과 하단 헤어라인','가벼운 두 줄 영문 타이포',0],
+        ['character_speech_center','중앙 캐릭터 + 말풍선과 양옆 문구',/말풍선|직장인 공감|대화형 캐릭터/,
+            [['bubble',27,24,46,17],['symbol',34,41,34,35],['title',5,47,27,13],['caption',69,47,26,13]],
+            'yellow_comic_speech','노란 바탕의 캐릭터 말풍선','#FAE28B','#322821','#9B7C3E','귀여운 캐릭터와 만화 말풍선','손글씨 느낌의 짧은 문구',0],
+        ['inset_illustration_year','안쪽 색면 + 중앙 일러스트·하단 연도',/새해.{0,8}일러스트|중앙 일러스트|안쪽 색면|인셋 색면/,
+            [['panel',5,13,90,79],['symbol',31,23,38,43],['year',32,67,36,14],['title',25,81,50,8]],
+            'warm_story_scene','크림색 색면·주황 연도','#FFFFFF','#843D24','#F5D29E','따뜻한 중앙 일러스트와 바깥 흰 여백','따뜻한 색의 손글씨 연도',0]
+    ];
+
+    for (const [index,reference] of [...references,...illustratedReferences].entries()) {
         const [id,label,keywords,slots,styleId,styleLabel,paper,ink,accent,photoTone,titleTone,radius] = reference;
+        const illustrated = index >= references.length;
+        const sheetPosition = illustrated ? index - references.length + 1 : index + 2;
         samples.push({
             id:`cover-contact-sheet-${String(index+2).padStart(2,'0')}`,pageType:'cover',pagePosition:'first',
-            source:{kind:'user-reference',filename:'image(20261129-013019).png',sheetPosition:index+2,reuse:'reference-only'},
+            source:{kind:'user-reference',filename:illustrated ? 'image(20261129-013704).png' : 'image(20261129-013019).png',sheetPosition,reuse:'reference-only'},
             measurement:{unit:'percent',origin:'trimmed-face-top-left',confidence:'estimated',orientation:'landscape'},
             setContext:{observedPages:['cover'],monthlyVariation:'unobserved'},
             layout:{id,label,keywords,photoCount:slots.filter(slot => slot[0] === 'photo').length,
