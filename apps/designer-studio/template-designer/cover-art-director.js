@@ -51,8 +51,9 @@
         const themeDecoration = /꽃|숲|계절|자연|성장|어린이/.test(brief);
         const noPhoto = /사진\s*(없이|없는|없음)|무사진|0\s*(장|컷)/.test(brief);
         const countMatch = brief.match(/(?:사진|이미지)\s*(?:은|는)?\s*([0-9]+)\s*(?:장|컷)/);
+        const suggestsThreePhotos = /(?:사진\s*세\s*장|3\s*컷\s*사진)/.test(brief);
         const count = values.coverCount !== '' && values.coverCount != null ? Number(values.coverCount)
-            : noPhoto ? 0 : countMatch ? Number(countMatch[1]) : null;
+            : noPhoto ? 0 : countMatch ? Number(countMatch[1]) : suggestsThreePhotos ? 3 : null;
         const locked = values.coverType || '';
         const zeroType = ['illustration','type'].includes(locked);
         if (count !== null && ![0,1,2,3,4,8].includes(count)) throw new Error('표지 사진 수는 0~4장 또는 8장으로 지정해 주세요.');
@@ -104,12 +105,13 @@
         const architect = window.LayoutArchitect;
         const choices = architect.recommendCoverArchetypes(brief,design.photos,design.type);
         const eligible = choices.filter(choice => !excluded.includes(choice));
-        const archetype = eligible[0] ?? choices[0];
-        const layout = architect.coverLayoutFor(archetype,design.photos);
+        const keepPhotoStrip = choices[0] === 'three_photo_strip' && /사진\s*(띠|스트립)|동일\s*크기|같은\s*크기/.test(brief);
+        const archetype = keepPhotoStrip ? choices[0] : eligible[0] ?? choices[0];
+        const layout = architect.coverLayoutFor(archetype,design.photos,variation);
         const style = window.VisualStylist.coverStyle(archetype,design,values.direction ?? '',variation);
         const slots = layout.slots.map(slot => {
             if (!slot.displayLabel && slot.role !== 'year') return slot;
-            const assetType = slot.role === 'year' ? 'year_graphic' : slot.role === 'art' && design.photos ? 'photo' : 'illustration';
+            const assetType = slot.role === 'year' ? 'year_graphic' : (slot.role === 'photo' || slot.role === 'art' && design.photos) ? 'photo' : 'illustration';
             const intent = assetType === 'year_graphic'
                 ? (window.ACDLDesignerYearStyle.vectorYearLibrary.find(asset => asset.id === design.yearArt?.assetId)?.label ?? '연도 타이포그래피') + ' · 2027'
                 : window.ThemeCurator.describeCoverDirection(brief, assetType === 'photo');
@@ -240,7 +242,7 @@
     }
 
     function renderCoverWireframe(item, design, {escapeHtml, monthlyPalette}) {
-        const layout = window.LayoutArchitect.coverLayoutFor(design.archetype,design.photos);
+        const layout = window.LayoutArchitect.coverLayoutFor(design.archetype,design.photos,Number.isInteger(design.wireframe?.variation) ? Math.abs(design.wireframe.variation) : 0);
         const style = design.coverStyleTokens;
         const hex = value => /^#[\da-f]{6}$/i.test(value);
         if (!layout || !style || ![style.paper,style.ink,style.accent].every(hex)) return '';
@@ -258,10 +260,15 @@
             {numericCanvas,escapeHtml,monthlyPalette,artworkOnly:true}) : '';
         const label = slot => `<div class="grid h-full auto-rows-fr gap-1" style="grid-template-columns:repeat(${Math.ceil(Math.sqrt(Math.max(1,design.photos)))},minmax(0,1fr))">
             ${Array.from({length:slot.role === 'art' ? Math.max(1,design.photos) : 1}, () =>
-                `<div class="design-object-frame grid place-items-center min-h-0 min-w-0 overflow-hidden rounded border border-dashed" style="background:${paper};border-color:${accent}">${renderObjectHint(slot.role === 'art' && design.photos ? 'photo' : 'illustration')}</div>`).join('')}</div>`;
+                `<div class="design-object-frame grid place-items-center min-h-0 min-w-0 overflow-hidden rounded border border-dashed" style="background:${paper};border-color:${accent}">${renderObjectHint((slot.role === 'photo' || slot.role === 'art' && design.photos) ? 'photo' : 'illustration')}</div>`).join('')}</div>`;
         const content = {
             art:label, symbol:label,
-            title:() => `<div class="grid h-full content-center overflow-hidden" style="background:${design.archetype === 'full_bleed_overlay' ? paper : 'transparent'}">
+            photo:() => `<div class="design-object-frame grid h-full place-items-center" style="background:${accent}20">${renderObjectHint('photo')}</div>` ,
+            title:() => layout.archetype === 'three_photo_strip'
+                ? `<div class="grid h-full place-content-center gap-1 overflow-hidden text-center">
+                    <small style="font-size:1.6cqw;letter-spacing:.28em">${escapeHtml(item.cover_subtitle || 'Calendar')}</small>
+                    <span class="truncate" style="font:italic 4cqw Georgia,serif">${escapeHtml(item.title)}</span></div>`
+                : `<div class="grid h-full content-center overflow-hidden" style="background:${design.archetype === 'full_bleed_overlay' ? paper : 'transparent'}">
                 <strong class="line-clamp-3 leading-tight break-words" style="font-size:${design.archetype === 'typo_poster' ? 8 : 4}cqw">${escapeHtml(item.title)}</strong>
                 <small class="truncate" style="font-size:2cqw">${escapeHtml(item.cover_subtitle)}</small></div>`,
             year:() => graphic || '<b style="font-size:8cqw">2027</b>',

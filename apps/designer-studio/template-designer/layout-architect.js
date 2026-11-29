@@ -93,7 +93,24 @@
         diy_blank_prompt:['참여형 빈칸', ['year',12,14,34,12], ['blank',12,31,76,43], ['title',12,78,76,14]]
     };
 
-    function coverLayoutFor(archetype, photos) {
+    function coverLayoutFor(archetype, photos, variation = 0) {
+        const sample = window.DesignerSampleCatalog.findLayout('cover',archetype);
+        if (sample && photos === sample.layout.photoCount) {
+            const {header,strip} = sample.layout.observed;
+            const allowed = sample.layout.variation;
+            const variant = variation % 3;
+            const gap = variant === 1 ? allowed.photoGapPct[0] : strip.gapPct;
+            const top = variant === 1 ? allowed.stripTopPct[0] : strip.yPct;
+            const height = variant === 2 ? allowed.stripHeightPct[0] : strip.hPct;
+            const width = (100 - gap * (photos - 1)) / photos;
+            return {archetype,label:sample.layout.label,sampleId:sample.id,variation,slots:[
+                {role:'title',...header,zIndex:0},
+                ...Array.from({length:photos},(_,index) => ({
+                    role:'photo',frameIndex:index+1,displayLabel:'사진 이미지',xPct:index*(width+gap),
+                    yPct:top,wPct:width,hPct:height,zIndex:index+1
+                }))
+            ]};
+        }
         if (!Object.hasOwn(coverArchetypes, archetype)) return null;
         const [label,...parts] = coverArchetypes[archetype];
         const slots = parts.map(([role,xPct,yPct,wPct,hPct], zIndex) => ({
@@ -104,6 +121,9 @@
     }
 
     function recommendCoverArchetypes(text, photos, type) {
+        if (photos === 3 && type !== 'full' && !/연도.{0,12}(표시|크게|두 줄|강조)|대표 사진.{0,8}(강조|크게)/.test(text)) {
+            return ['three_photo_strip','frame_margin_split','art_canvas_footnote','full_bleed_overlay'];
+        }
         if (photos) return type === 'full'
             ? ['full_bleed_overlay','frame_margin_split','art_canvas_footnote']
             : ['frame_margin_split','art_canvas_footnote','full_bleed_overlay'];

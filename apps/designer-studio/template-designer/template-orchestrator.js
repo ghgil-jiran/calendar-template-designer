@@ -44,7 +44,7 @@
         const coverPage = page.role === 'cover';
         if (coverPage && draft.cover?.cover_design?.wireframe) {
             return draft.cover.cover_design.wireframe.slots.map(slot => ({
-                ...slot, slotId:`p1.${slot.role}`, type:slot.role === 'title' ? 'text' : 'graphic',
+                ...slot, slotId:`p1.${slot.role}${slot.frameIndex ? '.' + slot.frameIndex : ''}`, type:slot.role === 'title' ? 'text' : slot.role === 'photo' ? 'image' : 'graphic',
                 ...(slot.role === 'title' ? {defaultText:draft.cover.title, subtitle:draft.cover.cover_subtitle} : {}),
                 ...(slot.role === 'art' ? {frameCount:draft.cover.photo_slots} : {})
             }));
@@ -110,7 +110,11 @@
                 arrangement:composition.arrangement, composition,
                 ...(page.role === 'cover' && draft.cover?.cover_design?.wireframe
                     ? {coverArchetype:draft.cover.cover_design.archetype, coverStyleTokens:draft.cover.cover_design.coverStyleTokens,
-                        conceptNote:draft.cover.cover_design.conceptNote} : {}),
+                        conceptNote:draft.cover.cover_design.conceptNote,
+                        ...(draft.cover.cover_design.wireframe.sampleId ? {
+                            sourceSampleId:draft.cover.cover_design.wireframe.sampleId,
+                            sourceStyleId:draft.cover.cover_design.coverStyleTokens.styleSampleId
+                        } : {})} : {}),
                 ...(['number-month','number-memo'].includes(composition.arrangement)
                     ? {calendarSpec:layout.monthGrid(2027, page.month)} : {}),
                 slots:pageSlots(draft, page, composition), style:style.describePageStyle(draft, page)

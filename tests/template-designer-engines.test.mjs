@@ -10,7 +10,7 @@ function engines() {
     const window = {};
     const context = vm.createContext({window});
     const scripts = [...html.matchAll(/<script src="(\.\/template-designer\/[^?]+)\?[^"]+"><\/script>/g)];
-    assert.equal(scripts.length, 7);
+    assert.equal(scripts.length, 8);
     for (const [,path] of scripts) {
         vm.runInContext(readFileSync(new URL(path, studio), 'utf8'), context);
     }
@@ -337,4 +337,29 @@ test('photo recommendations render labelled frames and keep asset descriptions i
     assert.equal(slot.frameCount,4);
     assert.equal(slot.assetSpec.assetType,'photo');
     assert.ok(slot.uploadGuideText);
+});
+
+test('the first reference drives the recommended cover and preserves the three equal photo frames', () => {
+    const {DesignerSampleCatalog: catalog, ACDLDesignerOrchestrator: designer, CoverArtDirector: director} = engines();
+    const [sample] = catalog.forPage('cover');
+    assert.equal(catalog.forPage('monthly_front').length, 0);
+    assert.equal(sample.measurement.confidence, 'estimated');
+    const values = {title:'일상의 세 장면', description:'같은 크기의 사진 세 장을 아래 가로 사진 띠에 배치', coverType:'',
+        insideFront:'annual',insideBack:'scheduler',front:'1',back:'1',imageCount:1};
+    const draft = designer.generateDraft(designer.createContext(values), 'reference', [], () => []);
+    const cover = draft.cover.cover_design;
+    const candidates = [cover, ...director.recommendCoverAlternatives(values, cover)];
+    assert.equal(new Set(candidates.map(candidate => candidate.wireframe.slots[1].yPct + '/' + candidate.wireframe.slots[1].hPct)).size, 3);
+    for (const candidate of candidates) {
+        const selected = designer.selectCoverCandidate(draft, candidate);
+        const page = designer.withDesignSpec(selected).design_spec.pages[0];
+        assert.equal(page.sourceSampleId, sample.id);
+        assert.equal(page.sourceStyleId, sample.style.id);
+        const photos = page.slots.filter(slot => slot.type === 'image');
+        assert.equal(photos.length, 3);
+        assert.ok(photos.every(slot => slot.wPct === photos[0].wPct));
+        assert.ok(!page.slots.some(slot => slot.role === 'year'));
+        const preview = director.renderRecommendedCover(selected.cover,candidate,{escapeHtml:String});
+        assert.equal([...preview.matchAll(/aria-label="사진"/g)].length, 3);
+    }
 });

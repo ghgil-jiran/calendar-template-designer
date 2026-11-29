@@ -38,6 +38,13 @@
     };
 
     function coverStyle(archetype, design, direction, variation) {
+        const sample = window.DesignerSampleCatalog.findLayout('cover',archetype);
+        if (sample) {
+            const index = variation % sample.style.variation.paper.length;
+            return {backgroundType:'solid',styleSampleId:sample.style.id,paper:sample.style.variation.paper[index],
+                ink:sample.style.variation.ink[index],accent:'#79746D',
+                frameEffects:{radius:0,borderStyle:'none'},photoTone:sample.style.observed.photoTone};
+        }
         const pool = backgrounds[archetype];
         const paper = /따뜻|아이보리/.test(direction) ? '#F8F1E4' : design.paper;
         const linear = channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
