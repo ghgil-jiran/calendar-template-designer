@@ -363,3 +363,23 @@ test('the first reference drives the recommended cover and preserves the three e
         assert.equal([...preview.matchAll(/aria-label="사진"/g)].length, 3);
     }
 });
+
+test('the contact sheet links twelve distinct cover layouts and styles to renderable recommendations', () => {
+    const {DesignerSampleCatalog: catalog, LayoutArchitect: architect, CoverArtDirector: director} = engines();
+    const samples = catalog.forPage('cover');
+    assert.equal(samples.length, 12);
+    assert.equal(new Set(samples.map(sample => sample.layout.id)).size, 12);
+    assert.equal(new Set(samples.map(sample => sample.style.id)).size, 12);
+    const inputs = ['8컷','단체','독서','꽃','4컷','전면','반려','파티','폴라로이드','모노톤','동물 일러스트'];
+    for (const [index,sample] of samples.slice(1).entries()) {
+        const {layout,style} = sample;
+        assert.ok(architect.recommendCoverArchetypes(inputs[index],layout.photoCount,'center').includes(layout.id));
+        const candidate = director.composeCover({title:inputs[index]},
+            {...director.recommendCover({title:inputs[index],coverCount:layout.photoCount}),photos:layout.photoCount},
+            0, architect.recommendCoverArchetypes(inputs[index],layout.photoCount,'center').filter(id => id !== layout.id));
+        assert.equal(candidate.wireframe.sampleId,sample.id);
+        assert.equal(candidate.coverStyleTokens.styleSampleId,style.id);
+        const markup = director.renderRecommendedCover({title:'Calendar'},candidate,{escapeHtml:String});
+        assert.equal([...markup.matchAll(/aria-label="사진"/g)].length,layout.photoCount);
+    }
+});

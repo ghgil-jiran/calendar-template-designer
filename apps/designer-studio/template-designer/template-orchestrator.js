@@ -44,7 +44,7 @@
         const coverPage = page.role === 'cover';
         if (coverPage && draft.cover?.cover_design?.wireframe) {
             return draft.cover.cover_design.wireframe.slots.map(slot => ({
-                ...slot, slotId:`p1.${slot.role}${slot.frameIndex ? '.' + slot.frameIndex : ''}`, type:slot.role === 'title' ? 'text' : slot.role === 'photo' ? 'image' : 'graphic',
+                ...slot, slotId:`p1.${slot.role}${slot.frameIndex ? '.' + slot.frameIndex : '.' + slot.zIndex}`, type:['title','caption'].includes(slot.role) ? 'text' : slot.role === 'photo' ? 'image' : 'graphic',
                 ...(slot.role === 'title' ? {defaultText:draft.cover.title, subtitle:draft.cover.cover_subtitle} : {}),
                 ...(slot.role === 'art' ? {frameCount:draft.cover.photo_slots} : {})
             }));

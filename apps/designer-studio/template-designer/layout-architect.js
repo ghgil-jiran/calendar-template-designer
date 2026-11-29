@@ -95,6 +95,16 @@
 
     function coverLayoutFor(archetype, photos, variation = 0) {
         const sample = window.DesignerSampleCatalog.findLayout('cover',archetype);
+        if (sample?.layout.observed.slots && photos === sample.layout.photoCount) {
+            let frameIndex = 0;
+            return {archetype,label:sample.layout.label,sampleId:sample.id,variation,
+                slots:sample.layout.observed.slots.map(([role,xPct,yPct,wPct,hPct],zIndex) => {
+                    const inset = role === 'title' ? sample.layout.variation.titleInsetPct[variation % 2] : 0;
+                    return {role,xPct:xPct+inset,yPct,wPct:wPct-inset*2,hPct,zIndex,
+                        ...(role === 'photo' ? {frameIndex:++frameIndex,displayLabel:'사진 이미지'}
+                            : role === 'symbol' ? {displayLabel:'일러스트 이미지'} : {})};
+                })};
+        }
         if (sample && photos === sample.layout.photoCount) {
             const {header,strip} = sample.layout.observed;
             const allowed = sample.layout.variation;
@@ -121,6 +131,13 @@
     }
 
     function recommendCoverArchetypes(text, photos, type) {
+        const matches = window.DesignerSampleCatalog.forPage('cover').filter(sample =>
+            sample.layout.photoCount === photos && sample.layout.keywords?.test(text)
+            && (!/연도.{0,12}(표시|크게|두 줄|강조)/.test(text) || sample.layout.yearVisible));
+        return [...new Set([...matches.map(sample => sample.layout.id), ...defaultCoverArchetypes(text,photos,type)])];
+    }
+
+    function defaultCoverArchetypes(text, photos, type) {
         if (photos === 3 && type !== 'full' && !/연도.{0,12}(표시|크게|두 줄|강조)|대표 사진.{0,8}(강조|크게)/.test(text)) {
             return ['three_photo_strip','frame_margin_split','art_canvas_footnote','full_bleed_overlay'];
         }

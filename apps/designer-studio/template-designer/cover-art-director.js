@@ -258,12 +258,13 @@
             `<span class="grid place-items-center ${dots ? 'rounded-full aspect-square' : 'rounded'}" style="background:${color}33">${dots ? '' : i+1}</span>`).join('');
         const graphic = design.yearArt ? window.ACDLDesignerYearStyle.renderNumericCover(item,design,
             {numericCanvas,escapeHtml,monthlyPalette,artworkOnly:true}) : '';
-        const label = slot => `<div class="grid h-full auto-rows-fr gap-1" style="grid-template-columns:repeat(${Math.ceil(Math.sqrt(Math.max(1,design.photos)))},minmax(0,1fr))">
+        const label = slot => `<div class="grid h-full auto-rows-fr gap-1" style="grid-template-columns:repeat(${Math.ceil(Math.sqrt(slot.role === 'art' ? Math.max(1,design.photos) : 1))},minmax(0,1fr))">
             ${Array.from({length:slot.role === 'art' ? Math.max(1,design.photos) : 1}, () =>
                 `<div class="design-object-frame grid place-items-center min-h-0 min-w-0 overflow-hidden rounded border border-dashed" style="background:${paper};border-color:${accent}">${renderObjectHint((slot.role === 'photo' || slot.role === 'art' && design.photos) ? 'photo' : 'illustration')}</div>`).join('')}</div>`;
         const content = {
             art:label, symbol:label,
-            photo:() => `<div class="design-object-frame grid h-full place-items-center" style="background:${accent}20">${renderObjectHint('photo')}</div>` ,
+            caption:() => `<small>${escapeHtml(item.cover_subtitle)}</small>`,
+            photo:() => `<div class="design-object-frame grid h-full place-items-center" style="background:${accent}20;border-radius:${Number(style.frameEffects?.radius) || 0}px">${renderObjectHint('photo')}</div>` ,
             title:() => layout.archetype === 'three_photo_strip'
                 ? `<div class="grid h-full place-content-center gap-1 overflow-hidden text-center">
                     <small style="font-size:1.6cqw;letter-spacing:.28em">${escapeHtml(item.cover_subtitle || 'Calendar')}</small>
@@ -271,6 +272,7 @@
                 : `<div class="grid h-full content-center overflow-hidden" style="background:${design.archetype === 'full_bleed_overlay' ? paper : 'transparent'}">
                 <strong class="line-clamp-3 leading-tight break-words" style="font-size:${design.archetype === 'typo_poster' ? 8 : 4}cqw">${escapeHtml(item.title)}</strong>
                 <small class="truncate" style="font-size:2cqw">${escapeHtml(item.cover_subtitle)}</small></div>`,
+            card:() => '<div class="h-full border-4 border-double border-current bg-white/75"></div>',
             year:() => graphic || '<b style="font-size:8cqw">2027</b>',
             line:() => '<div class="border-t border-current"></div>',
             blank:() => `<div class="design-object-frame grid h-full place-items-center rounded border border-dashed border-current">${renderObjectHint('shape')}</div>`,
