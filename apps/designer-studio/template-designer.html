@@ -553,14 +553,15 @@
     </div>
 
     <!-- JAVASCRIPT LOGIC -->
-    <script src="./template-designer/sample-catalog.js?v=20261129.image-back-gallery"></script>
-    <script src="./template-designer/year-style.js?v=20261128.image-back-gallery"></script>
-    <script src="./template-designer/cover-art-director.js?v=20261128.image-back-gallery"></script>
-    <script src="./template-designer/theme-curator.js?v=20261128.image-back-gallery"></script>
-    <script src="./template-designer/layout-architect.js?v=20261128.image-back-gallery"></script>
-    <script src="./template-designer/theme-copywriter.js?v=20261128.image-back-gallery"></script>
-    <script src="./template-designer/visual-stylist.js?v=20261128.image-back-gallery"></script>
-    <script src="./template-designer/template-orchestrator.js?v=20261128.image-back-gallery"></script>
+    <script src="./template-designer/sample-catalog.js?v=20261129.preview-assets"></script>
+    <script src="./template-designer/year-style.js?v=20261128.preview-assets"></script>
+    <script src="./template-designer/preview-assets.js?v=preview-assets1"></script>
+    <script src="./template-designer/cover-art-director.js?v=20261128.preview-assets"></script>
+    <script src="./template-designer/theme-curator.js?v=20261128.preview-assets"></script>
+    <script src="./template-designer/layout-architect.js?v=20261128.preview-assets"></script>
+    <script src="./template-designer/theme-copywriter.js?v=20261128.preview-assets"></script>
+    <script src="./template-designer/visual-stylist.js?v=20261128.preview-assets"></script>
+    <script src="./template-designer/template-orchestrator.js?v=20261128.preview-assets"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
         const CALENDAR_SETS_REGISTRY = [
@@ -1774,6 +1775,7 @@
             if (composition?.arrangement === 'habit-tracker') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'};--habit-ink:${backStyle?.ink ?? '#274638'}">` + renderHabitTracker(item,dataset.habit_rows) + '</div>';
             if (composition?.arrangement === 'habit-month') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'}">` + renderHabitFront(item) + '</div>';
             const coverOptions = () => ({
+                previewQuery:[dataset.title,dataset.description,item.title,item.prompt_subject].join(" "),
                 monthlyPalette:window.VisualStylist.describeBookStyle(dataset).monthlyStyleTokens.map(token => token.primary)
             });
             if (page.role === 'cover' && dataset.design_preset === 'numbers' && item.cover_design && !item.cover_design.wireframe) {
@@ -1828,7 +1830,7 @@
                 return `<div class="${box} h-full grid content-stretch" style="font-size:${tiny ? '1.5' : '2.65'}cqw">${tiny ? '<b style="color:var(--page-accent)">' + (date.getUTCMonth()+1) + '월</b>' : ''}<div class="grid grid-cols-7 text-center items-center tabular-nums">${[...'일월화수목금토'].map((d,i) => '<b style="color:'+(i===0?'#a63d39':i===6?'#355e80':'inherit')+'">' + d + '</b>').join('')}${Array.from({length: 42}, (_, i) => '<span class="border-t border-current/10" style="color:'+(i%7===0?'#a63d39':i%7===6?'#355e80':'inherit')+'">' + (i < offset || i >= offset+count ? '&nbsp;' : i - offset + 1) + '</span>').join('')}</div></div>`;
             };
             const framePosition = frame => `position:absolute;left:calc(${frame.xPct}% + 1px);top:calc(${frame.yPct}% + 1px);width:calc(${frame.wPct}% - 2px);height:calc(${frame.hPct}% - 2px);`;
-            const imageFrames = n => `<div class="${composition.imageFrames ? 'relative' : ''} grid min-h-0 h-full gap-1 ${n>6?'grid-cols-4':n>4?'grid-cols-3':n>1?'grid-cols-2':''}">${Array.from({length:n},(_,i)=>`<div class="design-object-frame relative min-h-0 overflow-hidden grid place-items-center border border-dashed border-current/30 rounded ${(n===3 || composition?.imageTreatment === 'feature' && n>1)&&i===0?'row-span-2':''}" style="${composition.imageFrames ? framePosition(composition.imageFrames[i]) : ''}background:color-mix(in srgb,var(--page-accent) 12%,white)">${i === 0 && illustrationSource(item.illustration_image) ? `<img class="absolute inset-0 w-full h-full object-cover" src="${escapeHtml(item.illustration_image)}" alt="${escapeHtml(item.title)} 일러스트">` : dataset.cover?.cover_design?.wireframe ? window.CoverArtDirector.renderObjectHint('photo') : i === 0 && item.svgType ? generateSVGVisual({...item,photo_slots:0}) : illustrationPlaceholder(i,accent)}</div>`).join('')}</div>`;
+            const imageFrames = n => `<div class="${composition.imageFrames ? 'relative' : ''} grid min-h-0 h-full gap-1 ${n>6?'grid-cols-4':n>4?'grid-cols-3':n>1?'grid-cols-2':''}">${Array.from({length:n},(_,i)=>`<div class="design-object-frame relative min-h-0 overflow-hidden grid place-items-center border border-dashed border-current/30 rounded ${(n===3 || composition?.imageTreatment === 'feature' && n>1)&&i===0?'row-span-2':''}" style="${composition.imageFrames ? framePosition(composition.imageFrames[i]) : ''}background:color-mix(in srgb,var(--page-accent) 12%,white)">${i === 0 && illustrationSource(item.illustration_image) ? `<img class="absolute inset-0 w-full h-full object-cover" src="${escapeHtml(item.illustration_image)}" alt="${escapeHtml(item.title)} 일러스트">` : i === 0 && item.svgType && !dataset.cover?.cover_design?.wireframe ? generateSVGVisual({...item,photo_slots:0}) : window.DesignerPreviewAssets.render([dataset.title,dataset.description,item.prompt_subject,item.theme_text].join(' '),composition.imageFrames?.[i] ? 4/3*composition.imageFrames[i].wPct/composition.imageFrames[i].hPct : (composition.arrangement === 'rows' ? 4/3 : n === 1 ? 4/3 : 1),i)}</div>`).join('')}</div>`;
             const minis = () => `<div class="grid grid-cols-2 min-h-0 gap-1">${grid(month-1,true)}${grid(month+1,true)}</div>`;
             let body, label;
             switch (page.role) {

@@ -10,7 +10,7 @@ function engines() {
     const window = {};
     const context = vm.createContext({window});
     const scripts = [...html.matchAll(/<script src="(\.\/template-designer\/[^?]+)\?[^"]+"><\/script>/g)];
-    assert.equal(scripts.length, 8);
+    assert.equal(scripts.length, 9);
     for (const [,path] of scripts) {
         vm.runInContext(readFileSync(new URL(path, studio), 'utf8'), context);
     }
@@ -635,4 +635,14 @@ test('image-only recommendations preserve fixed counts and persist redistributed
         assert.equal(images[0].wPct,56);
         assert.ok(images.every(image=>image.xPct+image.wPct<=100.001 && image.yPct+image.hPct<=100.001));
     }
+});
+
+test('preview image matching chooses themed assets and keeps same-ratio common images underneath', () => {
+    const {DesignerPreviewAssets: assets} = engines();
+    const family = assets.select('Family Story',4/3);
+    assert.match(family.matched,/family3_4x3\.webp$/);
+    assert.match(family.fallback,/common-4x3\.webp$/);
+    assert.equal(assets.select('unknown theme',.75).matched,null);
+    assert.match(assets.render('unknown theme',.75),/common-3x4\.webp/);
+    assert.match(assets.render('고양이',1),/common-1x1\.webp.*prev_cat_row_group_1x1\.webp.*data-preview-match/);
 });

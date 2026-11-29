@@ -355,7 +355,7 @@
             <span aria-hidden="true">${label}</span></span>`;
     }
 
-    function renderCoverWireframe(item, design, {escapeHtml, monthlyPalette}) {
+    function renderCoverWireframe(item, design, {escapeHtml, monthlyPalette, previewQuery}) {
         const layout = design.wireframe;
         const style = design.coverStyleTokens;
         const hex = value => /^#[\da-f]{6}$/i.test(value);
@@ -401,13 +401,21 @@
             `<span class="grid place-items-center ${dots ? 'rounded-full aspect-square' : 'rounded'}" style="background:${color}33">${dots ? '' : i+1}</span>`).join('');
         const graphic = design.yearArt ? window.ACDLDesignerYearStyle.renderNumericCover(item,design,
             {numericCanvas,escapeHtml,monthlyPalette,artworkOnly:true}) : '';
-        const label = slot => `<div class="grid h-full auto-rows-fr gap-1" style="grid-template-columns:repeat(${slot.frameColumns || Math.ceil(Math.sqrt(slot.role === 'art' ? Math.max(1,design.photos) : 1))},minmax(0,1fr))">
-            ${Array.from({length:slot.role === 'art' ? Math.max(1,design.photos) : 1}, () =>
-                `<div class="design-object-frame grid place-items-center min-h-0 min-w-0 overflow-hidden rounded border border-dashed" style="background:${paper};border-color:${accent}">${renderObjectHint((slot.role === 'photo' || slot.role === 'art' && design.photos) ? 'photo' : 'illustration')}</div>`).join('')}</div>`;
+        let previewIndex = 0;
+        const sample = (slot,kind,columns=1,rows=1) => renderObjectHint(kind) +
+            (previewQuery ? window.DesignerPreviewAssets.render(previewQuery,4/3*slot.wPct*rows/(slot.hPct*columns),previewIndex++) : '');
+        const label = slot => {
+            const count = slot.role === 'art' ? Math.max(1,design.photos) : 1;
+            const columns = slot.frameColumns || Math.ceil(Math.sqrt(count));
+            const rows = Math.ceil(count/columns);
+            return `<div class="grid h-full auto-rows-fr gap-1" style="grid-template-columns:repeat(${columns},minmax(0,1fr))">
+                ${Array.from({length:count}, () =>
+                    `<div class="design-object-frame relative grid place-items-center min-h-0 min-w-0 overflow-hidden rounded border border-dashed" style="background:${paper};border-color:${accent}">${sample(slot,slot.role === 'art' && design.photos ? 'photo' : 'illustration',columns,rows)}</div>`).join('')}</div>`;
+        };
         const content = {
             art:label, symbol:label,
             caption:() => `<small>${escapeHtml(item.cover_subtitle)}</small>`,
-            photo:() => `<div class="design-object-frame grid h-full place-items-center" style="background:${accent}20;border-radius:${Number(style.frameEffects?.radius) || 0}px">${renderObjectHint('photo')}</div>` ,
+            photo:slot => `<div class="design-object-frame relative grid h-full place-items-center overflow-hidden" style="background:${accent}20;border-radius:${Number(style.frameEffects?.radius) || 0}px">${sample(slot,'photo')}</div>` ,
             title:() => layout.archetype === 'three_photo_strip'
                 ? `<div class="grid h-full place-content-center gap-1 overflow-hidden text-center">
                     <small style="font-size:1.6cqw;letter-spacing:.28em">${escapeHtml(item.cover_subtitle || 'Calendar')}</small>
@@ -442,16 +450,16 @@
             `<div class="absolute overflow-hidden" style="left:${slot.xPct}%;top:${slot.yPct}%;width:${slot.wPct}%;height:${slot.hPct}%;z-index:${slot.zIndex}">${content[slot.role](slot)}</div>`).join('')}</div>`;
     }
 
-    function renderRecommendedCover(item, theme, {escapeHtml, illustrationSource, illustrationPlaceholder, yearPhoto, monthlyPalette}) {
+    function renderRecommendedCover(item, theme, {escapeHtml, illustrationSource, illustrationPlaceholder, yearPhoto, monthlyPalette, previewQuery}) {
         if (theme?.wireframe) {
-            const preview = renderCoverWireframe(item,theme,{escapeHtml,monthlyPalette});
+            const preview = renderCoverWireframe(item,theme,{escapeHtml,monthlyPalette,previewQuery});
             if (preview) return preview;
         }
         if (theme?.type === 'numeric') return window.ACDLDesignerYearStyle.renderNumericCover(item, theme, {numericCanvas, escapeHtml, monthlyPalette});
         if (!theme || !Object.hasOwn(coverLayouts, theme.layout) || !Object.hasOwn(coverBackgrounds, theme.background) ||
             ![0,1,2,3,4,8].includes(theme.photos) || ![theme.paper,theme.ink,theme.accent].every(color => /^#[\da-f]{6}$/i.test(color))) return '';
         const frame = n => '<div class="relative grid min-h-0 min-w-0 place-items-center overflow-hidden border border-current/20 bg-white/35 text-[9px]">' +
-            (n === 1 && illustrationSource(item.illustration_image) ? '<img class="absolute inset-0 h-full w-full object-cover" src="' + escapeHtml(item.illustration_image) + '" alt="표지 이미지">' : illustrationPlaceholder(n - 1, theme.accent)) + '</div>';
+            (n === 1 && illustrationSource(item.illustration_image) ? '<img class="absolute inset-0 h-full w-full object-cover" src="' + escapeHtml(item.illustration_image) + '" alt="표지 이미지">' : previewQuery ? window.DesignerPreviewAssets.render(previewQuery,composition.photoCount > 1 ? 1 : 4/3,n-1) : illustrationPlaceholder(n - 1, theme.accent)) + '</div>';
         const titleStyle = Object.hasOwn(coverTitleStyles, theme.titleStyle) ? theme.titleStyle : 'editorial';
         const compactTitle = ['splitSide','graphicSide','surround'].includes(theme.layout);
         const titleSize = compactTitle ? '5cqw' : String(item.title ?? '').length > 22 ? '5cqw' : '7cqw';
