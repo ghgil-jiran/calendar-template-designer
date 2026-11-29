@@ -766,3 +766,15 @@ test('new catalog images use scene and style tags alongside the original pool', 
     assert.match(assets.select('비 오는 날 우비',.75).matched,/prev2_people2_gouache_raincoat/);
     assert.doesNotMatch(assets.select('학교 졸업 학사모',4/3).matched,/_3x4/);
 });
+
+test('page image selection uses unused direct and related assets before repeating', () => {
+    const {DesignerPreviewAssets: assets} = engines();
+    const query = {title:'우리 아이의 2027년',description:'성장 사진 기록',detail:'엄마 품에서 느끼는 가족의 온기'};
+    const selection = assets.selectGroup(query,Array(8).fill(1.8));
+    const files = selection.map(entry=>entry.matched);
+    assert.equal(new Set(files).size,8);
+    assert.match(files[0],/people/);
+    assert.ok(files.every(file=>file && !file.endsWith('_3x4.webp')));
+    assert.match(assets.select('고양이 실타래',1).matched,/riso_yarn/);
+    assert.match(assets.select('고양이 상자',1).matched,/gouache_box/);
+});

@@ -167,20 +167,10 @@
         학교:/학기|학사|\bschool\b/i, 봄:/\bspring\b/i, 여름:/\bsummer\b/i,
         가을:/\b(autumn|fall)\b/i, 겨울:/\bwinter\b/i, 자연:/\bnature\b/i,
         커피:/\bcoffee\b/i, 카페:/\bcaf[eé]/i, 여행:/\btravel\b/i,
-        음식:/\bfood\b/i, 베이킹:/제과|제빵|쿠키|\bbaking\b/i, 디저트:/\bdesserts?\b/i,
+        박스:/상자/i, 털실:/실타래/i, 음식:/\bfood\b/i, 베이킹:/제과|제빵|쿠키|\bbaking\b/i, 디저트:/\bdesserts?\b/i,
         비즈니스:/\bbusiness\b/i, 꽃:/\bflowers?\b/i, 오브제:/\bobjects?\b/i
     };
-    const relatedTags = {
-        가족:['아이','강아지','고양이','식탁','카페'],
-        아이:['가족','놀이','성장','공원','집'],
-        고양이:['집','소파','낮잠','휴식'],
-        강아지:['산책','공원','나들이','휴식'],
-        학교:['학생','친구','교실','운동장','책가방'],
-        베이킹:['빵','디저트','케이크','카페','커피'],
-        여행:['나들이','풍경','거리','마을','여권'],
-        건축:['건물','도시','거리','아치','빌딩'],
-        사계절:['봄','여름','가을','겨울','자연']
-    };
+    const subjectTags = new Set(['고양이','강아지','가족','아이','학교']);
     const genericTags = new Set(['기록','사진','추억','성장','디자인','집','사람 1','사람 2']);
     const searchAssets = assets.map(([file,shape,tags]) =>
         [file,shape,[...new Set(tags.flatMap(tag=>tag.split('/')))]]);
@@ -192,38 +182,78 @@
             (aliases[tag]?.test(words) || (tag !== '아이' && words.includes(tag.toLowerCase().replace(/([가-힣])\s+(?=[가-힣])/g,'$1'))))));
     }
 
-    function select(query,ratio,index=0) {
+    function searchContext(query) {
         const {title,description,detail} = typeof query === 'string' ? {title:query} : (query ?? {});
         const primary = extract(title);
         const direct = new Set([...primary,...extract(description)]);
-        const related = new Set([...new Set([...direct].flatMap(tag=>relatedTags[tag] ?? []))].filter(tag=>!direct.has(tag)).slice(0,5));
         const scene = extract(detail);
+        const seeds = direct.size ? direct : scene;
+        const subjects = new Set([...primary].filter(tag=>subjectTags.has(tag)));
+        const hits = (tags, words) => tags.filter(tag=>words.has(tag)).length;
+        const candidates = searchAssets.map(([file,shape,tags])=>({
+            file,shape,tags,subjectHits:hits(tags,subjects),directHits:hits(tags,seeds),titleHits:hits(tags,primary),sceneHits:hits(tags,scene)
+        }));
+        const relatedCounts = new Map();
+        for (const image of candidates.filter(image=>image.directHits)) {
+            for (const tag of image.tags) {
+                if (!seeds.has(tag) && !genericTags.has(tag) && !/과슈|클레이|모노라인|리소그래프|gouache|clay3d|monoline|risograph/i.test(tag)) {
+                    relatedCounts.set(tag,(relatedCounts.get(tag) ?? 0)+1);
+                }
+            }
+        }
+        const relatedTags = [...relatedCounts].sort(([a,ac],[b,bc])=>Number(scene.has(b))-Number(scene.has(a)) || bc-ac)
+            .slice(0,5).map(([tag])=>tag);
+        const related = new Set(relatedTags);
+        return candidates.map(image=>({...image,relatedHits:hits(image.tags,related)}));
+    }
+
+    function rankForSlot(candidates, ratio) {
         const target = Number.isFinite(ratio) && ratio > 0 ? ratio : 4/3;
         const portrait = target < .9;
         const distance = shape => Math.abs(Math.log(ratios[shape]/target));
         const format = portrait ? '3:4' : target >= Math.sqrt(4/3) ? '4:3' : '1:1';
         const fallback = directory + 'common-' + format.replace(':','x') + '.webp';
-        const ranked = searchAssets.flatMap(([file,shape,keywords]) => {
-            if (!portrait && shape === '3:4') return [];
-            const hits = set => keywords.filter(tag=>set.has(tag)).length;
-            const directHits = hits(direct), relatedHits = hits(related), sceneHits = hits(scene);
-            if (!directHits && !relatedHits && (direct.size || !sceneHits)) return [];
-            return [{file,shape,directHits,titleHits:hits(primary),contextScore:Math.min(1,relatedHits) + sceneHits*2}];
-        }).sort((a,b)=>b.directHits-a.directHits || b.titleHits-a.titleHits ||
-            b.contextScore-a.contextScore || distance(a.shape)-distance(b.shape));
+        const ranked = candidates.filter(image=>(portrait || image.shape !== '3:4') && (image.directHits || image.relatedHits))
+            .sort((a,b)=>b.subjectHits-a.subjectHits || b.directHits-a.directHits || b.titleHits-a.titleHits || b.sceneHits-a.sceneHits ||
+                (!a.directHits ? b.relatedHits-a.relatedHits : 0) || distance(a.shape)-distance(b.shape));
+        return {ranked,fallback,portrait};
+    }
 
-        const best = ranked[0];
-        if (!best) return {fallback,matched:null};
-        // Preserve the highest subject tier while rotating eligible images across slots.
-        const alternatives = ranked.filter(asset=>asset.directHits === best.directHits && asset.titleHits === best.titleHits &&
-            asset.contextScore === best.contextScore);
-        const selected = alternatives[index % alternatives.length] ?? best;
-        return {fallback,matched:directory + selected.file,
-            ...(portrait && selected.shape !== '3:4' ? {fit:'contain'} : {})};
+    function result({fallback,portrait}, image) {
+        return {fallback,matched:image ? directory + image.file : null,
+            ...(portrait && image && image.shape !== '3:4' ? {fit:'contain'} : {})};
+    }
+
+    function select(query,ratio,index=0) {
+        const slot = rankForSlot(searchContext(query),ratio);
+        const best = slot.ranked[0];
+        if (!best) return result(slot);
+        const choices = slot.ranked.filter(image=>image.subjectHits === best.subjectHits && image.directHits === best.directHits && image.titleHits === best.titleHits &&
+            image.sceneHits === best.sceneHits && (!best.directHits ? image.relatedHits === best.relatedHits : true));
+        return result(slot,choices[index % choices.length]);
+    }
+
+    function selectGroup(query, slotRatios, offset = 0) {
+        const candidates = searchContext(query);
+        const used = new Map();
+        return slotRatios.map((ratio,index)=>{
+            const slot = rankForSlot(candidates,ratio);
+            const best = slot.ranked[0];
+            const fresh = slot.ranked.filter(image=>!used.has(image.file));
+            const choices = fresh.length ? fresh : [...slot.ranked].sort((a,b)=>used.get(a.file)-used.get(b.file));
+            const firstTier = index === 0 && best ? choices.filter(image=>image.subjectHits === best.subjectHits && image.directHits === best.directHits &&
+                image.titleHits === best.titleHits && image.sceneHits === best.sceneHits) : [];
+            const image = firstTier.length ? firstTier[offset % firstTier.length] : choices[0];
+            if (image) used.set(image.file,index);
+            return result(slot,image);
+        });
     }
 
     function render(query,ratio,index) {
-        const {fallback,matched,fit} = select(query,ratio,index);
+        return renderSelection(select(query,ratio,index));
+    }
+
+    function renderSelection({fallback,matched,fit}) {
         const embedded = window.DesignerPreviewImageFiles;
         const source = path => embedded ? embedded[path.slice(directory.length)] : path;
         const image = (src, extra='', sizing='cover') => `<img class="pointer-events-none absolute inset-0 h-full w-full object-${sizing}" loading="lazy" decoding="async" alt="" src="${src}" ${extra}>`;
@@ -243,5 +273,5 @@
         },true);
     }
 
-    window.DesignerPreviewAssets = Object.freeze({select,render});
+    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,render,renderSelection});
 })();
