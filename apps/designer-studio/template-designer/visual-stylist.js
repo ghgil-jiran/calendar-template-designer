@@ -117,7 +117,8 @@
             width + (/[^\x00-\x7f]/.test(char) ? 1 : /\s/.test(char) ? .32 : .62), 0);
         const lineHeight = 1.22;
         const verticalLimit = box.hPct ? box.hPct * .75 / (box.maxLines * lineHeight) : box.preferredSize;
-        const horizontalLimit = units ? box.widthPct * box.maxLines * .88 / units : box.preferredSize;
+        const widest = text.includes('\n') ? Math.max(...text.split('\n').map(line => Array.from(line).reduce((width,char)=>width + (/[^\x00-\x7f]/.test(char) ? 1 : .62),0))) : 0;
+        const horizontalLimit = widest ? box.widthPct * .88 / widest : units ? box.widthPct * box.maxLines * .88 / units : box.preferredSize;
         const size = Math.max(box.minimumSize, Math.min(box.preferredSize, verticalLimit, horizontalLimit));
         return {family:serif ? 'Georgia, serif' : 'system-ui, sans-serif', sizeCqw:Math.round(size*100)/100,
             weight:box.anchor === 'title' || box.anchor === 'page-heading' ? 700 : 500,
@@ -127,7 +128,7 @@
     function renderCopyBox(box, escapeHtml) {
         if (!box?.defaultText) return '';
         const {family,sizeCqw,weight,lineHeight,letterSpacing,color,align} = box.textStyle;
-        return `<div data-copy-box="${escapeHtml(box.slotId)}" style="font-family:${family};font-size:${sizeCqw}cqw;font-weight:${weight};line-height:${lineHeight};letter-spacing:${letterSpacing}em;color:${color};text-align:${align};white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${box.maxLines};overflow:hidden">${escapeHtml(box.defaultText)}</div>`;
+        return `<div data-copy-box="${escapeHtml(box.slotId)}" style="font-family:${family};font-size:${sizeCqw}cqw;font-weight:${weight};line-height:${lineHeight};letter-spacing:${letterSpacing}em;color:${color};text-align:${align};white-space:${box.role === 'design-quote' ? 'pre-line' : 'normal'};overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${box.maxLines};overflow:hidden">${escapeHtml(box.defaultText)}</div>`;
     }
 
     window.VisualStylist = Object.freeze({styleCopyBox, renderCopyBox, reviewFaceStyles, reviewFaceStyle, monthBackStyles, monthBackStyle, defaultPaperStyle, monthAccent, monthPrimary, coverStyle, describeBookStyle, describePageStyle,

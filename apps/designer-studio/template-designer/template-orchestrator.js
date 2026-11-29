@@ -15,11 +15,14 @@
         const plan = curator.planPages(input, id);
         const {draftLayout} = layout.generatePageLayout(input, id, plan);
         const {theme, months} = copy.generateThemeCopy(title, description, referenceMonths, context.monthlyDirections);
-        const design = cover.recommendCover(input);
-        const coverDesign = preset === 'habits' ? design : cover.composeCover(input,design);
+        const design = cover.recommendCover(options.coverPresetType === 'typo_design_element'
+            ? {...input,coverType:'type',coverCount:0} : input);
+        const coverDesign = preset === 'habits' && options.coverPresetType !== 'typo_design_element' ? design : cover.composeCover(input,design);
         return {
             set_id:id, title, description, subtitle:description, target_type:`탁상달력 · ${context.canvas.totalPages}면`,
             design_preset:Object.hasOwn(layout.designerPresets, preset) ? preset : undefined,
+            copy_language:options.language ?? 'auto', copy_preference:options.userPreference ?? '',
+            cover_preset_type:options.coverPresetType ?? 'standard_textbox', back_copy_purpose:options.backPagePurpose ?? 'free_memo',
             global_style_lock:style.defaultPaperStyle(),
             cover:{title, cover_subtitle:(options.coverSubtitle || '').trim(), concept_text:description,
                 cover_design:coverDesign, photo_slots:coverDesign.photos, prompt_subject:theme + ' · 표지 대표 이미지'},
@@ -57,8 +60,14 @@
             const message = copy.insideFaceText(draft,page);
             if (arrangement === 'family-timeline') {
                 const subtitle = layout.familyTimelineSlots(page).find(slot => slot.role === 'subtitle');
-                return add('subtitle',message ?? subtitle.defaultText,subtitle.wPct,undefined,
-                    {xPct:subtitle.xPct,yPct:subtitle.yPct,wPct:subtitle.wPct,hPct:subtitle.hPct},subtitle.slotId);
+                const title = layout.familyTimelineSlots(page).find(slot => slot.role === 'title');
+                const heading = draft.inside_copy?.[page.role === 'inside-front' ? 'frontTitle' : 'backTitle'];
+                return [
+                    ...add('subtitle',message ?? subtitle.defaultText,subtitle.wPct,undefined,
+                        {xPct:subtitle.xPct,yPct:subtitle.yPct,wPct:subtitle.wPct,hPct:subtitle.hPct},subtitle.slotId),
+                    ...add('family-title',heading,title.wPct,undefined,
+                        {xPct:title.xPct,yPct:title.yPct,wPct:title.wPct,hPct:title.hPct},title.slotId)
+                ];
             }
             return [...add('page-heading',message,74), ...(arrangement === 'scheduler' ?
                 (draft.months ?? []).flatMap(entry => add('scheduler-card',entry.scheduler_text ?? entry.theme_text,21,entry.month)) : [])];
@@ -75,7 +84,10 @@
             ...(page.theme_area === 'month-heading' ? add('month-heading',text,76) : []),
             ...(arrangement === 'rows' ? add('image-caption',text,90) : []),
             ...(elements.includes('memo') && !composition.planner ? add('memo-heading',text,sideWidth) : []),
-            ...(elements.includes('text-box') ? add('text-box',text,composition.placement ? 76 : sideWidth) : [])
+            ...(elements.includes('text-box') ? add('text-box',text,composition.placement ? 76 : sideWidth) : []),
+            ...(page.role === 'month-back' && draft.back_copy_purpose === 'quote_box' &&
+                (arrangement === 'rows' || elements.includes('memo') || elements.includes('text-box'))
+                ? add('proverb',month.copy_proverb,arrangement === 'rows' ? 90 : sideWidth) : [])
         ];
     }
 
@@ -86,8 +98,10 @@
     function pageSlots(draft, page, composition) {
         const copyBoxes = pageCopyBoxes(draft,page,composition);
         if (composition.arrangement === 'family-timeline') {
-            return layout.familyTimelineSlots(page).map(slot =>
-                slot.role === 'subtitle' && copyBoxes.length ? {...slot,...copyBoxes[0],slotId:slot.slotId} : slot);
+            return layout.familyTimelineSlots(page).map(slot => {
+                const box = copyBoxes.find(item => item.slotId === slot.slotId);
+                return box ? {...slot,...box,role:slot.role} : slot;
+            });
         }
         const month = draft.months?.find(entry => entry.month === page.month);
         const coverPage = page.role === 'cover';
@@ -161,7 +175,13 @@
             const composition = layout.reviewComposition(page, draft);
             const yearLibrary = window.DesignerYearAssets;
             const yearImage = yearLibrary.describe(yearLibrary.forPage(draft,page,composition));
-            const slots = pageSlots(draft,page,composition);
+            const slots = pageSlots(draft,page,composition).map(slot => {
+                const type = slot.assetSpec?.assetType ?? slot.type;
+                if (!['photo','image','illustration'].includes(type)) return slot;
+                return {...slot,uploadGuideText:copy.uploadGuideText(type,{
+                    title:draft.title, month:page.month, keyword:draft.months?.[page.month-1]?.copy_keyword, language:draft.copy_language
+                })};
+            });
             if (yearImage) {
                 const yearSlot = slots.find(slot => ['year','year-art','year-watermark'].includes(slot.role));
                 const yearSpec = {
@@ -201,7 +221,10 @@
                     theme:brief.theme, language:brief.language, monthlyDirections:brief.monthlyDirections,
                     pagePlan:draft.draft_layout.pages.map(({composition, ...page}) => page)
                 },
-                copySet:copy.describeDraftCopy(draft),
+                copySet:{...copy.describeDraftCopy(draft),
+                    slotGuides:pages.flatMap(page=>page.slots.filter(slot=>slot.uploadGuideText).map(slot=>({
+                        pageIndex:page.pageIndex,slotId:slot.slotId,uploadGuideText:slot.uploadGuideText
+                    })))},
                 layoutGridSet:pages.map(({pageIndex, composition}) => ({pageIndex, composition})),
                 styleTokenSet:pages.map(({pageIndex, style}) => ({pageIndex, ...style})),
                 coverCandidateSet:draft.cover?.cover_design ? [draft.cover.cover_design] : []

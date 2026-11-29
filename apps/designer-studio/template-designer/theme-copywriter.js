@@ -49,8 +49,14 @@
         return alternatives[(alternatives.indexOf(draft.cover.title) + 1) % alternatives.length] ?? draft.cover.title;
     }
 
-    function uploadGuideText(type) {
-        return type === 'photo' ? '대표 사진을 넣어 주세요' : '테마 일러스트를 넣어 주세요';
+    function uploadGuideText(type, context = {}) {
+        const photo = ['photo','image'].includes(type);
+        const subject = String(context.keyword || context.title || '').trim().slice(0,32);
+        if (context.language === 'en') return subject
+            ? `Add ${photo ? 'a photo' : 'an illustration'} for “${subject}”.`
+            : (photo ? 'Add a photo.' : 'Add an illustration.');
+        return subject ? `${context.month ? context.month+'월 · ' : ''}‘${subject}’에 어울리는 ${photo ? '사진' : '일러스트'}를 넣어 주세요.`
+            : photo ? '대표 사진을 넣어 주세요' : '테마 일러스트를 넣어 주세요';
     }
 
     function insideFaceText(draft, page) {
@@ -76,18 +82,20 @@
                 'month-front':month?.front_text ?? month?.theme_text,
                 'month-back':month?.back_text ?? month?.theme_text
             })[page.role];
-            return {pageIndex:page.number, pageRole:page.role, ...(page.month ? {month:page.month} : {}), text:text ?? ''};
+            return {pageIndex:page.number, pageRole:page.role, ...(page.month ? {month:page.month} : {}),
+                ...(page.role.startsWith('inside-') ? {purpose:page.layout} : {}),text:text ?? ''};
         });
         return {
-            copyKind:'short-page-copy',
-            input:{theme:{title:draft.title,description:draft.description ?? ''},language:draft.copy_language ?? 'auto',
+            rulesVersion:'4.0', copyKind:'short-page-copy',
+            input:{theme:{title:draft.title,description:draft.description ?? ''},language:draft.copy_language ?? 'auto',userPreference:draft.copy_preference ?? '',
+                coverPresetType:draft.cover_preset_type ?? 'standard_textbox',backPagePurpose:draft.back_copy_purpose ?? 'free_memo',
                 monthlyDirections:[...window.ThemeCurator.monthlyDirections]},
             pages,
-            cover:{title:draft.cover?.title, subtitle:draft.cover?.cover_subtitle},
+            cover:{title:draft.cover?.title, subtitle:draft.cover?.cover_subtitle, ...(draft.cover_preset_type === 'typo_design_element' ? {designQuote:draft.cover?.design_quote} : {})},
             backCover:draft.back_cover?.title,
             inside:draft.inside_copy,
             months:draft.months?.map(month => ({
-                month:month.month, front:month.front_text ?? month.theme_text,
+                month:month.month, keyword:month.copy_keyword, proverb:draft.back_copy_purpose === 'quote_box' ? month.copy_proverb : undefined, front:month.front_text ?? month.theme_text,
                 back:month.back_text, scheduler:month.scheduler_text
             })) ?? []
         };

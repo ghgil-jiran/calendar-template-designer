@@ -708,3 +708,25 @@ test('short copy is exported as styled text boxes and excluded from image-only l
     assert.ok(spec.roleOutputs.copySet.pages[3].text);
     assert.equal(spec.pages[26].slots.filter(slot=>slot.role==='scheduler-card').length,12);
 });
+
+test('copy v4 uses separate typography, family headings, and image guides', () => {
+    const {ACDLDesignerOrchestrator: orchestrator,CoverArtDirector: director} = engines();
+    const values = {title:'냥이와 함께',description:'고양이와 생활을 기록',language:'mixed',
+        coverPresetType:'typo_design_element',backPagePurpose:'quote_box',
+        insideFront:'family-timeline',insideBack:'family-timeline',front:'2',back:'10',imageCount:1};
+    const draft = orchestrator.generateDraft(orchestrator.createContext(values),'copy-v4',[],()=>[]);
+    draft.cover.design_quote = '햇살이 머무는 창가에서\n너와 나의 하루가 천천히 시작된다';
+    draft.inside_copy = {frontTitle:'첫 발자국',backTitle:'기억의 장면'};
+    draft.months[0].copy_keyword = '따스한 발자국';
+    draft.months[0].copy_proverb = '시작이 반이다';
+    const {pages,roleOutputs:{copySet}} = orchestrator.withDesignSpec(draft).design_spec;
+    const quote = pages[0].slots.find(slot=>slot.role==='design-quote');
+    assert.equal(quote.defaultText,draft.cover.design_quote);
+    assert.match(director.renderRecommendedCover(draft.cover,draft.cover.cover_design,{escapeHtml:String}),/white-space:pre-line/);
+    assert.equal(pages[1].slots.find(slot=>slot.role==='title').defaultText,'첫 발자국');
+    assert.equal(pages[26].slots.find(slot=>slot.role==='title').defaultText,'기억의 장면');
+    assert.equal(pages[3].slots.find(slot=>slot.role==='proverb').defaultText,'시작이 반이다');
+    assert.ok(copySet.slotGuides.some(guide=>guide.pageIndex===4 && guide.uploadGuideText.includes('따스한 발자국')));
+    assert.equal(copySet.input.language,'mixed');
+    assert.equal(copySet.pages.length,28);
+});

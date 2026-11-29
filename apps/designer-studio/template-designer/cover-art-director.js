@@ -118,11 +118,16 @@
         const choices = yearChoices.length ? [...new Set([...named.map(sample => sample.layout.id), ...yearChoices])] : architect.recommendCoverArchetypes(brief,design.photos,design.type);
         const eligible = choices.filter(choice => !excluded.includes(choice));
         const keepPhotoStrip = choices[0] === 'three_photo_strip' && /사진\s*(띠|스트립)|동일\s*크기|같은\s*크기/.test(brief);
-        const archetype = keepPhotoStrip ? choices[0] : eligible[0] ?? choices[0];
+        const typography = values.coverPresetType === 'typo_design_element';
+        const archetype = typography ? 'typo_poster' : keepPhotoStrip ? choices[0] : eligible[0] ?? choices[0];
         const layout = architect.coverLayoutFor(archetype,design.photos,variation);
+        if (typography) {
+            layout.slots = layout.slots.filter(slot => ['title','year'].includes(slot.role)).map(slot =>
+                slot.role === 'title' ? {...slot,xPct:[8,6,10][variation%3],yPct:20,wPct:86,hPct:78} : {...slot,yPct:6,hPct:12});
+        }
         const style = window.VisualStylist.coverStyle(archetype,design,values.direction ?? '',variation);
-        const yearOnly = design.yearFocus === 'only'
-            || (yearChoices.length > 0 && design.yearFocus === 'large' && design.photos === 0 && excluded.length === 0);
+        const yearOnly = !typography && (design.yearFocus === 'only'
+            || (yearChoices.length > 0 && design.yearFocus === 'large' && design.photos === 0 && excluded.length === 0));
         const visibleSlots = yearOnly ? layout.slots.filter(slot => slot.role === 'year') : layout.slots;
         const slots = visibleSlots.map(slot => {
             if (!slot.displayLabel && slot.role !== 'year') return slot;
@@ -133,7 +138,7 @@
             return {...slot, assetSpec:{assetType,intent,promptSeed:intent},
                 ...(slot.displayLabel ? {frameEffects:style.frameEffects, uploadGuideText:window.ThemeCopywriter.uploadGuideText(assetType)} : {})};
         });
-        return {...design, archetype, coverStyleTokens:style,
+        return {...design, ...(typography ? {photos:0,copyPreset:'typo_design_element'} : {}), archetype, coverStyleTokens:style,
             yearOnly,
             conceptNote:`${layout.label} · ${style.backgroundType} 배경으로 ‘${values.title}’ 표현`, wireframe:{...layout,slots,label:yearOnly
                 ? `대형 숫자 · ${yearTreatmentLabels[style.yearTreatment] ?? (style.yearTreatment === 'accent' ? '강조색' : '단색')}`
@@ -153,6 +158,10 @@
         const wireframe = selected.wireframe;
         if (!mode || mode === 'new' || !wireframe) {
             return recommendCoverAlternatives(values,selected,variation,history);
+        }
+        if (mode === 'layout' && selected.copyPreset === 'typo_design_element') {
+            return Array.from({length:count},(_,offset) =>
+                composeCover({...values,coverPresetType:selected.copyPreset},selected,variation+offset));
         }
         const style = selected.coverStyleTokens;
         return Array.from({length:count}, (_, offset) => {
@@ -362,9 +371,10 @@
     }
 
     function coverCopyBoxes(item, design, slot) {
-        const title = slot.role === 'caption' ? item.cover_subtitle : item.title;
+        const designQuote = slot.role === 'title' && design.copyPreset === 'typo_design_element' ? item.design_quote : '';
+        const title = designQuote || (slot.role === 'caption' ? item.cover_subtitle : item.title);
         const separateCaption = design.wireframe.slots.some(entry => entry.role === 'caption');
-        const subtitle = slot.role === 'title' && !separateCaption ? item.cover_subtitle : '';
+        const subtitle = !designQuote && slot.role === 'title' && !separateCaption ? item.cover_subtitle : '';
         const strip = design.archetype === 'three_photo_strip';
         const titleShare = Array.from(title ?? '').length > 22 ? .76 : .68;
         const subtitleShare = 1 - titleShare;
@@ -373,10 +383,11 @@
             {role:'subtitle',text:subtitle,yPct:slot.yPct + (strip ? 0 : slot.hPct*titleShare),hPct:slot.hPct*subtitleShare}
         ] : [{role:slot.role,text:title,yPct:slot.yPct,hPct:slot.hPct}];
         return regions.filter(region => region.text).map(region => {
-            const role = region.role === 'caption' ? 'subtitle' : region.role === 'bubble' ? 'title' : region.role;
+            const role = designQuote ? 'design-quote' : region.role === 'caption' ? 'subtitle' : region.role === 'bubble' ? 'title' : region.role;
             const bounds = {xPct:slot.xPct,yPct:region.yPct,wPct:slot.wPct,hPct:region.hPct,zIndex:slot.zIndex};
             const placement = window.LayoutArchitect.copyBoxPlacement(role,slot.wPct,bounds);
             if (role === 'subtitle') placement.maxLines = 1;
+            if (designQuote) Object.assign(placement,{preferredSize:7,minimumSize:2.4,maxLines:4});
             const textStyle = window.VisualStylist.styleCopyBox(placement,region.text,{
                 font:strip || design.serif ? 'serif' : 'sans',
                 ink:design.coverStyleTokens.ink ?? design.ink, align:strip || slot.role === 'bubble' ? 'center' : 'left'
