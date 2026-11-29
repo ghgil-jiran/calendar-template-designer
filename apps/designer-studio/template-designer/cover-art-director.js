@@ -258,7 +258,7 @@
                 if (design.yearArt.assetId) previousYearAssets.push(design.yearArt.assetId);
             }
             if (values.preset === 'habits') design.habitComposition = alternatives[index];
-            if (values.preset === 'habits') return design;
+            if (values.preset === 'habits' && !selected.wireframe) return design;
             const candidate = composeCover(values,design,variation+offset,usedArchetypes);
             usedArchetypes.push(candidate.archetype);
             return candidate;

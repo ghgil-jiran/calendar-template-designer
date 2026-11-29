@@ -276,6 +276,7 @@
                         <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
                         설계 스펙 JSON
                     </button>
+                    <button type="button" id="toggleDesignPreset" class="px-3 py-1.5 rounded-md border border-amber-800 text-amber-200 text-xs font-semibold">프리셋으로 등록</button>
                 </div>
             </div>
         </div>
@@ -537,14 +538,14 @@
     </div>
 
     <!-- JAVASCRIPT LOGIC -->
-    <script src="./template-designer/sample-catalog.js?v=20261129.cover-refinements"></script>
-    <script src="./template-designer/year-style.js?v=20261128.cover-refinements"></script>
-    <script src="./template-designer/cover-art-director.js?v=20261128.cover-refinements"></script>
-    <script src="./template-designer/theme-curator.js?v=20261128.cover-refinements"></script>
-    <script src="./template-designer/layout-architect.js?v=20261128.cover-refinements"></script>
-    <script src="./template-designer/theme-copywriter.js?v=20261128.cover-refinements"></script>
-    <script src="./template-designer/visual-stylist.js?v=20261128.cover-refinements"></script>
-    <script src="./template-designer/template-orchestrator.js?v=20261128.cover-refinements"></script>
+    <script src="./template-designer/sample-catalog.js?v=20261129.editable-presets"></script>
+    <script src="./template-designer/year-style.js?v=20261128.editable-presets"></script>
+    <script src="./template-designer/cover-art-director.js?v=20261128.editable-presets"></script>
+    <script src="./template-designer/theme-curator.js?v=20261128.editable-presets"></script>
+    <script src="./template-designer/layout-architect.js?v=20261128.editable-presets"></script>
+    <script src="./template-designer/theme-copywriter.js?v=20261128.editable-presets"></script>
+    <script src="./template-designer/visual-stylist.js?v=20261128.editable-presets"></script>
+    <script src="./template-designer/template-orchestrator.js?v=20261128.editable-presets"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
         const CALENDAR_SETS_REGISTRY = [
@@ -684,6 +685,20 @@
         }
 
         const deleteDialog = document.getElementById('deleteDesignDialog');
+        const presetButton = document.getElementById('toggleDesignPreset');
+        const isDesignPreset = set => set.preset_registered ?? Boolean(set.design_preset);
+        const savedPresets = () => CALENDAR_SETS_REGISTRY.filter((set,index) =>
+            activeDesignIndex(index) === index && isDesignPreset(set));
+        function updatePresetButton() {
+            presetButton.textContent = isDesignPreset(calendarDataset) ? '프리셋에서 삭제' : '프리셋으로 등록';
+            presetButton.disabled = window.parent === window;
+        }
+        presetButton.onclick = () => {
+            const preset_registered = !isDesignPreset(calendarDataset);
+            if (!preset_registered && !window.confirm('프리셋 목록에서 이 시안을 삭제할까요? 시안은 유지됩니다.')) return;
+            registerDesign({...calendarDataset,preset_registered});
+        };
+
         const deleteButton = document.getElementById('deleteCurrentDesign');
         const confirmDelete = document.getElementById('confirmDesignDelete');
         const cancelDelete = document.getElementById('cancelDesignDelete');
@@ -774,6 +789,7 @@
                 populateTemplateSetSelector();
                 document.getElementById('templateSetSelect').value = currentSetIndex;
                 if (calendarDataset !== CALENDAR_SETS_REGISTRY[currentSetIndex]) loadActiveSet(currentSetIndex);
+                updatePresetButton();
                 if (data.migrationFailed) showToast('기존 시안은 브라우저에 남아 있습니다.');
             } else if (data.action === 'deleted') {
                 finishDesignDelete(data);
@@ -896,9 +912,27 @@
             return {...Object.fromEntries(new FormData(draftForm)),
                 ...Object.fromEntries(['coverCount','imageCount','imageCountMode'].map(name => [name,draftForm.elements[name].value]))};
         }
-        function openDraftForm(source = null) {
-            editedDesign = source;
+        function refreshPresetOptions(source) {
+            const select = draftForm.elements.preset;
+            const sets = savedPresets();
+            const builtIns = window.LayoutArchitect.designerPresets;
+            select.replaceChildren(new Option('직접 설정',''));
+            for (const [key, preset] of Object.entries(builtIns)) {
+                if (!CALENDAR_SETS_REGISTRY.some(set => set.design_preset === key)) {
+                    select.add(new Option(preset.title,key));
+                }
+            }
+            for (const set of sets) select.add(new Option(set.title,'saved:'+set.set_id));
+            if (source?.design_preset && !Array.from(select.options).some(option => option.value === source.design_preset)) {
+                const option = new Option(builtIns[source.design_preset]?.title ?? source.title,source.design_preset);
+                option.hidden = true;
+                select.add(option);
+            }
+        }
+
+        function populateDraftForm(source) {
             draftForm.reset();
+            refreshPresetOptions(source);
             const layout = source?.draft_layout;
             const coverDesign = source?.cover.cover_design;
             if (source) {
@@ -917,6 +951,12 @@
                 for (const [name, value] of Object.entries(values)) draftForm.elements.namedItem(name).value = value;
             }
             syncDraftControls();
+        }
+
+        function openDraftForm(source = null) {
+            editedDesign = source;
+            populateDraftForm(source);
+            const layout = source?.draft_layout;
             initialDraftValues = collectDraftValues();
             const action = source ? '변경 사항 적용' : '생성하기';
             document.getElementById('newDraftHeadingText').textContent = source ? '현재 시안 변경하기' : '새 시안 만들기';
@@ -957,7 +997,17 @@
         document.getElementById('closeNewDraft').onclick = () => draftDialog.close();
         draftForm.addEventListener('input', event => {
             if (event.target.name === 'preset') {
-                const preset = window.LayoutArchitect.designerPresets[event.target.value];
+                const value = event.target.value;
+                const saved = savedPresets().find(set => 'saved:'+set.set_id === value);
+                if (saved) {
+                    populateDraftForm(saved);
+                    draftForm.elements.preset.value = value;
+                    syncDraftControls();
+                    initialDraftValues = collectDraftValues();
+                    invalidateDraft();
+                    return;
+                }
+                const preset = window.LayoutArchitect.designerPresets[value];
                 if (preset) {
                     const fields = draftForm.elements;
                     if (!fields.title.value.trim()) fields.title.value = preset.title;
@@ -988,20 +1038,32 @@
             if (revision !== draftRevision) return;
             try {
                 const values = collectDraftValues();
+                const presetSource = savedPresets().find(set => 'saved:'+set.set_id === values.preset);
+                if (presetSource) {
+                    values.preset = presetSource.design_preset ?? '';
+                    initialDraftValues.preset = values.preset;
+                }
                 let id = editedDesign?.set_id;
                 if (!id) {
                     const random = crypto.getRandomValues(new Uint8Array(16));
                     id = 'draft-' + Array.from(random, byte => byte.toString(16).padStart(2, '0')).join('');
                 }
-                const savedLayout = editedDesign?.draft_layout;
+                const savedLayout = (presetSource ?? editedDesign)?.draft_layout;
                 const keepLegacyCap = savedLayout && !savedLayout.image_count_max &&
                     ['back','imageCount','imageCountMode'].every(name => values[name] === initialDraftValues[name]);
                 const next = buildDesignerDraft({...values,imageCountMax:keepLegacyCap ? 4 : 10,habitRows:editedDesign?.habit_rows}, id);
-                const draft = editedDesign ? rebuildCurrentDesign(editedDesign, next, values) : next;
+                const source = presetSource ?? editedDesign;
+                const draft = source ? rebuildCurrentDesign(source,next,values) : next;
+                if (presetSource) draft.preset_registered = editedDesign ? isDesignPreset(editedDesign) : false;
+                const cover = draft.cover.cover_design;
+                if ((editedDesign || presetSource || values.preset) && cover && !cover.wireframe) {
+                    draft.cover.cover_design = window.CoverArtDirector.composeCover(values,cover);
+                }
                 let usedDefaultCopy = false;
                 if (values.preset === 'habits') {
                     applyHabitCopy(draft,editedDesign?.design_preset === 'habits' ? editedDesign : null);
-                } else if (values.preset !== 'numbers') {
+                } else if (values.preset !== 'numbers' && !(presetSource &&
+                    ['title','description'].every(key => values[key] === initialDraftValues[key]))) {
                     if (window.parent === window) throw new Error('템플릿 에디터에서 디자이너를 열어 AI 문구를 생성해 주세요.');
                     const copy = await requestReviewCopy(draft, values).catch(() => null);
                     if (revision !== draftRevision) return;
@@ -1491,13 +1553,13 @@
             const composition = pageComposition(page, dataset.design_preset);
             if (composition?.arrangement === 'habit-annual') return '<div class="habit-page">' + renderHabitAnnual(dataset) + '</div>';
             if (composition?.arrangement === 'habit-ending') return `<div class="habit-page"><div class="habit-face habit-end">${habitMarks(1)}<h2>${escapeHtml(dataset.back_cover?.title)}</h2><small>2027</small></div></div>`;
-            if (composition?.arrangement === 'habit-cover') return '<div class="habit-page">' + renderHabitCover(item) + '</div>';
+            if (composition?.arrangement === 'habit-cover' && !item.cover_design?.wireframe) return '<div class="habit-page">' + renderHabitCover(item) + '</div>';
             if (composition?.arrangement === 'habit-tracker') return '<div class="habit-page">' + renderHabitTracker(item,dataset.habit_rows) + '</div>';
             if (composition?.arrangement === 'habit-month') return '<div class="habit-page">' + renderHabitFront(item) + '</div>';
             const coverOptions = () => ({
                 monthlyPalette:window.VisualStylist.describeBookStyle(dataset).monthlyStyleTokens.map(token => token.primary)
             });
-            if (page.role === 'cover' && dataset.design_preset === 'numbers' && item.cover_design) {
+            if (page.role === 'cover' && dataset.design_preset === 'numbers' && item.cover_design && !item.cover_design.wireframe) {
                 const cover = renderRecommendedCover({...item,title:item.show_numeric_title ? item.title : '',cover_subtitle:''},{...item.cover_design,titleStyle:'year'}, coverOptions());
                 if (cover) return cover.replace(/>CALENDAR<\/span>/,'></span>');
             }
@@ -1654,6 +1716,7 @@
             
             document.getElementById('galleryDesignTitle').textContent = calendarDataset.title;
             deleteButton.disabled = idx < builtInCount || window.parent === window;
+            updatePresetButton();
 
             // Style Lock Bar Update
             const paperBg = calendarDataset.global_style_lock.paper_bg || "#F5F1E8";

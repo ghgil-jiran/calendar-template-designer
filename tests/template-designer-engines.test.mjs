@@ -524,3 +524,13 @@ test('cover refinements produce three distinct layouts and preserve each candida
         assert.match(render(candidate),/pointer-events-none absolute inset-0/);
     }
 });
+
+test('an upgraded habit preset uses editable cover candidates instead of legacy alternatives', () => {
+    const {CoverArtDirector: director} = engines();
+    const input = {title:'365일 체크하기',preset:'habits',coverType:'illustration',coverCount:'0'};
+    const legacy = director.recommendCover(input);
+    const upgraded = director.composeCover(input,legacy);
+    assert.ok(upgraded.wireframe.slots.length);
+    assert.ok(director.recommendCoverAlternatives(input,upgraded).every(candidate => candidate.wireframe));
+    assert.equal(director.reviseCover(input,upgraded,'layout',0,[],3).length,3);
+});
