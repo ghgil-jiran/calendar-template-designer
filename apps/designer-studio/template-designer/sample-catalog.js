@@ -212,6 +212,12 @@
         ]],
     ];
 
+    const yearTreatments = {
+        'cover-013813-2':'outline',
+        'cover-013813-10':'two-tone',
+        'cover-013813-11':'overprint',
+        'cover-013813-12':'accent'
+    };
     for (const [sheet, entries] of additionalCoverSheets) {
         for (const [index, [label, styleLabel, [paper, ink, accent], slots]] of entries.entries()) {
             const sheetPosition = index + 1;
@@ -227,7 +233,7 @@
                     yearVisible:slots.some(([role]) => role === 'year'),observed:{slots},
                     invariants:['element-count','relative-placement','visual-hierarchy'],variation:{titleInsetPct:[0,2]}},
                 style:{id:`${id}-style`,label:styleLabel,
-                    observed:{paper,ink,accent,photoTone:styleLabel,titleTone:styleLabel,radius:0},
+                    observed:{paper,ink,accent,yearTreatment:yearTreatments[id],photoTone:styleLabel,titleTone:styleLabel,radius:0},
                     invariants:['type-hierarchy'],variation:{paper:[paper],ink:[ink]}}
             });
         }

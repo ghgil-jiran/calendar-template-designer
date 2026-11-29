@@ -41,7 +41,7 @@
         const sample = window.DesignerSampleCatalog.findLayout('cover',archetype);
         if (sample) {
             const index = variation % sample.style.variation.paper.length;
-            return {backgroundType:'solid',styleSampleId:sample.style.id,paper:sample.style.variation.paper[index],
+            return {backgroundType:'solid',styleSampleId:sample.style.id,yearTreatment:sample.style.observed.yearTreatment,paper:sample.style.variation.paper[index],
                 ink:sample.style.variation.ink[index],accent:sample.style.observed.accent ?? '#79746D',
                 frameEffects:{radius:sample.style.observed.radius ?? 0,borderStyle:'none'},photoTone:sample.style.observed.photoTone};
         }

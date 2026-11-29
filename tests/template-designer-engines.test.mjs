@@ -438,7 +438,7 @@ test('short large-year briefs use sample geometry and respect the requested cove
             assert.equal(candidate.photos, photos, title);
             assert.ok(candidate.wireframe.slots.find(slot => slot.role === 'year').wPct >= 45, title);
             const preview = director.renderRecommendedCover({title}, candidate, {escapeHtml:String});
-            assert.match(preview, /textLength="100"/);
+            assert.match(preview, /aria-label="2027"/);
             assert.equal([...preview.matchAll(/aria-label="사진"/g)].length, photos, title);
             if (only) {
                 assert.deepEqual(Array.from(candidate.wireframe.slots, slot => slot.role), ['year']);
@@ -449,6 +449,44 @@ test('short large-year briefs use sample geometry and respect the requested cove
             assert.ok(candidates[0].yearOnly);
             assert.ok(candidates[1].wireframe.slots.some(slot => slot.role === 'title'));
             assert.ok(candidates[2].wireframe.slots.some(slot => ['symbol','panel','card'].includes(slot.role)));
+        }
+    }
+});
+
+test('reference number treatments render and scoped cover recommendations preserve other fields', () => {
+    const {CoverArtDirector: director} = engines();
+    const render = (title, candidate) => director.renderRecommendedCover({title}, candidate, {escapeHtml:String});
+    for (const [title, treatment, markup] of [
+        ['검정 바탕과 이중 연도 타이포', 'overprint', /font-family="cursive"/],
+        ['검정 헤더와 투톤 대형 연도', 'two-tone', />20<\/text>.*>27<\/text>/],
+        ['코랄 연도와 상단 타이틀', 'accent', /fill="#EE6669"/]
+    ]) {
+        const input = {title,coverType:'',coverCount:''};
+        const candidate = director.composeCover(input, director.recommendCover(input));
+        assert.equal(candidate.coverStyleTokens.yearTreatment, treatment);
+        assert.match(render(title, candidate), markup);
+    }
+    for (const title of ['숫자만 크게 있는 표지','사진 띠 사진 3장','두들']) {
+        const input = {title,coverType:'',coverCount:''};
+        const candidate = director.composeCover(input, director.recommendCover(input));
+        for (const layout of director.reviseCover(input, candidate, 'layout', 0, [])) {
+            assert.equal(layout.coverStyleTokens, candidate.coverStyleTokens);
+            assert.equal(layout.photos, candidate.photos);
+            assert.deepEqual(Array.from(layout.wireframe.slots, slot => slot.role),
+                Array.from(candidate.wireframe.slots, slot => slot.role));
+            assert.notEqual(render(title, layout), render(title, candidate));
+        }
+        for (const background of director.reviseCover(input, candidate, 'background', 0, [])) {
+            assert.equal(background.wireframe.slots, candidate.wireframe.slots);
+            assert.equal(background.coverStyleTokens.ink, candidate.coverStyleTokens.ink);
+            assert.notEqual(render(title, background), render(title, candidate));
+        }
+        if (candidate.wireframe.slots.some(slot => slot.role === 'year')) {
+            for (const number of director.reviseCover(input, candidate, 'number', 0, [])) {
+                assert.equal(number.wireframe.slots, candidate.wireframe.slots);
+                assert.equal(number.coverStyleTokens.paper, candidate.coverStyleTokens.paper);
+                assert.notEqual(render(title, number), render(title, candidate));
+            }
         }
     }
 });

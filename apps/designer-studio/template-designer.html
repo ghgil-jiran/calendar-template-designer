@@ -537,14 +537,14 @@
     </div>
 
     <!-- JAVASCRIPT LOGIC -->
-    <script src="./template-designer/sample-catalog.js?v=20261129.sample-reference5"></script>
-    <script src="./template-designer/year-style.js?v=20261128.sample-reference5"></script>
-    <script src="./template-designer/cover-art-director.js?v=20261128.sample-reference5"></script>
-    <script src="./template-designer/theme-curator.js?v=20261128.sample-reference5"></script>
-    <script src="./template-designer/layout-architect.js?v=20261128.sample-reference5"></script>
-    <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference5"></script>
-    <script src="./template-designer/visual-stylist.js?v=20261128.sample-reference5"></script>
-    <script src="./template-designer/template-orchestrator.js?v=20261128.sample-reference5"></script>
+    <script src="./template-designer/sample-catalog.js?v=20261129.sample-reference6"></script>
+    <script src="./template-designer/year-style.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/cover-art-director.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/theme-curator.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/layout-architect.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/visual-stylist.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/template-orchestrator.js?v=20261128.sample-reference6"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
         const CALENDAR_SETS_REGISTRY = [
@@ -1109,8 +1109,8 @@
 
         function refreshCoverCandidates(overrides = {}) {
             const selected = generatedDraft.cover.cover_design;
-            const alternatives = window.CoverArtDirector.recommendCoverAlternatives(
-                {...coverInput, ...overrides}, selected, coverVariation, numericCoverHistory);
+            const alternatives = window.CoverArtDirector.reviseCover(
+                {...coverInput, ...overrides}, selected, overrides.mode, coverVariation, numericCoverHistory);
             coverCandidates = [selected, ...alternatives];
             selectedCoverIndex = 0;
             coverVariation += alternatives.length;
@@ -1135,9 +1135,12 @@
         function renderCoverReview(cover,draft) {
             const design = cover.cover_design;
             const yearAsset = window.ACDLDesignerYearStyle.vectorYearLibrary.find(asset => asset.id === design.yearArt?.assetId);
+            const hasTitle = !design.wireframe || design.wireframe.slots.some(slot => ['title','bubble'].includes(slot.role));
+            const hasYear = design.wireframe?.slots.some(slot => slot.role === 'year');
+            const actions = [...(design.wireframe ? [['layout','다른 구성'], ...(hasYear ? [['number','다른 숫자 표현']] : []), ['background','다른 배경']] : []), ['new','새로운 추천']];
             return `<div class="mt-3 mx-auto aspect-[4/3] max-w-lg overflow-hidden rounded">${renderDraftFace(cover,false,draft,draft.draft_layout.pages[0])}</div>
-                <p class="mt-2 font-semibold">${coverTypes[design.type]} · ${escapeHtml(design.wireframe?.label ?? coverLayouts[design.layout][0])} · ${design.type === 'type' && design.yearFill === 'photo' ? (usesDigitTiles(design.yearLayout) && design.yearPhotoMode === 'digits' ? '숫자 프레임 4개' : '연도 사진 프레임 1개') : '사진 '+design.photos+'컷'}</p>
-                <p>${coverBackgrounds[design.background]}${design.type === 'numeric' ? (yearAsset ? ' · 연도 벡터 ' + yearAsset.label : '') : ` · ${coverTitleStyles[design.titleStyle] || coverTitleStyles.editorial} · ${design.serif ? '명조 계열' : '고딕 계열'} · ${design.reason}`}</p>
+                <p class="mt-2 font-semibold">${escapeHtml(design.wireframe?.label ?? coverTypes[design.type] + " · " + coverLayouts[design.layout][0])} · ${design.type === 'type' && design.yearFill === 'photo' ? (usesDigitTiles(design.yearLayout) && design.yearPhotoMode === 'digits' ? '숫자 프레임 4개' : '연도 사진 프레임 1개') : '사진 '+design.photos+'컷'}</p>
+                ${design.wireframe ? "" : `<p>${coverBackgrounds[design.background]}${design.type === 'numeric' ? (yearAsset ? ' · 연도 벡터 ' + yearAsset.label : '') : ` · ${coverTitleStyles[design.titleStyle] || coverTitleStyles.editorial} · ${design.serif ? '명조 계열' : '고딕 계열'} · ${design.reason}`}</p>`}
                 ${design.conceptNote ? `<details class="mt-2"><summary>연출 의도와 에셋 설명</summary>
                     <p>${escapeHtml(design.conceptNote)}</p>
                     ${design.wireframe.slots.filter(slot => slot.assetSpec).map(slot => `<p>${escapeHtml(slot.displayLabel ?? '연도 그래픽')} · ${escapeHtml(slot.assetSpec.intent)}${slot.uploadGuideText ? ' · ' + escapeHtml(slot.uploadGuideText) : ''}</p>`).join('')}
@@ -1145,12 +1148,12 @@
                 ${coverYearControls(cover)}
                 ${numericCoverControls(design)}
                 <div class="mt-2 flex flex-wrap gap-2">
-                    <button type="button" data-refresh-cover-title class="rounded border border-zinc-600 px-3 py-1">표지 제목만 다시 추천</button>
-                    ${design.yearArt || design.type === 'type' ? '<button type="button" data-refresh-cover-year class="rounded border border-zinc-600 px-3 py-1">연도 표현만 다시 추천</button>' : ''}
+                    ${hasTitle ? '<button type="button" data-refresh-cover-title class="rounded border border-zinc-600 px-3 py-1">표지 제목만 다시 추천</button>' : ''}
+                    ${!design.wireframe && (design.yearArt || design.type === 'type') ? '<button type="button" data-refresh-cover-year class="rounded border border-zinc-600 px-3 py-1">연도 표현만 다시 추천</button>' : ''}
                 </div>
                 <p id="coverChange" class="mt-1 text-gray-300" role="status"></p>
-                <label class="mt-2 grid gap-1">다른 추천에 반영할 방향<input id="coverDirection" maxlength="120" class="rounded border border-zinc-600 bg-zinc-900 p-2" placeholder="${design.type === 'numeric' ? '예: 따뜻하게, 배경 없이' : '예: 더 따뜻하게, 명조 서체'}"></label>
-                <button type="button" data-next-cover class="mt-2 rounded border border-zinc-600 px-3 py-1">다른 추천 받기</button>`;
+                <label class="mt-2 grid gap-1">새로운 추천에 반영할 방향 (선택)<input id="coverDirection" maxlength="120" class="rounded border border-zinc-600 bg-zinc-900 p-2" placeholder="${design.type === 'numeric' ? '예: 따뜻하게, 배경 없이' : '예: 더 따뜻하게, 명조 서체'}"></label>
+                <div class="mt-2 flex flex-wrap gap-2">${actions.map(([mode,label]) => `<button type="button" data-next-cover="${mode}" class="rounded border border-zinc-600 px-3 py-1">${label}</button>`).join('')}</div>`;
         }
         document.getElementById('draftReviewSummary').addEventListener('click', async event => {
             const retryCopy = event.target.closest('[data-next-copy]');
@@ -1229,17 +1232,18 @@
                 document.querySelector(`[data-cover-candidate="${selectedCoverIndex}"]`).focus();
                 return;
             }
-            if (!event.target.closest('[data-next-cover]') || !generatedDraft || !coverInput) return;
+            const recommendation = event.target.closest('[data-next-cover]');
+            if (!recommendation || !generatedDraft || !coverInput) return;
             const direction = document.getElementById('coverDirection').value.trim();
             const numericOptions = {
                 form: document.getElementById('numericCoverForm')?.value,
                 color: document.getElementById('numericCoverColor')?.value
             };
-            refreshCoverCandidates({direction, numericOptions});
+            refreshCoverCandidates({direction, numericOptions, mode:recommendation.dataset.nextCover});
             showDraftReview(generatedDraft);
             document.getElementById('coverChange').textContent = '선택한 표지와 비교할 새 후보를 추가했습니다.';
             document.getElementById('coverDirection').value = direction;
-            document.querySelector('[data-next-cover]').focus();
+            document.querySelector(`[data-next-cover="${recommendation.dataset.nextCover}"]`)?.focus();
         });
         function requestReviewCopy(draft, values) {
             const layout = draft.draft_layout;
@@ -1339,7 +1343,7 @@
                     <dl class="mt-2 grid gap-1">
                         <div><dt class="inline font-semibold">표지</dt> <dd class="inline">‘${escapeHtml(draft.cover.title)}’</dd></div>
                         <div><dt class="inline font-semibold">월별 이미지</dt> <dd class="inline">‘${escapeHtml(draft.title)}’를 전체 주제로 유지하고, 아래 월별 장면을 이미지 제작 지시에 추가합니다.</dd></div>
-                        <div><dt class="inline font-semibold">비주얼 스타일리스트</dt> <dd class="inline">표지 배경 ${escapeHtml(draft.cover.cover_design?.paper ?? draft.global_style_lock.paper_bg)} · 월별 강조색 ${escapeHtml([...new Set(draft.months.map(month => month.accent))].join(' / '))}</dd></div>
+                        <div><dt class="inline font-semibold">비주얼 스타일리스트</dt> <dd class="inline">표지 배경 ${escapeHtml(draft.cover.cover_design?.coverStyleTokens?.paper ?? draft.cover.cover_design?.paper ?? draft.global_style_lock.paper_bg)} · 월별 강조색 ${escapeHtml([...new Set(draft.months.map(month => month.accent))].join(' / '))}</dd></div>
                     </dl>
 
                 </section>

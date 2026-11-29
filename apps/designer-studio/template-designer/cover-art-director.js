@@ -134,8 +134,68 @@
         });
         return {...design, archetype, coverStyleTokens:style,
             yearOnly,
-            conceptNote:`${layout.label} · ${style.backgroundType} 배경으로 ‘${values.title}’ 표현`, wireframe:{...layout,slots}};
+            conceptNote:`${layout.label} · ${style.backgroundType} 배경으로 ‘${values.title}’ 표현`, wireframe:{...layout,slots,label:yearOnly
+                ? `대형 숫자 · ${yearTreatmentLabels[style.yearTreatment] ?? (style.yearTreatment === 'accent' ? '강조색' : '단색')}`
+                : layout.label}};
     }
+
+    function reviseCover(values, selected, mode, variation, history) {
+        const wireframe = selected.wireframe;
+        if (!mode || mode === 'new' || !wireframe) {
+            return recommendCoverAlternatives(values,selected,variation,history);
+        }
+        const style = selected.coverStyleTokens;
+        const offsets = [0,1];
+        if (mode === 'number') {
+            const treatments = ['outline','two-tone','overprint','serif','solid'].filter(treatment => treatment !== (style.yearTreatment ?? 'solid'));
+            return offsets.map(offset => {
+                const yearTreatment = treatments[(variation + offset) % treatments.length];
+                return {...selected,coverStyleTokens:{...style,yearTreatment},
+                    wireframe:{...wireframe,label:'숫자 표현 · ' + yearTreatmentLabels[yearTreatment]}};
+            });
+        }
+        if (mode === 'background') {
+            const papers = ['#FFF4E2','#E9EFF9','#F0E9F6','#20242B','#173332','#322337'];
+            const luminance = color => [.2126,.7152,.0722].reduce((sum,weight,index) => {
+                const channel = parseInt(color.slice(1+index*2,3+index*2),16)/255;
+                return sum + weight*(channel <= .04045 ? channel/12.92 : ((channel+.055)/1.055)**2.4);
+            },0);
+            const colors = [style.ink, ...(['two-tone','overprint','accent'].includes(style.yearTreatment) ? [style.accent] : [])];
+            const contrast = (a,b) => (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+            const candidates = papers.filter(paper => paper !== style.paper &&
+                colors.every(color => contrast(luminance(paper),luminance(color)) >= 3));
+            return offsets.map(offset => {
+                const paper = candidates.length ? candidates[(variation+offset)%candidates.length] : style.paper;
+                const backgroundType = ['solid','paper','grid'].filter(type => type !== style.backgroundType)[offset];
+                return {...selected,coverStyleTokens:{...style,paper,backgroundType},
+                    wireframe:{...wireframe,label:'다른 배경 · ' + ({solid:'단색',paper:'종이 질감',grid:'격자'})[backgroundType]}};
+            });
+        }
+        const alternatives = recommendCoverAlternatives(values,selected,variation,history);
+        return offsets.map(offset => {
+            const other = alternatives[offset]?.wireframe;
+            const signature = frame => frame?.slots.map(slot => slot.role).sort().join(',');
+            const geometry = frame => frame.slots.map(({xPct,yPct,wPct,hPct}) => [xPct,yPct,wPct,hPct]).join(';');
+            const reuse = other && signature(other) === signature(wireframe) &&
+                geometry(other) !== geometry(wireframe);
+            const slotGroups = new Map();
+            const slots = wireframe.slots.map(slot => {
+                if (reuse) {
+                    const index = slotGroups.get(slot.role) ?? 0;
+                    slotGroups.set(slot.role,index+1);
+                    const {xPct,yPct,wPct,hPct} = other.slots.filter(part => part.role === slot.role)[index];
+                    return {...slot,xPct,yPct,wPct,hPct};
+                }
+                const scale = offset ? .9 : .84;
+                return {...slot,xPct:offset ? 100-(slot.xPct+slot.wPct)*scale-5 : slot.xPct*scale+8,
+                    yPct:offset ? slot.yPct*scale+5 : 100-(slot.yPct+slot.hPct)*scale-8,
+                    wPct:slot.wPct*scale,hPct:slot.hPct*scale};
+            });
+            return {...selected,wireframe:{...wireframe,slots,label:reuse ? '다른 구성 · ' + other.label : offset ? '다른 구성 · 좌우 재배치' : '다른 구성 · 상하 재배치'}};
+        });
+    }
+
+    const yearTreatmentLabels = {outline:'윤곽선', 'two-tone':'두 가지 색',overprint:'숫자 겹침',serif:'명조체',solid:'굵은 단색'};
 
     function recommendCoverAlternatives(values, selected, variation = 0, seen = []) {
         const history = [...seen, selected.yearArt?.digits].filter(Boolean);
@@ -257,12 +317,13 @@
     }
 
     function renderCoverWireframe(item, design, {escapeHtml, monthlyPalette}) {
-        const layout = window.LayoutArchitect.coverLayoutFor(design.archetype,design.photos,Number.isInteger(design.wireframe?.variation) ? Math.abs(design.wireframe.variation) : 0);
+        const layout = design.wireframe;
         const style = design.coverStyleTokens;
         const hex = value => /^#[\da-f]{6}$/i.test(value);
         if (!layout || !style || ![style.paper,style.ink,style.accent].every(hex)) return '';
         const {paper,ink,accent,backgroundType} = style;
         const background = {
+            paper:`repeating-linear-gradient(112deg,${ink}0c 0 1px, transparent 1px 4px),${paper}`,
             split:`linear-gradient(135deg,${paper} 62%,color-mix(in srgb,${paper} 85%,${accent}) 62%)`,
             band:`linear-gradient(0deg,${accent}33 15%,transparent 15%),${paper}`,
             ruled:`repeating-linear-gradient(0deg,transparent 0 10px,${ink}19 10px 11px),${paper}`,
@@ -292,7 +353,16 @@
             bubble:() => `<div class="grid h-full place-items-center rounded-full border border-current bg-white px-1 text-center text-[2cqw]">${escapeHtml(item.title)}</div>`,
             rules:() => `<div class="h-full" style="background:repeating-linear-gradient(to bottom,${accent}80 0 1px,transparent 1px 16.6%)"></div>`,
             card:() => '<div class="h-full border-4 border-double border-current bg-white/75"></div>',
-            year:slot => design.yearFocus ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-label="2027" role="img"><text x="0" y="79" textLength="100" lengthAdjust="spacingAndGlyphs" fill="${ink}" font-size="105" font-weight="800" font-family="sans-serif">2027</text></svg>` : graphic || `<b style="font-size:${layout.archetype === 'hello_year_ruled' ? 13 : 8}cqw">${layout.archetype === 'hello_year_ruled' ? 'Hello ' : ''}2027</b>`,
+            year:() => {
+                const treatment = style.yearTreatment;
+                if (!design.yearFocus && !treatment) return graphic || `<b style="font-size:${layout.archetype === 'hello_year_ruled' ? 13 : 8}cqw">${layout.archetype === 'hello_year_ruled' ? 'Hello ' : ''}2027</b>`;
+                const text = (digits,x,length,attributes) => `<text x="${x}" y="79" textLength="${length}" lengthAdjust="spacingAndGlyphs" ${attributes}>${digits}</text>`;
+                let layers = text('2027',1,98,`fill="${treatment === 'accent' ? accent : ink}"`);
+                if (treatment === 'two-tone') layers = text('20',1,48,`fill="${accent}"`) + text('27',51,48,`fill="${ink}"`);
+                if (treatment === 'outline') layers = text('2027',2,96,`fill="none" stroke="${ink}" stroke-width="2"`);
+                if (treatment === 'overprint') layers += text('2027',5,90,`fill="none" stroke="${accent}" stroke-width="1" font-family="cursive" font-style="italic" font-weight="400" font-size="63"`);
+                return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-label="2027" role="img" font-size="105" font-weight="800" font-family="${treatment === 'serif' ? 'serif' : 'sans-serif'}">${layers}</svg>`;
+            },
             line:() => '<div class="border-t border-current"></div>',
             blank:() => `<div class="design-object-frame grid h-full place-items-center rounded border border-dashed border-current">${renderObjectHint('shape')}</div>`,
             index:() => `<div class="grid h-full grid-cols-4 grid-rows-3 gap-1">${tiles()}</div>`,
@@ -359,5 +429,5 @@
     }
 
 
-    window.CoverArtDirector = Object.freeze({coverTypes, coverLayouts, coverBackgrounds, coverTitleStyles, numericCanvas, renderObjectHint, recommendCover, composeCover, recommendCoverAlternatives, resolveCoverComposition, renderRecommendedCover});
+    window.CoverArtDirector = Object.freeze({coverTypes, coverLayouts, coverBackgrounds, coverTitleStyles, numericCanvas, renderObjectHint, recommendCover, composeCover, recommendCoverAlternatives, reviseCover, resolveCoverComposition, renderRecommendedCover});
 })();
