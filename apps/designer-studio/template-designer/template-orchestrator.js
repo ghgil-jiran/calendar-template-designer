@@ -106,7 +106,7 @@
     function withDesignSpec(draft) {
         if (!draft.draft_layout?.pages) return draft;
         const pages = draft.draft_layout.pages.map(page=>{
-            const composition = layout.monthBackComposition(page, draft.design_preset, draft.month_back_design);
+            const composition = layout.reviewComposition(page, draft);
             return {
                 pageIndex:page.number, pageRole:page.role, ...(page.month ? {month:page.month} : {}),
                 arrangement:composition.arrangement, composition,

@@ -553,14 +553,14 @@
     </div>
 
     <!-- JAVASCRIPT LOGIC -->
-    <script src="./template-designer/sample-catalog.js?v=20261129.monthly-back-recommendations"></script>
-    <script src="./template-designer/year-style.js?v=20261128.monthly-back-recommendations"></script>
-    <script src="./template-designer/cover-art-director.js?v=20261128.monthly-back-recommendations"></script>
-    <script src="./template-designer/theme-curator.js?v=20261128.monthly-back-recommendations"></script>
-    <script src="./template-designer/layout-architect.js?v=20261128.monthly-back-recommendations"></script>
-    <script src="./template-designer/theme-copywriter.js?v=20261128.monthly-back-recommendations"></script>
-    <script src="./template-designer/visual-stylist.js?v=20261128.monthly-back-recommendations"></script>
-    <script src="./template-designer/template-orchestrator.js?v=20261128.monthly-back-recommendations"></script>
+    <script src="./template-designer/sample-catalog.js?v=20261129.face-recommendations"></script>
+    <script src="./template-designer/year-style.js?v=20261128.face-recommendations"></script>
+    <script src="./template-designer/cover-art-director.js?v=20261128.face-recommendations"></script>
+    <script src="./template-designer/theme-curator.js?v=20261128.face-recommendations"></script>
+    <script src="./template-designer/layout-architect.js?v=20261128.face-recommendations"></script>
+    <script src="./template-designer/theme-copywriter.js?v=20261128.face-recommendations"></script>
+    <script src="./template-designer/visual-stylist.js?v=20261128.face-recommendations"></script>
+    <script src="./template-designer/template-orchestrator.js?v=20261128.face-recommendations"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
         const CALENDAR_SETS_REGISTRY = [
@@ -1378,18 +1378,42 @@
                 <div class="mt-2 flex flex-wrap gap-2">${actions.map(([mode,label]) => `<button type="button" data-next-cover="${mode}" class="rounded border border-zinc-600 px-3 py-1">${label}</button>`).join('')}</div>`;
         }
         document.getElementById('draftReviewSummary').addEventListener('click', async event => {
-            const monthBackButton = event.target.closest('[data-month-back-recommend]');
-            if (monthBackButton && generatedDraft) {
-                const key = monthBackButton.dataset.monthBackRecommend;
-                const options = key === 'variant' ? window.LayoutArchitect.monthBackVariants.filter(option =>
-                    option.layouts.includes(generatedDraft.draft_layout.month_back)) : window.VisualStylist.monthBackStyles;
-                const design = generatedDraft.month_back_design ?? {};
-                const index = options.findIndex(option => option.id === design[key]);
-                if (!options.length) return;
-                generatedDraft.month_back_design = {...design,[key]:options[(index+1)%options.length].id};
-                draftOutput.value = JSON.stringify(designer.withDesignSpec(generatedDraft), null, 2);
-                showDraftReview(generatedDraft);
-                document.querySelector(`[data-month-back-recommend="${key}"]`)?.focus();
+            const faceButton = event.target.closest('[data-review-face-action]');
+            if (faceButton && generatedDraft) {
+                const {reviewFaceRole:role, reviewFaceAction:action} = faceButton.dataset;
+                const draft = generatedDraft;
+                const architect = window.LayoutArchitect;
+                const stylist = window.VisualStylist;
+                const page = draft.draft_layout.pages.find(face => face.role === role);
+                const face = {...draft.face_designs?.[role]};
+                const back = {...draft.month_back_design};
+                const variants = architect.monthBackVariants.filter(option => option.layouts.includes(page.layout));
+                if (action === 'layout') {
+                    const next = architect.recommendFaceType(coverInput ?? {},draft,role);
+                    if (next) {
+                        draft.draft_layout = next;
+                        if (role === 'month-back') {
+                            delete back.variant;
+                            draft.months = draft.months.map(month => ({...month,photo_slots:next.pages[month.month*2+1].image_count}));
+                        }
+                    } else if (role === 'month-back' && variants.length) {
+                        const index = variants.findIndex(option => option.id === back.variant);
+                        back.variant = variants[(index+1)%variants.length].id;
+                    } else {
+                        face.variant = ((face.variant ?? 0)+1)%3;
+                    }
+                } else if (role === 'month-back' && !['4','5'].includes(page.layout)) {
+                    const styles = stylist.monthBackStyles;
+                    const index = styles.findIndex(option => option.id === back.style);
+                    back.style = styles[(index+1)%styles.length].id;
+                } else {
+                    face.style = ((face.style ?? -1)+1)%stylist.reviewFaceStyles.length;
+                }
+                draft.face_designs = {...draft.face_designs,[role]:face};
+                if (role === 'month-back') draft.month_back_design = back;
+                draftOutput.value = JSON.stringify(designer.withDesignSpec(draft),null,2);
+                showDraftReview(draft);
+                document.querySelector(`[data-review-face-role="${role}"][data-review-face-action="${action}"]`)?.focus();
                 return;
             }
             const retryCopy = event.target.closest('[data-next-copy]');
@@ -1565,7 +1589,7 @@
         });
 
         function renderMonthBackRecommendations(draft) {
-            if (['4','5'].includes(draft.draft_layout.month_back)) return '';
+
             const variants = window.LayoutArchitect.monthBackVariants.filter(option => option.layouts.includes(draft.draft_layout.month_back));
             const style = window.VisualStylist.monthBackStyles.find(option => option.id === draft.month_back_design?.style);
             const variant = variants.find(option => option.id === draft.month_back_design?.variant);
@@ -1574,11 +1598,11 @@
                 `<figure><figcaption>${page.month}월 뒷면</figcaption><div class="aspect-[4/3] overflow-hidden rounded">
                     ${renderDraftFace(draft.months[page.month-1],false,draft,page)}</div></figure>`).join('') : '';
             return `<section class="rounded border border-zinc-600 p-3">
-                <h3 class="font-semibold text-amber-200">월력 뒷면 추천</h3>
+                <h3 class="font-semibold text-amber-200">월력 뒷면 계절별 비교</h3>
                 <div class="mt-2 grid gap-2 sm:grid-cols-2">
-                    <div>${variants.length ? '<button type="button" data-month-back-recommend="variant" class="rounded border border-zinc-600 px-3 py-1">다른 뒷면 구성</button>' : ''}
+                    <div>${variants.length ? '' : ''}
                         <p>레이아웃 아키텍트 · ${escapeHtml(variant?.label ?? '기본 구성')}</p></div>
-                    <div><button type="button" data-month-back-recommend="style" class="rounded border border-zinc-600 px-3 py-1">다른 뒷면 디자인</button>
+                    <div>
                         <p>비주얼 스타일리스트 · ${escapeHtml(style?.label ?? '기본 디자인')}</p></div>
                 </div>
                 ${preview ? `<div class="mt-3 grid gap-2 sm:grid-cols-2">${preview}</div>` : ''}
@@ -1614,9 +1638,9 @@
                     </ul>
                     <button type="button" data-next-layout class="mt-2 rounded border border-zinc-600 px-3 py-1">다른 추천 받기</button>
                     <p id="reviewLayoutStatus" role="status"></p>
-                    <div class="mt-3 grid gap-2 sm:grid-cols-2">${layout.pages.filter(page => [1,2,3,4,27,28].includes(page.number)).map(page => {
+                    <div class="mt-3 grid gap-2 sm:grid-cols-2">${layout.pages.filter(page => [2,3,4,27,28].includes(page.number)).map(page => {
                         const item = page.month ? draft.months[page.month-1] : draft.cover;
-                        return `<figure><figcaption>${page.number}면 · ${({1:'표지',2:'표지 뒷면',3:'1월 앞면',4:'1월 뒷면',27:'뒷표지 앞면',28:'뒷표지'})[page.number]}</figcaption><div class="aspect-[4/3] overflow-hidden rounded">${renderDraftFace(item,false,draft,page)}</div></figure>`;
+                        return `<figure><figcaption>${page.number}면 · ${({1:'표지',2:'표지 뒷면',3:'1월 앞면',4:'1월 뒷면',27:'뒷표지 앞면',28:'뒷표지'})[page.number]}</figcaption><div class="aspect-[4/3] overflow-hidden rounded">${renderDraftFace(item,false,draft,page)}</div><div class="mt-2 flex gap-2"><button type="button" data-review-face-role="${page.role}" data-review-face-action="layout" class="rounded border border-zinc-600 px-3 py-1">다른 구성</button><button type="button" data-review-face-role="${page.role}" data-review-face-action="style" class="rounded border border-zinc-600 px-3 py-1">다른 디자인</button></div></figure>`;
                     }).join('')}</div>
                 </section>
                 ${renderMonthBackRecommendations(draft)}
@@ -1718,11 +1742,11 @@
             const month = item.month;
             const index = month === 0 ? 0 : month === 13 ? 26 : month * 2;
             const page = selectedPage ?? dataset.draft_layout.pages[index + Number(backFace)];
-            const composition = window.LayoutArchitect.monthBackComposition(page, dataset.design_preset, dataset.month_back_design);
-            const backStyle = window.VisualStylist.monthBackStyle(dataset,page);
+            const composition = window.LayoutArchitect.reviewComposition(page,dataset);
+            const backStyle = window.VisualStylist.reviewFaceStyle(dataset,page);
             if (composition?.arrangement === 'family-timeline') {
                 const slots = window.LayoutArchitect.familyTimelineSlots(page);
-                return `<section class="relative h-full w-full overflow-hidden bg-stone-50 text-stone-800" style="container-type:inline-size">
+                return `<section class="relative h-full w-full overflow-hidden bg-stone-50 text-stone-800" style="container-type:inline-size;background:${backStyle?.background.color ?? '#fafaf9'};color:${backStyle?.ink ?? '#292524'}">
                     ${slots.map(slot => {
                         const photo = slot.role === 'photo';
                         const year = slot.role === 'event-year';
@@ -1731,17 +1755,17 @@
                             : year ? 'background:#57534e;color:white;border-radius:1cqw'
                             : heading ? 'font-weight:700' : '';
                         return `<div class="absolute grid content-center overflow-hidden ${heading || slot.role === 'subtitle' ? '' : 'text-center'}"
-                            style="left:${slot.xPct}%;top:${slot.yPct}%;width:${slot.wPct}%;height:${slot.hPct}%;font-size:${heading ? 4 : 1.5}cqw;${style}"
+                            style="left:${slot.xPct+(composition.reviewInset ?? 0)}%;top:${slot.yPct}%;width:${slot.wPct*(1-(composition.reviewInset ?? 0)/50)}%;height:${slot.hPct}%;font-size:${heading ? 4 : 1.5}cqw;${style}"
                             ${year ? 'title="일정 연결 개체 · 예시 연도"' : ''}>${photo
                                 ? window.CoverArtDirector.renderObjectHint('photo') : escapeHtml(slot.previewText ?? slot.defaultText)}</div>`;
                     }).join('')}
                 </section>`;
             }
             if (composition?.arrangement === 'habit-annual') return '<div class="habit-page">' + renderHabitAnnual(dataset) + '</div>';
-            if (composition?.arrangement === 'habit-ending') return `<div class="habit-page"><div class="habit-face habit-end">${habitMarks(1)}<h2>${escapeHtml(dataset.back_cover?.title)}</h2><small>2027</small></div></div>`;
+            if (composition?.arrangement === 'habit-ending') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'};--habit-ink:${backStyle?.ink ?? '#274638'}"><div class="habit-face habit-end">${habitMarks(1)}<h2>${escapeHtml(dataset.back_cover?.title)}</h2><small>2027</small></div></div>`;
             if (composition?.arrangement === 'habit-cover' && !item.cover_design?.wireframe) return '<div class="habit-page">' + renderHabitCover(item) + '</div>';
-            if (composition?.arrangement === 'habit-tracker') return '<div class="habit-page">' + renderHabitTracker(item,dataset.habit_rows) + '</div>';
-            if (composition?.arrangement === 'habit-month') return '<div class="habit-page">' + renderHabitFront(item) + '</div>';
+            if (composition?.arrangement === 'habit-tracker') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'};--habit-ink:${backStyle?.ink ?? '#274638'}">` + renderHabitTracker(item,dataset.habit_rows) + '</div>';
+            if (composition?.arrangement === 'habit-month') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'}">` + renderHabitFront(item) + '</div>';
             const coverOptions = () => ({
                 monthlyPalette:window.VisualStylist.describeBookStyle(dataset).monthlyStyleTokens.map(token => token.primary)
             });
@@ -1769,7 +1793,7 @@
                 }).join('')}</div>`;
             };
             if (composition?.arrangement === 'number-annual') {
-                return `<div class="number-page number-annual" aria-label="${year} 연력">
+                return `<div class="number-page number-annual" style="${backStyle ? `background:${backStyle.background.color};color:${backStyle.ink};` : ''}${composition.reviewInset ? `padding:${composition.reviewInset}cqw` : ''}" aria-label="${year} 연력">
                     <svg class="number-annual-year" aria-hidden="true" viewBox="0 0 400 300" preserveAspectRatio="none">
                         <text x="200" y="211" text-anchor="middle" textLength="372" lengthAdjust="spacingAndGlyphs" fill="currentColor" font-family="Georgia, serif" font-size="178" font-weight="700">${year}</text>
                     </svg>
@@ -1780,7 +1804,7 @@
             const dailyMemo = composition?.arrangement === 'number-memo';
             if (dailyMemo || composition?.arrangement === 'number-month') {
                 const fonts = ['Arial Black,system-ui,sans-serif','Cooper Black,Georgia,serif','Arial Rounded MT Bold,system-ui,sans-serif','Impact,system-ui,sans-serif'];
-                return `<div class="number-page number-month ${dailyMemo?'number-back':'number-front'}" style="--number-accent:${colors[month-1]};--number-paper:${palette[month-1]};--number-font:${fonts[(month-1)%fonts.length]}">
+                return `<div class="number-page number-month ${dailyMemo?'number-back':'number-front'}" style="${composition.reviewInset ? 'padding:'+composition.reviewInset+'cqw;' : ''}--number-accent:${backStyle?.accent ?? colors[month-1]};--number-paper:${backStyle?.background.color ?? palette[month-1]};--number-font:${fonts[(month-1)%fonts.length]}">
                     <header>${dailyMemo?monthName.toUpperCase():monthName.slice(0,3).toUpperCase()}${(dailyMemo ? item.back_text : item.front_text) ? ` <small>${escapeHtml(dailyMemo ? item.back_text : item.front_text)}</small>` : ''}</header>
                     <div class="number-grid-wrap">${dailyMemo?'':'<i aria-hidden="true">'+month+'</i>'}${dayGrid(month,dailyMemo?'daily-memo':'large')}</div>
                 </div>`;
@@ -1806,7 +1830,7 @@
                     break;
                 case 'back-cover':
                     label = '뒷표지';
-                    body = `<div class="grid h-full place-content-center text-center gap-2"><span style="font-size:5cqw;color:var(--page-accent)">2027</span><b style="font-size:4cqw">${escapeHtml(dataset.back_cover?.title ?? dataset.title)}</b></div>`;
+                    body = `<div class="grid h-full gap-2 ${composition.reviewInset === 2 ? 'content-center justify-items-start pl-[8cqw]' : composition.reviewInset === 4 ? 'content-end justify-items-end pb-[7cqw] pr-[8cqw]' : 'place-content-center text-center'}"><span style="font-size:5cqw;color:var(--page-accent)">2027</span><b style="font-size:4cqw">${escapeHtml(dataset.back_cover?.title ?? dataset.title)}</b></div>`;
                     break;
                 case 'inside-front':
                 case 'inside-back':
@@ -1903,10 +1927,10 @@
             const background = backdrop?.texture ? `repeating-linear-gradient(115deg,transparent 0 3px,#786b5710 4px),${paper}`
                 : backdrop?.pattern === 'band' ? `linear-gradient(${accent}24 0 20%,transparent 20%),${paper}` : backdrop?.pattern === 'block' && !composition.side?.length
                     ? `linear-gradient(to right,${accent}22 0 25%,transparent 25%),${paper}` : paper;
-            const headingFont = backStyle?.headingStyle.font === 'serif' ? 'font-family:Georgia,serif' : '';
+            const headingFont = backStyle?.headingStyle?.font === 'serif' ? 'font-family:Georgia,serif' : '';
             const motif = backdrop?.motif ? ({snow:'❄',petals:'✿',leaves:'❧',dots:'•',celebration:'✦'})[backdrop.motif] : '';
-            const heading = monthName ? `<b style="font-size:${backStyle?.headingStyle.emphasis === 'large' ? 9 : 7}cqw;line-height:1;color:var(--page-accent);${headingFont}">${monthNumber}</b> <span style="font-size:4cqw">${monthName.toUpperCase()}</span>` : `<b style="font-size:4cqw">${escapeHtml(dataset.inside_copy?.[page.layout] || (label + ' · ' + year))}</b>`;
-            return `<div class="h-full w-full overflow-hidden" style="container-type:inline-size;--page-accent:${accent};background:${background};color:${ink}"><div class="h-full grid grid-rows-[auto_minmax(0,1fr)] gap-[1cqw] p-[3cqw]" style="font-size:2.65cqw"><header class="flex items-baseline justify-between border-b border-current/20 pb-1"><div><span class="whitespace-nowrap">${heading}</span>${themeArea === 'month-heading' ? topic(themeArea) : ''}</div><span>${motif ? `<span aria-hidden="true" style="color:var(--page-accent);margin-right:1cqw">${motif}</span>` : ''}${page.number}면 · ${label}</span></header><div class="min-h-0">${body}</div></div></div>`;
+            const heading = monthName ? `<b style="font-size:${backStyle?.headingStyle?.emphasis === 'large' ? 9 : 7}cqw;line-height:1;color:var(--page-accent);${headingFont}">${monthNumber}</b> <span style="font-size:4cqw">${monthName.toUpperCase()}</span>` : `<b style="font-size:4cqw">${escapeHtml(dataset.inside_copy?.[page.layout] || (label + ' · ' + year))}</b>`;
+            return `<div class="h-full w-full overflow-hidden" style="container-type:inline-size;--page-accent:${accent};background:${background};color:${ink}"><div class="h-full grid grid-rows-[auto_minmax(0,1fr)] gap-[1cqw] p-[3cqw]" style="font-size:2.65cqw"><header class="flex items-baseline justify-between border-b border-current/20 pb-1"><div><span class="whitespace-nowrap">${heading}</span>${themeArea === 'month-heading' ? topic(themeArea) : ''}</div><span>${motif ? `<span aria-hidden="true" style="color:var(--page-accent);margin-right:1cqw">${motif}</span>` : ''}${page.number}면 · ${label}</span></header><div class="min-h-0" style="padding:${composition.reviewInset ?? 0}cqw">${body}</div></div></div>`;
         }
 
         const objectSample = CALENDAR_SETS_REGISTRY[0];

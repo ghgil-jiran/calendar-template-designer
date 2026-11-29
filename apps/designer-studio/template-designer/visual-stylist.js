@@ -85,8 +85,17 @@
                 motif:style.pattern === 'motif' ? special ? 'celebration' : ['snow','petals','leaves','dots'][season] : null}};
     }
 
+    const reviewFaceStyles = [
+        {background:{pattern:'solid',color:'#F8F1E3'},ink:'#372C23',accent:'#92532C'},
+        {background:{pattern:'solid',color:'#EAF1FA'},ink:'#20334F',accent:'#325F91'},
+        {background:{pattern:'solid',color:'#EDF4EC'},ink:'#243B2B',accent:'#416D50'}
+    ];
+    function reviewFaceStyle(draft,page) {
+        return monthBackStyle(draft,page) ?? (page.role !== 'cover' ? reviewFaceStyles[draft.face_designs?.[page.role]?.style] : null);
+    }
+
     function describePageStyle(draft, page) {
-        const backStyle = monthBackStyle(draft,page);
+        const backStyle = reviewFaceStyle(draft,page);
         if (backStyle) return backStyle;
         const cover = page.role === 'cover' ? draft.cover?.cover_design : null;
         const month = page.month ? draft.months?.find(entry => entry.month === page.month) : null;
@@ -101,6 +110,6 @@
         };
     }
 
-    window.VisualStylist = Object.freeze({monthBackStyles, monthBackStyle, defaultPaperStyle, monthAccent, monthPrimary, coverStyle, describeBookStyle, describePageStyle,
+    window.VisualStylist = Object.freeze({reviewFaceStyles, reviewFaceStyle, monthBackStyles, monthBackStyle, defaultPaperStyle, monthAccent, monthPrimary, coverStyle, describeBookStyle, describePageStyle,
         recommendYearVector:window.ACDLDesignerYearStyle.recommendVectorYearStyle});
 })();

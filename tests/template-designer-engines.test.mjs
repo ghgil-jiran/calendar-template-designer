@@ -181,7 +181,7 @@ test('cover candidate selection only replaces the cover and keeps both presets i
     }
 });
 
-test('review renders the six representative faces, including both January sides', () => {
+test('review renders the five non-cover representative faces, including both January sides', () => {
     const window = engines();
     const designer = window.ACDLDesignerOrchestrator;
     const values = {title:'검토 시안', description:'', insideFront:'scheduler', insideBack:'annual', front:'1', back:'1'};
@@ -198,7 +198,7 @@ test('review renders the six representative faces, including both January sides'
     vm.runInContext(render + '\nshowDraftReview(draft);', context);
     assert.equal(review.open, true);
     assert.deepEqual([...summary.innerHTML.matchAll(/data-rendered-face="(\d+)"/g)].map(match => Number(match[1])),
-        [1,2,3,4,27,28]);
+        [2,3,4,27,28]);
     assert.match(summary.innerHTML, /3면 · 1월 앞면/);
     assert.match(summary.innerHTML, /4면 · 1월 뒷면/);
 });
@@ -595,4 +595,20 @@ test('monthly back recommendations keep layout and visual choices independent ac
     const calendar = backs();
     assert.deepEqual(calendar.map(page => page.style),motifs.map(page => page.style));
     assert.ok(calendar.every(page => page.slots.some(slot => slot.type === 'monthly-calendar')));
+});
+
+test('review recommendations change only the targeted face role and respect fixed selections', () => {
+    const {LayoutArchitect: architect, ACDLDesignerOrchestrator: designer} = engines();
+    const input = {title:'월력',description:'',insideFront:'family-timeline',insideBack:'annual',
+        insideFrontGenerations:3,insideFrontRecords:6,front:'2',back:'auto',imageCount:'1',imageCountMode:'fixed'};
+    const draft = designer.generateDraft(designer.createContext(input),'face-review',[],()=>[]);
+    const original = draft.draft_layout;
+    const next = architect.recommendFaceType(input,draft,'month-back');
+    assert.notEqual(next.month_back,original.month_back);
+    assert.deepEqual(next.pages.filter(page=>page.role !== 'month-back'),original.pages.filter(page=>page.role !== 'month-back'));
+    assert.equal(architect.recommendFaceType(input,draft,'month-front'),null);
+    draft.face_designs = {'month-front':{variant:1,style:1}};
+    const pages = designer.withDesignSpec(draft).design_spec.pages;
+    assert.ok(pages.filter(page=>page.pageRole === 'month-front').every(page=>page.composition.tracks[0] === 3 && page.style.background.color === '#EAF1FA'));
+    assert.notEqual(pages[0].style.background.color,'#EAF1FA');
 });
