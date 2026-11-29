@@ -997,14 +997,19 @@
                     ['back','imageCount','imageCountMode'].every(name => values[name] === initialDraftValues[name]);
                 const next = buildDesignerDraft({...values,imageCountMax:keepLegacyCap ? 4 : 10,habitRows:editedDesign?.habit_rows}, id);
                 const draft = editedDesign ? rebuildCurrentDesign(editedDesign, next, values) : next;
+                let usedDefaultCopy = false;
                 if (values.preset === 'habits') {
                     applyHabitCopy(draft,editedDesign?.design_preset === 'habits' ? editedDesign : null);
                 } else if (values.preset !== 'numbers') {
                     if (window.parent === window) throw new Error('템플릿 에디터에서 디자이너를 열어 AI 문구를 생성해 주세요.');
-                    const copy = await requestReviewCopy(draft, values);
+                    const copy = await requestReviewCopy(draft, values).catch(() => null);
                     if (revision !== draftRevision) return;
-                    draft.copy_language = values.language;
-                    applyReviewCopy(draft, copy);
+                    if (copy) {
+                        draft.copy_language = values.language;
+                        applyReviewCopy(draft, copy);
+                    } else {
+                        usedDefaultCopy = true;
+                    }
                 }
                 coverInput = values;
                 coverVariation = 0;
@@ -1018,7 +1023,9 @@
 
                 draftCreate.disabled = false;
                 draftProgress.value = 100;
-                draftStatus.textContent = 'JSON 생성 완료 · 28면 검증을 통과했습니다.';
+                draftStatus.textContent = usedDefaultCopy
+                    ? 'JSON 생성 완료 · AI 문구를 받지 못해 기본 문구를 사용했습니다. 시안 구성 검토에서 다시 추천받을 수 있습니다.'
+                    : 'JSON 생성 완료 · 28면 검증을 통과했습니다.';
                 showDraftReview(generatedDraft);
             } catch (error) {
                 if (revision !== draftRevision) return;
