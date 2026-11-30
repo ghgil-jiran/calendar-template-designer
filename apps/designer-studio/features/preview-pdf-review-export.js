@@ -16,7 +16,7 @@
  function normalizePrintCompositing(root){
   [...root.querySelectorAll('*')].forEach(node=>{
    const computed=getComputedStyle(node),style=node.style;
-   if(computed.filter&&computed.filter!=='none'){node.dataset.printNormalizedFilter=computed.filter;style.setProperty('filter','none','important')}
+   if(computed.filter&&computed.filter!=='none'&&!node.hasAttribute('data-print-preserve-filter')){node.dataset.printNormalizedFilter=computed.filter;style.setProperty('filter','none','important')}
    if(computed.backdropFilter&&computed.backdropFilter!=='none')style.setProperty('backdrop-filter','none','important');
    if(computed.mixBlendMode&&computed.mixBlendMode!=='normal')style.setProperty('mix-blend-mode','normal','important');
   });
