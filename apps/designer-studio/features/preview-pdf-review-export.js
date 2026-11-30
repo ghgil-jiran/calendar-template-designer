@@ -13,6 +13,33 @@
  function waitForImages(root){
   return Promise.all([...root.querySelectorAll('img')].map(image=>image.complete?Promise.resolve():new Promise(resolve=>{image.addEventListener('load',resolve,{once:true});image.addEventListener('error',resolve,{once:true})})));
  }
+ async function preparePrintFeatherMasks(root){
+  const masks=new Map();
+  for(const element of root.querySelectorAll('.frame-shell [style*="mask-image"]')){
+   const source=element.style.maskImage.match(/^url\(["']?(data:image\/svg\+xml,[^"']+)["']?\)$/)?.[1];
+   if(!source)continue;
+   const cssWidth=element.offsetWidth,cssHeight=element.offsetHeight;
+   if(!cssWidth||!cssHeight)continue;
+   const scale=Math.min(300/96,4096/Math.max(cssWidth,cssHeight));
+   const width=Math.max(1,Math.round(cssWidth*scale)),height=Math.max(1,Math.round(cssHeight*scale));
+   const key=source+'|'+width+'x'+height;
+   if(!masks.has(key)){
+    const svg=decodeURIComponent(source.slice(source.indexOf(',')+1)).replace('<svg ',`<svg width="${width}" height="${height}" `);
+    const image=new Image();image.src='data:image/svg+xml,'+encodeURIComponent(svg);
+    await image.decode();
+    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+    const context=canvas.getContext('2d');
+    if(!context)throw new Error('editor_print_feather_canvas_unavailable');
+    context.drawImage(image,0,0,width,height);
+    const png=new Image();png.src=canvas.toDataURL('image/png');
+    await png.decode();
+    masks.set(key,`url("${png.src}")`);
+    canvas.width=canvas.height=1;
+   }
+   element.style.maskImage=masks.get(key);
+   element.style.maskMode='alpha';
+  }
+ }
  function normalizePrintCompositing(root){
   [...root.querySelectorAll('*')].forEach(node=>{
    const computed=getComputedStyle(node),style=node.style;
@@ -52,6 +79,7 @@
    const root=document.createElement('main');root.className='review-pdf-root editor-worker-print-root';root.dataset.rendererId=source.rendererId;const sheet=document.createElement('section');sheet.className='review-pdf-sheet';sheet.style.width=`${size.sheetWidth}mm`;sheet.style.height=`${size.sheetHeight}mm`;sheet.style.position='relative';sheet.appendChild(clone);root.appendChild(sheet);document.body.appendChild(root);if(!project.productionCorrection)normalizePrintCompositing(root);
    const style=document.createElement('style');style.textContent=`@page{size:${size.sheetWidth}mm ${size.sheetHeight}mm;margin:0}`+`body.review-pdf-printing .editor-worker-print-root .review-pdf-sheet>.page{position:absolute!important;inset:auto!important;left:${size.left}mm!important;top:${size.top}mm!important;width:${size.width}mm!important;height:${size.height}mm!important}`+'.editor-worker-print-root{display:block!important}.editor-worker-print-root .review-pdf-sheet{margin:0!important;break-after:auto!important}.editor-worker-print-root .year-month-grid .adj{opacity:1!important;color:#c7cbd2!important}';document.head.appendChild(style);
    if(document.fonts?.ready)await document.fonts.ready;if(!project.productionCorrection)await optimizeReviewBackgrounds(root);await waitForImages(root);const failedImages=[...root.querySelectorAll('img')].filter(image=>!image.naturalWidth);if(failedImages.length)throw new Error(`editor_print_image_load_failed:${failedImages.length}`);await nextFrame();document.body.classList.add('review-pdf-printing');await nextFrame();window.ACDLSharedCalendarAnnotations?.fit(root);window.ACDLWallCalendar?.assertFits(root);await nextFrame();
+   await preparePrintFeatherMasks(root);
    const localPlan=window.ACDLPdfBackgroundPrint.pagePlan(project,pageInfo);
    if(JSON.stringify(localPlan)!==JSON.stringify({...pdfPlan,layers:pdfPlan.layers.map(layer=>({...layer,source:Object.fromEntries(Object.entries(layer.source).filter(([key])=>key!=='chunks'))}))}))throw new Error('pdf_background_plan_identity_mismatch');
    window.ACDLPdfBackgroundPrint.assertWorkerContract(pdfPlan,query.get('pdfBackgroundEmbedding'));
@@ -121,7 +149,7 @@
     if(fitSchedule)fitSchedule(clone);
     else window.ACDLSharedCalendarAnnotations?.fit(clone);
    }
-   window.ACDLWallCalendar?.assertFits(root);await nextFrame();
+   window.ACDLWallCalendar?.assertFits(root);await preparePrintFeatherMasks(root);await nextFrame();
    showEditorToast('인쇄 화면에서 대상을 “PDF로 저장”으로 선택하세요. 이 파일은 검토용이며 인쇄 원고가 아닙니다.');
    window.print();
   }catch(error){showEditorToast(error.message||'확인용 PDF를 만들지 못했습니다.');}finally{setTimeout(cleanup,0)}
