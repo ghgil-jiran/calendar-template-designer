@@ -20,6 +20,7 @@
         return collection.map(entry => {
             const {id,title,description,coverSubtitle,coverType,coverCount,insideFront,insideBack,front,back,imageCount} = entry;
             const options = {title,description,coverSubtitle,coverType,coverCount,insideFront,insideBack,front,back,imageCount,
+                referenceThemeKey:id.replace('theme-preset-2027-',''),referenceThemeMode:'selected',
                 coverArchetype:entry.archetype, language:'ko', imageCountMode:'fixed', insideFrontGenerations:2, insideFrontRecords:2};
             const draft = engine.generateDraft(engine.createContext(options),id,referenceMonths,normalizeHabitRows);
             const cover = draft.cover.cover_design;

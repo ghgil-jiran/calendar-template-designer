@@ -275,7 +275,8 @@
         const themeMatches = new Set([...themeTags].map(categoryLabel).filter(tag => tag.length > 1 && theme.includes(tag)));
         const declared = Array.isArray(query.requiredSubjects) ? query.requiredSubjects : [];
         const namedPets = ['강아지','고양이'].filter(tag=>title.includes(tag) || aliases[tag].test(query.title ?? ''));
-        const required = (namedPets.length ? namedPets : declared).map(normalize).filter(Boolean);
+        const petScope = !declared.length || declared.every(tag=>['강아지','고양이','반려동물'].includes(canonicalSubject(tag)));
+        const required = (petScope && namedPets.length ? namedPets : declared).map(normalize).filter(Boolean);
         const preferredCategory = categoryLabel(String(query.preferredCategory ?? ''));
         const detail = normalize(query.detail);
         const legacy = new Map(searchContext(query).map(image=>[image.file,image]));

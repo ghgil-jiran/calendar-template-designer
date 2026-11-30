@@ -567,15 +567,15 @@
     <script src="./template-designer/sample-catalog.js?v=20261129.sample-reference6"></script>
     <script src="./template-designer/year-style.js?v=20261128.sample-reference6"></script>
     <script src="./template-designer/preview-asset-catalog.js?v=408"></script>
-    <script src="./template-designer/preview-assets.js?v=cover-scenes5"></script>
+    <script src="./template-designer/preview-assets.js?v=theme-brief6"></script>
     <script src="./template-designer/year-assets.js?v=year-assets1"></script>
     <script src="./template-designer/cover-art-director.js?v=role-contracts2"></script>
-    <script src="./template-designer/theme-curator.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/theme-curator.js?v=theme-brief6"></script>
     <script src="./template-designer/layout-architect.js?v=cover-scenes5"></script>
     <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference6"></script>
     <script src="./template-designer/visual-stylist.js?v=20261128.sample-reference6"></script>
-    <script src="./template-designer/template-orchestrator.js?v=cover-subject3"></script>
-    <script src="./template-designer/theme-presets-2027.js?v=role-contracts2"></script>
+    <script src="./template-designer/template-orchestrator.js?v=theme-brief6"></script>
+    <script src="./template-designer/theme-presets-2027.js?v=theme-brief6"></script>
     <script src="./template-designer/theme-curator-review.js?v=cover-subject3"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
@@ -1192,7 +1192,9 @@
             const previousMonths = new Map(source.months.map(month => [month.month, month]));
             return {
                 ...source, ...draft,
-                ...(values.description !== initialDraftValues.description ? {theme_brief:undefined, preset_category:undefined} : {}),
+                theme_brief: draft.theme_classification?.key === source.theme_classification?.key
+                    ? {...source.theme_brief,...draft.theme_brief} : draft.theme_brief,
+                preset_category:draft.preset_category,
                 curator_review:undefined,
                 global_style_lock: source.global_style_lock ?? draft.global_style_lock,
                 cover: {
@@ -1277,7 +1279,12 @@
                 const savedLayout = source?.draft_layout;
                 const keepLegacyCap = savedLayout && !savedLayout.image_count_max &&
                     ['back','imageCount','imageCountMode'].every(name => values[name] === initialDraftValues[name]);
-                const next = buildDesignerDraft({...values,imageCountMax:keepLegacyCap ? 4 : 10,habitRows:source?.habit_rows,
+                const referenceThemeKey = source?.theme_classification?.key ??
+                    (source?.set_id?.startsWith('theme-preset-2027-') ? source.set_id.slice('theme-preset-2027-'.length) : undefined);
+                const sameInput = source && ['title','description'].every(key=>values[key]===initialDraftValues[key]);
+                const next = buildDesignerDraft({...values,referenceThemeKey,
+                    referenceThemeMode:presetSource ? 'selected' : sameInput ? 'selected' : 'current',
+                    imageCountMax:keepLegacyCap ? 4 : 10,habitRows:source?.habit_rows,
                     monthBackImageRotation:values.back === savedLayout?.month_back ? savedLayout.image_count_rotation : undefined}, id);
                 const draft = source ? rebuildCurrentDesign(source,next,values) : next;
                 if (presetSource) draft.preset_registered = editedDesign ? isDesignPreset(editedDesign) : false;
@@ -1615,7 +1622,7 @@
         function requestReviewCopy(draft, values) {
             const layout = draft.draft_layout;
             return generateDesignCopy({
-                title:values.title, description:values.description, language:values.language,
+                title:values.title, description:[draft.theme_classification?.requests?.copy?.themeLabel,values.description].filter(Boolean).join(' · '), language:values.language,
                 coverPresetType:values.coverPresetType, userPreference:values.userPreference, backPagePurpose:values.backPagePurpose,
                 insideFront:layout.inside_front, insideBack:layout.inside_back,
                 monthlyDirections:designer.createContext(values).monthlyDirections
@@ -1758,6 +1765,7 @@
                 <section class="rounded border border-zinc-600 p-3">
                     <h3 class="font-semibold text-amber-200">테마 큐레이터 · 콘셉트와 디자인 방향</h3>
                     <p class="mt-1 text-lg font-semibold">${escapeHtml(draft.title)}</p>
+                    ${draft.theme_classification ? `<p class="mt-1 text-sm text-amber-100">기준 테마 · ${escapeHtml(draft.theme_classification.label ?? '판단 보류')}${draft.theme_classification.group === 'expansion' ? ' · 확장 영역' : ''}</p>` : ''}
                     ${draft.description ? '<p class="mt-1 whitespace-pre-wrap">' + escapeHtml(draft.description) + '</p>' : ''}
                     ${draft.cover.cover_design ? renderCoverCandidates(draft) + renderCoverReview(draft.cover,draft) : ''}
                     <dl class="mt-2 grid gap-1">

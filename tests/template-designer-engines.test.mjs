@@ -889,3 +889,29 @@ test('dog cover uses the registered full-bleed dog scene when its subject and ap
     assert.ok(asset.axes.applicableThemes.includes('반려견'));
     assert.deepEqual(designer.prepareDraft(prepared).image_plan,prepared.image_plan);
 });
+
+test('curator routes title and description to a main theme, an expansion, or an unresolved result', () => {
+    const {ThemeCurator: curator} = engines();
+    const pet = curator.classifyTheme({title:'봄날의 발자국',description:'강아지 산책 기록'});
+    assert.equal(pet.key,'pet-care');
+    assert.deepEqual(Array.from(pet.requiredSubjects),['강아지']);
+    assert.equal(pet.group,'main');
+    assert.equal(curator.classifyTheme({title:'창가 식물 관찰',description:'월별 도판 기록'}).group,'expansion');
+    assert.equal(curator.classifyTheme({title:'우리의 하루',description:''}).status,'unresolved');
+    assert.equal(curator.classifyTheme({title:'가족 여행',description:''}).status,'unresolved');
+    const conflict = {title:'강아지 산책 기록',referenceThemeKey:'family-home'};
+    assert.equal(curator.classifyTheme({...conflict,referenceThemeMode:'selected'}).key,'family-home');
+    assert.equal(curator.classifyTheme({...conflict,referenceThemeMode:'current'}).key,'pet-care');
+    assert.equal(curator.classifyTheme({title:'새 제목',referenceThemeKey:'family-home',referenceThemeMode:'current'}).key,'family-home');
+});
+
+test('new draft consumes the curator theme classification before selecting layout and assets', () => {
+    const {ACDLDesignerOrchestrator: engine,DesignerPreviewCatalog: catalog} = engines();
+    const values = {title:'봄날의 발자국',description:'강아지 산책 기록',coverType:'full',coverCount:1,
+        insideFront:'auto',insideBack:'auto',front:'auto',back:'auto',imageCount:'auto'};
+    const draft = engine.withDesignSpec(engine.generateDraft(engine.createContext(values),'theme-routing',[],()=>[]));
+    assert.equal(draft.theme_classification.key,'pet-care');
+    assert.equal(draft.draft_layout.month_back,'9');
+    const cover = draft.image_plan.find(page=>page.pageNumber===1)?.slots[0];
+    assert.ok(catalog.find(asset=>asset.id===cover?.assetId)?.axes.subject.includes('강아지'));
+});

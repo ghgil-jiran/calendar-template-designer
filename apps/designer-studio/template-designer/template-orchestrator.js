@@ -6,13 +6,20 @@
     const cover = window.CoverArtDirector;
     const copy = window.ThemeCopywriter;
     const style = window.VisualStylist;
-    const engineVersions = Object.freeze({CoverArtDirector:'1.1', ThemeCopywriter:'4.0', LayoutArchitect:'2.1', VisualStylist:'1.1', ThemeCurator:'2.1'});
+    const engineVersions = Object.freeze({CoverArtDirector:'1.1', ThemeCopywriter:'4.0', LayoutArchitect:'2.1', VisualStylist:'1.1', ThemeCurator:'2.2'});
     const prepareDraft = draft => draft.draft_layout?.pages ? {...draft,image_plan:layout.planImages(draft)} : draft;
 
     function generateDraft(context, id, referenceMonths, normalizeHabitRows) {
         const {title, description, preset} = context.theme;
         const {options} = context;
+        const decision = context.classification;
         const input = {...options, title, description, preset};
+        if (decision?.status==='classified' && !preset) {
+            if (!input.coverType) input.coverType = decision.requests.cover.coverType;
+            for (const key of ['front','back']) {
+                if (input[key]==='auto') input[key] = decision.requests.layout[key];
+            }
+        }
         const {draftLayout,imageCounts} = layout.generatePageLayout(input, id);
         const {theme, months} = copy.generateThemeCopy(title, description, referenceMonths, context.monthlyDirections);
         const design = cover.recommendCover(options.coverPresetType === 'typo_design_element'
@@ -20,6 +27,8 @@
         const coverDesign = preset === 'habits' && options.coverPresetType !== 'typo_design_element' ? design : cover.composeCover(input,design);
         return {
             set_id:id, title, description, subtitle:description, target_type:`탁상달력 · ${context.canvas.totalPages}면`,
+            ...(decision ? {theme_classification:decision} : {}),
+            ...(decision?.key ? {preset_category:decision.label,theme_brief:{requiredSubjects:decision.requiredSubjects,direction:description}} : {}),
             design_preset:Object.hasOwn(layout.designerPresets, preset) ? preset : undefined,
             copy_language:options.language ?? 'auto', copy_preference:options.userPreference ?? '',
             cover_preset_type:options.coverPresetType ?? 'standard_textbox', back_copy_purpose:options.backPagePurpose ?? 'free_memo',
@@ -29,6 +38,7 @@
             back_cover:{title},
             months:months.map((month, index) => ({...month, accent:style.monthAccent(index), photo_slots:imageCounts[index]})),
             draft_layout:draftLayout,
+            ...(decision?.requests?.layout.back===draftLayout.month_back ? {month_back_design:{style:decision.requests.style.monthBackStyle}} : {}),
             ...(draftLayout.month_back === '5' ? {habit_rows:normalizeHabitRows(options.habitRows)} : {})
         };
     }
@@ -225,7 +235,7 @@
                 themeBrief:{
                     ...curator.describeParticipation(draft),
                     theme:brief.theme, language:brief.language, monthlyDirections:brief.monthlyDirections,
-                    guidance:draft.theme_brief, approval:draft.curator_review ?? {status:'pending'},
+                    guidance:draft.theme_brief, classification:draft.theme_classification, approval:draft.curator_review ?? {status:'pending'},
                     pagePlan:draft.draft_layout.pages.map(({composition, ...page}) => page)
                 },
                 copySet:{...copy.describeDraftCopy(draft),

@@ -78,12 +78,52 @@
         habits:{title:'하루하루 체크하기',layout:{coverType:'illustration',insideFront:'scheduler',front:'2',back:'5'}}
     });
 
+    const themes = [
+        ['child-growth','아이·육아·성장',/육아|성장 기록|돌잔치|아기|아이의|유모차/gi,['아이','아기','어린이'],'split','3','10'],
+        ['family-home','가족·우리집',/가족|우리 집|온 가족|가정 행사/gi,['가족'],'full','2','12'],
+        ['couple-anniversary','커플·웨딩·기념일',/커플|웨딩|연인|부부|결혼|데이트/gi,['커플','연인','웨딩'],'type','2','10'],
+        ['pet-care','반려동물',/강아지|반려견|댕댕이|고양이|반려묘|냥이|반려동물|애완동물|\bdogs?\b|\bcats?\b/gi,['강아지','고양이','반려동물'],'illustration','1','9'],
+        ['seasonal-travel','감성풍경·사계절여행',/여행|풍경|관광|목적지|여행지|명소/gi,['풍경','여행'],'full','4','2'],
+        ['home-cafe','홈카페·디저트·식물',/홈카페|카페|디저트|커피|베이킹|레시피|찻잔/gi,['카페','디저트','음료'],'illustration','3','8'],
+        ['modern-office','심플·모던오피스',/오피스|업무|분기 목표|우선순위|회의|프로젝트 일정/gi,[],'type','4','4'],
+        ['lucky-characters','귀여운 캐릭터·응원행운',/캐릭터|마스코트|응원행운|소원|칭찬 기록/gi,['캐릭터'],'illustration','3','5'],
+        ['school-class','학교·학급·유치원',/학교|학급|유치원|우리 반|학사|등교/gi,['학교','학생','유치원'],'split','1','3'],
+        ['color-grid','디자인 달력',/숫자 중심|연도 단독|기하학|색면|타이포그래피|포스터형|조형/gi,['도형','기하','색면'],'numeric','5','11'],
+        ['plant-observation','스페셜 테마 달력',/식물 관찰|식물도감|식물 도감|도판|관찰 일지|관찰 기록|도감|탐조|별자리|제철 식재료/gi,[],'illustration','2','10']
+    ];
+
+    function classifyTheme(values) {
+        const title = values.title ?? '';
+        const description = values.description ?? '';
+        const text = title+' '+description;
+        const source = themes.find(theme=>theme[0]===values.referenceThemeKey);
+        const inferred = themes.map(theme=>{
+            const titleHits = [...new Set(title.match(theme[2]) ?? [])];
+            const descriptionHits = [...new Set(description.match(theme[2]) ?? [])];
+            return {theme, score: titleHits.length*2+descriptionHits.length, evidence:[...new Set([...titleHits,...descriptionHits])]};
+        }).sort((a,b)=>b.score-a.score);
+        const [first,second] = inferred;
+        const inferredTheme = first.score && first.score>second.score ? first.theme : null;
+        const retained = source && (values.referenceThemeMode==='selected' || !inferredTheme || source===inferredTheme);
+        const theme = retained ? source : inferredTheme;
+        if (!theme) return {status:'unresolved', evidence:[], candidateKeys:inferred.filter(entry=>entry.score&&entry.score===first.score).map(entry=>entry.theme[0])};
+        const [key,label,,subjects,coverType,front,back] = theme;
+        const pets = [['강아지',/강아지|반려견|댕댕이|\bdogs?\b/i],['고양이',/고양이|반려묘|냥이|\bcats?\b/i]].filter(([,rx])=>rx.test(text)).map(([name])=>name);
+        const requiredSubjects = key==='pet-care' && pets.length ? pets :
+            key==='plant-observation' && /식물|도판|꽃|잎/.test(text) ? ['식물','꽃','잎'] : subjects;
+        return {status:'classified',key,label,group:themes.indexOf(theme)<9 ? 'main' : 'expansion',
+            origin:retained ? values.referenceThemeMode : 'inferred', evidence:inferred.find(row=>row.theme===theme).evidence,
+            requiredSubjects, requests:{cover:{coverType},layout:{front,back,requiredSubjects},
+                copy:{themeLabel:label,direction:description}, style:{themeLabel:label, monthBackStyle:['4','12'].includes(back) ? 'planner' : back==='5' ? 'motifs' : back==='11' ? 'blocks' : 'editorial'}}};
+    }
+
     function createBrief(values) {
         const {title, description, preset, language} = values;
         return {
             theme: {title:title.trim(), description:description.trim(), preset:preset || null},
             canvas: {year:2027, totalPages, aspectRatio:[4,3]},
             language: language ?? null,
+            classification: classifyTheme(values),
             monthlyDirections: [...monthlyDirections],
             options: {...values}
         };
@@ -112,5 +152,5 @@
         };
     }
 
-    window.ThemeCurator = Object.freeze({createBrief, describeCoverDirection, describeParticipation, planPages, monthBackOptions, monthBackUsesImages, designerPresets, monthlyDirections:Object.freeze(monthlyDirections)});
+    window.ThemeCurator = Object.freeze({createBrief, classifyTheme, describeCoverDirection, describeParticipation, planPages, monthBackOptions, monthBackUsesImages, designerPresets, monthlyDirections:Object.freeze(monthlyDirections)});
 })();
