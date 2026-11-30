@@ -15,7 +15,7 @@
  }
  async function preparePrintFeatherMasks(root){
   const masks=new Map();
-  for(const element of root.querySelectorAll('.frame-shell [style*="mask-image"]')){
+  for(const element of root.querySelectorAll('.frame-shell [style*="mask-image"], .semantic-media[style*="mask-image"]')){
    const source=element.style.maskImage.match(/^url\(["']?(data:image\/svg\+xml,[^"']+)["']?\)$/)?.[1];
    if(!source)continue;
    const cssWidth=element.offsetWidth,cssHeight=element.offsetHeight;
