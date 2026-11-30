@@ -10,7 +10,7 @@ function engines() {
     const window = {};
     const context = vm.createContext({window});
     const scripts = [...html.matchAll(/<script src="(\.\/template-designer\/[^?]+)\?[^"]+"><\/script>/g)];
-    assert.equal(scripts.length, 11);
+    assert.equal(scripts.length, 12);
     for (const [,path] of scripts) {
         vm.runInContext(readFileSync(new URL(path, studio), 'utf8'), context);
     }
@@ -803,4 +803,25 @@ test('across monthly image groups unused candidates precede reused ones', () => 
     const next = assets.selectContextualGroup({...query,month:5},[4/3],used);
     assert.equal(new Set([...first,...next].map(entry=>entry.matched)).size,3);
     assert.ok([...first,...next].every(entry=>entry.matched && !entry.matched.includes('/full/')));
+});
+
+test('2027 gallery presets use the existing 28-face rules with distinct covers, copy and monthly compositions', () => {
+    const {DesignerThemePresets2027: gallery, ACDLDesignerOrchestrator: engine} = engines();
+    const normalizeRows = rows => rows ?? [];
+    const presets = gallery.create([],normalizeRows);
+    assert.equal(presets.length,11);
+    assert.equal(new Set(presets.map(draft=>draft.set_id)).size,11);
+    assert.equal(new Set(presets.map(draft=>draft.cover.cover_design.archetype)).size,9);
+    assert.equal(new Set(presets.map(draft=>draft.draft_layout.month_back)).size,9);
+    assert.equal(presets[1].draft_layout.pages[1].layout,'family-timeline');
+    assert.equal(presets[7].habit_rows[0].label,'한 가지 시도');
+    assert.equal(presets[9].cover.cover_design.yearOnly,true);
+    for (const preset of presets) {
+        assert.equal(preset.preset_registered,true);
+        assert.equal(preset.draft_layout.pages.length,28);
+        assert.equal(new Set(preset.months.map(month=>month.front_text)).size,12);
+        assert.equal(new Set(preset.months.map(month=>month.back_text)).size,12);
+        assert.ok(preset.months.every(month=>month.prompt_subject && !month.illustration_image));
+        assert.equal(engine.withDesignSpec(preset).draft_layout.pages.length,28);
+    }
 });

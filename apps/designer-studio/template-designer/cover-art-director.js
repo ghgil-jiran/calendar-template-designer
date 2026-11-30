@@ -119,15 +119,15 @@
         const eligible = choices.filter(choice => !excluded.includes(choice));
         const keepPhotoStrip = choices[0] === 'three_photo_strip' && /사진\s*(띠|스트립)|동일\s*크기|같은\s*크기/.test(brief);
         const typography = values.coverPresetType === 'typo_design_element';
-        const archetype = typography ? 'typo_poster' : keepPhotoStrip ? choices[0] : eligible[0] ?? choices[0];
+        const archetype = values.coverArchetype ?? (typography ? 'typo_poster' : keepPhotoStrip ? choices[0] : eligible[0] ?? choices[0]);
         const layout = architect.coverLayoutFor(archetype,design.photos,variation);
         if (typography) {
             layout.slots = layout.slots.filter(slot => ['title','year'].includes(slot.role)).map(slot =>
                 slot.role === 'title' ? {...slot,xPct:[8,6,10][variation%3],yPct:20,wPct:86,hPct:78} : {...slot,yPct:6,hPct:12});
         }
         const style = window.VisualStylist.coverStyle(archetype,design,values.direction ?? '',variation);
-        const yearOnly = !typography && (design.yearFocus === 'only'
-            || (yearChoices.length > 0 && design.yearFocus === 'large' && design.photos === 0 && excluded.length === 0));
+        const yearOnly = !typography && (archetype === 'year_only_focus' && values.coverArchetype === archetype || design.yearFocus === 'only'
+            || (!values.coverArchetype && yearChoices.length > 0 && design.yearFocus === 'large' && design.photos === 0 && excluded.length === 0));
         const visibleSlots = yearOnly ? layout.slots.filter(slot => slot.role === 'year') : layout.slots;
         const slots = visibleSlots.map(slot => {
             if (!slot.displayLabel && slot.role !== 'year') return slot;

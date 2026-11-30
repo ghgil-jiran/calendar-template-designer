@@ -70,7 +70,7 @@
                 ];
             }
             return [...add('page-heading',message,74), ...(arrangement === 'scheduler' ?
-                (draft.months ?? []).flatMap(entry => add('scheduler-card',entry.scheduler_text ?? entry.theme_text,21,entry.month)) : [])];
+                (draft.months ?? []).flatMap(entry => add('scheduler-card',(page.role === 'inside-back' ? entry.closing_text : undefined) ?? entry.scheduler_text ?? entry.theme_text,21,entry.month)) : [])];
         }
         if (!month || (arrangement === 'full' && composition.main[0] === 'images')) return [];
         const text = page.role === 'month-back' ? month.back_text ?? month.theme_text : month.front_text ?? month.theme_text;
