@@ -100,7 +100,15 @@
   const restored=window.ACDLPreviewState.restore(project,saved);selectedPageId=restored.pageId;selectedElementId=restored.elementId;selectedElementScope=restored.scope;calendarEditing=restored.calendarEditing;preview=restored.preview;previewType=restored.previewType;
   try{render()}catch(error){console.error('editor restore failed',error)}
   if(failed){if(button)button.disabled=false;showEditorToast(`검토용 PDF를 만들지 못했습니다: ${failed.message||failed}`);return}
-  const pageStyle=document.createElement('style');pageStyle.id='reviewPdfPageStyle';pageStyle.textContent=`@page{size:${width}mm ${height}mm;margin:0}`;document.head.appendChild(pageStyle);document.body.appendChild(root);normalizePrintCompositing(root);
+  const pageStyle=document.createElement('style');pageStyle.id='reviewPdfPageStyle';pageStyle.textContent=`
+   @page{size:${width}mm ${height}mm;margin:0}
+   @media screen{
+    .review-pdf-root.review-pdf-measuring{display:block!important;position:fixed;top:0;left:-100000px;visibility:hidden;pointer-events:none}
+    .review-pdf-measuring .review-pdf-sheet{position:relative;box-sizing:border-box;overflow:hidden}
+    .review-pdf-measuring .review-pdf-sheet>.page{position:relative!important;inset:auto!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;margin:0!important;transform:none!important;zoom:1!important;overflow:hidden!important}
+   }`;
+  root.classList.add('review-pdf-measuring');
+  document.head.appendChild(pageStyle);document.body.appendChild(root);normalizePrintCompositing(root);
   const originalTitle=document.title;
   const metadata=project?.template?.metadata||{};document.title=`${safeFilePart(metadata.name||project?.book?.id)}-review-${safeFilePart(metadata.version||'draft')}`;
   const cleanup=()=>{document.body.classList.remove('review-pdf-printing');root.remove();pageStyle.remove();document.title=originalTitle;if(button)button.disabled=false};
