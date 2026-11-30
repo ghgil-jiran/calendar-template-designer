@@ -373,7 +373,7 @@
     }
 
     function matchImagePage(draft,pageNumber,item,slots,used,previous) {
-        const query = {...imageQuery(draft,item), primarySubjectOnly:pageNumber===1};
+        const query = {...imageQuery(draft,item), primarySubjectOnly:pageNumber===1, ...(pageNumber===1 ? {coverRules:2} : {})};
         const signature = JSON.stringify([query,slots]);
         const old = Array.isArray(previous) && previous.find(entry=>entry?.pageNumber===pageNumber && entry.signature===signature && Array.isArray(entry.slots));
         const assets = window.DesignerPreviewAssets;
@@ -387,11 +387,12 @@
             const restored = old && group.map(slot=>{
                 const binding = old.slots.find(entry=>entry?.slotId===slot.slotId);
                 if (binding?.assetId === null) return {assetId:null};
-                return binding?.assetId ? assets.restoreAsset(binding.assetId,slot.ratio,usage) : null;
+                return binding?.assetId ? assets.restoreAsset(binding.assetId,slot.ratio,binding.assetUsage ?? usage) : null;
             });
-            const selected = restored && restored.every(Boolean) ? restored :
+            const reused = restored && restored.every(Boolean);
+            const selected = reused ? restored :
                 assets.selectContextualGroup(query,group.map(slot=>slot.ratio),used,usage);
-            if (restored && restored.every(Boolean)) {
+            if (reused) {
                 let sequence = used.size ? [...used.values()].at(-1)+1 : 0;
                 for (const selection of selected.filter(item=>item.assetKey)) {
                     used.delete(selection.assetKey);
@@ -399,8 +400,13 @@
                 }
             }
             for (const [index,slot] of group.entries()) {
-                matched.push({...slot,assetId:selected[index]?.assetId ?? null,
-                    ...(!selected[index]?.assetId ? {reason:'조건에 맞는 미리보기 자산 없음'} : {})});
+                const oldBinding = reused ? old.slots.find(entry=>entry.slotId===slot.slotId) : null;
+                const alternative = !reused && usage==='full_bleed' && !selected[index]?.assetId
+                    ? assets.selectContextualGroup(query,[slot.ratio],used,'slot')[0] : null;
+                const assetId = selected[index]?.assetId ?? alternative?.assetId ?? null;
+                const assetUsage = oldBinding?.assetUsage ?? (alternative?.assetId ? 'slot' : undefined);
+                matched.push({...slot,assetId,...(assetUsage ? {assetUsage} : {}),
+                    ...(!assetId ? {reason:'조건에 맞는 미리보기 자산 없음'} : {})});
             }
         }
         return {pageNumber,signature,slots:matched};
@@ -427,7 +433,7 @@
         const page = pageNumber===1 && item?.cover_design !== draft.cover?.cover_design
             ? matchImagePage(draft,1,item,coverImageSlots(draft,item.cover_design).slice(Number(hasAuthoredImage(item,draft))),new Map())
             : draft.image_plan?.find(entry=>entry.pageNumber===pageNumber);
-        return page?.slots.map(slot=>({...slot, selection:assets.restoreAsset(slot.assetId,slot.ratio,slot.usage) ?? {}})) ?? [];
+        return page?.slots.map(slot=>({...slot, selection:assets.restoreAsset(slot.assetId,slot.ratio,slot.assetUsage ?? slot.usage) ?? {}})) ?? [];
     }
 
     window.LayoutArchitect = Object.freeze({planImages,imageSelections,imageRatio,copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, recommendFaceType, monthBackVariants, monthBackComposition, familyTimelineSlots, monthGrid, coverLayoutFor, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});

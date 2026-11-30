@@ -273,7 +273,9 @@
             if (tag !== '아이' && title.includes(normalize(tag))) subjects.add(tag);
         }
         const themeMatches = new Set([...themeTags].map(categoryLabel).filter(tag => tag.length > 1 && theme.includes(tag)));
-        const required = Array.isArray(query.requiredSubjects) ? query.requiredSubjects.map(normalize).filter(Boolean) : [];
+        const declared = Array.isArray(query.requiredSubjects) ? query.requiredSubjects : [];
+        const namedPets = ['강아지','고양이'].filter(tag=>title.includes(tag) || aliases[tag].test(query.title ?? ''));
+        const required = (namedPets.length ? namedPets : declared).map(normalize).filter(Boolean);
         const preferredCategory = categoryLabel(String(query.preferredCategory ?? ''));
         const detail = normalize(query.detail);
         const legacy = new Map(searchContext(query).map(image=>[image.file,image]));
@@ -281,7 +283,7 @@
         for (const asset of contextualCatalog) {
             const {axes, file} = asset;
             if (usage === 'full_bleed' ? asset.usage !== usage : asset.usage === 'full_bleed') continue;
-            const keys = (query.primarySubjectOnly ? axes.subject.slice(0,1) : usage === 'full_bleed' ? axes.subject : [...axes.subject,asset.category]).map(normalize);
+            const keys = (query.primarySubjectOnly ? axes.subject.slice(0,1) : usage === 'full_bleed' ? axes.subject : [...axes.subject,asset.category]).map(tag=>normalize(canonicalSubject(tag)));
             if (required.length && !required.some(tag=>keys.some(key=>key.includes(tag)))) continue;
             if (query.month && !axes.months.includes(query.month)) continue;
             const main = axes.subject.map(canonicalSubject);

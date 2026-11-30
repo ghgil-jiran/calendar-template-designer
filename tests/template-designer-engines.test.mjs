@@ -874,3 +874,16 @@ test('changing a single scene retains unrelated page bindings', () => {
     assert.deepEqual(unaffected(next),unaffected(original));
     assert.notEqual(next.find(page=>page.pageNumber===4).signature,original.find(page=>page.pageNumber===4).signature);
 });
+
+test('dog cover requests keep dogs as the main subject, including full-bleed layouts', () => {
+    const {DesignerThemePresets2027: gallery, LayoutArchitect: layout, DesignerPreviewCatalog: catalog,
+        ACDLDesignerOrchestrator: designer} = engines();
+    const presets = gallery.create([],rows=>rows ?? []);
+    const draft = {...presets[4],title:'우리 강아지의 사계절',theme_brief:presets[3].theme_brief};
+    const prepared = designer.prepareDraft(draft);
+    const [binding] = layout.imageSelections(prepared,1,prepared.cover);
+    assert.ok(binding.selection.matched);
+    assert.match(catalog.find(asset=>asset.id===binding.assetId).axes.subject[0],/강아지|반려견/);
+    assert.equal(binding.assetUsage,'slot');
+    assert.deepEqual(designer.prepareDraft(prepared).image_plan,prepared.image_plan);
+});
