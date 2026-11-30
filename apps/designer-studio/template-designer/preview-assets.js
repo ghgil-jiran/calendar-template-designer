@@ -273,12 +273,16 @@
             if (tag !== '아이' && title.includes(normalize(tag))) subjects.add(tag);
         }
         const themeMatches = new Set([...themeTags].map(categoryLabel).filter(tag => tag.length > 1 && theme.includes(tag)));
+        const required = Array.isArray(query.requiredSubjects) ? query.requiredSubjects.map(normalize).filter(Boolean) : [];
+        const preferredCategory = categoryLabel(String(query.preferredCategory ?? ''));
         const detail = normalize(query.detail);
         const legacy = new Map(searchContext(query).map(image=>[image.file,image]));
         const scores = [];
         for (const asset of contextualCatalog) {
             const {axes, file} = asset;
             if (usage === 'full_bleed' ? asset.usage !== usage : asset.usage === 'full_bleed') continue;
+            const keys = (usage === 'full_bleed' ? axes.subject : [...axes.subject,asset.category]).map(normalize);
+            if (required.length && !required.some(tag=>keys.some(key=>key.includes(tag)))) continue;
             if (query.month && !axes.months.includes(query.month)) continue;
             const main = axes.subject.map(canonicalSubject);
             const matchedSubject = overlaps(main,subjects);
@@ -288,8 +292,8 @@
             const cross = axes.crossCategories.some(tag=>themeMatches.has(categoryLabel(tag)));
             const old = legacy.get(file);
             const tier = matchedSubject ? (query.month && !yearRound ? 5 : 4)
-                : applicable ? 3 : cross && sceneHits ? 2 : (old?.directHits || old?.relatedHits || sceneHits) ? 1 : 0;
-            if (tier) scores.push({asset,tier,sceneHits,primary:subjects.has(main[0]),
+                : applicable || required.length ? 3 : cross && sceneHits ? 2 : (old?.directHits || old?.relatedHits || sceneHits) ? 1 : 0;
+            if (tier) scores.push({asset,tier,sceneHits,categoryHit:Number(Boolean(preferredCategory && preferredCategory===categoryLabel(asset.category))),primary:subjects.has(main[0]),
                 moodHit:Number(axes.mood.some(tag=>normalize(tag).length>1 && detail.includes(normalize(tag)))),
                 styleHit:Number(Boolean(asset.style && (asset.style === query.style || theme.includes(normalize(asset.style)))))});
         }
@@ -304,10 +308,10 @@
         return slotRatios.map(ratio => {
             const distance = entry => Math.abs(Math.log(shapeRatios[entry.asset.shape]/ratio));
             const ranked = scores.filter(({asset})=>ratio < .9 || asset.shape !== '3:4')
-                .sort((a,b)=>b.tier-a.tier || Number(b.primary)-Number(a.primary) ||
+                .sort((a,b)=>b.tier-a.tier || Number(b.primary)-Number(a.primary) || b.categoryHit-a.categoryHit ||
                     b.sceneHits-a.sceneHits || b.styleHit-a.styleHit || b.moodHit-a.moodHit || distance(a)-distance(b));
             const best = ranked[0];
-            const sameTier = best ? ranked.filter(entry=>entry.tier===best.tier && entry.primary===best.primary) : [];
+            const sameTier = best ? ranked.filter(entry=>entry.tier===best.tier && entry.primary===best.primary && entry.categoryHit===best.categoryHit) : [];
             const lastFile = Array.from(used.keys()).at(-1);
             const sameSubjectAlternative = best?.tier === 5 && sameTier.every(entry=>entry.asset.file===lastFile)
                 ? ranked.find(entry=>entry.tier===4 && entry.primary===best.primary && !used.has(entry.asset.file)) : undefined;
@@ -322,10 +326,18 @@
             pageUsed.add(asset.file);
             return {
                 fallback:usage === 'full_bleed' ? null : rankForSlot([],ratio).fallback,
-                matched:asset.url,
+                matched:asset.url, assetId:asset.id,
                 fit:asset.usage === 'slot_transparent' || ratio < .9 && asset.shape !== '3:4' ? 'contain' : 'cover'
             };
         });
+    }
+
+    function restoreAsset(id, ratio, usage) {
+        const asset = contextualCatalog.find(entry=>entry.id === id);
+        if (!asset || (usage==='full_bleed') !== (asset.usage==='full_bleed')) return null;
+        return {assetId:id, assetKey:asset.file, matched:asset.url,
+            fallback:usage==='full_bleed' ? null : rankForSlot([],ratio).fallback,
+            fit:asset.usage==='slot_transparent' || ratio < .9 && asset.shape !== '3:4' ? 'contain' : 'cover'};
     }
 
     function selectCoverAsset(file, usage) {
@@ -359,5 +371,5 @@
         },true);
     }
 
-    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,selectCoverAsset,render,renderSelection});
+    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,restoreAsset,selectCoverAsset,render,renderSelection});
 })();

@@ -567,16 +567,16 @@
     <script src="./template-designer/sample-catalog.js?v=20261129.sample-reference6"></script>
     <script src="./template-designer/year-style.js?v=20261128.sample-reference6"></script>
     <script src="./template-designer/preview-asset-catalog.js?v=408"></script>
-    <script src="./template-designer/preview-assets.js?v=cover-match"></script>
+    <script src="./template-designer/preview-assets.js?v=role-contracts2"></script>
     <script src="./template-designer/year-assets.js?v=year-assets1"></script>
-    <script src="./template-designer/cover-art-director.js?v=cover-match"></script>
+    <script src="./template-designer/cover-art-director.js?v=role-contracts2"></script>
     <script src="./template-designer/theme-curator.js?v=20261128.sample-reference6"></script>
-    <script src="./template-designer/layout-architect.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/layout-architect.js?v=role-contracts2"></script>
     <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference6"></script>
     <script src="./template-designer/visual-stylist.js?v=20261128.sample-reference6"></script>
-    <script src="./template-designer/template-orchestrator.js?v=2027-presets"></script>
-    <script src="./template-designer/theme-presets-2027.js?v=cover-match"></script>
-    <script src="./template-designer/theme-curator-review.js?v=1"></script>
+    <script src="./template-designer/template-orchestrator.js?v=role-contracts2"></script>
+    <script src="./template-designer/theme-presets-2027.js?v=role-contracts2"></script>
+    <script src="./template-designer/theme-curator-review.js?v=role-contracts2"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
         const CALENDAR_SETS_REGISTRY = [
@@ -954,13 +954,18 @@
         const applyEvaluation = document.getElementById('applyPresetEvaluation');
         let currentEvaluation = null;
 
+        function evaluatePreparedDraft(source) {
+            const coverBindings = window.LayoutArchitect.imageSelections(source,1,source.cover);
+            const coverImage = Boolean(illustrationSource(source.cover?.illustration_image) ||
+                coverBindings.some(binding=>binding.selection.matched));
+            const monthImages = source.draft_layout?.pages?.length === 28
+                ? selectMonthlyPreviewImages(source).map(entry=>entry.matched) : [];
+            return window.ThemeCuratorReview.evaluate(source,{coverImage,monthImages});
+        }
+
         function openPresetEvaluation(source) {
-            const layout = source.draft_layout;
-            const coverMarkup = createFrontCardHTML({...source.cover,month:0},source);
-            const monthImages = layout?.pages?.length === 28 ? selectMonthlyPreviewImages(source).map(entry=>entry.matched) : [];
-            const report = window.ThemeCuratorReview.evaluate(source,{
-                coverImage:/data-preview-match|alt="표지 이미지"/.test(coverMarkup),monthImages
-            });
+            source = designer.prepareDraft(source);
+            const report = evaluatePreparedDraft(source);
             currentEvaluation = {source,report};
             document.getElementById('presetEvaluationName').textContent = source.title;
             const labels = {pass:'조건 충족',review:'확인 필요',revise:'보완 권장'};
@@ -985,6 +990,8 @@
                 const options = collectDraftValues();
                 const id = 'draft-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), byte=>byte.toString(16).padStart(2,'0')).join('');
                 const {draft,result} = window.ThemeCuratorReview.recommend(source,report,options,buildDesignerDraft,id);
+                draft.curator_review = {status:'pending', sourceId:source.set_id,
+                    sourceEvaluation:report.overall, actions:result};
                 evaluationDialog.close();
                 openDraftForm();
                 loadDraftPreset(source);
@@ -1183,6 +1190,8 @@
             const previousMonths = new Map(source.months.map(month => [month.month, month]));
             return {
                 ...source, ...draft,
+                ...(values.description !== initialDraftValues.description ? {theme_brief:undefined, preset_category:undefined} : {}),
+                curator_review:undefined,
                 global_style_lock: source.global_style_lock ?? draft.global_style_lock,
                 cover: {
                     ...originalCover, ...draft.cover,
@@ -1721,6 +1730,13 @@
             </section>`;
         }
         function showDraftReview(draft) {
+            if (draft.draft_layout?.pages) draft.image_plan = window.LayoutArchitect.planImages(draft);
+            const nextEvaluation = evaluationSummary ? evaluatePreparedDraft(draft) : null;
+            if (nextEvaluation && draft.curator_review) {
+                draft.curator_review.candidateEvaluation = {overall:nextEvaluation.overall,
+                    items:nextEvaluation.items.map(({role,status,detail})=>({role,status,detail}))};
+                draftOutput.value = JSON.stringify(designer.withDesignSpec(draft),null,2);
+            }
             const layout = draft.draft_layout;
             const inside = kind => ({annual:'연력', scheduler:'스케줄러', photo:'사진 중심','family-timeline':'가족 연대기'})[kind];
             const front = ['월력', '왼쪽 월력 · 오른쪽 메모', '왼쪽 월력 · 오른쪽 메모와 하단 이미지', '왼쪽 월력 · 오른쪽 메모와 전달·다음 달 미니 월력', '숫자 중심'][Number(layout.month_front) - 1];
@@ -1730,6 +1746,10 @@
             document.getElementById('draftReviewSummary').innerHTML = `
                 ${evaluationSummary ? `<section class="rounded border border-amber-800 p-3">
                     <h3 class="font-semibold text-amber-100">평가 반영안 · ${escapeHtml(evaluationSummary.source)}</h3>
+                    <p class="mt-1">큐레이터 재평가 · ${escapeHtml(nextEvaluation.overall)}</p>
+                    <details class="mt-2"><summary>재평가 근거</summary>
+                        ${nextEvaluation.items.map(item=>`<p class="mt-1">${escapeHtml(item.title)} · ${escapeHtml(item.detail)}</p>`).join('')}
+                    </details>
                     <ul class="mt-2 grid gap-1">${evaluationSummary.result.map(message=>`<li>${escapeHtml(message)}</li>`).join('')}</ul>
                     <p class="mt-2 text-gray-300">아래 표지 후보와 면별 구성·디자인·문구를 다시 추천받을 수 있습니다. 저장하면 새 시안이 만들어집니다.</p>
                 </section>` : ''}
@@ -1756,7 +1776,7 @@
                     <button type="button" data-next-layout class="mt-2 rounded border border-zinc-600 px-3 py-1">다른 추천 받기</button>
                     <p id="reviewLayoutStatus" role="status"></p>
                     <div class="mt-3 grid gap-2 sm:grid-cols-2">${layout.pages.filter(page => [2,3,4,27,28].includes(page.number)).map(page => {
-                        const item = page.month ? draft.months[page.month-1] : draft.cover;
+                        const item = page.month ? draft.months[page.month-1] : {...draft.cover,month:page.number>=27 ? 13 : 0};
                         return `<figure><figcaption>${page.number}면 · ${({1:'표지',2:'표지 뒷면',3:'1월 앞면',4:'1월 뒷면',27:'뒷표지 앞면',28:'뒷표지'})[page.number]}</figcaption><div class="aspect-[4/3] overflow-hidden rounded">${renderDraftFace(item,false,draft,page)}</div><div class="mt-2 flex gap-2"><button type="button" data-review-face-role="${page.role}" data-review-face-action="layout" class="rounded border border-zinc-600 px-3 py-1">다른 구성</button><button type="button" data-review-face-role="${page.role}" data-review-face-action="style" class="rounded border border-zinc-600 px-3 py-1">다른 디자인</button></div></figure>`;
                     }).join('')}</div>
                 </section>
@@ -1855,46 +1875,16 @@
             draftOutput.value = JSON.stringify(designer.withDesignSpec(generatedDraft), null, 2);
         });
 
-        function previewImageRatio(composition,count,index) {
-            const frame = composition.imageFrames?.[index];
-            if (frame) return 4/3 * frame.wPct / frame.hPct;
-            const columns = count > 6 ? 4 : count > 4 ? 3 : count > 1 ? 2 : 1;
-            const rows = Math.ceil(count / columns);
-            const widthShare = composition.arrangement === 'columns' && composition.tracks?.every(Number.isFinite)
-                ? composition.tracks[0] / composition.tracks.reduce((sum,track)=>sum+track,0) : 1;
-            const rowSpan = (count === 3 || composition.imageTreatment === 'feature' && count > 1) && index === 0 ? 2 : 1;
-            return 4/3 * widthShare * rows / (columns * rowSpan);
-        }
-
         function hasCustomPreviewImage(item,dataset) {
             return Boolean(illustrationSource(item.illustration_image) || (item.svgType && !dataset.cover?.cover_design?.wireframe));
         }
 
-        function previewImageQuery(dataset,item) {
-            return {
-                title:dataset.title, description:[dataset.description,dataset.preset_category].filter(Boolean).join(' '),
-                detail:[item.copy_keyword,item.prompt_subject,item.theme_text].join(' '),
-                month:item.month >= 1 && item.month <= 12 ? item.month : undefined
-            };
-        }
-
         function selectMonthlyPreviewImages(dataset,page) {
-            const used = new Map();
-            const allSelections = [];
-            // Replay earlier slots so navigation and rerendering produce the same book.
-            for (const face of dataset.draft_layout.pages) {
-                if (page && face.number > page.number) break;
-                if (!['month-front','month-back'].includes(face.role)) continue;
-                const composition = window.LayoutArchitect.reviewComposition(face,dataset);
-                const item = dataset.months[face.month-1];
-                if (!item || ![...(composition?.main ?? []),...(composition?.side ?? [])].includes('images') || composition.planner) continue;
-                const ratios = Array.from({length:composition.imageCount},(_,i)=>previewImageRatio(composition,composition.imageCount,i));
-                const selections = window.DesignerPreviewAssets.selectContextualGroup(previewImageQuery(dataset,item),
-                    ratios.slice(Number(hasCustomPreviewImage(item,dataset))),used);
-                if (face.number === page?.number) return selections;
-                if (!page) allSelections.push(...selections);
-            }
-            return allSelections;
+            const plan = dataset.image_plan ? dataset : designer.prepareDraft(dataset);
+            const architect = window.LayoutArchitect;
+            if (page) return architect.imageSelections(plan,page.number).map(entry=>entry.selection);
+            return (plan.image_plan ?? []).filter(entry=>entry.pageNumber>1)
+                .flatMap(entry=>architect.imageSelections(plan,entry.pageNumber).map(binding=>binding.selection));
         }
 
         function renderDraftFace(item, backFace, dataset = calendarDataset, selectedPage) {
@@ -1934,6 +1924,8 @@
             const coverOptions = () => ({
                 yearQuery:Number(dataset.year ?? 2027) === 2027 ? [dataset.title,dataset.description].filter(Boolean).join(" ") : undefined,
                 previewQuery:{title:dataset.title,description:[dataset.description,dataset.preset_category].filter(Boolean).join(' '),detail:[item.title,item.prompt_subject].join(" ")},
+                imageSelections:item.cover_design?.wireframe && dataset.image_plan
+                    ? window.LayoutArchitect.imageSelections(dataset,1,item) : undefined,
                 monthlyPalette:window.VisualStylist.describeBookStyle(dataset).monthlyStyleTokens.map(token => token.primary)
             });
             if (page.role === 'cover' && dataset.design_preset === 'numbers' && item.cover_design && !item.cover_design.wireframe) {
@@ -1990,10 +1982,7 @@
             const imageFrames = n => {
                 const preview = window.DesignerPreviewAssets;
                 const customFirst = hasCustomPreviewImage(item,dataset);
-                const ratios = Array.from({length:n},(_,i)=>previewImageRatio(composition,n,i));
-                const selections = month > 0 && month <= 12
-                    ? selectMonthlyPreviewImages(dataset,page)
-                    : preview.selectContextualGroup(previewImageQuery(dataset,item),ratios.slice(Number(customFirst)));
+                const selections = selectMonthlyPreviewImages(dataset,page);
                 return `<div class="${composition.imageFrames ? 'relative' : ''} grid min-h-0 h-full gap-1 ${n>6?'grid-cols-4':n>4?'grid-cols-3':n>1?'grid-cols-2':''}">${Array.from({length:n},(_,i)=>`<div class="design-object-frame relative min-h-0 overflow-hidden grid place-items-center border border-dashed border-current/30 rounded ${(n===3 || composition?.imageTreatment === 'feature' && n>1)&&i===0?'row-span-2':''}" style="${composition.imageFrames ? framePosition(composition.imageFrames[i]) : ''}background:color-mix(in srgb,var(--page-accent) 12%,white)">${i === 0 && illustrationSource(item.illustration_image) ? `<img class="absolute inset-0 w-full h-full object-cover" src="${escapeHtml(item.illustration_image)}" alt="${escapeHtml(item.title)} 일러스트">` : i === 0 && item.svgType && !dataset.cover?.cover_design?.wireframe ? generateSVGVisual({...item,photo_slots:0}) : preview.renderSelection(selections[i - Number(customFirst)] ?? {})}</div>`).join('')}</div>`;
             };
             const minis = () => `<div class="grid grid-cols-2 min-h-0 gap-1">${grid(month-1,true)}${grid(month+1,true)}</div>`;
@@ -2990,7 +2979,7 @@
             if (isRecord(cover.cover_design) && Object.hasOwn(coverLayouts, cover.cover_design.layout)) {
                 cover.cover_design = {...cover.cover_design, composition:resolveCoverComposition(cover.cover_design)};
             }
-            return {
+            return designer.prepareDraft({
                 ...set,
                 ...(draftLayout ? {draft_layout:draftLayout} : {}),
                 global_style_lock: {
@@ -3004,7 +2993,7 @@
                     const month = index + 1;
                     return normalizePage(months.find(item => item.month === month) ?? {}, month, title.slice(0, 3), title);
                 })
-            };
+            });
         }
 
         function submitImportedJson() {
@@ -3025,6 +3014,7 @@
         }
 
         function registerDesign(parsed) {
+            parsed = designer.prepareDraft(parsed);
             const savedIndex = CALENDAR_SETS_REGISTRY.findIndex((set, index) =>
                 index >= builtInCount && set.set_id === parsed.set_id
             );

@@ -844,3 +844,32 @@ test('curator evaluation identifies role findings and revises a copy without cha
     assert.ok(draft.months[0].front_text);
     assert.notEqual(draft.cover.cover_design.coverStyleTokens.ink,source.cover.cover_design.coverStyleTokens.ink);
 });
+
+test('layout architect binds the eleven presets by catalog ID and keeps bindings on reopen', () => {
+    const {DesignerThemePresets2027: gallery, ACDLDesignerOrchestrator: engine,
+        DesignerPreviewCatalog: catalog} = engines();
+    const presets = gallery.create([],rows=>rows ?? []);
+    const ids = new Set(catalog.map(asset=>asset.id));
+    for (const draft of presets) {
+        assert.equal(draft.cover.preview_file,undefined);
+        assert.ok(draft.image_plan.flatMap(page=>page.slots).every(slot=>slot.assetId ? ids.has(slot.assetId) : slot.reason));
+        const serialized = engine.withDesignSpec(draft);
+        assert.deepEqual(serialized.image_plan,draft.image_plan);
+        assert.deepEqual(engine.prepareDraft(serialized).image_plan,draft.image_plan);
+    }
+    const coverAsset = draft => catalog.find(asset=>asset.id===draft.image_plan.find(page=>page.pageNumber===1)?.slots[0]?.assetId);
+    assert.match(coverAsset(presets[1]).category,/가족/);
+    assert.match(coverAsset(presets[4]).category,/풍경/);
+    assert.equal(coverAsset(presets[9]),undefined);
+});
+
+test('changing a single scene retains unrelated page bindings', () => {
+    const {DesignerThemePresets2027: gallery, ACDLDesignerOrchestrator: engine} = engines();
+    const draft = gallery.create([],rows=>rows ?? [])[4];
+    const original = draft.image_plan;
+    draft.months[0].prompt_subject += ' · 겨울 바다';
+    const next = engine.prepareDraft(draft).image_plan;
+    const unaffected = plan=>plan.filter(page=>page.pageNumber!==4);
+    assert.deepEqual(unaffected(next),unaffected(original));
+    assert.notEqual(next.find(page=>page.pageNumber===4).signature,original.find(page=>page.pageNumber===4).signature);
+});

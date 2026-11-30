@@ -332,5 +332,103 @@
         };
     }
 
-    window.LayoutArchitect = Object.freeze({copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, recommendFaceType, monthBackVariants, monthBackComposition, familyTimelineSlots, monthGrid, coverLayoutFor, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
+    function imageQuery(draft,item) {
+        return {title:draft.title, description:[draft.description,draft.preset_category].filter(Boolean).join(' '),
+            detail:[item?.copy_keyword,item?.prompt_subject,item?.theme_text].filter(Boolean).join(' '),
+            requiredSubjects:draft.theme_brief?.requiredSubjects, preferredCategory:draft.preset_category,
+            month:item?.month >= 1 && item.month <= 12 ? item.month : undefined};
+    }
+
+    function imageRatio(composition,count,index) {
+        const frame = composition.imageFrames?.[index];
+        if (frame) return 4/3 * frame.wPct / frame.hPct;
+        const columns = count > 6 ? 4 : count > 4 ? 3 : count > 1 ? 2 : 1;
+        const rows = Math.ceil(count / columns);
+        const widthShare = composition.arrangement === 'columns' && composition.tracks?.every(Number.isFinite)
+            ? composition.tracks[0] / composition.tracks.reduce((sum,track)=>sum+track,0) : 1;
+        const rowSpan = (count === 3 || composition.imageTreatment === 'feature' && count > 1) && index === 0 ? 2 : 1;
+        return 4/3 * widthShare * rows / (columns * rowSpan);
+    }
+
+    function hasAuthoredImage(item,draft) {
+        return Boolean(item?.illustration_image || (item?.svgType && !draft.cover?.cover_design?.wireframe));
+    }
+
+    function coverImageSlots(draft,design) {
+        if (design?.yearOnly) return [];
+        return (design?.wireframe?.slots ?? []).flatMap(slot=>{
+            const base = 'p1.'+slot.role+'.'+(slot.frameIndex ?? slot.zIndex);
+            const support = ['blank','index'].includes(slot.role) && draft.theme_brief?.coverSupportingImage;
+            if (!['art','photo','symbol'].includes(slot.role) && !support) return [];
+            const bleed = slot.role==='art' && design.archetype==='full_bleed_overlay';
+            const count = slot.role==='art' && !bleed ? Math.max(1,design.photos) : 1;
+            const columns = slot.frameColumns || Math.ceil(Math.sqrt(count));
+            const rows = Math.ceil(count/columns);
+            return Array.from({length:count},(_,index)=>({
+                slotId:count===1 ? base : base+'.'+(index+1),
+                parentSlotId:base, usage:bleed ? 'full_bleed' : 'slot',
+                ratio:bleed ? 3/2 : 4/3*slot.wPct*rows/(slot.hPct*columns)
+            }));
+        });
+    }
+
+    function matchImagePage(draft,pageNumber,item,slots,used,previous) {
+        const query = imageQuery(draft,item);
+        const signature = JSON.stringify([query,slots]);
+        const old = Array.isArray(previous) && previous.find(entry=>entry?.pageNumber===pageNumber && entry.signature===signature && Array.isArray(entry.slots));
+        const assets = window.DesignerPreviewAssets;
+        const byUsage = new Map();
+        for (const slot of slots) {
+            if (!byUsage.has(slot.usage)) byUsage.set(slot.usage,[]);
+            byUsage.get(slot.usage).push(slot);
+        }
+        const matched = [];
+        for (const [usage,group] of byUsage) {
+            const restored = old && group.map(slot=>{
+                const binding = old.slots.find(entry=>entry?.slotId===slot.slotId);
+                if (binding?.assetId === null) return {assetId:null};
+                return binding?.assetId ? assets.restoreAsset(binding.assetId,slot.ratio,usage) : null;
+            });
+            const selected = restored && restored.every(Boolean) ? restored :
+                assets.selectContextualGroup(query,group.map(slot=>slot.ratio),used,usage);
+            if (restored && restored.every(Boolean)) {
+                let sequence = used.size ? [...used.values()].at(-1)+1 : 0;
+                for (const selection of selected.filter(item=>item.assetKey)) {
+                    used.delete(selection.assetKey);
+                    used.set(selection.assetKey,sequence++);
+                }
+            }
+            for (const [index,slot] of group.entries()) {
+                matched.push({...slot,assetId:selected[index]?.assetId ?? null,
+                    ...(!selected[index]?.assetId ? {reason:'조건에 맞는 미리보기 자산 없음'} : {})});
+            }
+        }
+        return {pageNumber,signature,slots:matched};
+    }
+
+    function planImages(draft, previous = draft.image_plan) {
+        const used = new Map();
+        const result = [];
+        for (const page of draft.draft_layout?.pages ?? []) {
+            const item = page.month ? draft.months?.[page.month-1] : draft.cover;
+            const composition = reviewComposition(page,draft);
+            const slots = page.role==='cover' ? coverImageSlots(draft,item?.cover_design).slice(Number(hasAuthoredImage(item,draft)))
+                : [...(composition?.main ?? []),...(composition?.side ?? [])].includes('images') && !composition.planner
+                    ? Array.from({length:composition.imageCount ?? 0},(_,index)=>({slotId:`p${page.number}.images.${index+1}`,usage:'slot',
+                        ratio:imageRatio(composition,composition.imageCount,index)})).slice(Number(hasAuthoredImage(item,draft)))
+                    : [];
+            if (item && slots.length) result.push(matchImagePage(draft,page.number,item,slots,used,previous));
+        }
+        return result;
+    }
+
+    function imageSelections(draft,pageNumber,item) {
+        const assets = window.DesignerPreviewAssets;
+        const page = pageNumber===1 && item?.cover_design !== draft.cover?.cover_design
+            ? matchImagePage(draft,1,item,coverImageSlots(draft,item.cover_design).slice(Number(hasAuthoredImage(item,draft))),new Map())
+            : draft.image_plan?.find(entry=>entry.pageNumber===pageNumber);
+        return page?.slots.map(slot=>({...slot, selection:assets.restoreAsset(slot.assetId,slot.ratio,slot.usage) ?? {}})) ?? [];
+    }
+
+    window.LayoutArchitect = Object.freeze({planImages,imageSelections,imageRatio,copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, recommendFaceType, monthBackVariants, monthBackComposition, familyTimelineSlots, monthGrid, coverLayoutFor, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
 })();

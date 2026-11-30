@@ -6,14 +6,14 @@
     const cover = window.CoverArtDirector;
     const copy = window.ThemeCopywriter;
     const style = window.VisualStylist;
-    const engineVersions = Object.freeze({CoverArtDirector:'v1_rule', ThemeCopywriter:'v1_rule', LayoutArchitect:'v1_rule', VisualStylist:'v1_rule', ThemeCurator:'v1_rule'});
+    const engineVersions = Object.freeze({CoverArtDirector:'1.1', ThemeCopywriter:'4.0', LayoutArchitect:'2.0', VisualStylist:'1.1', ThemeCurator:'2.0'});
+    const prepareDraft = draft => draft.draft_layout?.pages ? {...draft,image_plan:layout.planImages(draft)} : draft;
 
     function generateDraft(context, id, referenceMonths, normalizeHabitRows) {
         const {title, description, preset} = context.theme;
         const {options} = context;
         const input = {...options, title, description, preset};
-        const plan = curator.planPages(input, id);
-        const {draftLayout} = layout.generatePageLayout(input, id, plan);
+        const {draftLayout,imageCounts} = layout.generatePageLayout(input, id);
         const {theme, months} = copy.generateThemeCopy(title, description, referenceMonths, context.monthlyDirections);
         const design = cover.recommendCover(options.coverPresetType === 'typo_design_element'
             ? {...input,coverType:'type',coverCount:0} : input);
@@ -27,7 +27,7 @@
             cover:{title, cover_subtitle:(options.coverSubtitle || '').trim(), concept_text:description,
                 cover_design:coverDesign, photo_slots:coverDesign.photos, prompt_subject:theme + ' · 표지 대표 이미지'},
             back_cover:{title},
-            months:months.map((month, index) => ({...month, accent:style.monthAccent(index), photo_slots:plan.imageCounts[index]})),
+            months:months.map((month, index) => ({...month, accent:style.monthAccent(index), photo_slots:imageCounts[index]})),
             draft_layout:draftLayout,
             ...(draftLayout.month_back === '5' ? {habit_rows:normalizeHabitRows(options.habitRows)} : {})
         };
@@ -171,6 +171,7 @@
 
     function withDesignSpec(draft) {
         if (!draft.draft_layout?.pages) return draft;
+        draft = prepareDraft(draft);
         const pages = draft.draft_layout.pages.map(page=>{
             const composition = layout.reviewComposition(page, draft);
             const yearLibrary = window.DesignerYearAssets;
@@ -182,6 +183,11 @@
                     title:draft.title, month:page.month, keyword:draft.months?.[page.month-1]?.copy_keyword, language:draft.copy_language
                 })};
             });
+            const media = draft.image_plan.find(entry=>entry.pageNumber===page.number)?.slots ?? [];
+            for (const slot of slots) {
+                const bindings = media.filter(binding=>(binding.parentSlotId ?? binding.slotId)===slot.slotId);
+                if (bindings.length) slot.previewBindings = bindings.map(({slotId,assetId,usage,reason})=>({slotId,assetId,usage,reason}));
+            }
             if (yearImage) {
                 const yearSlot = slots.find(slot => ['year','year-art','year-watermark'].includes(slot.role));
                 const yearSpec = {
@@ -219,6 +225,7 @@
                 themeBrief:{
                     ...curator.describeParticipation(draft),
                     theme:brief.theme, language:brief.language, monthlyDirections:brief.monthlyDirections,
+                    guidance:draft.theme_brief, approval:draft.curator_review ?? {status:'pending'},
                     pagePlan:draft.draft_layout.pages.map(({composition, ...page}) => page)
                 },
                 copySet:{...copy.describeDraftCopy(draft),
@@ -226,6 +233,7 @@
                         pageIndex:page.pageIndex,slotId:slot.slotId,uploadGuideText:slot.uploadGuideText
                     })))},
                 layoutGridSet:pages.map(({pageIndex, composition}) => ({pageIndex, composition})),
+                imageBindings:draft.image_plan.map(({pageNumber,slots})=>({pageNumber,slots})),
                 styleTokenSet:pages.map(({pageIndex, style}) => ({pageIndex, ...style})),
                 coverCandidateSet:draft.cover?.cover_design ? [draft.cover.cover_design] : []
             },
@@ -233,5 +241,5 @@
         }};
     }
 
-    window.ACDLDesignerOrchestrator = Object.freeze({pageCopyBoxes, createContext:curator.createBrief, generateDraft, selectCoverCandidate, recommendCoverYear, withDesignSpec});
+    window.ACDLDesignerOrchestrator = Object.freeze({pageCopyBoxes, createContext:curator.createBrief, generateDraft, selectCoverCandidate, recommendCoverYear, prepareDraft, withDesignSpec});
 })();

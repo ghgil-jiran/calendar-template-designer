@@ -396,7 +396,7 @@
         });
     }
 
-    function renderCoverWireframe(item, design, {escapeHtml, monthlyPalette, previewQuery, yearQuery, yearPhoto, illustrationSource}) {
+    function renderCoverWireframe(item, design, {escapeHtml, monthlyPalette, previewQuery, yearQuery, yearPhoto, illustrationSource, imageSelections}) {
         const layout = design.wireframe;
         const style = design.coverStyleTokens;
         const hex = value => /^#[\da-f]{6}$/i.test(value);
@@ -445,12 +445,14 @@
         const usedPreviewImages = new Map();
         const preview = window.DesignerPreviewAssets;
         const authoredImage = illustrationSource?.(item.illustration_image);
-        const presetImage = previewQuery && !authoredImage ? preview.selectCoverAsset(item.preview_file,'slot') : null;
+        const planFor = slot => imageSelections?.filter(entry=>entry.parentSlotId===`p1.${slot.role}.${slot.frameIndex ?? slot.zIndex}`);
+        const presetImage = !imageSelections && previewQuery && !authoredImage ? preview.selectCoverAsset(item.preview_file,'slot') : null;
         let usedPresetImage = false;
-        const fullBleed = previewQuery && !design.yearOnly && !authoredImage && layout.archetype === 'full_bleed_overlay'
+        const fullBleed = !imageSelections && previewQuery && !design.yearOnly && !authoredImage && layout.archetype === 'full_bleed_overlay'
             ? preview.selectCoverAsset(item.preview_file,'full_bleed') ?? preview.selectContextualGroup(previewQuery,[3/2],undefined,'full_bleed')[0] : null;
-        const sample = (slot,kind,columns=1,rows=1) => {
+        const sample = (slot,kind,columns=1,rows=1,index=0) => {
             const hint = renderObjectHint(kind);
+            if (imageSelections) return hint + preview.renderSelection(planFor(slot)?.[index]?.selection ?? {});
             if (!previewQuery) return hint;
             if (presetImage && !usedPresetImage) {
                 usedPresetImage = true;
@@ -464,14 +466,16 @@
             const columns = slot.frameColumns || Math.ceil(Math.sqrt(count));
             const rows = Math.ceil(count/columns);
             return `<div class="grid h-full auto-rows-fr gap-1" style="grid-template-columns:repeat(${columns},minmax(0,1fr))">
-                ${Array.from({length:count}, () =>
-                    `<div class="design-object-frame relative grid place-items-center min-h-0 min-w-0 overflow-hidden rounded border border-dashed" style="background:${paper};border-color:${accent}">${sample(slot,slot.role === 'art' && design.photos ? 'photo' : 'illustration',columns,rows)}</div>`).join('')}</div>`;
+                ${Array.from({length:count}, (_,index) =>
+                    `<div class="design-object-frame relative grid place-items-center min-h-0 min-w-0 overflow-hidden rounded border border-dashed" style="background:${paper};border-color:${accent}">${sample(slot,slot.role === 'art' && design.photos ? 'photo' : 'illustration',columns,rows,index)}</div>`).join('')}</div>`;
         };
         const renderCopy = slot => coverCopyBoxes(item,design,slot).map(box =>
             `<div class="absolute grid content-center" style="top:${100*(box.yPct-slot.yPct)/slot.hPct}%;width:100%;height:${100*box.hPct/slot.hPct}%">${window.VisualStylist.renderCopyBox(box,escapeHtml)}</div>`).join('');
         const content = {
-            art:slot => fullBleed?.matched ? preview.renderSelection(fullBleed) : illustrationSource?.(item.illustration_image)
-                ? `<img class="absolute inset-0 h-full w-full object-cover" src="${escapeHtml(item.illustration_image)}" alt="표지 이미지">` : label(slot),
+            art:slot => authoredImage
+                ? `<img class="absolute inset-0 h-full w-full object-cover" src="${escapeHtml(item.illustration_image)}" alt="표지 이미지">`
+                : layout.archetype === 'full_bleed_overlay' && imageSelections
+                    ? preview.renderSelection(planFor(slot)?.[0]?.selection ?? {}) : fullBleed?.matched ? preview.renderSelection(fullBleed) : label(slot),
             symbol:label,
             caption:slot => renderCopy(slot),
             photo:slot => `<div class="design-object-frame relative grid h-full place-items-center overflow-hidden" style="background:${accent}20;border-radius:${Number(style.frameEffects?.radius) || 0}px">${sample(slot,'photo')}</div>` ,
@@ -502,10 +506,14 @@
                 return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-label="2027" role="img" font-size="105" font-weight="${weight}" font-family="${treatment === 'serif' ? 'serif' : 'sans-serif'}">${layers}</svg>`;
             },
             line:() => '<div class="border-t border-current"></div>',
-            blank:() => `<div class="design-object-frame grid h-full ${presetImage ? 'grid-cols-[2fr_1fr]' : ''} place-items-center rounded border border-dashed border-current">${renderObjectHint('shape')}${presetImage ? `<div class="relative h-full w-full">${preview.renderSelection(presetImage)}</div>` : ''}</div>`,
-            index:() => {
+            blank:slot => {
+                const image = planFor(slot)?.[0]?.selection ?? presetImage;
+                return `<div class="design-object-frame grid h-full ${image?.matched ? 'grid-cols-[2fr_1fr]' : ''} place-items-center rounded border border-dashed border-current">${renderObjectHint('shape')}${image?.matched ? `<div class="relative h-full w-full">${preview.renderSelection(image)}</div>` : ''}</div>`;
+            },
+            index:slot => {
                 const grid = `<div class="grid h-full grid-cols-4 grid-rows-3 gap-1">${tiles()}</div>`;
-                return presetImage ? `<div class="grid h-full grid-cols-[2fr_1fr] gap-2">${grid}<div class="relative">${preview.renderSelection(presetImage)}</div></div>` : grid;
+                const image = planFor(slot)?.[0]?.selection ?? presetImage;
+                return image?.matched ? `<div class="grid h-full grid-cols-[2fr_1fr] gap-2">${grid}<div class="relative">${preview.renderSelection(image)}</div></div>` : grid;
             },
             scatter:() => `<div class="grid grid-cols-12 gap-1">${tiles(true)}</div>`
         };
@@ -513,9 +521,9 @@
             `<div class="absolute overflow-hidden" style="left:${slot.xPct}%;top:${slot.yPct}%;width:${slot.wPct}%;height:${slot.hPct}%;z-index:${slot.zIndex}">${content[slot.role](slot)}</div>`).join('')}</div>`;
     }
 
-    function renderRecommendedCover(item, theme, {escapeHtml, illustrationSource, illustrationPlaceholder, yearPhoto, monthlyPalette, previewQuery, yearQuery}) {
+    function renderRecommendedCover(item, theme, {escapeHtml, illustrationSource, illustrationPlaceholder, yearPhoto, monthlyPalette, previewQuery, yearQuery, imageSelections}) {
         if (theme?.wireframe) {
-            const preview = renderCoverWireframe(item,theme,{escapeHtml,monthlyPalette,previewQuery,yearQuery,yearPhoto,illustrationSource});
+            const preview = renderCoverWireframe(item,theme,{escapeHtml,monthlyPalette,previewQuery,yearQuery,yearPhoto,illustrationSource,imageSelections});
             if (preview) return preview;
         }
         if (theme?.type === 'numeric') return window.ACDLDesignerYearStyle.renderNumericCover(item, theme, {numericCanvas, escapeHtml, monthlyPalette});
