@@ -10,7 +10,7 @@ function engines() {
     const window = {};
     const context = vm.createContext({window});
     const scripts = [...html.matchAll(/<script src="(\.\/template-designer\/[^?]+)\?[^"]+"><\/script>/g)];
-    assert.equal(scripts.length, 12);
+    assert.equal(scripts.length, 13);
     for (const [,path] of scripts) {
         vm.runInContext(readFileSync(new URL(path, studio), 'utf8'), context);
     }
@@ -189,7 +189,7 @@ test('review renders the five non-cover representative faces, including both Jan
     const summary = {};
     const review = {open:false, showModal() { this.open = true; }};
     const context = vm.createContext({
-        window, draft, draftReview:review, document:{getElementById:() => summary},
+        window, draft, evaluationSummary:null, draftReview:review, document:{getElementById:() => summary},
         renderMonthBackRecommendations:() => '', renderCoverCandidates:() => '', renderCoverReview:() => '', renderDesignCopyReview:() => '',
         renderDraftFace: (item, back, dataset, face) => `<div data-rendered-face="${face.number}"></div>`,
         escapeHtml:String
@@ -824,4 +824,23 @@ test('2027 gallery presets use the existing 28-face rules with distinct covers, 
         assert.ok(preset.months.every(month=>month.prompt_subject && !month.illustration_image));
         assert.equal(engine.withDesignSpec(preset).draft_layout.pages.length,28);
     }
+});
+
+test('curator evaluation identifies role findings and revises a copy without changing the preset', () => {
+    const {DesignerThemePresets2027: gallery, ThemeCuratorReview: curator} = engines();
+    const source = gallery.create([],rows=>rows ?? [])[0];
+    source.cover.cover_design.coverStyleTokens.ink = source.cover.cover_design.coverStyleTokens.paper;
+    source.months[0].front_text = '';
+    const snapshot = JSON.stringify(source);
+    const report = curator.evaluate(source,{coverImage:false,monthImages:[null,'a','a']});
+    assert.equal(report.complete,true);
+    assert.equal(report.items.length,5);
+    assert.match(report.items.find(item=>item.role==='layout').detail,/미매칭 1개 · 재사용 1개/);
+    assert.equal(report.items.find(item=>item.role==='copy').status,'revise');
+    const {draft} = curator.recommend(source,report,{title:source.title,description:source.description},null,'review-copy');
+    assert.equal(JSON.stringify(source),snapshot);
+    assert.equal(draft.set_id,'review-copy');
+    assert.equal(draft.preset_registered,false);
+    assert.ok(draft.months[0].front_text);
+    assert.notEqual(draft.cover.cover_design.coverStyleTokens.ink,source.cover.cover_design.coverStyleTokens.ink);
 });

@@ -313,6 +313,15 @@
 
 </form>
 </dialog>
+<dialog id="presetEvaluation" aria-labelledby="presetEvaluationTitle" class="w-[min(42rem,94vw)] max-h-[90vh] overflow-y-auto rounded-xl border border-studioBorder bg-studioCard p-5 text-gray-100 backdrop:bg-black/70">
+  <div class="flex items-start justify-between gap-4">
+    <div><h2 id="presetEvaluationTitle" class="text-xl font-serif text-amber-100">테마 큐레이터 · 시안 평가</h2><p id="presetEvaluationName" class="mt-1 text-sm text-gray-300"></p></div>
+    <form method="dialog"><button class="rounded border border-zinc-600 px-3 py-1 text-sm">닫기</button></form>
+  </div>
+  <div id="presetEvaluationReport" class="mt-4 grid gap-2"></div>
+  <p id="presetEvaluationStatus" role="status" class="mt-3 text-sm text-amber-100"></p>
+  <button id="applyPresetEvaluation" type="button" class="mt-3 rounded bg-amber-800 px-4 py-2 font-medium text-amber-100 disabled:opacity-50">평가 결과 반영하기</button>
+</dialog>
 <dialog id="draftReview" aria-labelledby="draftReviewHeading" class="w-[min(48rem,94vw)] max-h-[90vh] rounded-xl border border-studioBorder bg-studioCard text-gray-100 p-5 backdrop:bg-black/70">
   <h2 id="draftReviewHeading" class="font-serif text-xl">시안 구성 검토</h2>
   <div id="draftReviewSummary" class="grid gap-3 py-4 text-sm"></div>
@@ -567,6 +576,7 @@
     <script src="./template-designer/visual-stylist.js?v=20261128.sample-reference6"></script>
     <script src="./template-designer/template-orchestrator.js?v=2027-presets"></script>
     <script src="./template-designer/theme-presets-2027.js?v=cover-match"></script>
+    <script src="./template-designer/theme-curator-review.js?v=1"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
         const CALENDAR_SETS_REGISTRY = [
@@ -726,16 +736,19 @@
                     <div class="mt-3 flex flex-wrap gap-2">
                         <button type="button" data-preset-create="${index}" class="rounded-md bg-amber-900 px-3 py-2 text-sm font-medium text-amber-100">이 시안으로 만들기</button>
                         <button type="button" data-preset-edit="${index}" class="rounded-md border border-zinc-600 px-3 py-2 text-sm text-gray-200">이 시안 변경하기</button>
+                        <button type="button" data-preset-evaluate="${index}" aria-haspopup="dialog" class="rounded-md border border-amber-800 px-3 py-2 text-sm text-amber-100">시안 평가하기</button>
                     </div>
                 </article>`;
             }).join('');
         }
         presetCards.addEventListener('click', event => {
-            const action = event.target.closest('[data-preset-create],[data-preset-edit]');
+            const action = event.target.closest('[data-preset-create],[data-preset-edit],[data-preset-evaluate]');
             if (!action) return;
-            const set = CALENDAR_SETS_REGISTRY[Number(action.dataset.presetCreate ?? action.dataset.presetEdit)];
+            const set = CALENDAR_SETS_REGISTRY[Number(action.dataset.presetCreate ?? action.dataset.presetEdit ?? action.dataset.presetEvaluate)];
             if (!set || !isDesignPreset(set)) return;
-            if (action.hasAttribute('data-preset-edit')) {
+            if (action.hasAttribute('data-preset-evaluate')) {
+                openPresetEvaluation(set);
+            } else if (action.hasAttribute('data-preset-edit')) {
                 openDraftForm(set);
             } else {
                 openDraftForm();
@@ -935,10 +948,71 @@
         let yearVariation = 0;
         let numericCoverHistory = [];
         let draftRevision = 0;
+        let evaluationSummary = null;
+        const evaluationDialog = document.getElementById('presetEvaluation');
+        const evaluationStatus = document.getElementById('presetEvaluationStatus');
+        const applyEvaluation = document.getElementById('applyPresetEvaluation');
+        let currentEvaluation = null;
+
+        function openPresetEvaluation(source) {
+            const layout = source.draft_layout;
+            const coverMarkup = createFrontCardHTML({...source.cover,month:0},source);
+            const monthImages = layout?.pages?.length === 28 ? selectMonthlyPreviewImages(source).map(entry=>entry.matched) : [];
+            const report = window.ThemeCuratorReview.evaluate(source,{
+                coverImage:/data-preview-match|alt="표지 이미지"/.test(coverMarkup),monthImages
+            });
+            currentEvaluation = {source,report};
+            document.getElementById('presetEvaluationName').textContent = source.title;
+            const labels = {pass:'조건 충족',review:'확인 필요',revise:'보완 권장'};
+            document.getElementById('presetEvaluationReport').innerHTML = `
+                <section class="rounded border border-amber-800 bg-amber-950/30 p-3">
+                    <h3 class="font-semibold text-amber-100">종합 평가 · ${escapeHtml(report.overall)}</h3>
+                    <p class="mt-1 text-sm text-gray-300">시안 데이터와 이미지 연결 기준으로 평가했습니다. 최종 채택 전 실제 화면에서 이미지 구도와 글자 가독성을 확인하세요.</p>
+                </section>
+                ${report.items.map(item=>`<section class="rounded border border-zinc-700 p-3">
+                    <h3 class="font-semibold">${escapeHtml(item.title)} <span class="ml-2 text-sm font-normal text-amber-200">${labels[item.status]}</span></h3>
+                    <p class="mt-1 text-sm text-gray-300">${escapeHtml(item.detail)}</p>
+                </section>`).join('')}`;
+            evaluationStatus.textContent = '';
+            evaluationDialog.showModal();
+        }
+
+        applyEvaluation.onclick = () => {
+            if (!currentEvaluation) return;
+            const {source,report} = currentEvaluation;
+            try {
+                populateDraftForm(source);
+                const options = collectDraftValues();
+                const id = 'draft-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), byte=>byte.toString(16).padStart(2,'0')).join('');
+                const {draft,result} = window.ThemeCuratorReview.recommend(source,report,options,buildDesignerDraft,id);
+                evaluationDialog.close();
+                openDraftForm();
+                loadDraftPreset(source);
+                coverInput = {...options};
+                // A recommendation comparison can offer alternatives to the preset defaults.
+                for (const key of ['insideFront','insideBack','front','back']) coverInput[key] = 'auto';
+                coverVariation = 0;
+                layoutVariation = -1;
+                yearVariation = 0;
+                numericCoverHistory = [];
+                for (const key of Object.keys(refinementSteps)) refinementSteps[key] = 0;
+                generatedDraft = normalizeImportedSet(draft);
+                refreshCoverCandidates();
+                draftOutput.value = JSON.stringify(designer.withDesignSpec(generatedDraft),null,2);
+                evaluationSummary = {source:source.title,result};
+                document.getElementById('createReviewedDraft').textContent = '개선 시안 저장';
+                draftCreate.disabled = false;
+                showDraftReview(generatedDraft);
+            } catch (error) {
+                evaluationStatus.textContent = '개선안을 준비할 수 없습니다. ' + error.message;
+                if (!evaluationDialog.open) evaluationDialog.showModal();
+            }
+        };
         function invalidateDraft() {
             draftRevision++;
             generatedDraft = null;
             pendingReviewCopy = null;
+            evaluationSummary = null;
             generateDraft.disabled = false;
             draftProgress.hidden = true;
             draftProgress.value = 0;
@@ -1654,6 +1728,11 @@
             const back = (window.ThemeCurator.monthBackOptions.find(([id]) => id === layout.month_back)?.[1] ?? '') +
                 (layout.image_count ? ` · 이미지 ${imageSummary}장` : '');
             document.getElementById('draftReviewSummary').innerHTML = `
+                ${evaluationSummary ? `<section class="rounded border border-amber-800 p-3">
+                    <h3 class="font-semibold text-amber-100">평가 반영안 · ${escapeHtml(evaluationSummary.source)}</h3>
+                    <ul class="mt-2 grid gap-1">${evaluationSummary.result.map(message=>`<li>${escapeHtml(message)}</li>`).join('')}</ul>
+                    <p class="mt-2 text-gray-300">아래 표지 후보와 면별 구성·디자인·문구를 다시 추천받을 수 있습니다. 저장하면 새 시안이 만들어집니다.</p>
+                </section>` : ''}
                 <section class="rounded border border-zinc-600 p-3">
                     <h3 class="font-semibold text-amber-200">테마 큐레이터 · 콘셉트와 디자인 방향</h3>
                     <p class="mt-1 text-lg font-semibold">${escapeHtml(draft.title)}</p>
@@ -1801,9 +1880,10 @@
 
         function selectMonthlyPreviewImages(dataset,page) {
             const used = new Map();
+            const allSelections = [];
             // Replay earlier slots so navigation and rerendering produce the same book.
             for (const face of dataset.draft_layout.pages) {
-                if (face.number > page.number) break;
+                if (page && face.number > page.number) break;
                 if (!['month-front','month-back'].includes(face.role)) continue;
                 const composition = window.LayoutArchitect.reviewComposition(face,dataset);
                 const item = dataset.months[face.month-1];
@@ -1811,9 +1891,10 @@
                 const ratios = Array.from({length:composition.imageCount},(_,i)=>previewImageRatio(composition,composition.imageCount,i));
                 const selections = window.DesignerPreviewAssets.selectContextualGroup(previewImageQuery(dataset,item),
                     ratios.slice(Number(hasCustomPreviewImage(item,dataset))),used);
-                if (face.number === page.number) return selections;
+                if (face.number === page?.number) return selections;
+                if (!page) allSelections.push(...selections);
             }
-            return [];
+            return allSelections;
         }
 
         function renderDraftFace(item, backFace, dataset = calendarDataset, selectedPage) {
