@@ -249,13 +249,92 @@
         });
     }
 
+    const contextualCatalog = (window.DesignerPreviewCatalog ?? []).map(asset => ({
+        ...asset,
+        url: directory + asset.file.split('/').map(encodeURIComponent).join('/')
+    }));
+    const normalize = value => String(value ?? '').toLowerCase().replace(/[^a-z0-9가-힣]/g,'');
+    const canonicalSubject = tag => /^(아이|아기|어린이|영유아|유아)$/.test(tag) ? '아이'
+        : /^(고양이|반려묘)$/.test(tag) ? '고양이'
+        : /^(강아지|반려견)$/.test(tag) ? '강아지'
+        : /^(학교|학생|졸업생)$/.test(tag) ? '학교' : tag;
+    const categoryLabel = value => normalize(value.replace(/^\d+_/,''));
+    const themeTags = new Set(contextualCatalog.flatMap(image => [
+        ...image.axes.applicableThemes, ...image.axes.crossCategories, image.category
+    ]));
+    const contextualSubjects = new Set(contextualCatalog.map(image => canonicalSubject(image.axes.subject[0])));
+    const overlaps = (a,b) => a.some(tag => b.has(tag));
+
+    function contextualCandidates(query, usage) {
+        const title = normalize(query.title);
+        const theme = normalize(query.title + ' ' + (query.description ?? ''));
+        const subjects = new Set([...extract(query.title)].map(canonicalSubject).filter(tag => contextualSubjects.has(tag)));
+        for (const tag of contextualSubjects) {
+            if (tag !== '아이' && title.includes(normalize(tag))) subjects.add(tag);
+        }
+        const themeMatches = new Set([...themeTags].map(categoryLabel).filter(tag => tag.length > 1 && theme.includes(tag)));
+        const detail = normalize(query.detail);
+        const legacy = new Map(searchContext(query).map(image=>[image.file,image]));
+        const scores = [];
+        for (const asset of contextualCatalog) {
+            const {axes, file} = asset;
+            if (usage === 'full_bleed' ? asset.usage !== usage : asset.usage === 'full_bleed') continue;
+            if (query.month && !axes.months.includes(query.month)) continue;
+            const main = axes.subject.map(canonicalSubject);
+            const matchedSubject = overlaps(main,subjects);
+            const yearRound = axes.months.length === 12;
+            const sceneHits = [...new Set([...axes.object,...axes.activity])].filter(tag=>normalize(tag).length>1 && detail.includes(normalize(tag))).length;
+            const applicable = [asset.category,...axes.applicableThemes].some(tag=>themeMatches.has(categoryLabel(tag)));
+            const cross = axes.crossCategories.some(tag=>themeMatches.has(categoryLabel(tag)));
+            const old = legacy.get(file);
+            const tier = matchedSubject ? (query.month && !yearRound ? 5 : 4)
+                : applicable ? 3 : cross && sceneHits ? 2 : (old?.directHits || old?.relatedHits || sceneHits) ? 1 : 0;
+            if (tier) scores.push({asset,tier,sceneHits,primary:subjects.has(main[0]),
+                moodHit:Number(axes.mood.some(tag=>normalize(tag).length>1 && detail.includes(normalize(tag)))),
+                styleHit:Number(Boolean(asset.style && (asset.style === query.style || theme.includes(normalize(asset.style)))))});
+        }
+        return scores;
+    }
+
+    function selectContextualGroup(query, slotRatios, used = new Map(), usage = 'slot') {
+        const pageUsed = new Set();
+        const scores = contextualCandidates(query,usage);
+        const shapeRatios = {...ratios,'3:2':3/2};
+        let sequence = (Array.from(used.values()).at(-1) ?? -1) + 1;
+        return slotRatios.map(ratio => {
+            const distance = entry => Math.abs(Math.log(shapeRatios[entry.asset.shape]/ratio));
+            const ranked = scores.filter(({asset})=>ratio < .9 || asset.shape !== '3:4')
+                .sort((a,b)=>b.tier-a.tier || Number(b.primary)-Number(a.primary) ||
+                    b.sceneHits-a.sceneHits || b.styleHit-a.styleHit || b.moodHit-a.moodHit || distance(a)-distance(b));
+            const best = ranked[0];
+            const sameTier = best ? ranked.filter(entry=>entry.tier===best.tier && entry.primary===best.primary) : [];
+            const lastFile = Array.from(used.keys()).at(-1);
+            const sameSubjectAlternative = best?.tier === 5 && sameTier.every(entry=>entry.asset.file===lastFile)
+                ? ranked.find(entry=>entry.tier===4 && entry.primary===best.primary && !used.has(entry.asset.file)) : undefined;
+            const chosen = sameTier.find(entry=>!used.has(entry.asset.file)) ?? sameSubjectAlternative ??
+                sameTier.filter(entry=>!pageUsed.has(entry.asset.file)).sort((a,b)=>used.get(a.asset.file)-used.get(b.asset.file))[0] ??
+                ranked.find(entry=>!pageUsed.has(entry.asset.file)) ??
+                sameTier.sort((a,b)=>used.get(a.asset.file)-used.get(b.asset.file))[0];
+            if (!chosen) return {fallback:usage === 'full_bleed' ? null : rankForSlot([],ratio).fallback,matched:null};
+            const {asset} = chosen;
+            used.delete(asset.file);
+            used.set(asset.file,sequence++);
+            pageUsed.add(asset.file);
+            return {
+                fallback:usage === 'full_bleed' ? null : rankForSlot([],ratio).fallback,
+                matched:asset.url,
+                fit:asset.usage === 'slot_transparent' || ratio < .9 && asset.shape !== '3:4' ? 'contain' : 'cover'
+            };
+        });
+    }
+
     function render(query,ratio,index) {
         return renderSelection(select(query,ratio,index));
     }
 
     function renderSelection({fallback,matched,fit}) {
         const embedded = window.DesignerPreviewImageFiles;
-        const source = path => embedded ? embedded[path.slice(directory.length)] : path;
+        const source = path => path && (embedded?.[path.slice(directory.length)] ?? path);
         const image = (src, extra='', sizing='cover') => `<img class="pointer-events-none absolute inset-0 h-full w-full object-${sizing}" loading="lazy" decoding="async" alt="" src="${src}" ${extra}>`;
         const common = source(fallback);
         const themed = matched && source(matched);
@@ -273,5 +352,5 @@
         },true);
     }
 
-    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,render,renderSelection});
+    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,render,renderSelection});
 })();

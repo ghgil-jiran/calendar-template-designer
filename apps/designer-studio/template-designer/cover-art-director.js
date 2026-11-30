@@ -396,7 +396,7 @@
         });
     }
 
-    function renderCoverWireframe(item, design, {escapeHtml, monthlyPalette, previewQuery, yearQuery, yearPhoto}) {
+    function renderCoverWireframe(item, design, {escapeHtml, monthlyPalette, previewQuery, yearQuery, yearPhoto, illustrationSource}) {
         const layout = design.wireframe;
         const style = design.coverStyleTokens;
         const hex = value => /^#[\da-f]{6}$/i.test(value);
@@ -442,9 +442,12 @@
             `<span class="grid place-items-center ${dots ? 'rounded-full aspect-square' : 'rounded'}" style="background:${color}33">${dots ? '' : i+1}</span>`).join('');
         const graphic = design.yearArt ? window.ACDLDesignerYearStyle.renderNumericCover(item,design,
             {numericCanvas,escapeHtml,monthlyPalette,artworkOnly:true}) : '';
-        let previewIndex = 0;
+        const usedPreviewImages = new Map();
+        const preview = window.DesignerPreviewAssets;
+        const fullBleed = previewQuery && !design.yearOnly && !illustrationSource?.(item.illustration_image) && layout.archetype === 'full_bleed_overlay'
+            ? preview.selectContextualGroup(previewQuery,[3/2],undefined,'full_bleed')[0] : null;
         const sample = (slot,kind,columns=1,rows=1) => renderObjectHint(kind) +
-            (previewQuery ? window.DesignerPreviewAssets.render(previewQuery,4/3*slot.wPct*rows/(slot.hPct*columns),previewIndex++) : '');
+            (previewQuery ? preview.renderSelection(preview.selectContextualGroup(previewQuery,[4/3*slot.wPct*rows/(slot.hPct*columns)],usedPreviewImages)[0]) : '');
         const label = slot => {
             const count = slot.role === 'art' ? Math.max(1,design.photos) : 1;
             const columns = slot.frameColumns || Math.ceil(Math.sqrt(count));
@@ -456,7 +459,9 @@
         const renderCopy = slot => coverCopyBoxes(item,design,slot).map(box =>
             `<div class="absolute grid content-center" style="top:${100*(box.yPct-slot.yPct)/slot.hPct}%;width:100%;height:${100*box.hPct/slot.hPct}%">${window.VisualStylist.renderCopyBox(box,escapeHtml)}</div>`).join('');
         const content = {
-            art:label, symbol:label,
+            art:slot => fullBleed?.matched ? preview.renderSelection(fullBleed) : illustrationSource?.(item.illustration_image)
+                ? `<img class="absolute inset-0 h-full w-full object-cover" src="${escapeHtml(item.illustration_image)}" alt="표지 이미지">` : label(slot),
+            symbol:label,
             caption:slot => renderCopy(slot),
             photo:slot => `<div class="design-object-frame relative grid h-full place-items-center overflow-hidden" style="background:${accent}20;border-radius:${Number(style.frameEffects?.radius) || 0}px">${sample(slot,'photo')}</div>` ,
             title:slot => design.archetype === 'full_bleed_overlay' ? `<div class="h-full" style="background:${paper}">${renderCopy(slot)}</div>` : renderCopy(slot),
@@ -496,7 +501,7 @@
 
     function renderRecommendedCover(item, theme, {escapeHtml, illustrationSource, illustrationPlaceholder, yearPhoto, monthlyPalette, previewQuery, yearQuery}) {
         if (theme?.wireframe) {
-            const preview = renderCoverWireframe(item,theme,{escapeHtml,monthlyPalette,previewQuery,yearQuery,yearPhoto});
+            const preview = renderCoverWireframe(item,theme,{escapeHtml,monthlyPalette,previewQuery,yearQuery,yearPhoto,illustrationSource});
             if (preview) return preview;
         }
         if (theme?.type === 'numeric') return window.ACDLDesignerYearStyle.renderNumericCover(item, theme, {numericCanvas, escapeHtml, monthlyPalette});

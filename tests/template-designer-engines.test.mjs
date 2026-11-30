@@ -10,7 +10,7 @@ function engines() {
     const window = {};
     const context = vm.createContext({window});
     const scripts = [...html.matchAll(/<script src="(\.\/template-designer\/[^?]+)\?[^"]+"><\/script>/g)];
-    assert.equal(scripts.length, 10);
+    assert.equal(scripts.length, 11);
     for (const [,path] of scripts) {
         vm.runInContext(readFileSync(new URL(path, studio), 'utf8'), context);
     }
@@ -777,4 +777,30 @@ test('page image selection uses unused direct and related assets before repeatin
     assert.ok(files.every(file=>file && !file.endsWith('_3x4.webp')));
     assert.match(assets.select('고양이 실타래',1).matched,/riso_yarn/);
     assert.match(assets.select('고양이 상자',1).matched,/gouache_box/);
+});
+
+test('the contextual catalog separates illustration slots from cover scenes and honors the month', () => {
+    const {DesignerPreviewAssets: assets, DesignerPreviewCatalog: catalog} = engines();
+    assert.equal(catalog.length,408);
+    assert.equal(catalog.filter(asset=>asset.usage==='full_bleed').length,18);
+    const [summer] = assets.selectContextualGroup({title:'고양이의 일년',month:7,detail:'선풍기 수박'},[1]);
+    assert.match(summer.matched,/cat.*(?:fan|watermelon)/);
+    assert.equal(summer.fit,'contain');
+    assert.doesNotMatch(summer.matched,/\/full\//);
+    const [cover] = assets.selectContextualGroup({title:'우리 가족'},[3/2],undefined,'full_bleed');
+    assert.match(cover.matched,/\/full\/.*family.*_3x2\.webp$/);
+    assert.equal(cover.fit,'cover');
+    assert.equal(cover.fallback,null);
+    const [january] = assets.selectContextualGroup({title:'우리 가족',month:1,detail:'크리스마스트리 선물상자'},[4/3]);
+    assert.doesNotMatch(january.matched,/xmas|winter_tree_gifts/);
+});
+
+test('across monthly image groups unused candidates precede reused ones', () => {
+    const {DesignerPreviewAssets: assets} = engines();
+    const used = new Map();
+    const query = {title:'우리 가족',month:4};
+    const first = assets.selectContextualGroup(query,[4/3,1],used);
+    const next = assets.selectContextualGroup({...query,month:5},[4/3],used);
+    assert.equal(new Set([...first,...next].map(entry=>entry.matched)).size,3);
+    assert.ok([...first,...next].every(entry=>entry.matched && !entry.matched.includes('/full/')));
 });
