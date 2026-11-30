@@ -281,7 +281,7 @@
         for (const asset of contextualCatalog) {
             const {axes, file} = asset;
             if (usage === 'full_bleed' ? asset.usage !== usage : asset.usage === 'full_bleed') continue;
-            const keys = (usage === 'full_bleed' ? axes.subject : [...axes.subject,asset.category]).map(normalize);
+            const keys = (query.primarySubjectOnly ? axes.subject.slice(0,1) : usage === 'full_bleed' ? axes.subject : [...axes.subject,asset.category]).map(normalize);
             if (required.length && !required.some(tag=>keys.some(key=>key.includes(tag)))) continue;
             if (query.month && !axes.months.includes(query.month)) continue;
             const main = axes.subject.map(canonicalSubject);
@@ -332,6 +332,11 @@
         });
     }
 
+    function describeAsset(id) {
+        const asset = contextualCatalog.find(entry=>entry.id === id);
+        return asset ? {id, category:asset.category, subject:asset.axes.subject[0] ?? ''} : null;
+    }
+
     function restoreAsset(id, ratio, usage) {
         const asset = contextualCatalog.find(entry=>entry.id === id);
         if (!asset || (usage==='full_bleed') !== (asset.usage==='full_bleed')) return null;
@@ -371,5 +376,5 @@
         },true);
     }
 
-    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,restoreAsset,selectCoverAsset,render,renderSelection});
+    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,describeAsset,restoreAsset,selectCoverAsset,render,renderSelection});
 })();

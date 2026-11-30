@@ -567,16 +567,16 @@
     <script src="./template-designer/sample-catalog.js?v=20261129.sample-reference6"></script>
     <script src="./template-designer/year-style.js?v=20261128.sample-reference6"></script>
     <script src="./template-designer/preview-asset-catalog.js?v=408"></script>
-    <script src="./template-designer/preview-assets.js?v=role-contracts2"></script>
+    <script src="./template-designer/preview-assets.js?v=cover-subject3"></script>
     <script src="./template-designer/year-assets.js?v=year-assets1"></script>
     <script src="./template-designer/cover-art-director.js?v=role-contracts2"></script>
     <script src="./template-designer/theme-curator.js?v=20261128.sample-reference6"></script>
-    <script src="./template-designer/layout-architect.js?v=role-contracts2"></script>
+    <script src="./template-designer/layout-architect.js?v=cover-subject3"></script>
     <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference6"></script>
     <script src="./template-designer/visual-stylist.js?v=20261128.sample-reference6"></script>
-    <script src="./template-designer/template-orchestrator.js?v=role-contracts2"></script>
+    <script src="./template-designer/template-orchestrator.js?v=cover-subject3"></script>
     <script src="./template-designer/theme-presets-2027.js?v=role-contracts2"></script>
-    <script src="./template-designer/theme-curator-review.js?v=role-contracts2"></script>
+    <script src="./template-designer/theme-curator-review.js?v=cover-subject3"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
         const CALENDAR_SETS_REGISTRY = [
@@ -960,7 +960,9 @@
                 coverBindings.some(binding=>binding.selection.matched));
             const monthImages = source.draft_layout?.pages?.length === 28
                 ? selectMonthlyPreviewImages(source).map(entry=>entry.matched) : [];
-            return window.ThemeCuratorReview.evaluate(source,{coverImage,monthImages});
+            return window.ThemeCuratorReview.evaluate(source,{coverImage,monthImages,
+                coverSlots:coverBindings.length,
+                coverAssets:coverBindings.map(binding=>window.DesignerPreviewAssets.describeAsset(binding.assetId)).filter(Boolean)});
         }
 
         function openPresetEvaluation(source) {

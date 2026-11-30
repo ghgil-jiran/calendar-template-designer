@@ -835,7 +835,7 @@ test('curator evaluation identifies role findings and revises a copy without cha
     const report = curator.evaluate(source,{coverImage:false,monthImages:[null,'a','a']});
     assert.equal(report.complete,true);
     assert.equal(report.items.length,5);
-    assert.match(report.items.find(item=>item.role==='layout').detail,/미매칭 1개 · 재사용 1개/);
+    assert.match(report.items.find(item=>item.role==='layout').detail,/미연결 1개 · 재사용 1개/);
     assert.equal(report.items.find(item=>item.role==='copy').status,'revise');
     const {draft} = curator.recommend(source,report,{title:source.title,description:source.description},null,'review-copy');
     assert.equal(JSON.stringify(source),snapshot);
@@ -860,6 +860,7 @@ test('layout architect binds the eleven presets by catalog ID and keeps bindings
     const coverAsset = draft => catalog.find(asset=>asset.id===draft.image_plan.find(page=>page.pageNumber===1)?.slots[0]?.assetId);
     assert.match(coverAsset(presets[1]).category,/가족/);
     assert.match(coverAsset(presets[4]).category,/풍경/);
+    assert.match(coverAsset(presets[3]).axes.subject[0],/고양이|강아지|반려동물/);
     assert.equal(coverAsset(presets[9]),undefined);
 });
 

@@ -30,7 +30,12 @@
             slot.xPct>=0 && slot.yPct>=0 && slot.wPct>0 && slot.hPct>0 &&
             slot.xPct+slot.wPct<=100.01 && slot.yPct+slot.hPct<=100.01;
         const coverValid = slots.length>0 && slots.every(bounds);
-        const missingCover = coverValid && slots.some(imageSlot) && evidence.coverImage === false;
+        const hasCoverImageSlot = Boolean(evidence.coverSlots || slots.some(imageSlot));
+        const missingCover = coverValid && hasCoverImageSlot && evidence.coverImage === false;
+        const coverSubjects = [...new Set((evidence.coverAssets ?? []).map(asset=>asset.subject).filter(Boolean))];
+        const coverAssetNote = !hasCoverImageSlot ? '표지에 외부 이미지 슬롯이 없는 유형입니다.'
+            : coverSubjects.length ? `연결된 표지 자산의 주 소재 태그는 ‘${coverSubjects.join(', ')}’입니다.`
+            : missingCover ? '핵심 소재가 주 피사체인 표지 자산을 찾지 못했습니다.' : '표지에 업로드한 이미지가 있습니다.';
         const selected = (evidence.monthImages ?? []).filter(Boolean);
         const empty = (evidence.monthImages ?? []).length-selected.length;
         const repeats = selected.length-new Set(selected).size;
@@ -53,12 +58,12 @@
                 theme && direction ? `「${theme}」의 테마 방향이 정의돼 있습니다. 실제 페이지에서 그 목적이 읽히는지 확인하세요.` : '제목과 제작 목적 또는 핵심 소재를 명시해 주세요.'),
             criterion('cover','커버 아트 디렉터 · 표지 구성',coverValid ? missingCover ? 'review' : 'pass' : 'revise',
                 !coverValid ? '표지 슬롯이 없거나 배치가 면 밖으로 벗어납니다. 표지 구성을 다시 추천합니다.'
-                    : missingCover ? '이미지 중심 표지에서 테마 이미지 연결을 확인할 수 없습니다.'
-                    : cover.yearOnly ? '연도 중심 표지입니다.' : `${cover.wireframe.label ?? '표지'}의 슬롯 배치가 면 안에 있습니다. 이미지와 제목의 겹침은 화면에서 확인하세요.`,
+                    : missingCover ? coverAssetNote
+                    : cover.yearOnly ? '연도 중심 표지입니다.' : `${cover.wireframe.label ?? '표지'}의 슬롯 배치가 면 안에 있습니다. ${coverAssetNote}`,
                 !coverValid ? 'composeCover' : missingCover ? 'coverAlternative' : undefined),
             criterion('layout','레이아웃 아키텍트 · 28면과 이미지 배치',!complete ? 'revise' : empty || repeats || missingCover ? 'review' : 'pass',
                 !complete ? '표지·내지·월력의 28면 순서나 12개월 데이터가 맞지 않습니다.'
-                    : `28면 순서와 월 연결 확인. 내지 자산 ${selected.length}개 연결 · 미매칭 ${empty}개 · 재사용 ${repeats}개.`,empty || repeats ? 'compareImageLayout' : undefined),
+                    : `28면 순서와 월 연결 확인. 내지 자산 ${selected.length}개 연결 · 미연결 ${empty}개 · 재사용 ${repeats}개. 연결 수는 실제 장면 적합도 점수와 별개입니다.`,empty || repeats ? 'compareImageLayout' : undefined),
             criterion('style','비주얼 스타일리스트 · 가독성',lowContrast || needsUsageStyle ? 'revise' : 'review',
                 lowContrast ? '확인한 기본 글자색과 배경색의 대비가 낮습니다. 읽기 쉬운 글자색을 제안합니다.'
                     : needsUsageStyle ? '날짜별 기록 면에 맞는 기록 중심 스타일을 제안합니다.'
