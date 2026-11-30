@@ -921,7 +921,22 @@ function setupInspectorTabs(){
  }))
 }
 
-function renderPage(){
+function deskSchedulePageFitter(p){
+ const deskSchedule=p.role==="monthly-front"&&project.template.masters.calendar.rangeEventStyle;
+ if(deskSchedule&&deskSchedule.enabled!==false&&(project.productType?.category==='desk'||deskSchedule.deskDateSchedule)){
+  const shared=window.ACDLSharedSchedule;
+  const events=deskSchedule.displayMode==='text'?window.ACDLCalendarDomain.assignCalendarScheduleColors((project.book.events||[]).filter(event=>!isPublicReferenceEvent(event))):[];
+  const widthMm=project.productType.pageSize.width;
+  const fontFamily=project.template.resources?.fontTheme?.calendar||project.template.resources?.fontTheme?.body||'Arial';
+  return page=>{
+   window.ACDLSharedCalendarAnnotations?.fit(page,{avoidEvents:false});
+   const font=shared.physicalFontPx(deskSchedule,page.clientWidth,widthMm)||7;
+   shared.fitDeskCalendar(page,deskSchedule,events,font,fontFamily);
+  };
+ }
+ return null;
+}
+function renderPage({deferDeskSchedule=false}={}){
  const p=selectedPage(),page=el("page"),ps=project.productType.pageSize,neutralBase=p.aiDesignBase?.mode==="neutral";page.className=`page ${project.productType.category} ${p.role}-surface ${isInsertPage(p)?"template-insert-page":""} ${p.role==="monthly-back"?"planner-back-surface":""}`;page.dataset.wallSample=project.productType.category==='poster'&&project.template?.metadata?.posterSample==='wall-sample-a.v1'?'a':'';page.dataset.surfaceRole=p.role;page.dataset.standardFamily=project.template?.metadata?.sampleFamily||"";page.dataset.aiDesignBase=neutralBase?"neutral":"inherited";page.dataset.editableBackground=pageElements(p).some(item=>item.role==="background-decoration")?"true":"false";page.style.aspectRatio=`${ps.width}/${ps.height}`;{const content=window.ACDLSharedScreenComposition.contentFrame(project,p);page.style.setProperty("--surface-inset-top",`${content.y}%`);page.style.setProperty("--surface-inset-right",`${100-content.x-content.width}%`);page.style.setProperty("--surface-inset-bottom",`${100-content.y-content.height}%`);page.style.setProperty("--surface-inset-left",`${content.x}%`)}const derivedMonthKey=p.monthKey||p.calendarYear&&p.calendarMonth?`${p.calendarYear}-${String(p.calendarMonth).padStart(2,"0")}`:null,monthlyStyles=project.book.monthlyStyleOverrides||[],monthPageIndex=project.book.pageInstances.filter(item=>item.role==="monthly-front").findIndex(item=>item.id===p.id||item.calendarYear===p.calendarYear&&item.calendarMonth===p.calendarMonth),monthStyle=monthlyStyles.find(item=>item.monthKey===derivedMonthKey)||monthlyStyles[monthPageIndex]||null,monthPrimary=monthStyle?.tokens?.primary||project.template.resources?.colorTheme?.primary||"#315e9e";page.style.setProperty("--month-primary",monthPrimary);page.style.setProperty("--month-mini-background",monthStyle?.tokens?.miniBackground||"#ffffff");const explicitBackground=p.overrides?.pageBackgroundColor,validBackground=/^#[0-9a-f]{6}$/i.test(explicitBackground);page.style.setProperty("--planner-background",(validBackground&&explicitBackground)||monthStyle?.tokens?.plannerBackground||"#eef5f2");page.style.background=(p.role==="monthly-front"||p.role==="monthly-back")&&validBackground?explicitBackground:p.role==="monthly-back"?(monthStyle?.tokens?.plannerBackground||"#eef5f2"):"#fff";let html='<div class="binding"></div><div class="surface-content">';
  if(p.role==="monthly-front"||p.role==="monthly-back")window.ACDLScheduleApiClient?.ensureCalendarReferences?.(project).catch(()=>{});
  if(p.role==="monthly-front"){
@@ -987,14 +1002,11 @@ function renderPage(){
   }
  }
  renderFreeElements(page);
- const deskSchedule=p.role==="monthly-front"&&project.template.masters.calendar.rangeEventStyle;
- if(deskSchedule&&deskSchedule.enabled!==false&&(project.productType?.category==='desk'||deskSchedule.deskDateSchedule)){
-  window.ACDLSharedCalendarAnnotations?.fit(page,{avoidEvents:false});
-  const shared=window.ACDLSharedSchedule;
-  const events=deskSchedule.displayMode==='text'?window.ACDLCalendarDomain.assignCalendarScheduleColors((project.book.events||[]).filter(event=>!isPublicReferenceEvent(event))):[];
-  const font=shared.physicalFontPx(deskSchedule,page.clientWidth,project.productType.pageSize.width)||7;
-  shared.fitDeskCalendar(page,deskSchedule,events,font,project.template.resources?.fontTheme?.calendar||project.template.resources?.fontTheme?.body||'Arial');
- }else requestAnimationFrame(()=>window.ACDLSharedCalendarAnnotations?.fit(page));
+ if(!deferDeskSchedule){
+  const fitSchedule=deskSchedulePageFitter(p);
+  if(fitSchedule)fitSchedule(page);
+  else requestAnimationFrame(()=>window.ACDLSharedCalendarAnnotations?.fit(page));
+ }
  const selectMonthlyCalendar=e=>{e?.stopPropagation();return selectMonthlyPart("grid")};
  const titleRegionNode=el("monthlyTitleRegion");titleRegionNode?.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();titleRegionNode.click()}});titleRegionNode?.addEventListener("click",e=>{e.stopPropagation();selectMonthlyPart("title")});
  const calendarRegionNode=page.querySelector(".calendar-region");

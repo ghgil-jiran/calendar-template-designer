@@ -85,16 +85,19 @@
   showEditorToast(`${pages.length}면 검토용 PDF를 준비하고 있습니다.`);
   const saved=window.ACDLPreviewState.capture({pageId:selectedPageId,elementId:selectedElementId,scope:selectedElementScope,calendarEditing,preview,previewType});
   const root=document.createElement('main');root.className='review-pdf-root';root.setAttribute('aria-hidden','true');
+  const layouts=[];
   let failed=null;
   try{
    selectedElementId=null;selectedElementScope=null;calendarEditing=false;preview=false;previewType=null;
    for(const pageInfo of pages){
-    selectedPageId=pageInfo.id;renderPage();applyThemeTokens();
+    selectedPageId=pageInfo.id;renderPage({deferDeskSchedule:true});applyThemeTokens();
+    const fitSchedule=deskSchedulePageFitter(pageInfo);
     const live=$('page');if(!live)throw new Error(`${roleLabel(pageInfo)} 렌더링 결과가 없습니다.`);
     const clone=window.ACDLPreviewState.clonePage(live,pageInfo);
     clone.classList.remove('editor-bleed-visible','export-crop-marks','export-guides-visible');clone.classList.add('review-pdf-page');clone.style.setProperty('border','0','important');clone.style.width='100%';clone.style.height='100%';window.ACDLCanvasProductionGuides?.binding(clone,project.productType,{review:true});
     clone.querySelectorAll('.empty-frame').forEach(node=>{const element=node.closest('.free-element');if(element)element.remove();else node.remove()});
     const sheet=document.createElement('section');sheet.className='review-pdf-sheet';sheet.dataset.pageId=pageInfo.id;sheet.setAttribute('aria-label',roleLabel(pageInfo));sheet.style.width=`${width}mm`;sheet.style.height=`${height}mm`;sheet.appendChild(clone);root.appendChild(sheet);
+    layouts.push({clone,fitSchedule});
    }
   }catch(error){failed=error;console.error('review PDF render failed',error)}
   const restored=window.ACDLPreviewState.restore(project,saved);selectedPageId=restored.pageId;selectedElementId=restored.elementId;selectedElementScope=restored.scope;calendarEditing=restored.calendarEditing;preview=restored.preview;previewType=restored.previewType;
@@ -114,7 +117,11 @@
   const cleanup=()=>{document.body.classList.remove('review-pdf-printing');root.remove();pageStyle.remove();document.title=originalTitle;if(button)button.disabled=false};
   try{
    if(document.fonts?.ready)await document.fonts.ready;await optimizeReviewBackgrounds(root);await waitForImages(root);await nextFrame();
-   document.body.classList.add('review-pdf-printing');await nextFrame();window.ACDLSharedCalendarAnnotations?.fit(root);window.ACDLWallCalendar?.assertFits(root);await nextFrame();
+   document.body.classList.add('review-pdf-printing');await nextFrame();for(const {clone,fitSchedule} of layouts){
+    if(fitSchedule)fitSchedule(clone);
+    else window.ACDLSharedCalendarAnnotations?.fit(clone);
+   }
+   window.ACDLWallCalendar?.assertFits(root);await nextFrame();
    showEditorToast('인쇄 화면에서 대상을 “PDF로 저장”으로 선택하세요. 이 파일은 검토용이며 인쇄 원고가 아닙니다.');
    window.print();
   }catch(error){showEditorToast(error.message||'확인용 PDF를 만들지 못했습니다.');}finally{setTimeout(cleanup,0)}
