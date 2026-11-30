@@ -284,7 +284,11 @@
             const {axes, file} = asset;
             if (usage === 'full_bleed' ? asset.usage !== usage : asset.usage === 'full_bleed') continue;
             const keys = (query.primarySubjectOnly ? axes.subject.slice(0,1) : usage === 'full_bleed' ? axes.subject : [...axes.subject,asset.category]).map(tag=>normalize(canonicalSubject(tag)));
-            if (required.length && !required.some(tag=>keys.some(key=>key.includes(tag)))) continue;
+            const primaryMatch = required.some(tag=>normalize(canonicalSubject(axes.subject[0])).includes(tag));
+            const confirmedCoverScene = usage === 'full_bleed' && query.primarySubjectOnly &&
+                required.some(tag=>axes.subject.some(subject=>normalize(canonicalSubject(subject)).includes(tag)) &&
+                    axes.applicableThemes.some(theme=>normalize(canonicalSubject(theme))===tag));
+            if (required.length && !required.some(tag=>keys.some(key=>key.includes(tag))) && !confirmedCoverScene) continue;
             if (query.month && !axes.months.includes(query.month)) continue;
             const main = axes.subject.map(canonicalSubject);
             const matchedSubject = overlaps(main,subjects);
@@ -295,7 +299,7 @@
             const old = legacy.get(file);
             const tier = matchedSubject ? (query.month && !yearRound ? 5 : 4)
                 : applicable || required.length ? 3 : cross && sceneHits ? 2 : (old?.directHits || old?.relatedHits || sceneHits) ? 1 : 0;
-            if (tier) scores.push({asset,tier,sceneHits,categoryHit:Number(Boolean(preferredCategory && preferredCategory===categoryLabel(asset.category))),primary:subjects.has(main[0]),
+            if (tier) scores.push({asset,tier,sceneHits,categoryHit:Number(Boolean(preferredCategory && preferredCategory===categoryLabel(asset.category))),primary:primaryMatch || subjects.has(main[0]),
                 moodHit:Number(axes.mood.some(tag=>normalize(tag).length>1 && detail.includes(normalize(tag)))),
                 styleHit:Number(Boolean(asset.style && (asset.style === query.style || theme.includes(normalize(asset.style)))))});
         }

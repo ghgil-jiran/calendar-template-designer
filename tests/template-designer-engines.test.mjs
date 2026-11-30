@@ -875,7 +875,7 @@ test('changing a single scene retains unrelated page bindings', () => {
     assert.notEqual(next.find(page=>page.pageNumber===4).signature,original.find(page=>page.pageNumber===4).signature);
 });
 
-test('dog cover requests keep dogs as the main subject, including full-bleed layouts', () => {
+test('dog cover uses the registered full-bleed dog scene when its subject and applicable theme agree', () => {
     const {DesignerThemePresets2027: gallery, LayoutArchitect: layout, DesignerPreviewCatalog: catalog,
         ACDLDesignerOrchestrator: designer} = engines();
     const presets = gallery.create([],rows=>rows ?? []);
@@ -883,7 +883,9 @@ test('dog cover requests keep dogs as the main subject, including full-bleed lay
     const prepared = designer.prepareDraft(draft);
     const [binding] = layout.imageSelections(prepared,1,prepared.cover);
     assert.ok(binding.selection.matched);
-    assert.match(catalog.find(asset=>asset.id===binding.assetId).axes.subject[0],/강아지|반려견/);
-    assert.equal(binding.assetUsage,'slot');
+    const asset = catalog.find(asset=>asset.id===binding.assetId);
+    assert.equal(asset.usage,'full_bleed');
+    assert.ok(asset.axes.subject.includes('강아지'));
+    assert.ok(asset.axes.applicableThemes.includes('반려견'));
     assert.deepEqual(designer.prepareDraft(prepared).image_plan,prepared.image_plan);
 });
