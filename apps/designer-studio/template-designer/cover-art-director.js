@@ -444,10 +444,21 @@
             {numericCanvas,escapeHtml,monthlyPalette,artworkOnly:true}) : '';
         const usedPreviewImages = new Map();
         const preview = window.DesignerPreviewAssets;
-        const fullBleed = previewQuery && !design.yearOnly && !illustrationSource?.(item.illustration_image) && layout.archetype === 'full_bleed_overlay'
-            ? preview.selectContextualGroup(previewQuery,[3/2],undefined,'full_bleed')[0] : null;
-        const sample = (slot,kind,columns=1,rows=1) => renderObjectHint(kind) +
-            (previewQuery ? preview.renderSelection(preview.selectContextualGroup(previewQuery,[4/3*slot.wPct*rows/(slot.hPct*columns)],usedPreviewImages)[0]) : '');
+        const authoredImage = illustrationSource?.(item.illustration_image);
+        const presetImage = previewQuery && !authoredImage ? preview.selectCoverAsset(item.preview_file,'slot') : null;
+        let usedPresetImage = false;
+        const fullBleed = previewQuery && !design.yearOnly && !authoredImage && layout.archetype === 'full_bleed_overlay'
+            ? preview.selectCoverAsset(item.preview_file,'full_bleed') ?? preview.selectContextualGroup(previewQuery,[3/2],undefined,'full_bleed')[0] : null;
+        const sample = (slot,kind,columns=1,rows=1) => {
+            const hint = renderObjectHint(kind);
+            if (!previewQuery) return hint;
+            if (presetImage && !usedPresetImage) {
+                usedPresetImage = true;
+                return hint + preview.renderSelection(presetImage);
+            }
+            return hint + preview.renderSelection(preview.selectContextualGroup(
+                previewQuery,[4/3*slot.wPct*rows/(slot.hPct*columns)],usedPreviewImages)[0]);
+        };
         const label = slot => {
             const count = slot.role === 'art' ? Math.max(1,design.photos) : 1;
             const columns = slot.frameColumns || Math.ceil(Math.sqrt(count));
@@ -491,8 +502,11 @@
                 return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-label="2027" role="img" font-size="105" font-weight="${weight}" font-family="${treatment === 'serif' ? 'serif' : 'sans-serif'}">${layers}</svg>`;
             },
             line:() => '<div class="border-t border-current"></div>',
-            blank:() => `<div class="design-object-frame grid h-full place-items-center rounded border border-dashed border-current">${renderObjectHint('shape')}</div>`,
-            index:() => `<div class="grid h-full grid-cols-4 grid-rows-3 gap-1">${tiles()}</div>`,
+            blank:() => `<div class="design-object-frame grid h-full ${presetImage ? 'grid-cols-[2fr_1fr]' : ''} place-items-center rounded border border-dashed border-current">${renderObjectHint('shape')}${presetImage ? `<div class="relative h-full w-full">${preview.renderSelection(presetImage)}</div>` : ''}</div>`,
+            index:() => {
+                const grid = `<div class="grid h-full grid-cols-4 grid-rows-3 gap-1">${tiles()}</div>`;
+                return presetImage ? `<div class="grid h-full grid-cols-[2fr_1fr] gap-2">${grid}<div class="relative">${preview.renderSelection(presetImage)}</div></div>` : grid;
+            },
             scatter:() => `<div class="grid grid-cols-12 gap-1">${tiles(true)}</div>`
         };
         return `<div data-cover-archetype="${layout.archetype}" class="relative h-full overflow-hidden" style="container-type:inline-size;background:${background[backgroundType] ?? paper};color:${ink};font-size:3cqw">${layer}${layout.slots.filter(slot => !design.yearOnly || slot.role === 'year').map(slot =>

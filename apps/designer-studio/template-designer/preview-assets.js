@@ -328,6 +328,13 @@
         });
     }
 
+    function selectCoverAsset(file, usage) {
+        if (!file) return null;
+        const asset = contextualCatalog.find(entry => entry.file.split('/').at(-1) === file);
+        if (!asset || (usage === 'full_bleed') !== (asset.usage === 'full_bleed')) return null;
+        return {matched:asset.url,fallback:null,fit:asset.usage === 'slot_transparent' ? 'contain' : 'cover'};
+    }
+
     function render(query,ratio,index) {
         return renderSelection(select(query,ratio,index));
     }
@@ -352,5 +359,5 @@
         },true);
     }
 
-    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,render,renderSelection});
+    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,selectCoverAsset,render,renderSelection});
 })();
