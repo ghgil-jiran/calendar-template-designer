@@ -189,7 +189,8 @@ test('review renders the five non-cover representative faces, including both Jan
     const summary = {};
     const review = {open:false, showModal() { this.open = true; }};
     const context = vm.createContext({
-        window, draft, evaluationSummary:null, rebuildingPreset:false, draftReview:review, document:{getElementById:() => summary},
+        window, draft, evaluationSummary:null, rebuildingPreset:false, draftReview:review, reviewScroll:summary,
+        selectReviewTab:() => {}, document:{getElementById:() => summary},
         renderMonthBackRecommendations:() => '', renderCoverCandidates:() => '', renderCoverReview:() => '', renderDesignCopyReview:() => '',
         renderDraftFace: (item, back, dataset, face) => `<div data-rendered-face="${face.number}"></div>`,
         escapeHtml:String
@@ -199,6 +200,9 @@ test('review renders the five non-cover representative faces, including both Jan
     assert.equal(review.open, true);
     assert.deepEqual([...summary.innerHTML.matchAll(/data-rendered-face="(\d+)"/g)].map(match => Number(match[1])),
         [2,3,4,27,28]);
+    assert.match(summary.innerHTML, /id="reviewPanel-curator" role="tabpanel" aria-labelledby="reviewTab-curator" tabindex="0">/);
+    assert.match(summary.innerHTML, /id="reviewPanel-layout"[^>]* hidden>/);
+    assert.match(summary.innerHTML, /review-face-grid/);
     assert.match(summary.innerHTML, /3면 · 1월 앞면/);
     assert.match(summary.innerHTML, /4면 · 1월 뒷면/);
 });

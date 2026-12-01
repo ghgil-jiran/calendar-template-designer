@@ -31,6 +31,22 @@
         }
     </script>
     <style>
+#draftReview { position:fixed; inset:0; margin:0; width:100%; height:100%; max-width:none; max-height:none; padding:0; overflow:hidden; }
+#draftReview[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+.review-header,.review-footer { padding: .75rem clamp(.65rem,2vw,2rem); }
+.review-header { border-bottom:1px solid #3f3f46; }
+#draftReviewTabs { display:flex; gap:.35rem; overflow-x:auto; margin-top:.6rem; }
+#draftReviewTabs button { white-space:nowrap; padding:.45rem .7rem; border-radius:.35rem; }
+#draftReviewTabs button[aria-selected="true"] { background:#78350f; color:#fffbeb; }
+#draftReviewSummary { overflow:auto; min-height:0; padding:.9rem clamp(.65rem,2vw,2rem); }
+#draftReviewSummary [role="tabpanel"]:not([hidden]) { display:grid; gap:.75rem; align-content:start; }
+.review-footer { position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.5rem; border-top:1px solid #3f3f46; }
+#reviewJsonDetails { margin-inline-end:auto; }
+.review-json { position:absolute; z-index:1; left:clamp(.65rem,2vw,2rem); bottom:100%; width:min(36rem,calc(100% - 1.3rem)); max-height:55vh; overflow:auto; }
+.review-face-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; }
+@media (min-width:600px) { .review-face-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (min-width:1120px) { .review-face-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+
         /* Custom Paper Texture Overlay */
         .paper-bg {
             background-color: #F5F1E8;
@@ -337,19 +353,29 @@
     </div>
   </form>
 </dialog>
-<dialog id="draftReview" aria-labelledby="draftReviewHeading" class="w-[min(48rem,94vw)] max-h-[90vh] rounded-xl border border-studioBorder bg-studioCard text-gray-100 p-5 backdrop:bg-black/70">
-  <h2 id="draftReviewHeading" class="font-serif text-xl">시안 구성 검토</h2>
-  <div id="draftReviewSummary" class="grid gap-3 py-4 text-sm"></div>
-  <details class="rounded border border-zinc-600 p-3">
-    <summary class="cursor-pointer">JSON 원문 보기</summary>
-    <label class="mt-2 grid gap-1">생성된 JSON<textarea id="draftJson" readonly rows="8" class="rounded bg-zinc-900 border border-zinc-600 p-2 font-mono text-xs"></textarea></label>
-    <button type="button" id="downloadDraftJson" class="mt-2 rounded border border-zinc-600 px-3 py-1">JSON 다운로드</button>
-  </details>
-  <div class="mt-4 flex flex-wrap justify-end gap-2">
+<dialog id="draftReview" aria-labelledby="draftReviewHeading" class="bg-studioCard text-gray-100 backdrop:bg-black/70">
+  <header class="review-header">
+    <h2 id="draftReviewHeading" class="font-serif text-xl">시안 구성 검토</h2>
+    <div id="draftReviewTabs" role="tablist" aria-label="시안 검토 역할">
+      <button type="button" id="reviewTab-curator" role="tab" aria-controls="reviewPanel-curator" aria-selected="true">테마 큐레이터</button>
+      <button type="button" id="reviewTab-cover" role="tab" aria-controls="reviewPanel-cover" aria-selected="false" tabindex="-1">표지</button>
+      <button type="button" id="reviewTab-layout" role="tab" aria-controls="reviewPanel-layout" aria-selected="false" tabindex="-1">레이아웃</button>
+      <button type="button" id="reviewTab-copy" role="tab" aria-controls="reviewPanel-copy" aria-selected="false" tabindex="-1">테마 카피라이터</button>
+    </div>
+  </header>
+  <div id="draftReviewSummary" class="text-sm"></div>
+  <footer class="review-footer">
+    <details id="reviewJsonDetails">
+      <summary class="cursor-pointer rounded border border-zinc-600 px-3 py-2">JSON 원문 보기</summary>
+      <div class="review-json bg-studioCard rounded border border-zinc-600 p-3">
+        <label class="grid gap-1">생성된 JSON<textarea id="draftJson" readonly rows="8" class="rounded bg-zinc-900 border border-zinc-600 p-2 font-mono text-xs"></textarea></label>
+        <button type="button" id="downloadDraftJson" class="mt-2 rounded border border-zinc-600 px-3 py-1">JSON 다운로드</button>
+      </div>
+    </details>
     <button type="button" id="evaluateDraftCandidate" class="rounded border border-amber-800 px-3 py-2">시안 평가하기</button>
     <button type="button" id="returnToDraft" class="rounded border border-zinc-600 px-3 py-2">입력으로 돌아가기</button>
     <button type="button" id="createReviewedDraft" class="rounded bg-amber-800 px-3 py-2">생성하기</button>
-  </div>
+  </footer>
 </dialog>
 
 
@@ -954,6 +980,9 @@
         const draftDialog = document.getElementById('newDraftDialog');
         const draftForm = document.getElementById('newDraftForm');
         const draftReview = document.getElementById('draftReview');
+        const draftReviewTabs = document.getElementById('draftReviewTabs');
+        const reviewTabs = [...draftReviewTabs.querySelectorAll('[role="tab"]')];
+        const reviewScroll = document.getElementById('draftReviewSummary');
         const draftOutput = document.getElementById('draftJson');
         const draftCreate = document.getElementById('createDraft');
         const draftStatus = document.getElementById('draftStatus');
@@ -1905,10 +1934,43 @@
                     <div>
                         <p>비주얼 스타일리스트 · ${escapeHtml(style?.label ?? '기본 디자인')}</p></div>
                 </div>
-                ${preview ? `<div class="mt-3 grid gap-2 sm:grid-cols-2">${preview}</div>` : ''}
+                ${preview ? `<div class="mt-3 review-face-grid">${preview}</div>` : ''}
             </section>`;
         }
+        function selectReviewTab(tab) {
+            for (const button of reviewTabs) {
+                const selected = button === tab;
+                button.setAttribute('aria-selected',String(selected));
+                button.tabIndex = selected ? 0 : -1;
+                const panel = document.getElementById(button.getAttribute('aria-controls'));
+                if (panel) panel.hidden = !selected;
+            }
+            document.getElementById('reviewJsonDetails').open = false;
+            reviewScroll.scrollTop = 0;
+            inspectReviewTypography();
+        }
+
+        draftReviewTabs.addEventListener('click',event=>{
+            const tab = event.target.closest('[role="tab"]');
+            if (tab) selectReviewTab(tab);
+        });
+        draftReviewTabs.addEventListener('keydown',event=>{
+            const index = reviewTabs.indexOf(event.target);
+            if (index < 0) return;
+            const next = {ArrowLeft:(index+reviewTabs.length-1)%reviewTabs.length,
+                ArrowRight:(index+1)%reviewTabs.length,Home:0,End:reviewTabs.length-1}[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            selectReviewTab(reviewTabs[next]);
+            reviewTabs[next].focus();
+        });
+
         function showDraftReview(draft) {
+            const opening = !draftReview.open;
+            const activeTab = opening ? (rebuildingPreset ? 'cover' : 'curator')
+                : draftReviewTabs.querySelector('[aria-selected="true"]').id.replace('reviewTab-','');
+            const panel = (id,content) => `<section id="reviewPanel-${id}" role="tabpanel" aria-labelledby="reviewTab-${id}" tabindex="0"${id===activeTab ? '' : ' hidden'}>${content}</section>`;
+            const scrollTop = reviewScroll.scrollTop;
             const values = draft.face_preferences ?? {};
             if (draft.draft_layout?.pages) draft.image_plan = window.LayoutArchitect.planImages(draft);
             const nextEvaluation = evaluationSummary ? evaluatePreparedDraft(draft) : null;
@@ -1923,14 +1985,15 @@
             const imageSummary = layout.image_count_mode === 'random-plus' ? layout.image_count + '~' + (layout.image_count_max ?? 4) : layout.image_count;
             const back = (window.ThemeCurator.monthBackOptions.find(([id]) => id === layout.month_back)?.[1] ?? '') +
                 (layout.image_count ? ` · 이미지 ${imageSummary}장` : '');
-            document.getElementById('draftReviewSummary').innerHTML = `
+            const coverComparison = `
                 ${rebuildingPreset && editedDesign ? `<section class="rounded border border-zinc-600 p-3">
                     <h3 class="font-semibold">기존 표지와 재구성 표지</h3>
                     <div class="mt-2 grid gap-2 sm:grid-cols-2">${[editedDesign,draft].map((set,index)=>`<figure>
                         <figcaption>${index ? '재구성 표지' : '기존 표지'}</figcaption>
                         <div class="aspect-[4/3] overflow-hidden rounded">${createFrontCardHTML({...set.cover,month:0},set)}</div>
                     </figure>`).join('')}</div>
-                </section>` : ''}
+                </section>` : ''}`;
+            const curatorPanel = `
                 ${evaluationSummary ? `<section class="rounded border border-amber-800 p-3">
                     <h3 class="font-semibold text-amber-100">평가 반영안 · ${escapeHtml(evaluationSummary.source)}</h3>
                     <p class="mt-1">큐레이터 재평가 · ${escapeHtml(nextEvaluation.overall)}</p>
@@ -1947,14 +2010,15 @@
                     ${draft.theme_brief?.intent?.requirements?.place ? `<p class="mt-1 text-sm">${escapeHtml(draft.theme_brief.intent.direction)}</p>` : ''}
                     ${[...new Set((draft.image_plan ?? []).flatMap(page=>page.slots.map(slot=>slot.reason)).filter(reason=>/ (사진|이미지) 필요$/.test(reason ?? '')))].map(reason=>`<p class="mt-1 text-sm text-amber-200">${escapeHtml(reason)}</p>`).join('')}
                     ${draft.description ? '<p class="mt-1 whitespace-pre-wrap">' + escapeHtml(draft.description) + '</p>' : ''}
-                    ${draft.cover.cover_design ? renderCoverCandidates(draft) + renderCoverReview(draft.cover,draft) : ''}
                     <dl class="mt-2 grid gap-1">
                         <div><dt class="inline font-semibold">표지</dt> <dd class="inline">‘${escapeHtml(draft.cover.title)}’</dd></div>
                         <div><dt class="inline font-semibold">월별 이미지</dt> <dd class="inline">‘${escapeHtml(draft.title)}’를 전체 주제로 유지하고, 아래 월별 장면을 이미지 제작 지시에 추가합니다.</dd></div>
                         <div><dt class="inline font-semibold">비주얼 스타일리스트</dt> <dd class="inline">표지 배경 ${escapeHtml(draft.cover.cover_design?.coverStyleTokens?.paper ?? draft.cover.cover_design?.paper ?? draft.global_style_lock.paper_bg)} · 월별 강조색 ${escapeHtml([...new Set(draft.months.map(month => month.accent))].join(' / '))}</dd></div>
                     </dl>
 
-                </section>
+                </section>`;
+            const coverPanel = coverComparison + (draft.cover.cover_design ? renderCoverCandidates(draft) + renderCoverReview(draft.cover,draft) : '');
+            const layoutPanel = `
                 <section class="rounded border border-zinc-600 p-3">
                     <h3 class="font-semibold text-amber-200">레이아웃 아키텍트 · 28면 구성</h3>
                     <ul class="mt-2 grid gap-1">
@@ -1965,7 +2029,7 @@
                     </ul>
                     <button type="button" data-next-layout class="mt-2 rounded border border-zinc-600 px-3 py-1">다른 추천 받기</button>
                     <p id="reviewLayoutStatus" role="status"></p>
-                    <div class="mt-3 grid gap-2 sm:grid-cols-2">${layout.pages.filter(page => [2,3,4,27,28].includes(page.number)).map(page => {
+                    <div class="mt-3 review-face-grid">${layout.pages.filter(page => [2,3,4,27,28].includes(page.number)).map(page => {
                         const item = page.month ? draft.months[page.month-1] : {...draft.cover,month:page.number>=27 ? 13 : 0};
                         const typeField = {'inside-front':'insideFront','inside-back':'insideBack','month-front':'front','month-back':'back'}[page.role];
                         const canChangeType = window.LayoutArchitect.canRecommendFaceType(values,page.role);
@@ -1974,13 +2038,23 @@
                     }).join('')}</div>
                 </section>
                 ${renderMonthBackRecommendations(draft)}
-                ${draft.draft_layout.month_back === '5' ? renderHabitSettings(draft) : ''}
-                ${renderDesignCopyReview(draft)}`;
-            if (!draftReview.open) draftReview.showModal();
+                ${draft.draft_layout.month_back === '5' ? renderHabitSettings(draft) : ''}`;
+            reviewScroll.innerHTML = panel('curator',curatorPanel) + panel('cover',coverPanel)
+                + panel('layout',layoutPanel) + panel('copy',renderDesignCopyReview(draft));
+            if (opening) {
+                selectReviewTab(document.getElementById('reviewTab-'+activeTab));
+                draftReview.showModal();
+            } else {
+                reviewScroll.scrollTop = scrollTop;
+            }
+            inspectReviewTypography();
+        }
+
+        function inspectReviewTypography() {
             const status = document.querySelector?.('[data-typography-fit-status]');
             if (status) {
                 const inspect = () => {
-                    if (!status.isConnected || !draftReview.open) return;
+                    if (!status.isConnected || !draftReview.open || status.closest('[hidden]')) return;
                     const boxes = [...document.querySelectorAll('[data-cover-typography] [data-copy-box]')];
                     const needsSpace = boxes.some(box=>box.dataset.copyFit || box.scrollHeight>box.clientHeight+1);
                     status.textContent = needsSpace ? '일부 후보는 제목 또는 부제 영역을 넓히거나 문구를 줄여야 합니다.' : '';
