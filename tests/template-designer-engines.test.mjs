@@ -1043,3 +1043,23 @@ test('rebuilding eleven presets regenerates all pages using only current concept
         assert.equal(source.months[0].front_text,'old text');
     }
 });
+
+test('a rebuilt child cover renders its embedded subject asset and never an unrelated placeholder image', () => {
+    const window = engines();
+    const {ACDLDesignerOrchestrator:engine, LayoutArchitect:layout, CoverArtDirector:cover, DesignerPreviewCatalog:catalog} = window;
+    const source = window.DesignerThemePresets2027.create([],()=>[])[0];
+    const values = {...engine.presetRebuildInput(source),referenceThemeKey:'child-growth',referenceThemeMode:'selected',
+        insideFront:'auto',insideBack:'auto',front:'auto',back:'auto',imageCount:'auto'};
+    const draft = engine.prepareDraft(engine.generateDraft(engine.createContext(values),source.set_id,[],()=>[]));
+    const bindings = layout.imageSelections(draft,1,draft.cover);
+    assert.equal(bindings.length,1);
+    const asset = catalog.find(entry=>entry.id===bindings[0].assetId);
+    assert.equal(asset.axes.subject[0],'아기');
+    const key = asset.file.split('/').map(encodeURIComponent).join('/');
+    assert.match(key,/^v4\/.*%/);
+    window.DesignerPreviewImageFiles = {[key]:'data:image/webp;base64,CHILD'};
+    const render = imageSelections => cover.renderRecommendedCover(draft.cover,draft.cover.cover_design,{escapeHtml:String,imageSelections});
+    assert.match(render(bindings),/data:image\/webp;base64,CHILD/);
+    assert.doesNotMatch(render(bindings),/data-preview-fallback/);
+    assert.doesNotMatch(render([{...bindings[0],selection:{fallback:bindings[0].selection.fallback}}]),/<img[^>]+data-preview-(match|fallback)/);
+});

@@ -28,10 +28,19 @@ const designerScripts = /<script src="\.\/(template-designer\/[\w-]+\.js)\?[^"]+
 const scripts = Array.from(designerHtml.matchAll(designerScripts));
 if (!scripts.length) throw new Error('Template designer modules are missing');
 const previewImagesDirectory = resolve(studioSource, 'template-designer/preview-assets');
-const previewImages = Object.fromEntries(await Promise.all(
-  (await readdir(previewImagesDirectory)).filter(name => /^(?:prev2?_|common-)[\w-]+\.webp$/.test(name))
-    .map(async name => [name, 'data:image/webp;base64,' + (await readFile(resolve(previewImagesDirectory, name))).toString('base64')])
-));
+async function embedPreviewImages(directory, prefix = []) {
+  const entries = await readdir(directory, {withFileTypes:true});
+  const images = await Promise.all(entries.map(async entry => {
+    const path = resolve(directory, entry.name);
+    const segments = [...prefix, entry.name];
+    if (entry.isDirectory()) return embedPreviewImages(path, segments);
+    if (!entry.isFile() || !/\.webp$/i.test(entry.name)) return [];
+    const key = segments.map(encodeURIComponent).join('/');
+    return [[key, 'data:image/webp;base64,' + (await readFile(path)).toString('base64')]];
+  }));
+  return images.flat();
+}
+const previewImages = Object.fromEntries(await embedPreviewImages(previewImagesDirectory));
 if (!['4x3', '1x1', '3x4'].every(ratio => previewImages[`common-${ratio}.webp`])) {
   throw new Error('Template designer preview fallback images are missing');
 }
@@ -58,4 +67,3 @@ for (const directory of ['design-system', 'templates']) {
 }
 
 console.log('VERCEL_STATIC_OUTPUT_OK');
-

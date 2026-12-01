@@ -453,7 +453,10 @@
             ? preview.selectCoverAsset(item.preview_file,'full_bleed') ?? preview.selectContextualGroup(previewQuery,[3/2],undefined,'full_bleed')[0] : null;
         const sample = (slot,kind,columns=1,rows=1,index=0) => {
             const hint = renderObjectHint(kind);
-            if (imageSelections) return hint + preview.renderSelection(planFor(slot)?.[index]?.selection ?? {});
+            if (imageSelections) {
+                const {matched,fit} = planFor(slot)?.[index]?.selection ?? {};
+                return hint + preview.renderSelection({matched,fit});
+            }
             if (!previewQuery) return hint;
             if (presetImage && !usedPresetImage) {
                 usedPresetImage = true;
