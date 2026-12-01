@@ -6,14 +6,15 @@
     const cover = window.CoverArtDirector;
     const copy = window.ThemeCopywriter;
     const style = window.VisualStylist;
-    const engineVersions = Object.freeze({CoverArtDirector:cover.version, ThemeCopywriter:'4.1', LayoutArchitect:layout.version, VisualStylist:style.version, ThemeCurator:'2.5'});
+    const engineVersions = Object.freeze({CoverArtDirector:cover.version, ThemeCopywriter:'4.1', LayoutArchitect:layout.version, VisualStylist:style.version, ThemeCurator:'2.6'});
     const prepareDraft = draft => draft.draft_layout?.pages ? {...draft,image_plan:layout.planImages(draft)} : draft;
 
     function presetRebuildInput(source) {
         return {
             title:source.title,description:source.description ?? '',
             themeProfile:source.theme_classification?.key ?? '',
-            language:source.copy_language ?? 'auto'
+            language:source.copy_language ?? 'auto',
+            ...(source.cover_preferences?.yearFormat ? {coverYearFormat:source.cover_preferences.yearFormat} : {})
         };
     }
 
@@ -23,7 +24,7 @@
         const decision = context.classification;
         const intent = context.intent;
         const requests = decision?.requests;
-        const input = {...options, title, description, preset, direction:[intent?.direction,intent?.styleDirection].filter(Boolean).join(' · ')};
+        const input = {...options, coverYearFormat:context.coverYearFormat, title, description, preset, direction:[intent?.direction,intent?.styleDirection].filter(Boolean).join(' · ')};
         if (decision?.status==='classified' && !preset) {
             for (const key of ['front','back','insideFront','insideBack']) {
                 if (input[key]==='auto') input[key] = decision.requests.layout[key];
@@ -34,16 +35,16 @@
         const coverInput = {...input,coverGuidance:requests?.cover, themeKey:decision?.key, suggestedCoverType:preset ? undefined : requests?.cover?.coverType};
         const design = cover.recommendCover(options.coverPresetType === 'typo_design_element'
             ? {...coverInput,coverType:'type',coverCount:0} : coverInput);
-        const coverDesign = preset === 'habits' && options.coverPresetType !== 'typo_design_element' ? design : cover.composeCover(coverInput,design);
+        const coverDesign = preset === 'habits' && options.coverPresetType !== 'typo_design_element' ? {...design,yearFormat:context.coverYearFormat} : cover.composeCover(coverInput,design);
         return {
             set_id:id, title, description, subtitle:description, target_type:`탁상달력 · ${context.canvas.totalPages}면`,
             ...(decision ? {theme_classification:decision} : {}),
             ...(decision?.key ? {preset_category:decision.label} : {}),
-            theme_brief:{requiredSubjects:decision?.requiredSubjects,direction:intent?.direction ?? description,
+            theme_brief:{coverYearFormat:coverDesign.yearFormat,requiredSubjects:decision?.requiredSubjects,direction:intent?.direction ?? description,
                 ...(intent ? {intent, monthlyDirections:context.monthlyDirections} : {})},
             design_preset:Object.hasOwn(layout.designerPresets, preset) ? preset : undefined,
             copy_language:options.language ?? 'auto', copy_preference:options.userPreference ?? '',
-            cover_preferences:{type:options.coverType ?? '',count:options.coverCount ?? ''},
+            cover_preferences:{type:options.coverType ?? '',count:options.coverCount ?? '',yearFormat:options.coverYearFormat ?? ''},
             cover_preset_type:options.coverPresetType ?? 'standard_textbox', back_copy_purpose:options.backPagePurpose ?? 'free_memo',
             global_style_lock:style.defaultPaperStyle(preset ? undefined : requests?.style?.palette),
             cover:{title, cover_subtitle:(options.coverSubtitle || '').trim(), concept_text:description,
@@ -236,6 +237,7 @@
                         } : {})} : {}),
                 ...(['number-month','number-memo','monthly-planner'].includes(composition.arrangement)
                     ? {calendarSpec:layout.monthGrid(2027, page.month)} : {}),
+                ...(page.role === 'cover' ? {coverYearFormat:draft.cover?.cover_design?.yearFormat ?? curator.coverYearFormat(draft)} : {}),
                 slots, style:style.describePageStyle(draft, page)
             };
         });

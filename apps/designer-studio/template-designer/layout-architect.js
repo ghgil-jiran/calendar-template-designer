@@ -1,7 +1,7 @@
 (() => {
     'use strict';
 
-    const version = '2.5';
+    const version = '2.6';
     const contractVersion = 'layout-handoff.v1';
     const scheduler = Object.freeze({id:'annual-scheduler',version:1,months:12,entriesPerMonth:3,
         grids:Object.freeze([[4,3],[3,4],[6,2]].map(grid=>Object.freeze(grid)))});
@@ -223,9 +223,11 @@
             asset:{id:assetId,version:composition.arrangement==='scheduler' ? scheduler.version : 1,...(sampleId ? {sampleId} : {}),
                 ...(composition.referenceSamples?.length ? {referenceSamples:composition.referenceSamples} : {})},
             arrangement:composition.arrangement,
+            ...(cover?.yearFormat ? {coverYearFormat:cover.yearFormat} : {}),
             elements:(cover?.wireframe?.slots ?? [...composition.main,...(composition.side ?? [])])
                 .map(slot=>typeof slot==='string' ? {role:slot} : {
-                    role:slot.role,xPct:slot.xPct,yPct:slot.yPct,wPct:slot.wPct,hPct:slot.hPct
+                    role:slot.role,xPct:slot.xPct,yPct:slot.yPct,wPct:slot.wPct,hPct:slot.hPct,
+                    ...(slot.yearGroup ? {yearGroup:slot.yearGroup} : {})
                 }),
             ...(composition.columns ? {grid:{columns:composition.columns,rows:composition.rows}} : {}),
             ...(composition.variant ? {variant:composition.variant} : {}),
@@ -283,6 +285,20 @@
         index_grid_12:['12칸 인덱스', ['year',12,14,76,12], ['index',12,31,76,45], ['title',12,80,76,12]],
         diy_blank_prompt:['참여형 빈칸', ['year',12,14,34,12], ['blank',12,31,76,43], ['title',12,78,76,14]]
     };
+
+    function planCoverYear(slots, format) {
+        if (format !== 'year-calendar') return slots;
+        if (!slots.some(slot=>slot.role==='year')) {
+            const title = slots.find(slot=>slot.role==='title');
+            if (!title) return slots;
+            const yearHeight = title.hPct * .42;
+            slots = slots.flatMap(slot=>slot===title ? [
+                {...slot,role:'year',hPct:yearHeight},
+                {...slot,yPct:slot.yPct+yearHeight,hPct:slot.hPct-yearHeight}
+            ] : [slot]);
+        }
+        return slots.map(slot=>slot.role==='year' ? {...slot,yearGroup:{format,label:'CALENDAR'}} : slot);
+    }
 
     function coverLayoutFor(archetype, photos, variation = 0) {
         const sample = window.DesignerSampleCatalog.findLayout('cover',archetype);
@@ -489,5 +505,5 @@
         return page?.slots.map(slot=>({...slot, selection:assets.restoreAsset(slot.assetId,slot.ratio,slot.assetUsage ?? slot.usage) ?? {}})) ?? [];
     }
 
-    window.LayoutArchitect = Object.freeze({version,contractVersion,schedulerSlots,describeHandoff,planImages,imageSelections,imageRatio,copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, recommendFaceType, monthBackVariants, monthBackComposition, familyTimelineSlots, monthGrid, coverLayoutFor, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
+    window.LayoutArchitect = Object.freeze({version,contractVersion,schedulerSlots,describeHandoff,planImages,imageSelections,imageRatio,copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, recommendFaceType, monthBackVariants, monthBackComposition, familyTimelineSlots, monthGrid, coverLayoutFor,planCoverYear, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
 })();

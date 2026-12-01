@@ -349,7 +349,7 @@ test('the first reference drives the recommended cover and preserves the three e
     const draft = designer.generateDraft(designer.createContext(values), 'reference', [], () => []);
     const cover = draft.cover.cover_design;
     const candidates = [cover, ...director.recommendCoverAlternatives(values, cover)];
-    assert.equal(new Set(candidates.map(candidate => candidate.wireframe.slots[1].yPct + '/' + candidate.wireframe.slots[1].hPct)).size, 3);
+    assert.equal(new Set(candidates.map(candidate => candidate.wireframe.slots.find(slot=>slot.role==='photo').yPct + '/' + candidate.wireframe.slots.find(slot=>slot.role==='photo').hPct)).size, 3);
     for (const candidate of candidates) {
         const selected = designer.selectCoverCandidate(draft, candidate);
         const page = designer.withDesignSpec(selected).design_spec.pages[0];
@@ -358,7 +358,7 @@ test('the first reference drives the recommended cover and preserves the three e
         const photos = page.slots.filter(slot => slot.type === 'image');
         assert.equal(photos.length, 3);
         assert.ok(photos.every(slot => slot.wPct === photos[0].wPct));
-        assert.ok(!page.slots.some(slot => slot.role === 'year'));
+        assert.equal(page.slots.find(slot => slot.role === 'year').yearGroup.label,'CALENDAR');
         const preview = director.renderRecommendedCover(selected.cover,candidate,{escapeHtml:String});
         assert.equal([...preview.matchAll(/aria-label="사진"/g)].length, 3);
     }
@@ -1136,4 +1136,31 @@ test('cover typography compares text and library artwork without moving slots an
         variants[1].design_spec.pages[2].slots.find(s=>s.textStyle)?.textStyle.family);
     assert.equal(style.styleCopyBox({anchor:'title',preferredSize:5,minimumSize:2.5,maxLines:1,widthPct:4,hPct:2},
         '공간이 부족한 제목입니다').fit,'needs-space');
+});
+
+test('cover year format flows from the curator through recommendations, layout and preview', () => {
+    const {ACDLDesignerOrchestrator: designer,CoverArtDirector: director} = engines();
+    const values = {title:'내 사랑 냥이',description:'고양이 포토앨범',coverType:'full',coverCount:1,insideFront:'annual',insideBack:'scheduler',front:'1',back:'1',imageCount:1};
+    const run = options => designer.generateDraft(designer.createContext({...values,...options}), 'cat', [], () => []);
+    const preview = (draft, design = draft.cover.cover_design) =>
+        director.renderRecommendedCover(draft.cover,design,{escapeHtml:String});
+    const draft = run();
+    const design = draft.cover.cover_design;
+    assert.equal(draft.theme_brief.coverYearFormat,'year-calendar');
+    assert.equal(design.artDirection.yearFormat,'year-calendar');
+    assert.equal(designer.withDesignSpec(draft).design_spec.pages[0].layoutHandoff.coverYearFormat,'year-calendar');
+    assert.equal((preview(draft).match(/>CALENDAR</g) ?? []).length,1);
+    assert.match(preview(draft),/내 사랑 냥이/);
+    for (const mode of ['layout','number','new']) {
+        const recommendations = director.reviseCover(values,design,mode,1,[],3);
+        assert.equal(recommendations.length,3);
+        assert.ok(recommendations.every(candidate => candidate.yearFormat==='year-calendar' && />CALENDAR</.test(preview(draft,candidate))));
+    }
+    const only = run({coverYearFormat:'year-only'});
+    assert.equal(only.cover_preferences.yearFormat,'year-only');
+    assert.equal(designer.presetRebuildInput(only).coverYearFormat,'year-only');
+    assert.doesNotMatch(preview(only),/>CALENDAR</);
+    assert.match(preview(only),/내 사랑 냥이/);
+    assert.equal(run({description:'연도만 표시'}).cover.cover_design.yearFormat,'year-only');
+    assert.equal(run({description:'연도만 표시',coverYearFormat:'year-calendar'}).cover.cover_design.yearFormat,'year-calendar');
 });

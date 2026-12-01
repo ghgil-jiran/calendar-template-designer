@@ -169,6 +169,13 @@
                 style:{themeLabel:label,guidance:roleGuidance.style,palette,monthBackStyle:['4','12'].includes(back) ? 'planner' : back==='5' ? 'motifs' : back==='11' ? 'blocks' : 'editorial'}}};
     }
 
+    function coverYearFormat(values) {
+        if (['year-only','year-calendar'].includes(values.coverYearFormat)) return values.coverYearFormat;
+        const instruction = [values.title,values.description,values.direction].filter(Boolean).join(' ');
+        return /(?:연도|숫자)\s*(?:만|로만|외에는\s*없이)|calendar\s*(?:없이|생략|빼)/i.test(instruction)
+            ? 'year-only' : 'year-calendar';
+    }
+
     function createBrief(values) {
         const {title, description, preset, language} = values;
         const intent = interpretTheme(title,description);
@@ -183,6 +190,7 @@
             language: language ?? null,
             classification, intent,
             monthlyDirections: directions,
+            coverYearFormat:coverYearFormat(values),
             options: {...values}
         };
     }
@@ -241,5 +249,5 @@
     const profileOptions = () => [...themes.map(([id,label])=>({id,label})),
         ...window.ThemeProfiles.registered.map(({id,label})=>({id,label}))];
 
-    window.ThemeCurator = Object.freeze({profileOptions, createBrief, classifyTheme, proposeProfile, describeCoverDirection, describeParticipation, planPages, monthBackOptions, monthBackUsesImages, designerPresets, monthlyDirections:Object.freeze(monthlyDirections)});
+    window.ThemeCurator = Object.freeze({profileOptions, createBrief,coverYearFormat, classifyTheme, proposeProfile, describeCoverDirection, describeParticipation, planPages, monthBackOptions, monthBackUsesImages, designerPresets, monthlyDirections:Object.freeze(monthlyDirections)});
 })();

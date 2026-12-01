@@ -4,7 +4,7 @@
     const {recommendYearStyle} = window.ACDLDesignerYearStyle;
 
     const coverTypes = {"full":"전면 사진형","split":"사진·제목 분할형","center":"여백 있는 중앙 사진형","multi":"여러 사진 배열형","graphic":"사진 + 그래픽형","illustration":"일러스트·도형 중심형","type":"타이포그래피·라벨형","numeric":"숫자형 · 연도 그래픽"};
-    const version = '1.3';
+    const version = '1.4';
     const coverTypesAssets = Object.freeze({
         full:{counts:[1],required:['photo'],defaults:['title','year'],layouts:['full_bleed_overlay'],background:false},
         split:{counts:[1],required:['photo','title'],defaults:['year'],layouts:['frame_margin_split','pet_photo_lower']},
@@ -90,7 +90,7 @@
 
     function recommendCover(values, variation = 0, seen = []) {
         const brief = [values.title, values.description, values.direction].filter(Boolean).join(' ');
-        const onlyYear = /(?:연도|숫자)\s*(?:만|로만|외에는\s*없이)/.test(brief);
+        const onlyYear = values.coverYearFormat !== 'year-calendar' && /(?:연도|숫자)\s*(?:만|로만|외에는\s*없이)/.test(brief);
         const largeYear = /(?:연도|숫자)(?:\s*(?:만|를|을|는|가|은|도|숫자))*\s*(?:아주\s*|더\s*)?(?:크게|큰|크다|크고|커야|대형)|(?:큰|대형)\s*(?:연도|숫자)/.test(brief);
         const yearFocus = (onlyYear || largeYear) && !['numeric','multi'].includes(values.coverType)
             ? onlyYear ? 'only' : 'large' : null;
@@ -98,7 +98,7 @@
             if (values.coverCount && Number(values.coverCount) !== 0) {
                 throw new Error('숫자형 표지는 사진 장수를 자동 또는 0장으로 지정해 주세요.');
             }
-            return withComposition(recommendNumericCover(2027, [values.title, values.description].filter(Boolean).join(' '), values.direction, seen, values.numericOptions, values.previousYearAsset));
+            return withComposition({...recommendNumericCover(2027, [values.title, values.description].filter(Boolean).join(' '), values.direction, seen, values.numericOptions, values.previousYearAsset),yearFormat:window.ThemeCurator.coverYearFormat(values)});
         }
         const child = /어린이|성장|유아|놀이|키즈|발랄|경쾌/.test(brief);
         const family = /가족|세대|부모님|손주|추억/.test(brief);
@@ -184,7 +184,8 @@
         const style = window.VisualStylist.coverStyle(archetype,design,values.direction ?? '',variation);
         const yearOnly = !typography && (archetype === 'year_only_focus' && values.coverArchetype === archetype || design.yearFocus === 'only'
             || (!values.coverArchetype && yearChoices.length > 0 && design.yearFocus === 'large' && design.photos === 0 && excluded.length === 0));
-        const visibleSlots = yearOnly ? layout.slots.filter(slot => slot.role === 'year') : layout.slots;
+        const yearFormat = window.ThemeCurator.coverYearFormat(values);
+        const visibleSlots = architect.planCoverYear(yearOnly ? layout.slots.filter(slot => slot.role === 'year') : layout.slots,yearFormat);
         const plannedSlots = archetype==='full_bleed_overlay' && design.type==='full'
             ? visibleSlots.filter(slot=>!['panel','blank'].includes(slot.role)) : visibleSlots;
         const slots = plannedSlots.map(slot => {
@@ -198,9 +199,9 @@
                 ...(slot.displayLabel ? {frameEffects:style.frameEffects, uploadGuideText:window.ThemeCopywriter.uploadGuideText(assetType)} : {})};
         });
         return {...design, ...(typography ? {photos:0,copyPreset:'typo_design_element'} : {}), archetype, coverStyleTokens:style,
-            yearOnly,
+            yearOnly,yearFormat,
             artDirection:{contractVersion:'cover-direction.v1',producerVersion:version,type:design.type,
-                layoutId:archetype,photoAlbum:photoAlbumIntent(values),photoCount:typography ? 0 : design.photos,
+                yearFormat,layoutId:archetype,photoAlbum:photoAlbumIntent(values),photoCount:typography ? 0 : design.photos,
                 elements:slots.map(slot=>slot.role),...(layout.sampleId ? {sampleId:layout.sampleId} : {})},
             conceptNote:[`${layout.label} · ${style.backgroundType} 배경으로 ‘${values.title}’ 표현`,
                 values.coverGuidance?.guidance].filter(Boolean).join(' · '), wireframe:{...layout,slots,label:yearOnly
@@ -236,6 +237,7 @@
     }
 
     function reviseCover(values, selected, mode, variation, history, count = 2) {
+        values = {...values,coverYearFormat:values.coverYearFormat ?? selected.yearFormat};
         const wireframe = selected.wireframe;
         if (mode==='new' || (!mode && photoAlbumIntent(values))) {
             return recommendNewCoverDesigns(values,selected,variation,history,count);
@@ -562,6 +564,34 @@
         };
         const renderCopy = slot => coverCopyBoxes(item,design,slot).map(box =>
             `<div class="absolute grid content-center" style="top:${100*(box.yPct-slot.yPct)/slot.hPct}%;width:100%;height:${100*box.hPct/slot.hPct}%">${window.VisualStylist.renderCopyBox(box,escapeHtml)}</div>`).join('');
+        const renderYear = slot => {
+            const asset = yearQuery === undefined ? null : window.DesignerYearAssets.forCover(design,yearQuery);
+            const photo = asset?.maskFile && yearPhoto?.(item,0);
+            const frameContent = asset?.maskFile ? (photo?.src
+                ? `<img class="absolute inset-0 h-full w-full object-cover" src="${escapeHtml(photo.src)}" alt="" style="object-position:${photo.x}% ${photo.y}%;transform:scale(${photo.zoom / 100})">`
+                : window.DesignerPreviewAssets.render(previewQuery,asset.width/asset.height,0)) : '';
+            const image = window.DesignerYearAssets.render(asset,{frameContent});
+            if (image) return image;
+            const typography = window.VisualStylist.typographyFor(design);
+            if (typography) {
+                const family = typography.font==='serif' ? 'Georgia, serif' : 'system-ui, sans-serif';
+                return `<svg viewBox="0 0 160 58" width="100%" height="100%" role="img" aria-label="2027" data-cover-year-type><text x="80" y="44" text-anchor="middle" font-family="${family}" font-size="49" font-weight="${typography.titleWeight}" fill="${ink}">2027</text></svg>`;
+            }
+            const treatment = style.yearTreatment;
+            if (!design.yearFocus && !treatment && (layout.archetype==='full_bleed_overlay' || slot.yearGroup && !graphic)) {
+                return '<svg viewBox="0 0 160 58" width="100%" height="100%" role="img" aria-label="2027"><text x="80" y="44" text-anchor="middle" font-family="sans-serif" font-size="48" font-weight="800" fill="currentColor">2027</text></svg>';
+            }
+            if (!design.yearFocus && !treatment) return graphic || `<b style="font-size:${layout.archetype === 'hello_year_ruled' ? 13 : 8}cqw">${layout.archetype === 'hello_year_ruled' ? 'Hello ' : ''}2027</b>`;
+            const text = (digits,x,length,attributes) => `<text x="${x}" y="79" textLength="${length}" lengthAdjust="spacingAndGlyphs" ${attributes}>${digits}</text>`;
+            let layers = text('2027',1,98,`fill="${treatment === 'accent' ? accent : ink}"`);
+            if (treatment === 'two-tone') layers = text('20',1,48,`fill="${accent}"`) + text('27',51,48,`fill="${ink}"`);
+            if (treatment === 'outline') layers = text('2027',2,96,`fill="none" stroke="${ink}" stroke-width="2"`);
+            if (treatment === 'overprint') layers += text('2027',5,90,`fill="none" stroke="${accent}" stroke-width="1" font-family="cursive" font-style="italic" font-weight="400" font-size="63"`);
+            if (treatment === 'shadow') layers = text('2027',4,95,`fill="${accent}" opacity=".68"`) + layers;
+            if (treatment === 'stencil') layers += '<path d="M0 47h100v4H0z" fill="'+paper+'"/>';
+            const weight = treatment === 'light' ? 300 : [600,800,900].includes(style.yearWeight) ? style.yearWeight : 800;
+            return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-label="2027" role="img" font-size="105" font-weight="${weight}" font-family="${treatment === 'serif' ? 'serif' : 'sans-serif'}">${layers}</svg>`;
+        };
         const content = {
             art:slot => authoredImage
                 ? `<img class="absolute inset-0 h-full w-full object-cover" src="${escapeHtml(item.illustration_image)}" alt="표지 이미지">`
@@ -576,34 +606,7 @@
             bubble:slot => `<div class="h-full rounded-full border border-current bg-white">${renderCopy(slot)}</div>`,
             rules:() => `<div class="h-full" style="background:repeating-linear-gradient(to bottom,${accent}80 0 1px,transparent 1px 16.6%)"></div>`,
             card:() => '<div class="h-full border-4 border-double border-current bg-white/75"></div>',
-            year:() => {
-                const asset = yearQuery === undefined ? null : window.DesignerYearAssets.forCover(design,yearQuery);
-                const photo = asset?.maskFile && yearPhoto?.(item,0);
-                const frameContent = asset?.maskFile ? (photo?.src
-                    ? `<img class="absolute inset-0 h-full w-full object-cover" src="${escapeHtml(photo.src)}" alt="" style="object-position:${photo.x}% ${photo.y}%;transform:scale(${photo.zoom / 100})">`
-                    : window.DesignerPreviewAssets.render(previewQuery,asset.width/asset.height,0)) : '';
-                const image = window.DesignerYearAssets.render(asset,{frameContent});
-                if (image) return image;
-                const typography = window.VisualStylist.typographyFor(design);
-                if (typography) {
-                    const family = typography.font==='serif' ? 'Georgia, serif' : 'system-ui, sans-serif';
-                    return `<svg viewBox="0 0 160 58" width="100%" height="100%" role="img" aria-label="2027" data-cover-year-type><text x="80" y="44" text-anchor="middle" font-family="${family}" font-size="49" font-weight="${typography.titleWeight}" fill="${ink}">2027</text></svg>`;
-                }
-                const treatment = style.yearTreatment;
-                if (layout.archetype==='full_bleed_overlay' && !design.yearFocus && !treatment) {
-                    return '<svg viewBox="0 0 160 58" width="100%" height="100%" role="img" aria-label="2027"><text x="80" y="44" text-anchor="middle" font-family="sans-serif" font-size="48" font-weight="800" fill="currentColor">2027</text></svg>';
-                }
-                if (!design.yearFocus && !treatment) return graphic || `<b style="font-size:${layout.archetype === 'hello_year_ruled' ? 13 : 8}cqw">${layout.archetype === 'hello_year_ruled' ? 'Hello ' : ''}2027</b>`;
-                const text = (digits,x,length,attributes) => `<text x="${x}" y="79" textLength="${length}" lengthAdjust="spacingAndGlyphs" ${attributes}>${digits}</text>`;
-                let layers = text('2027',1,98,`fill="${treatment === 'accent' ? accent : ink}"`);
-                if (treatment === 'two-tone') layers = text('20',1,48,`fill="${accent}"`) + text('27',51,48,`fill="${ink}"`);
-                if (treatment === 'outline') layers = text('2027',2,96,`fill="none" stroke="${ink}" stroke-width="2"`);
-                if (treatment === 'overprint') layers += text('2027',5,90,`fill="none" stroke="${accent}" stroke-width="1" font-family="cursive" font-style="italic" font-weight="400" font-size="63"`);
-                if (treatment === 'shadow') layers = text('2027',4,95,`fill="${accent}" opacity=".68"`) + layers;
-                if (treatment === 'stencil') layers += '<path d="M0 47h100v4H0z" fill="'+paper+'"/>';
-                const weight = treatment === 'light' ? 300 : [600,800,900].includes(style.yearWeight) ? style.yearWeight : 800;
-                return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-label="2027" role="img" font-size="105" font-weight="${weight}" font-family="${treatment === 'serif' ? 'serif' : 'sans-serif'}">${layers}</svg>`;
-            },
+            year:slot => window.VisualStylist.renderCoverYearGroup(slot,renderYear(slot),layout.archetype==='full_bleed_overlay'),
             line:() => '<div class="border-t border-current"></div>',
             blank:slot => {
                 const image = planFor(slot)?.[0]?.selection ?? presetImage;
@@ -637,10 +640,11 @@
         const subtitle = typeof item.cover_subtitle === 'string' && item.cover_subtitle.trim()
             ? '<p class="leading-tight" style="font-size:2.5cqw">' + escapeHtml(item.cover_subtitle) + '</p>' : '';
         const year = '<span class="leading-none" style="font-size:' + (titleStyle === 'year' ? (compactTitle ? '9cqw' : '14cqw') : '4.5cqw') + '">2027</span>';
-        const label = '<span class="font-sans tracking-[0.16em]" style="font-size:2.15cqw">CALENDAR</span>';
+        const includeCalendar = theme.yearFormat !== 'year-only';
+        const label = includeCalendar ? '<span class="font-sans tracking-[0.16em]" style="font-size:2.15cqw">CALENDAR</span>' : '';
         const heading = titleStyle === 'year' ? year + label + name + subtitle
             : titleStyle === 'stacked' ? name + year + label + subtitle
-            : '<span class="font-sans tracking-[0.16em]" style="font-size:2.15cqw">2027 CALENDAR</span>' + name + subtitle;
+            : '<span class="font-sans tracking-[0.16em]" style="font-size:2.15cqw">2027' + (includeCalendar ? ' CALENDAR' : '') + '</span>' + name + subtitle;
         const title = '<div class="relative z-10 grid min-w-0 gap-1 break-words" data-cover-title-style="' + titleStyle + '">' + heading + '</div>';
         const composition = resolveCoverComposition(theme);
         const frames = Array.from({length:composition.photoCount}, (_,i) => frame(i+1));

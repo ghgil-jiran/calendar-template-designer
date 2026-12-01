@@ -301,6 +301,7 @@
 <label class="grid gap-1">문구 추가 요청<input name="userPreference" maxlength="300" class="rounded bg-zinc-900 border border-zinc-600 p-2"></label>
 <label class="grid gap-1">월력 뒷면 문구<select name="backPagePurpose" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="free_memo">메모·기록 질문</option><option value="activity_checklist">활동 제안</option><option value="quote_box">전통 속담 포함</option></select></label>
 </fieldset><fieldset class="draft-two"><legend>표지</legend><label class="grid gap-1">표지 문구 유형<select name="coverPresetType" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="standard_textbox">일반 제목형</option><option value="typo_design_element">타이포그래피 글귀형</option></select></label><label class="draft-wide">표지 부제 <input name="coverSubtitle" maxlength="60" class="rounded bg-zinc-900 border border-zinc-600 p-2" placeholder="선택 사항"></label>
+<label class="grid gap-1">표지 연도 표기<select name="coverYearFormat" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="">자동 · 연도 + CALENDAR 기본</option><option value="year-calendar">연도 + CALENDAR</option><option value="year-only">연도만</option></select></label>
 <label class="grid gap-1">표지 구성<select name="coverType" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="">테마에 맞게 추천</option><option value="full">전면 사진형</option><option value="split">사진·제목 분할형</option><option value="center">여백 있는 중앙 사진형</option><option value="multi">여러 사진 배열형</option><option value="graphic">사진 + 그래픽형</option><option value="illustration">일러스트·도형 중심형</option><option value="type">타이포그래피·라벨형</option><option value="numeric">숫자형 · 연도 그래픽</option></select></label>
 <label class="grid gap-1">표지 사진 수<select name="coverCount" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="">자동</option><option value="0">0컷</option><option value="1">1컷</option><option value="2">2컷</option><option value="3">3컷</option><option value="4">4컷</option><option value="8">8컷</option></select></label>
 <p id="draftCoverCountHint" class="draft-wide draft-note"></p></fieldset><fieldset class="draft-two"><legend>안쪽 면 <small>28면 구성</small></legend><label>2면 · 표지 뒷면<select name="insideFront"><option value="auto">자동</option><option value="annual">연력</option><option value="scheduler">스케줄러</option><option value="photo">사진 중심</option><option value="family-timeline">가족 연대기</option></select></label><label>27면 · 뒷표지 앞면<select name="insideBack"><option value="auto">자동</option><option value="annual">연력</option><option value="scheduler">스케줄러</option><option value="photo">사진 중심</option><option value="family-timeline">가족 연대기</option></select></label></fieldset>
@@ -580,17 +581,17 @@
 
     <!-- JAVASCRIPT LOGIC -->
     <script src="./template-designer/sample-catalog.js?v=20261129.sample-reference6"></script>
-    <script src="./template-designer/year-style.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/year-style.js?v=cover-year-calendar1"></script>
     <script src="./template-designer/preview-asset-catalog.js?v=408"></script>
     <script src="./template-designer/preview-assets.js?v=cover-direction1"></script>
     <script src="./template-designer/year-assets.js?v=visual-typography1"></script>
-    <script src="./template-designer/cover-art-director.js?v=cover-overlay2"></script>
+    <script src="./template-designer/cover-art-director.js?v=cover-year-calendar1"></script>
     <script src="./template-designer/theme-profiles.js?v=theme-registration1"></script>
-    <script src="./template-designer/theme-curator.js?v=theme-registration1"></script>
-    <script src="./template-designer/layout-architect.js?v=cover-direction1"></script>
+    <script src="./template-designer/theme-curator.js?v=cover-year-calendar1"></script>
+    <script src="./template-designer/layout-architect.js?v=cover-year-calendar1"></script>
     <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference6"></script>
-    <script src="./template-designer/visual-stylist.js?v=visual-typography1"></script>
-    <script src="./template-designer/template-orchestrator.js?v=visual-typography1"></script>
+    <script src="./template-designer/visual-stylist.js?v=cover-year-calendar1"></script>
+    <script src="./template-designer/template-orchestrator.js?v=cover-year-calendar1"></script>
     <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
     <script src="./template-designer/theme-curator-review.js?v=layout-handoff1"></script>
     <script>
@@ -1321,6 +1322,7 @@
                     themeProfile: window.ThemeProfiles.get(source.theme_classification?.key) ? source.theme_classification.key : '',
                     title: source.title, description: source.description ?? source.subtitle ?? '',
                     coverSubtitle: source.cover.cover_subtitle ?? '',
+                    coverYearFormat: source.cover_preferences?.yearFormat ?? '',
                     coverType: source.cover_preferences?.type ?? (Object.hasOwn(coverTypes, coverDesign?.type) ? coverDesign.type : ''),
                     coverCount: source.cover_preferences ? String(source.cover_preferences.count ?? '') : ([0,1,2,3,4,8].includes(coverDesign?.photos ?? slots) ? String(coverDesign?.photos ?? slots) : ''),
                     language: source.copy_language || 'auto',
@@ -1373,7 +1375,7 @@
         function rebuildCurrentDesign(source, draft, values) {
             const originalCover = source.cover;
             const keepCoverDesign = originalCover.cover_design &&
-                ['title','description','coverType','coverCount','coverPresetType'].every(key => values[key] === initialDraftValues[key]);
+                ['title','description','coverType','coverCount','coverPresetType','coverYearFormat'].every(key => values[key] === initialDraftValues[key]);
             const previousMonths = new Map(source.months.map(month => [month.month, month]));
             return {
                 ...source, ...draft,
@@ -2052,7 +2054,7 @@
                 : habitMarks(1,true,'#46714b');
             return `<div class="habit-face habit-cover ${variant==='check'?'habit-split':variant==='dots'?'habit-dots':''}">
                 <div><h2>${escapeHtml(cover.title)}</h2><p>${escapeHtml(cover.cover_subtitle)}</p></div>
-                ${art}<small>2027</small>
+                ${art}<small>2027${cover.cover_design.yearFormat === 'year-only' ? '' : ' CALENDAR'}</small>
             </div>`;
         }
         function habitCalendar(month) {
@@ -2165,7 +2167,7 @@
             });
             if (page.role === 'cover' && dataset.design_preset === 'numbers' && item.cover_design && !item.cover_design.wireframe) {
                 const cover = renderRecommendedCover({...item,title:item.show_numeric_title ? item.title : '',cover_subtitle:''},{...item.cover_design,titleStyle:'year'}, coverOptions());
-                if (cover) return cover.replace(/>CALENDAR<\/span>/,'></span>');
+                if (cover) return cover;
             }
             if (page.role === 'cover' && item.cover_design) {
                 const cover = renderRecommendedCover(item, item.cover_design, coverOptions());

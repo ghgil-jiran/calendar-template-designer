@@ -112,11 +112,22 @@
         };
     }
 
-    const version = '1.3';
+    const version = '1.4';
     const typographyPresets = Object.freeze({
         'album-type': {label:'앨범 명조 · 활자 연도',font:'serif',yearMode:'type',titleWeight:700,titleScale:1.18,copyScale:1.02,monthFormat:'number-month'},
         'album-art': {label:'간결한 고딕 · 일러스트 연도',font:'sans',yearMode:'artwork',titleWeight:650,titleScale:1.08,copyScale:1.07,monthFormat:'english-month'}
     });
+
+    function renderCoverYearGroup(slot, yearMarkup, onPhoto) {
+        if (!slot.yearGroup) return yearMarkup;
+        const inline = slot.wPct >= 2.8 * slot.hPct;
+        const labelSize = Math.min(3, slot.wPct * (inline ? .075 : .19), slot.hPct * (inline ? .42 : .21));
+        const grid = inline ? 'grid-template-columns:minmax(0,57%) minmax(0,43%)' : 'grid-template-rows:minmax(0,76%) minmax(0,24%)';
+        return `<div data-cover-year-group class="grid h-full w-full items-center text-center" style="${grid}">
+            <div class="relative h-full min-h-0 overflow-hidden">${yearMarkup}</div>
+            <span data-cover-calendar-label style="font:650 ${labelSize}cqw/1 system-ui,sans-serif;letter-spacing:.08em;${onPhoto ? 'text-shadow:0 1px 3px #000' : ''}">CALENDAR</span>
+        </div>`;
+    }
 
     function typographyFor(design) {
         return Object.hasOwn(typographyPresets,design?.typographyPreset)
@@ -164,6 +175,6 @@
         return `<div data-copy-box="${escapeHtml(box.slotId)}"${box.textStyle.fit ? ` data-copy-fit="${box.textStyle.fit}"` : ''} style="font-family:${family};font-size:${sizeCqw}cqw;font-weight:${weight};line-height:${lineHeight};letter-spacing:${letterSpacing}em;color:${color};text-align:${align};white-space:${box.role === 'design-quote' ? 'pre-line' : 'normal'};overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${box.maxLines};overflow:hidden">${escapeHtml(box.defaultText)}</div>`;
     }
 
-    window.VisualStylist = Object.freeze({version,typographyFor,coverTypographyCandidates,styleCopyBox, renderCopyBox, reviewFaceStyles, reviewFaceStyle, monthBackStyles, monthBackStyle, defaultPaperStyle, monthAccent, monthPrimary, coverStyle, describeBookStyle, describePageStyle,
+    window.VisualStylist = Object.freeze({version,renderCoverYearGroup,typographyFor,coverTypographyCandidates,styleCopyBox, renderCopyBox, reviewFaceStyles, reviewFaceStyle, monthBackStyles, monthBackStyle, defaultPaperStyle, monthAccent, monthPrimary, coverStyle, describeBookStyle, describePageStyle,
         recommendYearVector:window.ACDLDesignerYearStyle.recommendVectorYearStyle});
 })();

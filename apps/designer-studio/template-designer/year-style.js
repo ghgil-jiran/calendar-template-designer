@@ -94,7 +94,7 @@
         const cleanCaption = yearMarkup && includesYear ? title.replace(/\b2027\b/g,'').trim() : caption;
         return `<div class="cover-year-design year-layout-${layout} year-fill-${fill}">
             ${yearMarkup}
-            <div class="cover-year-caption"><span>CALENDAR</span>
+            <div class="cover-year-caption">${design.yearFormat === 'year-only' ? '' : '<span>CALENDAR</span>'}
             ${cleanCaption ? `<strong>${escapeHtml(cleanCaption)}</strong>` : ''}
             ${cover.cover_subtitle ? `<small>${escapeHtml(cover.cover_subtitle)}</small>` : ''}</div>
         </div>`;
@@ -160,7 +160,7 @@
                     <h3 class="truncate font-semibold leading-tight" style="font-size:3.7cqw">${escapeHtml(item.title)}</h3>
                     <p class="truncate leading-tight" style="font-size:2.6cqw">${escapeHtml(item.cover_subtitle || '')}</p>
                 </div>
-                <span class="shrink-0 font-mono tracking-widest" style="font-size:2.4cqw">CALENDAR</span>
+                ${design.yearFormat === 'year-only' ? '' : '<span class="shrink-0 font-mono tracking-widest" style="font-size:2.4cqw">CALENDAR</span>'}
             </div></div>`;
     }
 
