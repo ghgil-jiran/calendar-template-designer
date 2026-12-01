@@ -92,7 +92,37 @@
         ['plant-observation','스페셜 테마 달력',/식물 관찰|식물도감|식물 도감|도판|관찰 일지|관찰 기록|도감|탐조|별자리|제철 식재료/gi,[],'illustration','2','10']
     ];
 
-    function classifyTheme(values) {
+    const placeVocabulary = [
+        {name:'시애틀', aliases:['시애틀','Seattle'], candidates:['스페이스 니들','커피 문화','비','스타벅스','기술기업','에메랄드 시티']},
+        {name:'서울', aliases:['서울','Seoul'], candidates:['스카이라인','수변','골목','도시 야경']},
+        {name:'부산', aliases:['부산','Busan'], candidates:['항구','해안','도시 야경']},
+        {name:'제주', aliases:['제주','Jeju'], candidates:['해안','오름','숲']}
+    ];
+    const subjectVocabulary = [
+        ['도시',/도시|스카이라인|도심|건축/i,['마천루','대중교통','거리','주거지','야경']],
+        ['자연',/자연|숲|산과 바다/i,['숲','나무','산','바다','강']]
+    ];
+
+    function interpretTheme(title, description) {
+        const input = [title,description].filter(Boolean).join(' ');
+        const place = placeVocabulary.find(entry=>entry.aliases.some(alias=>input.toLowerCase().includes(alias.toLowerCase())));
+        const subjects = subjectVocabulary.filter(([,pattern])=>pattern.test(input));
+        const photo = /사진|photograph/i.test(input) && !/사진\s*없이|무사진|사진이?\s*아닌/.test(input);
+        const expansions = [
+            ...(place ? [{keyword:place.name,candidates:place.candidates}] : []),
+            ...subjects.map(([keyword,,candidates])=>({keyword,candidates})),
+            ...(photo ? [{keyword:'사진 중심',candidates:['넓은 전경','거리 디테일','계절에 따라 달라지는 빛과 날씨']}] : [])
+        ];
+        const photoCalendar = photo && Boolean(place || subjects.length);
+        const direction = photoCalendar
+            ? `${place ? place.name+'의 ' : ''}${subjects.map(([name])=>name).join('와 ') || '장소 풍경'}을 열두 달의 사진으로 보여주는 달력. 표지와 월별 지면에서 사진이 먼저 읽히도록 구성한다.`
+            : input;
+        const monthlySubjects = Array.from({length:12},(_,index)=>subjects.length ? subjects[index%subjects.length][0] : null);
+        return {input,monthlySubjects,requirements:{place:place?.name,placeAliases:place?.aliases ?? [], subjects:subjects.map(([name])=>name),media:photo ? 'photo' : undefined},
+            expansions,direction,styleDirection:photoCalendar ? '사진 중심 · 단색 여백' : '',themeHint:photoCalendar ? 'seasonal-travel' : undefined};
+    }
+
+    function classifyTheme(values, intent = interpretTheme(values.title, values.description)) {
         const title = values.title ?? '';
         const description = values.description ?? '';
         const text = title+' '+description;
@@ -103,7 +133,7 @@
             return {theme, score: titleHits.length*2+descriptionHits.length, evidence:[...new Set([...titleHits,...descriptionHits])]};
         }).sort((a,b)=>b.score-a.score);
         const [first,second] = inferred;
-        const inferredTheme = first.score && first.score>second.score ? first.theme : null;
+        const inferredTheme = first.score && first.score>second.score ? first.theme : themes.find(theme=>theme[0]===intent.themeHint);
         const retained = source && (values.referenceThemeMode==='selected' || !inferredTheme || source===inferredTheme);
         const theme = retained ? source : inferredTheme;
         if (!theme) return {status:'unresolved', evidence:[], candidateKeys:inferred.filter(entry=>entry.score&&entry.score===first.score).map(entry=>entry.theme[0])};
@@ -119,12 +149,17 @@
 
     function createBrief(values) {
         const {title, description, preset, language} = values;
+        const intent = interpretTheme(title,description);
+        const classification = classifyTheme(values,intent);
+        const directions = intent.requirements.subjects.length>1 && classification.key==='seasonal-travel'
+            ? monthlyDirections.map((direction,index)=>`${intent.requirements.place ?? ''} ${intent.requirements.subjects[index%intent.requirements.subjects.length]} 사진 · ${direction}`.trim())
+            : [...monthlyDirections];
         return {
             theme: {title:title.trim(), description:description.trim(), preset:preset || null},
             canvas: {year:2027, totalPages, aspectRatio:[4,3]},
             language: language ?? null,
-            classification: classifyTheme(values),
-            monthlyDirections: [...monthlyDirections],
+            classification, intent,
+            monthlyDirections: directions,
             options: {...values}
         };
     }

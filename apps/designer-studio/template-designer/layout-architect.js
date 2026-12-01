@@ -333,9 +333,17 @@
     }
 
     function imageQuery(draft,item) {
+        const intent = draft.theme_brief?.intent;
+        const place = intent?.requirements?.place;
+        const monthlySubject = intent?.monthlySubjects?.[item?.month-1];
+        const subjects = place && intent.requirements.subjects.length
+            ? intent.expansions.filter(group=>monthlySubject ? group.keyword===monthlySubject : intent.requirements.subjects.includes(group.keyword))
+                .flatMap(group=>[group.keyword,...group.candidates]) : draft.theme_brief?.requiredSubjects;
         return {title:draft.title, description:[draft.description,draft.preset_category].filter(Boolean).join(' '),
             detail:[item?.copy_keyword,item?.prompt_subject,item?.theme_text].filter(Boolean).join(' '),
-            requiredSubjects:draft.theme_brief?.requiredSubjects, preferredCategory:draft.preset_category,
+            requiredSubjects:subjects, preferredCategory:draft.preset_category,
+            requiredPlaceAliases:draft.theme_brief?.intent?.requirements?.placeAliases,
+            requiredMedia:draft.theme_brief?.intent?.requirements?.place ? draft.theme_brief.intent.requirements.media : undefined,
             month:item?.month >= 1 && item.month <= 12 ? item.month : undefined};
     }
 
@@ -406,7 +414,7 @@
                 const assetId = selected[index]?.assetId ?? alternative?.assetId ?? null;
                 const assetUsage = oldBinding?.assetUsage ?? (alternative?.assetId ? 'slot' : undefined);
                 matched.push({...slot,assetId,...(assetUsage ? {assetUsage} : {}),
-                    ...(!assetId ? {reason:'조건에 맞는 미리보기 자산 없음'} : {})});
+                    ...(!assetId ? {reason:draft.theme_brief?.intent?.requirements?.place ? draft.theme_brief.intent.requirements.place+(draft.theme_brief.intent.requirements.media==='photo' ? ' 사진 필요' : ' 이미지 필요') : '조건에 맞는 미리보기 자산 없음'} : {})});
             }
         }
         return {pageNumber,signature,slots:matched};

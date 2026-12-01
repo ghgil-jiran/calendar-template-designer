@@ -915,3 +915,20 @@ test('new draft consumes the curator theme classification before selecting layou
     const cover = draft.image_plan.find(page=>page.pageNumber===1)?.slots[0];
     assert.ok(catalog.find(asset=>asset.id===cover?.assetId)?.axes.subject.includes('강아지'));
 });
+
+test('Seattle intent expands before classification and keeps unverified location assets unbound', () => {
+    const {ACDLDesignerOrchestrator: engine} = engines();
+    const values = {title:'시애틀의 도시와 자연 사진을 중심으로 한 달력',description:'',coverType:'',coverCount:'',
+        insideFront:'auto',insideBack:'auto',front:'auto',back:'auto',imageCount:'auto'};
+    const context = engine.createContext(values);
+    assert.equal(context.classification.key,'seasonal-travel');
+    assert.equal(context.intent.requirements.place,'시애틀');
+    assert.equal(context.intent.requirements.media,'photo');
+    assert.match(context.monthlyDirections[0],/시애틀 도시 사진/);
+    assert.match(context.monthlyDirections[1],/시애틀 자연 사진/);
+    const draft = engine.withDesignSpec(engine.generateDraft(context,'seattle-review',[],()=>[]));
+    assert.equal(draft.cover.cover_design.type,'full');
+    assert.equal(draft.draft_layout.month_back,'2');
+    assert.equal(draft.image_plan.length,13);
+    assert.ok(draft.image_plan.every(page=>page.slots.every(slot=>slot.assetId===null && slot.reason==='시애틀 사진 필요')));
+});

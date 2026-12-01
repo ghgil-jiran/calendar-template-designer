@@ -6,14 +6,15 @@
     const cover = window.CoverArtDirector;
     const copy = window.ThemeCopywriter;
     const style = window.VisualStylist;
-    const engineVersions = Object.freeze({CoverArtDirector:'1.1', ThemeCopywriter:'4.0', LayoutArchitect:'2.1', VisualStylist:'1.1', ThemeCurator:'2.2'});
+    const engineVersions = Object.freeze({CoverArtDirector:'1.1', ThemeCopywriter:'4.0', LayoutArchitect:'2.2', VisualStylist:'1.1', ThemeCurator:'2.3'});
     const prepareDraft = draft => draft.draft_layout?.pages ? {...draft,image_plan:layout.planImages(draft)} : draft;
 
     function generateDraft(context, id, referenceMonths, normalizeHabitRows) {
         const {title, description, preset} = context.theme;
         const {options} = context;
         const decision = context.classification;
-        const input = {...options, title, description, preset};
+        const intent = context.intent;
+        const input = {...options, title, description, preset, direction:[intent?.direction,intent?.styleDirection].filter(Boolean).join(' · ')};
         if (decision?.status==='classified' && !preset) {
             if (!input.coverType) input.coverType = decision.requests.cover.coverType;
             for (const key of ['front','back']) {
@@ -28,13 +29,15 @@
         return {
             set_id:id, title, description, subtitle:description, target_type:`탁상달력 · ${context.canvas.totalPages}면`,
             ...(decision ? {theme_classification:decision} : {}),
-            ...(decision?.key ? {preset_category:decision.label,theme_brief:{requiredSubjects:decision.requiredSubjects,direction:description}} : {}),
+            ...(decision?.key ? {preset_category:decision.label} : {}),
+            theme_brief:{requiredSubjects:decision?.requiredSubjects,direction:intent?.direction ?? description,
+                ...(intent ? {intent, monthlyDirections:context.monthlyDirections} : {})},
             design_preset:Object.hasOwn(layout.designerPresets, preset) ? preset : undefined,
             copy_language:options.language ?? 'auto', copy_preference:options.userPreference ?? '',
             cover_preset_type:options.coverPresetType ?? 'standard_textbox', back_copy_purpose:options.backPagePurpose ?? 'free_memo',
             global_style_lock:style.defaultPaperStyle(),
             cover:{title, cover_subtitle:(options.coverSubtitle || '').trim(), concept_text:description,
-                cover_design:coverDesign, photo_slots:coverDesign.photos, prompt_subject:theme + ' · 표지 대표 이미지'},
+                cover_design:coverDesign, photo_slots:coverDesign.photos, prompt_subject:(intent?.requirements.place ? intent.direction : theme) + ' · 표지 대표 이미지'},
             back_cover:{title},
             months:months.map((month, index) => ({...month, accent:style.monthAccent(index), photo_slots:imageCounts[index]})),
             draft_layout:draftLayout,
@@ -234,7 +237,7 @@
             roleOutputs:{
                 themeBrief:{
                     ...curator.describeParticipation(draft),
-                    theme:brief.theme, language:brief.language, monthlyDirections:brief.monthlyDirections,
+                    theme:brief.theme, language:brief.language, monthlyDirections:draft.theme_brief?.monthlyDirections ?? brief.monthlyDirections,
                     guidance:draft.theme_brief, classification:draft.theme_classification, approval:draft.curator_review ?? {status:'pending'},
                     pagePlan:draft.draft_layout.pages.map(({composition, ...page}) => page)
                 },

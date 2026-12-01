@@ -283,6 +283,10 @@
         const scores = [];
         for (const asset of contextualCatalog) {
             const {axes, file} = asset;
+            const neededPlaces = Array.isArray(query.requiredPlaceAliases) ? query.requiredPlaceAliases : [];
+            const taggedPlaces = Array.isArray(asset.places) ? asset.places.map(normalize) : [];
+            if (neededPlaces.length && !neededPlaces.some(place=>taggedPlaces.includes(normalize(place)))) continue;
+            if (query.requiredMedia && asset.media !== query.requiredMedia) continue;
             if (usage === 'full_bleed' ? asset.usage !== usage : asset.usage === 'full_bleed') continue;
             const keys = (query.primarySubjectOnly ? axes.subject.slice(0,1) : usage === 'full_bleed' ? axes.subject : [...axes.subject,asset.category]).map(tag=>normalize(canonicalSubject(tag)));
             const primaryMatch = required.some(tag=>normalize(canonicalSubject(axes.subject[0])).includes(tag));

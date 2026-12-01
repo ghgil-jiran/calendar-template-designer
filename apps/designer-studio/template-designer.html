@@ -567,14 +567,14 @@
     <script src="./template-designer/sample-catalog.js?v=20261129.sample-reference6"></script>
     <script src="./template-designer/year-style.js?v=20261128.sample-reference6"></script>
     <script src="./template-designer/preview-asset-catalog.js?v=408"></script>
-    <script src="./template-designer/preview-assets.js?v=theme-brief6"></script>
+    <script src="./template-designer/preview-assets.js?v=curator-intent7"></script>
     <script src="./template-designer/year-assets.js?v=year-assets1"></script>
     <script src="./template-designer/cover-art-director.js?v=role-contracts2"></script>
-    <script src="./template-designer/theme-curator.js?v=theme-brief6"></script>
-    <script src="./template-designer/layout-architect.js?v=cover-scenes5"></script>
+    <script src="./template-designer/theme-curator.js?v=curator-intent7"></script>
+    <script src="./template-designer/layout-architect.js?v=curator-intent7"></script>
     <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference6"></script>
     <script src="./template-designer/visual-stylist.js?v=20261128.sample-reference6"></script>
-    <script src="./template-designer/template-orchestrator.js?v=theme-brief6"></script>
+    <script src="./template-designer/template-orchestrator.js?v=curator-intent7"></script>
     <script src="./template-designer/theme-presets-2027.js?v=theme-brief6"></script>
     <script src="./template-designer/theme-curator-review.js?v=cover-subject3"></script>
     <script>
@@ -1625,7 +1625,11 @@
                 title:values.title, description:[draft.theme_classification?.requests?.copy?.themeLabel,values.description].filter(Boolean).join(' · '), language:values.language,
                 coverPresetType:values.coverPresetType, userPreference:values.userPreference, backPagePurpose:values.backPagePurpose,
                 insideFront:layout.inside_front, insideBack:layout.inside_back,
-                monthlyDirections:designer.createContext(values).monthlyDirections
+                monthlyDirections:draft.theme_brief?.monthlyDirections ?? designer.createContext(values).monthlyDirections,
+                curatorDirection:draft.theme_brief?.intent?.direction,
+                pageComposition:draft.draft_layout.pages.map(page=>({pageIndex:page.number,
+                    arrangement:window.LayoutArchitect.reviewComposition(page,draft)?.arrangement,
+                    textRole:page.theme_area}))
             }).then(result => values.coverSubtitle ? {...result,coverSubtitle:values.coverSubtitle} : result);
         }
 
@@ -1766,6 +1770,8 @@
                     <h3 class="font-semibold text-amber-200">테마 큐레이터 · 콘셉트와 디자인 방향</h3>
                     <p class="mt-1 text-lg font-semibold">${escapeHtml(draft.title)}</p>
                     ${draft.theme_classification ? `<p class="mt-1 text-sm text-amber-100">기준 테마 · ${escapeHtml(draft.theme_classification.label ?? '판단 보류')}${draft.theme_classification.group === 'expansion' ? ' · 확장 영역' : ''}</p>` : ''}
+                    ${draft.theme_brief?.intent?.requirements?.place ? `<p class="mt-1 text-sm">${escapeHtml(draft.theme_brief.intent.direction)}</p>` : ''}
+                    ${[...new Set((draft.image_plan ?? []).flatMap(page=>page.slots.map(slot=>slot.reason)).filter(reason=>/ (사진|이미지) 필요$/.test(reason ?? '')))].map(reason=>`<p class="mt-1 text-sm text-amber-200">${escapeHtml(reason)}</p>`).join('')}
                     ${draft.description ? '<p class="mt-1 whitespace-pre-wrap">' + escapeHtml(draft.description) + '</p>' : ''}
                     ${draft.cover.cover_design ? renderCoverCandidates(draft) + renderCoverReview(draft.cover,draft) : ''}
                     <dl class="mt-2 grid gap-1">
