@@ -997,3 +997,27 @@ test('an approved city travel profile can classify a later draft and be explicit
     assert.equal(ThemeCurator.classifyTheme({title:'강아지 달력',description:'도시',referenceThemeKey:approved.id,referenceThemeMode:'selected'}).key,approved.id);
     assert.equal(ThemeCurator.classifyTheme({title:'강아지 달력',description:'도시'}).key,'pet-care');
 });
+
+test('editing every gallery preset preselects its own preset and curator theme with editable concept copy', () => {
+    const window = engines();
+    const sets = window.DesignerThemePresets2027.create([],()=>[]);
+    const fields = Object.fromEntries(['preset','themeProfile','title','description','coverSubtitle'].map(key=>[key,{value:''}]));
+    fields.namedItem = name => fields[name] ?? {value:''};
+    const start = html.indexOf('        function populateDraftForm(source)');
+    const end = html.indexOf('        function openDraftForm(',start);
+    assert.ok(start >= 0 && end > start);
+    const populate = vm.runInNewContext(html.slice(start,end)+'\npopulateDraftForm', {
+        window, savedPresets:()=>sets, draftForm:{reset(){},elements:fields}, coverTypes:window.CoverArtDirector.coverTypes,
+        refreshPresetOptions(){},refreshThemeProfileOptions(){},timelineValues:new Map(),timelineSides:[],
+        draftDialog:{dispatchEvent(){}},Event,syncDraftControls(){}
+    });
+    for (const set of sets) {
+        populate(set);
+        assert.equal(fields.preset.value,'saved:'+set.set_id);
+        assert.equal(fields.themeProfile.value,set.theme_classification.key);
+        assert.equal(fields.title.value,set.title);
+        assert.equal(fields.description.value,set.description);
+        assert.ok(fields.description.value.length > 60);
+        assert.notEqual(fields.description.value,fields.coverSubtitle.value);
+    }
+});

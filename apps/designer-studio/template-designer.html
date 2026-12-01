@@ -591,7 +591,7 @@
     <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference6"></script>
     <script src="./template-designer/visual-stylist.js?v=theme-registration1"></script>
     <script src="./template-designer/template-orchestrator.js?v=theme-registration1"></script>
-    <script src="./template-designer/theme-presets-2027.js?v=theme-registration1"></script>
+    <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
     <script src="./template-designer/theme-curator-review.js?v=cover-subject3"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
@@ -1311,7 +1311,8 @@
             if (source) {
                 const slots = source.cover.photo_slots;
                 const values = {
-                    preset: source.design_preset || '',
+                    preset: savedPresets().some(set=>set.set_id===source.set_id) ? 'saved:'+source.set_id : source.design_preset || '',
+                    themeProfile: window.ThemeProfiles.get(source.theme_classification?.key) ? source.theme_classification.key : '',
                     title: source.title, description: source.description ?? source.subtitle ?? '',
                     coverSubtitle: source.cover.cover_subtitle ?? '',
                     coverType: Object.hasOwn(coverTypes, coverDesign?.type) ? coverDesign.type : '',
@@ -1389,8 +1390,6 @@
         document.getElementById('closeNewDraft').onclick = () => draftDialog.close();
         function loadDraftPreset(saved) {
             populateDraftForm(saved);
-            draftForm.elements.preset.value = 'saved:'+saved.set_id;
-            syncDraftControls();
             initialDraftValues = collectDraftValues();
             invalidateDraft();
         }
@@ -1436,10 +1435,7 @@
             try {
                 const values = collectDraftValues();
                 const presetSource = savedPresets().find(set => 'saved:'+set.set_id === values.preset);
-                if (presetSource) {
-                    values.preset = presetSource.design_preset ?? '';
-                    initialDraftValues.preset = values.preset;
-                }
+                if (presetSource) values.preset = presetSource.design_preset ?? '';
                 let id = editedDesign?.set_id;
                 if (!id) {
                     const random = crypto.getRandomValues(new Uint8Array(16));
@@ -1449,7 +1445,8 @@
                 const savedLayout = source?.draft_layout;
                 const keepLegacyCap = savedLayout && !savedLayout.image_count_max &&
                     ['back','imageCount','imageCountMode'].every(name => values[name] === initialDraftValues[name]);
-                const referenceThemeKey = (values.themeProfile || source?.theme_classification?.key) ??
+                const switchedToAuto = initialDraftValues.themeProfile && !values.themeProfile;
+                const referenceThemeKey = switchedToAuto ? undefined : (values.themeProfile || source?.theme_classification?.key) ??
                     (source?.set_id?.startsWith('theme-preset-2027-') ? source.set_id.slice('theme-preset-2027-'.length) : undefined);
                 const sameInput = source && ['title','description'].every(key=>values[key]===initialDraftValues[key]);
                 const next = buildDesignerDraft({...values,referenceThemeKey,
