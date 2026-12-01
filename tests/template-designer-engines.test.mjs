@@ -1191,7 +1191,10 @@ test('face refinement keeps type for composition and changes only an automatic t
         const page = draft.draft_layout.pages.find(entry=>entry.role===role);
         const arranged = architect.refineFace(draft,input,role,'layout');
         assert.equal(arranged.draft_layout,draft.draft_layout);
-        assert.notDeepEqual(architect.reviewComposition(page,arranged),architect.reviewComposition(page,draft));
+        const arrangement = architect.reviewComposition(page,arranged);
+        const before = architect.reviewComposition(page,draft);
+        assert.notDeepEqual(arrangement,before);
+        if (role === 'month-back' && page.layout === '1') assert.notDeepEqual(arrangement.tracks,before.tracks);
         const redesigned = architect.refineFace(arranged,input,role,'style');
         assert.equal(redesigned.draft_layout.pages.length,28);
         assert.ok(redesigned.draft_layout.pages.every((entry,index)=>entry.role===role

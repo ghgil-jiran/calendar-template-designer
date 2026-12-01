@@ -260,6 +260,13 @@
             imageCountMax:current.image_count_max, monthBackImageRotation:current.image_count_rotation,[key]:next},draft.set_id).draftLayout;
     }
 
+    function monthBackArrangementKey(page, draft, variant) {
+        const composition = monthBackComposition(page,draft.design_preset,{variant});
+        return JSON.stringify([composition.main,composition.side,composition.tracks,
+            composition.stripRows ?? 1,composition.placement === 'bleed' ? null : composition.placement,
+            page.image_count > 1 ? composition.imageTreatment : null,composition.imageFrames,composition.planner]);
+    }
+
     function refineFace(draft, values, role, action) {
         const page = draft.draft_layout.pages.find(entry=>entry.role===role);
         if (!page) return null;
@@ -275,8 +282,14 @@
             const variants = role === 'month-back' ? monthBackVariants.filter(option=>option.layouts.includes(page.layout)
                 && (page.layout!=='11' || layout.image_count<2 || option.gallery)) : [];
             if (variants.length) {
-                const index = variants.findIndex(option=>option.id===back.variant);
-                back.variant = index === variants.length-1 ? undefined : variants[index+1].id;
+                const options = [undefined,...variants.map(option=>option.id)];
+                const current = options.indexOf(back.variant);
+                const ordered = [...options.slice(current+1),...options.slice(0,current+1)];
+                const pages = layout.pages.filter(entry=>entry.role===role);
+                const distinct = ordered.findIndex(option=>pages.some(entry=>
+                    monthBackArrangementKey(entry,draft,option)!==monthBackArrangementKey(entry,draft,back.variant)));
+                if (distinct >= 0) back.variant = ordered[distinct];
+                else face.variant = ((face.variant ?? 0)+1)%3;
             } else {
                 face.variant = ((face.variant ?? 0)+1)%3;
             }
