@@ -569,13 +569,14 @@
     <script src="./template-designer/preview-asset-catalog.js?v=408"></script>
     <script src="./template-designer/preview-assets.js?v=curator-intent7"></script>
     <script src="./template-designer/year-assets.js?v=year-assets1"></script>
-    <script src="./template-designer/cover-art-director.js?v=role-contracts2"></script>
-    <script src="./template-designer/theme-curator.js?v=curator-intent7"></script>
-    <script src="./template-designer/layout-architect.js?v=curator-intent7"></script>
+    <script src="./template-designer/cover-art-director.js?v=theme-profiles1"></script>
+    <script src="./template-designer/theme-profiles.js?v=theme-profiles1"></script>
+    <script src="./template-designer/theme-curator.js?v=theme-profiles1"></script>
+    <script src="./template-designer/layout-architect.js?v=theme-profiles1"></script>
     <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference6"></script>
-    <script src="./template-designer/visual-stylist.js?v=20261128.sample-reference6"></script>
-    <script src="./template-designer/template-orchestrator.js?v=curator-intent7"></script>
-    <script src="./template-designer/theme-presets-2027.js?v=theme-brief6"></script>
+    <script src="./template-designer/visual-stylist.js?v=theme-profiles1"></script>
+    <script src="./template-designer/template-orchestrator.js?v=theme-profiles1"></script>
+    <script src="./template-designer/theme-presets-2027.js?v=theme-profiles1"></script>
     <script src="./template-designer/theme-curator-review.js?v=cover-subject3"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
@@ -1627,6 +1628,8 @@
                 insideFront:layout.inside_front, insideBack:layout.inside_back,
                 monthlyDirections:draft.theme_brief?.monthlyDirections ?? designer.createContext(values).monthlyDirections,
                 curatorDirection:draft.theme_brief?.intent?.direction,
+                themeCopyGuidance:draft.theme_classification?.requests?.copy?.guidance,
+                pageIntents:draft.theme_classification?.requests?.copy?.pageIntents,
                 pageComposition:draft.draft_layout.pages.map(page=>({pageIndex:page.number,
                     arrangement:window.LayoutArchitect.reviewComposition(page,draft)?.arrangement,
                     textRole:page.theme_area}))

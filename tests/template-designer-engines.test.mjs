@@ -10,7 +10,7 @@ function engines() {
     const window = {};
     const context = vm.createContext({window});
     const scripts = [...html.matchAll(/<script src="(\.\/template-designer\/[^?]+)\?[^"]+"><\/script>/g)];
-    assert.equal(scripts.length, 13);
+    assert.equal(scripts.length, 14);
     for (const [,path] of scripts) {
         vm.runInContext(readFileSync(new URL(path, studio), 'utf8'), context);
     }
@@ -931,4 +931,45 @@ test('Seattle intent expands before classification and keeps unverified location
     assert.equal(draft.draft_layout.month_back,'2');
     assert.equal(draft.image_plan.length,13);
     assert.ok(draft.image_plan.every(page=>page.slots.every(slot=>slot.assetId===null && slot.reason==='시애틀 사진 필요')));
+});
+
+test('all registered themes have complete reusable profiles and carry them into the presets', () => {
+    const {ThemeProfiles, DesignerThemePresets2027} = engines();
+    const presets = DesignerThemePresets2027.create([],()=>[]);
+    assert.equal(ThemeProfiles.profiles.length, 11);
+    assert.equal(new Set(ThemeProfiles.profiles.map(profile=>profile.id)).size, 11);
+    for (const {theme_classification:classification,draft_layout:layout} of presets) {
+        const profile = ThemeProfiles.get(classification.key);
+        assert.equal(classification.profile.version, profile.version);
+        assert.equal(profile.status,'active');
+        assert.ok(new Set(profile.coreKeywords).size >= 5, profile.id);
+        assert.ok(new Set(profile.expandedKeywords).size >= 20, profile.id);
+        for (const role of ['cover','inside-front','month-front','month-back','inside-back','back-cover']) {
+            assert.ok(profile.pageIntents[role]);
+        }
+        for (const role of ['cover','layout','style','copy']) {
+            assert.equal(classification.requests[role].guidance, profile.roleGuidance[role]);
+        }
+        assert.equal(layout.pages.length,28);
+    }
+});
+
+test('profiles supply automatic layout, cover guidance, style and copy while honoring explicit options', () => {
+    const {ACDLDesignerOrchestrator: engine} = engines();
+    const input = {title:'유아 성장 달력',description:'',coverType:'',coverCount:'',
+        insideFront:'auto',insideBack:'auto',front:'auto',back:'auto',imageCount:'auto'};
+    const draft = engine.withDesignSpec(engine.generateDraft(engine.createContext(input),'growth',[],()=>[]));
+    assert.equal(draft.cover.cover_design.type,'split');
+    assert.match(draft.cover.cover_design.conceptNote,/아이의 표정/);
+    assert.equal(draft.draft_layout.inside_front,'scheduler');
+    assert.equal(draft.draft_layout.inside_back,'family-timeline');
+    assert.match(draft.months[0].theme_text,/첫걸음/);
+    assert.equal(draft.design_spec.pages[0].pageIntent,'아이의 실제 대표 사진');
+    assert.equal(draft.global_style_lock.paper_bg,'#FFF4EC');
+
+    const override = {...input,coverCount:2,insideFront:'annual',back:'12'};
+    const changed = engine.generateDraft(engine.createContext(override),'override',[],()=>[]);
+    assert.equal(changed.cover.cover_design.photos,2);
+    assert.equal(changed.draft_layout.inside_front,'annual');
+    assert.equal(changed.draft_layout.month_back,'12');
 });

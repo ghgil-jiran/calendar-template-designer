@@ -336,11 +336,13 @@
         const intent = draft.theme_brief?.intent;
         const place = intent?.requirements?.place;
         const monthlySubject = intent?.monthlySubjects?.[item?.month-1];
+        const profileHints = draft.theme_classification?.requests?.layout?.assetHints ?? [];
+        const matchedHints = place || !item?.month ? [] : profileHints.filter(keyword=>item.theme_text?.includes(keyword));
         const subjects = place && intent.requirements.subjects.length
             ? intent.expansions.filter(group=>monthlySubject ? group.keyword===monthlySubject : intent.requirements.subjects.includes(group.keyword))
                 .flatMap(group=>[group.keyword,...group.candidates]) : draft.theme_brief?.requiredSubjects;
         return {title:draft.title, description:[draft.description,draft.preset_category].filter(Boolean).join(' '),
-            detail:[item?.copy_keyword,item?.prompt_subject,item?.theme_text].filter(Boolean).join(' '),
+            detail:[item?.copy_keyword,item?.prompt_subject,item?.theme_text,...matchedHints].filter(Boolean).join(' '),
             requiredSubjects:subjects, preferredCategory:draft.preset_category,
             requiredPlaceAliases:draft.theme_brief?.intent?.requirements?.placeAliases,
             requiredMedia:draft.theme_brief?.intent?.requirements?.place ? draft.theme_brief.intent.requirements.media : undefined,

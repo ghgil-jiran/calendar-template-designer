@@ -128,8 +128,13 @@
         const text = title+' '+description;
         const source = themes.find(theme=>theme[0]===values.referenceThemeKey);
         const inferred = themes.map(theme=>{
-            const titleHits = [...new Set(title.match(theme[2]) ?? [])];
-            const descriptionHits = [...new Set(description.match(theme[2]) ?? [])];
+            const profile = window.ThemeProfiles.get(theme[0]);
+            const hits = input => [...new Set([
+                ...(input.match(theme[2]) ?? []),
+                ...profile.coreKeywords.filter(keyword=>input.includes(keyword))
+            ].map(value=>value.toLowerCase()))];
+            const titleHits = hits(title);
+            const descriptionHits = hits(description);
             return {theme, score: titleHits.length*2+descriptionHits.length, evidence:[...new Set([...titleHits,...descriptionHits])]};
         }).sort((a,b)=>b.score-a.score);
         const [first,second] = inferred;
@@ -138,22 +143,29 @@
         const theme = retained ? source : inferredTheme;
         if (!theme) return {status:'unresolved', evidence:[], candidateKeys:inferred.filter(entry=>entry.score&&entry.score===first.score).map(entry=>entry.theme[0])};
         const [key,label,,subjects,coverType,front,back] = theme;
+        const profile = window.ThemeProfiles.get(key);
+        const {pageIntents, roleGuidance} = profile;
         const pets = [['강아지',/강아지|반려견|댕댕이|\bdogs?\b/i],['고양이',/고양이|반려묘|냥이|\bcats?\b/i]].filter(([,rx])=>rx.test(text)).map(([name])=>name);
         const requiredSubjects = key==='pet-care' && pets.length ? pets :
             key==='plant-observation' && /식물|도판|꽃|잎/.test(text) ? ['식물','꽃','잎'] : subjects;
         return {status:'classified',key,label,group:themes.indexOf(theme)<9 ? 'main' : 'expansion',
             origin:retained ? values.referenceThemeMode : 'inferred', evidence:inferred.find(row=>row.theme===theme).evidence,
-            requiredSubjects, requests:{cover:{coverType},layout:{front,back,requiredSubjects},
-                copy:{themeLabel:label,direction:description}, style:{themeLabel:label, monthBackStyle:['4','12'].includes(back) ? 'planner' : back==='5' ? 'motifs' : back==='11' ? 'blocks' : 'editorial'}}};
+            requiredSubjects, profile:{id:profile.id,version:profile.version},
+            requests:{cover:{coverType,guidance:roleGuidance.cover,pageIntent:pageIntents.cover},
+                layout:{front,back,requiredSubjects,insideFront:profile.insideFront,insideBack:profile.insideBack,
+                    guidance:roleGuidance.layout,pageIntents,assetHints:profile.expandedKeywords},
+                copy:{themeLabel:label,direction:description,guidance:roleGuidance.copy,pageIntents},
+                style:{themeLabel:label,guidance:roleGuidance.style,palette:profile.palette,monthBackStyle:['4','12'].includes(back) ? 'planner' : back==='5' ? 'motifs' : back==='11' ? 'blocks' : 'editorial'}}};
     }
 
     function createBrief(values) {
         const {title, description, preset, language} = values;
         const intent = interpretTheme(title,description);
         const classification = classifyTheme(values,intent);
+        const profile = window.ThemeProfiles.get(classification.key);
         const directions = intent.requirements.subjects.length>1 && classification.key==='seasonal-travel'
             ? monthlyDirections.map((direction,index)=>`${intent.requirements.place ?? ''} ${intent.requirements.subjects[index%intent.requirements.subjects.length]} 사진 · ${direction}`.trim())
-            : [...monthlyDirections];
+            : profile ? monthlyDirections.map((direction,index)=>`${profile.expandedKeywords[index]} · ${direction}`) : [...monthlyDirections];
         return {
             theme: {title:title.trim(), description:description.trim(), preset:preset || null},
             canvas: {year:2027, totalPages, aspectRatio:[4,3]},

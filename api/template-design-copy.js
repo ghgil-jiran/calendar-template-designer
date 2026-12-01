@@ -88,6 +88,9 @@ export default async function handler(request, response) {
       insideBackPurpose:insidePurpose(body.insideBack),
       monthlyDirections:directions,
       curatorDirection:text(body.curatorDirection,400),
+      themeCopyGuidance:text(body.themeCopyGuidance,200),
+      pageIntents:Object.fromEntries(['cover','inside-front','month-front','month-back','inside-back','back-cover']
+        .map(role=>[role,text(body.pageIntents?.[role],150)])),
       pageComposition:Array.isArray(body.pageComposition) ? body.pageComposition.slice(0,28).filter(page=>page && Number.isInteger(page.pageIndex) && page.pageIndex>=1 && page.pageIndex<=28)
         .map(page=>({pageIndex:page.pageIndex,arrangement:text(page.arrangement,32),textRole:text(page.textRole,32)})) : []
     };
@@ -98,7 +101,7 @@ export default async function handler(request, response) {
 cover는 한 해를 아우르는 기억하기 쉬운 제목이다. 별도 연도 표기가 있으므로 표지 제목에 연도를 관습적으로 반복하지 않는다. 다가올 해를 이미 지나간 해처럼 묘사하지 않는다.
 insideFrontText는 첫 안쪽 면에서 독자를 맞이하거나 기록을 시작하도록 돕고, insideBackText는 마지막 안쪽 면에서 주제와 해당 면의 목적을 연결한다. 두 면의 구성이 같아도 문구의 관점은 다르게 쓴다.
 안쪽 면의 용도는 연력(한 해를 한눈에), 스케줄러(계획이나 기록), 사진(장면에 어울리는 한 줄), 가족 연대기(기억이나 기록을 여는 문구) 중 하나다.
-curatorDirection과 pageComposition을 참고해 제목·캡션·메모에 맞게 문구를 작성한다. 추천 소재는 확정된 사진이나 사실처럼 말하지 않는다.
+curatorDirection, themeCopyGuidance, pageIntents, pageComposition을 참고해 제목·캡션·메모에 맞게 문구를 작성한다. 추천 소재는 확정된 사진이나 사실처럼 말하지 않는다.
 월별 소재는 테마를 우선하고 monthlyDirections는 보조 자료로 참고한다. 같은 달의 두 면은 소재를 공유한다. 앞면은 월력에서 짧게 읽히는 소제목, 뒷면은 같은 소재를 확장하는 캡션·활동 제안·기록 질문 중 적합한 하나로 쓴다.
 backCover는 표지의 주제를 짧게 마무리한다. scheduler는 월별 계획 카드에 쓰이는 짧은 보조 문구다. annual과 최상위 scheduler는 해당 유형에서 재사용할 보조 제목으로 제공하고 필요 없으면 빈 문자열로 둔다.
 language ko는 한국어, en은 영어, auto는 테마에 어울리는 언어 하나를 일관되게 사용한다. 입력에 없는 행사 날짜, 확정 사실, 인명은 만들지 않는다.

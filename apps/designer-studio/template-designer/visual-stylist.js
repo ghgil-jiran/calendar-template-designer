@@ -1,8 +1,10 @@
 (() => {
     'use strict';
 
-    function defaultPaperStyle() {
-        return {paper_bg:'#F5F1E8', ink_primary:'#23211E'};
+    const profilePapers = Object.freeze({soft:'#FFF4EC',warm:'#FBF1DF',neutral:'#FAFAF7',bright:'#F6F8FF'});
+
+    function defaultPaperStyle(palette) {
+        return {paper_bg:profilePapers[palette] ?? '#F5F1E8', ink_primary:'#23211E'};
     }
 
     function monthAccent(index) {

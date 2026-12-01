@@ -6,7 +6,7 @@
     const cover = window.CoverArtDirector;
     const copy = window.ThemeCopywriter;
     const style = window.VisualStylist;
-    const engineVersions = Object.freeze({CoverArtDirector:'1.1', ThemeCopywriter:'4.0', LayoutArchitect:'2.2', VisualStylist:'1.1', ThemeCurator:'2.3'});
+    const engineVersions = Object.freeze({CoverArtDirector:'1.2', ThemeCopywriter:'4.1', LayoutArchitect:'2.3', VisualStylist:'1.2', ThemeCurator:'2.4'});
     const prepareDraft = draft => draft.draft_layout?.pages ? {...draft,image_plan:layout.planImages(draft)} : draft;
 
     function generateDraft(context, id, referenceMonths, normalizeHabitRows) {
@@ -14,18 +14,19 @@
         const {options} = context;
         const decision = context.classification;
         const intent = context.intent;
+        const requests = decision?.requests;
         const input = {...options, title, description, preset, direction:[intent?.direction,intent?.styleDirection].filter(Boolean).join(' · ')};
         if (decision?.status==='classified' && !preset) {
-            if (!input.coverType) input.coverType = decision.requests.cover.coverType;
-            for (const key of ['front','back']) {
+            for (const key of ['front','back','insideFront','insideBack']) {
                 if (input[key]==='auto') input[key] = decision.requests.layout[key];
             }
         }
         const {draftLayout,imageCounts} = layout.generatePageLayout(input, id);
         const {theme, months} = copy.generateThemeCopy(title, description, referenceMonths, context.monthlyDirections);
+        const coverInput = {...input,coverGuidance:requests?.cover, suggestedCoverType:preset ? undefined : requests?.cover?.coverType};
         const design = cover.recommendCover(options.coverPresetType === 'typo_design_element'
-            ? {...input,coverType:'type',coverCount:0} : input);
-        const coverDesign = preset === 'habits' && options.coverPresetType !== 'typo_design_element' ? design : cover.composeCover(input,design);
+            ? {...coverInput,coverType:'type',coverCount:0} : coverInput);
+        const coverDesign = preset === 'habits' && options.coverPresetType !== 'typo_design_element' ? design : cover.composeCover(coverInput,design);
         return {
             set_id:id, title, description, subtitle:description, target_type:`탁상달력 · ${context.canvas.totalPages}면`,
             ...(decision ? {theme_classification:decision} : {}),
@@ -35,9 +36,9 @@
             design_preset:Object.hasOwn(layout.designerPresets, preset) ? preset : undefined,
             copy_language:options.language ?? 'auto', copy_preference:options.userPreference ?? '',
             cover_preset_type:options.coverPresetType ?? 'standard_textbox', back_copy_purpose:options.backPagePurpose ?? 'free_memo',
-            global_style_lock:style.defaultPaperStyle(),
+            global_style_lock:style.defaultPaperStyle(preset ? undefined : requests?.style?.palette),
             cover:{title, cover_subtitle:(options.coverSubtitle || '').trim(), concept_text:description,
-                cover_design:coverDesign, photo_slots:coverDesign.photos, prompt_subject:(intent?.requirements.place ? intent.direction : theme) + ' · 표지 대표 이미지'},
+                cover_design:coverDesign, photo_slots:coverDesign.photos, prompt_subject:[intent?.requirements.place ? intent.direction : theme,requests?.cover?.pageIntent].filter(Boolean).join(' · ') + ' · 표지 대표 이미지'},
             back_cover:{title},
             months:months.map((month, index) => ({...month, accent:style.monthAccent(index), photo_slots:imageCounts[index]})),
             draft_layout:draftLayout,
@@ -214,6 +215,8 @@
             return {
                 pageIndex:page.number, pageRole:page.role, ...(page.month ? {month:page.month} : {}),
                 arrangement:composition.arrangement, composition,
+                ...(draft.theme_classification?.requests?.layout?.pageIntents?.[page.role]
+                    ? {pageIntent:draft.theme_classification.requests.layout.pageIntents[page.role]} : {}),
                 ...(page.role === 'cover' && draft.cover?.cover_design?.wireframe
                     ? {coverArchetype:draft.cover.cover_design.archetype, coverStyleTokens:draft.cover.cover_design.coverStyleTokens,
                         conceptNote:draft.cover.cover_design.conceptNote,

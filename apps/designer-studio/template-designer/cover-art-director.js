@@ -41,7 +41,7 @@
         const largeYear = /(?:연도|숫자)(?:\s*(?:만|를|을|는|가|은|도|숫자))*\s*(?:아주\s*|더\s*)?(?:크게|큰|크다|크고|커야|대형)|(?:큰|대형)\s*(?:연도|숫자)/.test(brief);
         const yearFocus = (onlyYear || largeYear) && !['numeric','multi'].includes(values.coverType)
             ? onlyYear ? 'only' : 'large' : null;
-        if (!yearFocus && (values.coverType === 'numeric' || (!values.coverType && /숫자형|숫자로\s*표현|연도\s*(그래픽|조형)/.test(brief)))) {
+        if (!yearFocus && (values.coverType === 'numeric' || (!values.coverType && values.suggestedCoverType === 'numeric' && !values.coverCount && !/사진|이미지/.test(brief)) || (!values.coverType && /숫자형|숫자로\s*표현|연도\s*(그래픽|조형)/.test(brief)))) {
             if (values.coverCount && Number(values.coverCount) !== 0) {
                 throw new Error('숫자형 표지는 사진 장수를 자동 또는 0장으로 지정해 주세요.');
             }
@@ -70,7 +70,7 @@
         if (locked && count !== null && (zeroType ? count !== 0 : locked === 'multi' ? count < 2 : count !== 1)) {
             throw new Error('표지 구성과 사진 장수가 맞지 않습니다. 예를 들어 여러 사진 배열형은 2장 이상을 사용합니다.');
         }
-        const type = locked || (count === 0 ? corporate ? 'type' : 'illustration'
+        const type = locked || (count === null ? values.suggestedCoverType : '') || (count === 0 ? corporate ? 'type' : 'illustration'
             : count > 1 ? 'multi' : count === 1 ? child || graphic ? 'graphic' : /풍경|여행|전면/.test(brief) ? 'full' : 'split'
             : corporate ? 'type' : graphic && !child ? 'illustration' : child ? 'graphic' : family ? 'multi'
             : /풍경|여행/.test(brief) ? 'full' : 'center');
@@ -140,7 +140,8 @@
         });
         return {...design, ...(typography ? {photos:0,copyPreset:'typo_design_element'} : {}), archetype, coverStyleTokens:style,
             yearOnly,
-            conceptNote:`${layout.label} · ${style.backgroundType} 배경으로 ‘${values.title}’ 표현`, wireframe:{...layout,slots,label:yearOnly
+            conceptNote:[`${layout.label} · ${style.backgroundType} 배경으로 ‘${values.title}’ 표현`,
+                values.coverGuidance?.guidance].filter(Boolean).join(' · '), wireframe:{...layout,slots,label:yearOnly
                 ? `대형 숫자 · ${yearTreatmentLabels[style.yearTreatment] ?? (style.yearTreatment === 'accent' ? '강조색' : '단색')}`
                 : layout.label}};
     }

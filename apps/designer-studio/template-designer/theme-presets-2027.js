@@ -28,7 +28,7 @@
             return engine.prepareDraft({
                 ...draft, preset_registered:true, target_type:entry.category, preset_category:entry.category,
                 global_style_lock:{...draft.global_style_lock,paper_bg:entry.paper},
-                theme_brief:{requiredSubjects:entry.requiredSubjects, coverSupportingImage:entry.coverSupportingImage,
+                theme_brief:{...draft.theme_brief,requiredSubjects:entry.requiredSubjects, coverSupportingImage:entry.coverSupportingImage,
                     direction:entry.assetDirection},
                 cover:{...draft.cover,prompt_subject:entry.assetDirection},
                 inside_copy:{front:entry.insideHeading,frontTitle:entry.insideHeading,back:entry.closingHeading},
