@@ -53,5 +53,10 @@
         Object.freeze({id,version:1,status:'active',description,coreKeywords:Object.freeze(core.split(',')),
             expandedKeywords:Object.freeze(expanded.split(',')),pageIntents:fields(pages,pageIntents),
             roleGuidance:fields(roles,guidance),insideFront,insideBack,palette})));
-    window.ThemeProfiles = Object.freeze({profiles,get:id=>profiles.find(profile=>profile.id===id)});
+    let registered = [];
+    const replaceRegistered = list => {
+        registered = list.filter(profile=>/^custom-[a-f0-9]{32}$/.test(profile?.id) && profile.status==='active');
+    };
+    window.ThemeProfiles = Object.freeze({profiles, get registered(){return [...registered];}, replaceRegistered,
+        get:id=>profiles.find(profile=>profile.id===id) ?? registered.find(profile=>profile.id===id)});
 })();

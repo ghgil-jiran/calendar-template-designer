@@ -269,6 +269,7 @@
                 <div class="flex items-center gap-2">
                     <button type="button" id="openNewDraft" class="px-3 py-1.5 rounded-md bg-amber-900 text-amber-100 text-xs font-semibold">새 시안 만들기</button>
                     <button type="button" id="openEditDraft" class="px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-gray-100 text-xs font-semibold">현재 시안 변경하기</button>
+                    <button type="button" id="evaluateCurrentDesign" class="px-3 py-1.5 rounded-md border border-amber-800 text-amber-200 text-xs font-semibold">시안 평가하기</button>
                     <button type="button" id="deleteCurrentDesign" disabled class="px-3 py-1.5 rounded-md border border-red-800 text-red-200 text-xs font-semibold hover:bg-red-950 disabled:opacity-40">현재 시안 삭제하기</button>
                     <button onclick="openImportModal()" class="px-3 py-1.5 rounded-md bg-emerald-950/70 hover:bg-emerald-900 text-emerald-200 border border-emerald-700/60 text-xs font-semibold flex items-center gap-1">
                         <span>➕ 새 JSON 세트 추가</span>
@@ -294,7 +295,7 @@
 <form id="newDraftForm" class="draft-form">
 <div class="draft-form-heading"><h2 id="newDraftHeading" class="draft-form-title"><span id="newDraftHeadingText">새 시안 만들기</span><span id="newDraftHeadingRole" class="draft-form-role">[테마 큐레이터]</span></h2><button type="button" id="closeNewDraft" class="draft-close">닫기</button></div>
 <p id="draftEditHint" hidden class="text-sm text-gray-300"></p>
-<fieldset><legend>테마와 문구</legend><label>테마 프리셋<select name="preset"><option value="">직접 설정</option><option value="numbers">숫자로 표현하는 디자인 달력</option><option value="habits">하루하루 체크하기</option></select></label><label>콘셉트/테마 제목<input name="title" required maxlength="120" class="rounded bg-zinc-900 border border-zinc-600 p-2"></label>
+<fieldset><legend>테마와 문구</legend><label>테마 프리셋<select name="preset"><option value="">직접 설정</option><option value="numbers">숫자로 표현하는 디자인 달력</option><option value="habits">하루하루 체크하기</option></select></label><label>기준 테마<select name="themeProfile"><option value="">자동 추천</option></select></label><label>콘셉트/테마 제목<input name="title" required maxlength="120" class="rounded bg-zinc-900 border border-zinc-600 p-2"></label>
 <label class="grid gap-1">설명<textarea name="description" maxlength="600" rows="3" class="rounded bg-zinc-900 border border-zinc-600 p-2"></textarea></label>
 <label class="grid gap-1">문구 언어<select name="language" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="auto">테마에 맞게 선택</option><option value="ko">한국어</option><option value="en">English</option><option value="mixed">영문 표지 제목 + 국문 카피</option></select></label>
 <label class="grid gap-1">문구 추가 요청<input name="userPreference" maxlength="300" class="rounded bg-zinc-900 border border-zinc-600 p-2"></label>
@@ -320,7 +321,20 @@
   </div>
   <div id="presetEvaluationReport" class="mt-4 grid gap-2"></div>
   <p id="presetEvaluationStatus" role="status" class="mt-3 text-sm text-amber-100"></p>
+  <button id="openThemeRegistration" type="button" class="mt-3 rounded border border-amber-800 px-4 py-2 text-amber-100 disabled:opacity-50">새 테마로 지정</button>
   <button id="applyPresetEvaluation" type="button" class="mt-3 rounded bg-amber-800 px-4 py-2 font-medium text-amber-100 disabled:opacity-50">평가 결과 반영하기</button>
+</dialog>
+<dialog id="themeRegistration" aria-labelledby="themeRegistrationTitle" class="w-[min(44rem,94vw)] max-h-[90vh] overflow-y-auto rounded-xl border border-zinc-600 bg-zinc-900 p-5 text-gray-100 backdrop:bg-black/70">
+  <form class="grid gap-3">
+    <h2 id="themeRegistrationTitle" class="text-xl">새 테마 프로필 등록</h2>
+    <p class="text-sm text-gray-300">앞으로 다른 시안에서도 쓸 테마 이름과 기준을 검토해 주세요.</p>
+    <div id="themeRegistrationFields" class="grid gap-3"></div>
+    <p id="themeRegistrationStatus" role="status" class="text-sm text-amber-200"></p>
+    <div class="flex justify-end gap-2">
+      <button type="button" id="cancelThemeRegistration" class="rounded border border-zinc-600 px-3 py-2">취소</button>
+      <button type="submit" class="rounded bg-amber-800 px-3 py-2 disabled:opacity-40">승인하고 등록</button>
+    </div>
+  </form>
 </dialog>
 <dialog id="draftReview" aria-labelledby="draftReviewHeading" class="w-[min(48rem,94vw)] max-h-[90vh] rounded-xl border border-studioBorder bg-studioCard text-gray-100 p-5 backdrop:bg-black/70">
   <h2 id="draftReviewHeading" class="font-serif text-xl">시안 구성 검토</h2>
@@ -331,6 +345,7 @@
     <button type="button" id="downloadDraftJson" class="mt-2 rounded border border-zinc-600 px-3 py-1">JSON 다운로드</button>
   </details>
   <div class="mt-4 flex flex-wrap justify-end gap-2">
+    <button type="button" id="evaluateDraftCandidate" class="rounded border border-amber-800 px-3 py-2">시안 평가하기</button>
     <button type="button" id="returnToDraft" class="rounded border border-zinc-600 px-3 py-2">입력으로 돌아가기</button>
     <button type="button" id="createReviewedDraft" class="rounded bg-amber-800 px-3 py-2">생성하기</button>
   </div>
@@ -569,14 +584,14 @@
     <script src="./template-designer/preview-asset-catalog.js?v=408"></script>
     <script src="./template-designer/preview-assets.js?v=curator-intent7"></script>
     <script src="./template-designer/year-assets.js?v=year-assets1"></script>
-    <script src="./template-designer/cover-art-director.js?v=theme-profiles1"></script>
-    <script src="./template-designer/theme-profiles.js?v=theme-profiles1"></script>
-    <script src="./template-designer/theme-curator.js?v=theme-profiles1"></script>
-    <script src="./template-designer/layout-architect.js?v=theme-profiles1"></script>
+    <script src="./template-designer/cover-art-director.js?v=theme-registration1"></script>
+    <script src="./template-designer/theme-profiles.js?v=theme-registration1"></script>
+    <script src="./template-designer/theme-curator.js?v=theme-registration1"></script>
+    <script src="./template-designer/layout-architect.js?v=theme-registration1"></script>
     <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference6"></script>
-    <script src="./template-designer/visual-stylist.js?v=theme-profiles1"></script>
-    <script src="./template-designer/template-orchestrator.js?v=theme-profiles1"></script>
-    <script src="./template-designer/theme-presets-2027.js?v=theme-profiles1"></script>
+    <script src="./template-designer/visual-stylist.js?v=theme-registration1"></script>
+    <script src="./template-designer/template-orchestrator.js?v=theme-registration1"></script>
+    <script src="./template-designer/theme-presets-2027.js?v=theme-registration1"></script>
     <script src="./template-designer/theme-curator-review.js?v=cover-subject3"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
@@ -840,7 +855,9 @@
             if (source !== window.parent || (editorOrigin !== '*' && origin !== editorOrigin) ||
                 data?.channel !== storageChannel) return;
 
-            if (data.action === 'copy-result') {
+            if (data.action === 'theme-profiles-result') {
+                profileRequests.get(data.requestId)?.(data);
+            } else if (data.action === 'copy-result') {
                 pendingCopy.get(data.requestId)?.(data);
             } else if (data.action === 'loaded' && Array.isArray(data.designs)) {
                 for (const design of data.designs) {
@@ -878,6 +895,7 @@
             switchViewMode('presets');
             renderPresetGallery();
             requestDesignerStorage('load');
+            loadThemeProfiles();
         });
 
         document.getElementById('importJsonFile').addEventListener('change', async event => {
@@ -955,6 +973,149 @@
         const applyEvaluation = document.getElementById('applyPresetEvaluation');
         let currentEvaluation = null;
 
+        const profileRequests = new Map();
+        function requestThemeProfiles(action, design) {
+            if (window.parent === window) return Promise.reject(new Error('템플릿 에디터에서 이용해 주세요.'));
+            return new Promise((resolve,reject)=>{
+                const requestId = crypto.getRandomValues(new Uint32Array(4)).join('-');
+                const timeout = setTimeout(()=>{
+                    profileRequests.delete(requestId);
+                    reject(new Error('테마 프로필 요청 시간이 초과되었습니다. 다시 시도해 주세요.'));
+                },30000);
+                profileRequests.set(requestId,data=>{
+                    clearTimeout(timeout);
+                    profileRequests.delete(requestId);
+                    if (data.error) reject(new Error(data.error));
+                    else resolve(data);
+                });
+                window.parent.postMessage({channel:storageChannel,action,requestId,design},editorOrigin);
+            });
+        }
+
+        function refreshThemeProfileOptions() {
+            const select = draftForm.elements.themeProfile;
+            const selected = select.value;
+            select.replaceChildren(new Option('자동 추천',''));
+            for (const profile of window.ThemeCurator.profileOptions()) select.add(new Option(profile.label,profile.id));
+            if (Array.from(select.options).some(option=>option.value===selected)) select.value = selected;
+        }
+
+        async function loadThemeProfiles() {
+            if (window.parent===window) return;
+            try {
+                const {profiles} = await requestThemeProfiles('load-theme-profiles');
+                const byId = new Map([...profiles,...window.ThemeProfiles.registered].map(profile=>[profile.id,profile]));
+                window.ThemeProfiles.replaceRegistered([...byId.values()]);
+                refreshThemeProfileOptions();
+            } catch {
+                showToast('등록된 테마 프로필을 불러올 수 없습니다.');
+            }
+        }
+
+        const registrationDialog = document.getElementById('themeRegistration');
+        const registrationForm = registrationDialog.querySelector('form');
+        const registrationStatus = document.getElementById('themeRegistrationStatus');
+        const registrationSubmit = registrationForm.querySelector('[type="submit"]');
+        const registrationCancel = document.getElementById('cancelThemeRegistration');
+        let registration;
+
+        const profilePageLabels = {'cover':'표지','inside-front':'표지 뒷면','month-front':'월력 앞면',
+            'month-back':'월력 뒷면','inside-back':'뒷표지 앞면','back-cover':'뒷표지'};
+        const profileRoleLabels = {cover:'커버 아트 디렉터',layout:'레이아웃 아키텍트',
+            style:'비주얼 스타일리스트',copy:'테마 카피라이터'};
+
+        function profileField(name,label,value,limit,optional = false) {
+            const wrapper = document.createElement('label');
+            wrapper.className = 'grid gap-1 text-sm';
+            wrapper.textContent = label;
+            const input = document.createElement(limit>60 ? 'textarea' : 'input');
+            input.className = 'rounded border border-zinc-600 bg-zinc-800 p-2';
+            input.name = name;
+            input.value = value ?? '';
+            input.maxLength = limit;
+            input.required = !optional;
+            if (input.tagName==='TEXTAREA') input.rows = 2;
+            wrapper.append(input);
+            return wrapper;
+        }
+
+        document.getElementById('openThemeRegistration').onclick = () => {
+            const source = currentEvaluation?.source;
+            if (!source) return;
+            const profile = window.ThemeCurator.proposeProfile(source);
+            const fields = [profileField('label','테마 이름',profile.label,60),
+                profileField('description','테마 설명',profile.description,600),
+                profileField('coreKeywords','핵심 키워드 5개 이상 · 쉼표로 구분',profile.coreKeywords.join(', '),2450),
+                profileField('expandedKeywords','확장 키워드 20개 이상 · 쉼표로 구분',profile.expandedKeywords.join(', '),2450),
+                profileField('requiredSubjects','이미지 검색의 핵심 피사체 · 쉼표로 구분',profile.requiredSubjects.join(', '),2450,true)];
+            for (const [group,title,labels] of [['pageIntents','지면별 기획 의도',profilePageLabels],['roleGuidance','역할별 지침',profileRoleLabels]]) {
+                const section = document.createElement('fieldset');
+                section.className = 'grid gap-2 rounded border border-zinc-700 p-3';
+                const heading = document.createElement('legend');
+                heading.textContent = title;
+                section.append(heading,...Object.entries(labels).map(([key,label])=>
+                    profileField(group+'.'+key,label,profile[group][key],240)));
+                fields.push(section);
+            }
+            const defaultsSection = document.createElement('fieldset');
+            defaultsSection.className = 'grid gap-2 rounded border border-zinc-700 p-3';
+            const legend = document.createElement('legend');
+            legend.textContent = '자동 추천 기본값';
+            defaultsSection.append(legend);
+            const defaultLabels = {coverType:'표지 유형',insideFront:'표지 뒷면',front:'월력 앞면',back:'월력 뒷면',insideBack:'뒷표지 앞면',palette:'색상 방향'};
+            for (const [key,label] of Object.entries(defaultLabels)) {
+                const wrapper = document.createElement('label');
+                wrapper.className = 'grid gap-1 text-sm';
+                wrapper.textContent = label;
+                const select = document.createElement('select');
+                select.name = 'defaults.'+key;
+                select.className = 'rounded border border-zinc-600 bg-zinc-800 p-2';
+                const options = key==='palette' ? Object.entries({soft:'부드러운 색',warm:'따뜻한 색',neutral:'중립색',bright:'밝은 색'})
+                    : Array.from(draftForm.elements[key].options).filter(option=>option.value && option.value!=='auto')
+                        .map(option=>[option.value,option.textContent]);
+                for (const [value,title] of options) select.add(new Option(title,value));
+                select.value = profile.defaults[key];
+                select.required = true;
+                wrapper.append(select);
+                defaultsSection.append(wrapper);
+            }
+            fields.push(defaultsSection);
+            document.getElementById('themeRegistrationFields').replaceChildren(...fields);
+            registration = {sourceId:source.set_id,registrationId:Array.from(crypto.getRandomValues(new Uint8Array(16)),
+                byte=>byte.toString(16).padStart(2,'0')).join('')};
+            registrationStatus.textContent = '';
+            registrationDialog.showModal();
+        };
+
+        registrationCancel.onclick = () => registrationDialog.close();
+        registrationDialog.addEventListener('cancel',event=>{
+            if (registrationSubmit.disabled) event.preventDefault();
+        });
+        registrationForm.onsubmit = async event => {
+            event.preventDefault();
+            const data = new FormData(registrationForm);
+            const collect = (group,keys) => Object.fromEntries(keys.map(key=>[key,data.get(group+'.'+key)]));
+            const keywords = key => data.get(key).split(/[,\n]/).map(value=>value.trim()).filter(Boolean);
+            const profile = {label:data.get('label'),description:data.get('description'),coreKeywords:keywords('coreKeywords'),
+                expandedKeywords:keywords('expandedKeywords'),requiredSubjects:keywords('requiredSubjects'),
+                pageIntents:collect('pageIntents',Object.keys(profilePageLabels)),
+                roleGuidance:collect('roleGuidance',Object.keys(profileRoleLabels)),
+                defaults:collect('defaults',['coverType','insideFront','front','back','insideBack','palette'])};
+            registrationSubmit.disabled = registrationCancel.disabled = true;
+            registrationStatus.textContent = '테마 프로필을 등록하고 있습니다.';
+            try {
+                const {profile:approved} = await requestThemeProfiles('register-theme-profile',{...registration,profile});
+                window.ThemeProfiles.replaceRegistered([...window.ThemeProfiles.registered.filter(item=>item.id!==approved.id),approved]);
+                refreshThemeProfileOptions();
+                registrationDialog.close();
+                evaluationStatus.textContent = `‘${approved.label}’ 테마를 등록했습니다. 다음 시안에서 기준 테마로 선택할 수 있습니다.`;
+            } catch (error) {
+                registrationStatus.textContent = error.message;
+            } finally {
+                registrationSubmit.disabled = registrationCancel.disabled = false;
+            }
+        };
+
         function evaluatePreparedDraft(source) {
             const coverBindings = window.LayoutArchitect.imageSelections(source,1,source.cover);
             const coverImage = Boolean(illustrationSource(source.cover?.illustration_image) ||
@@ -982,8 +1143,14 @@
                     <p class="mt-1 text-sm text-gray-300">${escapeHtml(item.detail)}</p>
                 </section>`).join('')}`;
             evaluationStatus.textContent = '';
+            document.getElementById('openThemeRegistration').disabled = window.parent===window || !report.complete;
             evaluationDialog.showModal();
         }
+
+        document.getElementById('evaluateCurrentDesign').onclick = () => openPresetEvaluation(calendarDataset);
+        document.getElementById('evaluateDraftCandidate').onclick = () => {
+            if (generatedDraft) openPresetEvaluation(generatedDraft);
+        };
 
         applyEvaluation.onclick = () => {
             if (!currentEvaluation) return;
@@ -996,7 +1163,8 @@
                 draft.curator_review = {status:'pending', sourceId:source.set_id,
                     sourceEvaluation:report.overall, actions:result};
                 evaluationDialog.close();
-                openDraftForm();
+                if (draftReview.open) draftReview.close();
+                if (!draftDialog.open) openDraftForm();
                 loadDraftPreset(source);
                 coverInput = {...options};
                 // A recommendation comparison can offer alternatives to the preset defaults.
@@ -1137,6 +1305,7 @@
         function populateDraftForm(source) {
             draftForm.reset();
             refreshPresetOptions(source);
+            refreshThemeProfileOptions();
             const layout = source?.draft_layout;
             const coverDesign = source?.cover.cover_design;
             if (source) {
@@ -1280,11 +1449,11 @@
                 const savedLayout = source?.draft_layout;
                 const keepLegacyCap = savedLayout && !savedLayout.image_count_max &&
                     ['back','imageCount','imageCountMode'].every(name => values[name] === initialDraftValues[name]);
-                const referenceThemeKey = source?.theme_classification?.key ??
+                const referenceThemeKey = (values.themeProfile || source?.theme_classification?.key) ??
                     (source?.set_id?.startsWith('theme-preset-2027-') ? source.set_id.slice('theme-preset-2027-'.length) : undefined);
                 const sameInput = source && ['title','description'].every(key=>values[key]===initialDraftValues[key]);
                 const next = buildDesignerDraft({...values,referenceThemeKey,
-                    referenceThemeMode:presetSource ? 'selected' : sameInput ? 'selected' : 'current',
+                    referenceThemeMode:values.themeProfile || presetSource ? 'selected' : sameInput ? 'selected' : 'current',
                     imageCountMax:keepLegacyCap ? 4 : 10,habitRows:source?.habit_rows,
                     monthBackImageRotation:values.back === savedLayout?.month_back ? savedLayout.image_count_rotation : undefined}, id);
                 const draft = source ? rebuildCurrentDesign(source,next,values) : next;

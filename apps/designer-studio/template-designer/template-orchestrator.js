@@ -6,7 +6,7 @@
     const cover = window.CoverArtDirector;
     const copy = window.ThemeCopywriter;
     const style = window.VisualStylist;
-    const engineVersions = Object.freeze({CoverArtDirector:'1.2', ThemeCopywriter:'4.1', LayoutArchitect:'2.3', VisualStylist:'1.2', ThemeCurator:'2.4'});
+    const engineVersions = Object.freeze({CoverArtDirector:'1.2', ThemeCopywriter:'4.1', LayoutArchitect:'2.3', VisualStylist:'1.2', ThemeCurator:'2.5'});
     const prepareDraft = draft => draft.draft_layout?.pages ? {...draft,image_plan:layout.planImages(draft)} : draft;
 
     function generateDraft(context, id, referenceMonths, normalizeHabitRows) {

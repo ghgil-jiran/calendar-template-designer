@@ -126,16 +126,26 @@
         const title = values.title ?? '';
         const description = values.description ?? '';
         const text = title+' '+description;
-        const source = themes.find(theme=>theme[0]===values.referenceThemeKey);
-        const inferred = themes.map(theme=>{
+        const registered = window.ThemeProfiles.registered.map(profile=>{
+            const {coverType,front,back} = profile.defaults;
+            return [profile.id,profile.label,null,profile.requiredSubjects,coverType,front,back];
+        });
+        const available = [...themes,...registered];
+        const source = available.find(theme=>theme[0]===values.referenceThemeKey);
+        const inferred = available.map(theme=>{
             const profile = window.ThemeProfiles.get(theme[0]);
             const hits = input => [...new Set([
-                ...(input.match(theme[2]) ?? []),
+                ...(theme[2] ? input.match(theme[2]) ?? [] : []),
                 ...profile.coreKeywords.filter(keyword=>input.includes(keyword))
             ].map(value=>value.toLowerCase()))];
             const titleHits = hits(title);
             const descriptionHits = hits(description);
-            return {theme, score: titleHits.length*2+descriptionHits.length, evidence:[...new Set([...titleHits,...descriptionHits])]};
+            const combined = new Set([...titleHits,...descriptionHits]);
+            const fullLabel = !theme[2] && [title,description].some(input=>input.includes(profile.label));
+            // New themes need positive evidence from more than one term unless named explicitly.
+            const score = !theme[2] && !fullLabel && combined.size < 2 ? 0
+                : titleHits.length*2+descriptionHits.length+(fullLabel ? 4 : 0);
+            return {theme, score, evidence:[...combined,...(fullLabel ? [profile.label] : [])]};
         }).sort((a,b)=>b.score-a.score);
         const [first,second] = inferred;
         const inferredTheme = first.score && first.score>second.score ? first.theme : themes.find(theme=>theme[0]===intent.themeHint);
@@ -145,17 +155,18 @@
         const [key,label,,subjects,coverType,front,back] = theme;
         const profile = window.ThemeProfiles.get(key);
         const {pageIntents, roleGuidance} = profile;
+        const {insideFront,insideBack,palette} = profile.defaults ?? profile;
         const pets = [['강아지',/강아지|반려견|댕댕이|\bdogs?\b/i],['고양이',/고양이|반려묘|냥이|\bcats?\b/i]].filter(([,rx])=>rx.test(text)).map(([name])=>name);
         const requiredSubjects = key==='pet-care' && pets.length ? pets :
             key==='plant-observation' && /식물|도판|꽃|잎/.test(text) ? ['식물','꽃','잎'] : subjects;
-        return {status:'classified',key,label,group:themes.indexOf(theme)<9 ? 'main' : 'expansion',
+        return {status:'classified',key,label,group:themes.includes(theme) && themes.indexOf(theme)<9 ? 'main' : 'expansion',
             origin:retained ? values.referenceThemeMode : 'inferred', evidence:inferred.find(row=>row.theme===theme).evidence,
             requiredSubjects, profile:{id:profile.id,version:profile.version},
             requests:{cover:{coverType,guidance:roleGuidance.cover,pageIntent:pageIntents.cover},
-                layout:{front,back,requiredSubjects,insideFront:profile.insideFront,insideBack:profile.insideBack,
+                layout:{front,back,requiredSubjects,insideFront,insideBack,
                     guidance:roleGuidance.layout,pageIntents,assetHints:profile.expandedKeywords},
                 copy:{themeLabel:label,direction:description,guidance:roleGuidance.copy,pageIntents},
-                style:{themeLabel:label,guidance:roleGuidance.style,palette:profile.palette,monthBackStyle:['4','12'].includes(back) ? 'planner' : back==='5' ? 'motifs' : back==='11' ? 'blocks' : 'editorial'}}};
+                style:{themeLabel:label,guidance:roleGuidance.style,palette,monthBackStyle:['4','12'].includes(back) ? 'planner' : back==='5' ? 'motifs' : back==='11' ? 'blocks' : 'editorial'}}};
     }
 
     function createBrief(values) {
@@ -163,7 +174,7 @@
         const intent = interpretTheme(title,description);
         const classification = classifyTheme(values,intent);
         const profile = window.ThemeProfiles.get(classification.key);
-        const directions = intent.requirements.subjects.length>1 && classification.key==='seasonal-travel'
+        const directions = intent.requirements.subjects.length>1 && intent.requirements.media==='photo'
             ? monthlyDirections.map((direction,index)=>`${intent.requirements.place ?? ''} ${intent.requirements.subjects[index%intent.requirements.subjects.length]} 사진 · ${direction}`.trim())
             : profile ? monthlyDirections.map((direction,index)=>`${profile.expandedKeywords[index]} · ${direction}`) : [...monthlyDirections];
         return {
@@ -199,5 +210,36 @@
         };
     }
 
-    window.ThemeCurator = Object.freeze({createBrief, classifyTheme, describeCoverDirection, describeParticipation, planPages, monthBackOptions, monthBackUsesImages, designerPresets, monthlyDirections:Object.freeze(monthlyDirections)});
+    function proposeProfile(draft) {
+        const intent = draft.theme_brief?.intent ?? interpretTheme(draft.title,draft.description);
+        const cityTravel = intent.requirements.place && intent.requirements.media==='photo' &&
+            intent.requirements.subjects.includes('도시') && intent.requirements.subjects.includes('자연');
+        const layout = draft.draft_layout;
+        const inherited = window.ThemeProfiles.get(draft.theme_classification?.key);
+        const defaults = {coverType:draft.cover?.cover_design?.type ?? 'split',front:layout.month_front,
+            back:layout.month_back,insideFront:layout.inside_front,insideBack:layout.inside_back,
+            palette:inherited?.defaults?.palette ?? inherited?.palette ?? 'neutral'};
+        if (!cityTravel) return {label:'',description:'',coreKeywords:[],expandedKeywords:[],requiredSubjects:[],
+            pageIntents:{...inherited?.pageIntents},roleGuidance:{...inherited?.roleGuidance},defaults};
+        return {
+            label:'도시·여행',
+            description:'한 도시의 거리와 건축, 주변 자연을 열두 달의 사진으로 보여주는 여행 달력.',
+            coreKeywords:['도시','자연','도시 여행','도시 사진','스카이라인','도시와 자연'],
+            expandedKeywords:['거리','골목','광장','마천루','대중교통','시장','카페 거리','항구','공원','수변','전망대',
+                '보행로','숲길','산책로','해안선','호수','강변','도심 야경','새벽 안개','우천 풍경','해질녘','계절의 빛'],
+            requiredSubjects:['도시','자연','풍경'],
+            pageIntents:{cover:'도시의 정체성이 드러나는 전경 사진', 'inside-front':'여행 동선과 방문하고 싶은 장소',
+                'month-front':'다음 방문 계획과 주요 일정','month-back':'계절에 맞는 도시와 자연의 사진 및 날짜 띠',
+                'inside-back':'다시 가고 싶은 장소를 기록','back-cover':'도시 여행의 여운을 남기는 사진 또는 문구'},
+            roleGuidance:{cover:'장소를 알아볼 수 있는 전경 사진에 시선이 먼저 닿게 구성',
+                layout:'도시와 자연 장면을 번갈아 쓰고 명시된 장소는 태그로 확인',
+                style:'사진을 살리는 단색 여백과 읽기 쉬운 날짜 대비',copy:'장소와 빛, 날씨의 감각을 짧은 문장으로 기록'},
+            defaults:{...defaults,coverType:'full',front:'4',back:'2',insideFront:'annual',insideBack:'scheduler',palette:'neutral'}
+        };
+    }
+
+    const profileOptions = () => [...themes.map(([id,label])=>({id,label})),
+        ...window.ThemeProfiles.registered.map(({id,label})=>({id,label}))];
+
+    window.ThemeCurator = Object.freeze({profileOptions, createBrief, classifyTheme, proposeProfile, describeCoverDirection, describeParticipation, planPages, monthBackOptions, monthBackUsesImages, designerPresets, monthlyDirections:Object.freeze(monthlyDirections)});
 })();

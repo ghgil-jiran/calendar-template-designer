@@ -109,6 +109,18 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
    } catch (error) {
     reply({action:'copy-result',requestId,error:error.message || 'AI 문구를 생성하지 못했습니다.'});
    }
+  } else if (['load-theme-profiles','register-theme-profile'].includes(data.action)) {
+   const {requestId} = data;
+   try {
+    const options = data.action === 'register-theme-profile'
+     ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data.design)} : undefined;
+    const response = await auth.authorizedFetch('/api/theme-profiles',options);
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.details?.message || '테마 프로필을 처리할 수 없습니다.');
+    reply({action:'theme-profiles-result',requestId,...result});
+   } catch (error) {
+    reply({action:'theme-profiles-result',requestId,error:error.message});
+   }
   } else if (data.action === 'load') {
    try {
     const result = await queueStorage(async () => {

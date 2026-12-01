@@ -973,3 +973,27 @@ test('profiles supply automatic layout, cover guidance, style and copy while hon
     assert.equal(changed.draft_layout.inside_front,'annual');
     assert.equal(changed.draft_layout.month_back,'12');
 });
+
+test('an approved city travel profile can classify a later draft and be explicitly selected', () => {
+    const {ThemeProfiles,ThemeCurator,ACDLDesignerOrchestrator: engine} = engines();
+    const input = {title:'시애틀의 도시와 자연 사진을 중심으로 한 달력',description:'',coverType:'',coverCount:'',
+        insideFront:'auto',insideBack:'auto',front:'auto',back:'auto',imageCount:'auto'};
+    const initial = engine.generateDraft(engine.createContext(input),'city-candidate',[],()=>[]);
+    const proposed = ThemeCurator.proposeProfile(initial);
+    assert.equal(proposed.label,'도시·여행');
+    assert.ok(proposed.expandedKeywords.length >= 20);
+    assert.doesNotMatch(JSON.stringify(proposed),/시애틀/);
+    assert.equal(ThemeCurator.classifyTheme(input).key,'seasonal-travel');
+    const approved = {...proposed,id:'custom-'+'1'.repeat(32),version:1,status:'active'};
+    ThemeProfiles.replaceRegistered([approved,{...approved,id:'custom-'+'2'.repeat(32),status:'draft'}]);
+    const context = engine.createContext(input);
+    assert.equal(context.classification.key,approved.id);
+    assert.equal(context.classification.group,'expansion');
+    const draft = engine.withDesignSpec(engine.generateDraft(context,'city-approved',[],()=>[]));
+    assert.equal(draft.cover.cover_design.type,'full');
+    assert.equal(draft.draft_layout.month_back,'2');
+    assert.match(draft.months[1].theme_text,/시애틀 자연 사진/);
+    assert.ok(draft.image_plan.every(page=>page.slots.every(slot=>slot.assetId===null && slot.reason==='시애틀 사진 필요')));
+    assert.equal(ThemeCurator.classifyTheme({title:'강아지 달력',description:'도시',referenceThemeKey:approved.id,referenceThemeMode:'selected'}).key,approved.id);
+    assert.equal(ThemeCurator.classifyTheme({title:'강아지 달력',description:'도시'}).key,'pet-care');
+});

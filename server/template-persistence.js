@@ -435,3 +435,57 @@ export async function readJson(request) {
   try { return JSON.parse(raw || '{}'); }
   catch { throw Object.assign(new Error('Invalid JSON'), { statusCode: 400, code: 'INVALID_JSON' }); }
 }
+
+const profileBucket = 'calendar-theme-profiles';
+const profileId = /^custom-[a-f0-9]{32}$/;
+
+async function ensureThemeProfileBucket(create = false) {
+  try {
+    const bucket = await storageRequest(`bucket/${profileBucket}`);
+    if (bucket?.public !== false) throw new Error('Theme profiles require private storage');
+    return true;
+  } catch (error) {
+    if (error.storageStatus !== 404 && !(error.storageStatus === 400 && /bucket.*not found/i.test(error.message))) throw error;
+    if (!create) return false;
+    try {
+      await storageRequest('bucket', {method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:profileBucket,name:profileBucket,public:false,file_size_limit:32768,allowed_mime_types:['application/json']})});
+    } catch (creationError) {
+      if (![400,409].includes(creationError.storageStatus)) throw creationError;
+      const bucket = await storageRequest(`bucket/${profileBucket}`);
+      if (bucket?.public !== false) throw creationError;
+    }
+    return true;
+  }
+}
+
+export async function listThemeProfiles() {
+  if (!await ensureThemeProfileBucket()) return [];
+  const profiles = [];
+  const limit = 100;
+  for (let offset = 0; ; offset += limit) {
+    const rows = await storageRequest(`object/list/${profileBucket}`, {method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({prefix:'',limit,offset,sortBy:{column:'name',order:'asc'}})});
+    const names = rows.map(row=>row.name).filter(name=>name.endsWith('.json') && profileId.test(name.replace(/\.json$/,'')));
+    profiles.push(...await Promise.all(names.map(name=>storageRequest(`object/authenticated/${profileBucket}/${name}`))));
+    if (rows.length < limit) return profiles;
+  }
+}
+
+export async function createThemeProfile(profile) {
+  await ensureThemeProfileBucket(true);
+  if (!profileId.test(profile.id)) throw new Error('Invalid theme profile ID');
+  const path = `object/${profileBucket}/${profile.id}.json`;
+  try {
+    await storageRequest(path,{method:'POST',headers:{'Content-Type':'application/json','x-upsert':'false'},body:JSON.stringify(profile)});
+  } catch (error) {
+    if (![400,409].includes(error.storageStatus)) throw error;
+    // A retry after a lost response returns the original record only for the same submission.
+    const current = await storageRequest(`object/authenticated/${profileBucket}/${profile.id}.json`).catch(()=>null);
+    if (!current) throw error;
+    if (current.registrationId === profile.registrationId) return current;
+    throw Object.assign(new Error('Theme name already exists'),{statusCode:409,code:'THEME_PROFILE_EXISTS',
+      details:{message:'같은 이름의 테마가 이미 등록되어 있습니다.'}});
+  }
+  return profile;
+}
