@@ -53,6 +53,11 @@
         const lowContrast = [coverContrast,bookContrast].some(value=>value!==null && value<4.5);
         const monthStyle = window.VisualStylist.monthBackStyles.find(style=>style.id===draft.month_back_design?.style);
         const needsUsageStyle = ['4','12'].includes(inside?.month_back) && monthStyle && !['planner','blocks'].includes(monthStyle.id);
+        const capacityNotes = complete ? pages.flatMap(page=>{
+            const result = window.LayoutArchitect.describeHandoff(page,draft);
+            const capacity = result.capacity;
+            return capacity ? [`${page.number}면 스케줄러 월별 ${capacity.entriesPerMonth}개 · 총 ${capacity.totalEntries}개 기록 슬롯.`] : [];
+        }) : [];
         const items = [
             criterion('curator','테마 큐레이터 · 테마와 사용 목적',theme && direction ? 'pass' : 'review',
                 theme && direction ? `「${theme}」의 테마 방향이 정의돼 있습니다. 실제 페이지에서 그 목적이 읽히는지 확인하세요.` : '제목과 제작 목적 또는 핵심 소재를 명시해 주세요.'),
@@ -63,7 +68,7 @@
                 !coverValid ? 'composeCover' : missingCover ? 'coverAlternative' : undefined),
             criterion('layout','레이아웃 아키텍트 · 28면과 이미지 배치',!complete ? 'revise' : empty || repeats || missingCover ? 'review' : 'pass',
                 !complete ? '표지·내지·월력의 28면 순서나 12개월 데이터가 맞지 않습니다.'
-                    : `28면 순서와 월 연결 확인. 내지 자산 ${selected.length}개 연결 · 미연결 ${empty}개 · 재사용 ${repeats}개. 연결 수는 실제 장면 적합도 점수와 별개입니다.`,empty || repeats ? 'compareImageLayout' : undefined),
+                    : `28면 순서와 월 연결 확인. 내지 자산 ${selected.length}개 연결 · 미연결 ${empty}개 · 재사용 ${repeats}개. 연결 수는 실제 장면 적합도 점수와 별개입니다. ${capacityNotes.join(' ')}`,empty || repeats ? 'compareImageLayout' : undefined),
             criterion('style','비주얼 스타일리스트 · 가독성',lowContrast || needsUsageStyle ? 'revise' : 'review',
                 lowContrast ? '확인한 기본 글자색과 배경색의 대비가 낮습니다. 읽기 쉬운 글자색을 제안합니다.'
                     : needsUsageStyle ? '날짜별 기록 면에 맞는 기록 중심 스타일을 제안합니다.'

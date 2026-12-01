@@ -6,7 +6,7 @@
     const cover = window.CoverArtDirector;
     const copy = window.ThemeCopywriter;
     const style = window.VisualStylist;
-    const engineVersions = Object.freeze({CoverArtDirector:'1.2', ThemeCopywriter:'4.1', LayoutArchitect:'2.3', VisualStylist:'1.2', ThemeCurator:'2.5'});
+    const engineVersions = Object.freeze({CoverArtDirector:'1.2', ThemeCopywriter:'4.1', LayoutArchitect:layout.version, VisualStylist:'1.2', ThemeCurator:'2.5'});
     const prepareDraft = draft => draft.draft_layout?.pages ? {...draft,image_plan:layout.planImages(draft)} : draft;
 
     function presetRebuildInput(source) {
@@ -160,9 +160,10 @@
                     ...(defaultText[role] ? {defaultText:defaultText[role]} : {}),
                     ...(page.role === 'month-back' && role === 'events' ? {binding:{source:'template-editor.schedule',field:'events',month:page.month}} : {})}];
             });
+        const scheduleSlots = layout.schedulerSlots(page,composition);
         const replaced = new Set(copyBoxes.map(box => box.role === 'image-caption' ? 'caption' :
             box.role === 'month-heading' ? 'habit-prompt' : box.role));
-        return [...slots.filter(slot => !replaced.has(slot.role) && !(arrangementHasSchedulerCopy(composition,copyBoxes) && slot.role === 'theme-text')),...copyBoxes];
+        return [...slots.filter(slot => !replaced.has(slot.role) && !(scheduleSlots.length && slot.role==='events') && !(arrangementHasSchedulerCopy(composition,copyBoxes) && slot.role === 'theme-text')),...scheduleSlots,...copyBoxes];
     }
 
     function selectCoverCandidate(draft, candidate) {
@@ -222,7 +223,7 @@
             }
             return {
                 pageIndex:page.number, pageRole:page.role, ...(page.month ? {month:page.month} : {}),
-                arrangement:composition.arrangement, composition,
+                arrangement:composition.arrangement, composition, layoutHandoff:layout.describeHandoff(page,draft,composition),
                 ...(draft.theme_classification?.requests?.layout?.pageIntents?.[page.role]
                     ? {pageIntent:draft.theme_classification.requests.layout.pageIntents[page.role]} : {}),
                 ...(page.role === 'cover' && draft.cover?.cover_design?.wireframe
@@ -256,9 +257,9 @@
                     slotGuides:pages.flatMap(page=>page.slots.filter(slot=>slot.uploadGuideText).map(slot=>({
                         pageIndex:page.pageIndex,slotId:slot.slotId,uploadGuideText:slot.uploadGuideText
                     })))},
-                layoutGridSet:pages.map(({pageIndex, composition}) => ({pageIndex, composition})),
+                layoutGridSet:pages.map(({pageIndex, composition, layoutHandoff}) => ({pageIndex, composition, layoutHandoff})),
                 imageBindings:draft.image_plan.map(({pageNumber,slots})=>({pageNumber,slots})),
-                styleTokenSet:pages.map(({pageIndex, style}) => ({pageIndex, ...style})),
+                styleTokenSet:pages.map(({pageIndex, style, layoutHandoff}) => ({pageIndex, ...style, layoutAsset:layoutHandoff.asset})),
                 coverCandidateSet:draft.cover?.cover_design ? [draft.cover.cover_design] : []
             },
             engineVersions, pages

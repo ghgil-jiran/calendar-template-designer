@@ -1063,3 +1063,29 @@ test('a rebuilt child cover renders its embedded subject asset and never an unre
     assert.doesNotMatch(render(bindings),/data-preview-fallback/);
     assert.doesNotMatch(render([{...bindings[0],selection:{fallback:bindings[0].selection.fallback}}]),/<img[^>]+data-preview-(match|fallback)/);
 });
+
+test('the versioned annual scheduler asset drives output slots and curator capacity in all review grids', () => {
+    const {ACDLDesignerOrchestrator:engine,LayoutArchitect:layout,ThemeCuratorReview:review} = engines();
+    const input = {title:'연간 일정 기록',description:'한 해의 계획',insideFront:'scheduler',insideBack:'photo',
+        front:'1',back:'12',imageCount:'auto'};
+    const source = engine.generateDraft(engine.createContext(input),'scheduler-contract',[],()=>[]);
+    for (const [variant,columns,rows] of [[0,4,3],[1,3,4],[2,6,2]]) {
+        const draft = engine.withDesignSpec({...source,face_designs:{'inside-front':{variant}}});
+        const page = draft.design_spec.pages[1];
+        const spec = page.layoutHandoff;
+        assert.equal(spec.contractVersion,layout.contractVersion);
+        assert.equal(spec.producerVersion,draft.design_spec.engineVersions.LayoutArchitect);
+        assert.equal(spec.asset.id,'annual-scheduler');
+        assert.equal(spec.grid.columns,columns);
+        assert.equal(spec.grid.rows,rows);
+        assert.equal(spec.capacity.entriesPerMonth,3);
+        assert.equal(spec.capacity.totalEntries,36);
+        const entries = page.slots.filter(slot=>slot.role==='schedule-entry');
+        assert.equal(entries.length,spec.capacity.totalEntries);
+        assert.equal(new Set(entries.map(slot=>slot.slotId)).size,36);
+        assert.equal(entries.filter(slot=>slot.binding.month===1).length,3);
+        assert.equal(draft.design_spec.roleOutputs.layoutGridSet[1].layoutHandoff,spec);
+        assert.match(review.evaluate(draft).items.find(item=>item.role==='layout').detail,/월별 3개 · 총 36개/);
+        assert.ok(draft.design_spec.pages.every(entry=>entry.layoutHandoff.asset.id));
+    }
+});

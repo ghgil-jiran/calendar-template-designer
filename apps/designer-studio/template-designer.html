@@ -587,12 +587,12 @@
     <script src="./template-designer/cover-art-director.js?v=themed-cover-assets1"></script>
     <script src="./template-designer/theme-profiles.js?v=theme-registration1"></script>
     <script src="./template-designer/theme-curator.js?v=theme-registration1"></script>
-    <script src="./template-designer/layout-architect.js?v=theme-registration1"></script>
+    <script src="./template-designer/layout-architect.js?v=layout-handoff1"></script>
     <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference6"></script>
     <script src="./template-designer/visual-stylist.js?v=theme-registration1"></script>
-    <script src="./template-designer/template-orchestrator.js?v=preset-rebuild1"></script>
+    <script src="./template-designer/template-orchestrator.js?v=layout-handoff1"></script>
     <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
-    <script src="./template-designer/theme-curator-review.js?v=cover-subject3"></script>
+    <script src="./template-designer/theme-curator-review.js?v=layout-handoff1"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
         const CALENDAR_SETS_REGISTRY = [
@@ -1811,9 +1811,7 @@
                 curatorDirection:draft.theme_brief?.intent?.direction,
                 themeCopyGuidance:draft.theme_classification?.requests?.copy?.guidance,
                 pageIntents:draft.theme_classification?.requests?.copy?.pageIntents,
-                pageComposition:draft.draft_layout.pages.map(page=>({pageIndex:page.number,
-                    arrangement:window.LayoutArchitect.reviewComposition(page,draft)?.arrangement,
-                    textRole:page.theme_area}))
+                pageComposition:draft.draft_layout.pages.map(page=>window.LayoutArchitect.describeHandoff(page,draft))
             }).then(result => values.coverSubtitle ? {...result,coverSubtitle:values.coverSubtitle} : result);
         }
 
@@ -2211,14 +2209,15 @@
                         break;
                     }
                     label = composition.arrangement === 'annual' ? '연력' : '스케줄러';
+                    const scheduleSlots = window.LayoutArchitect.schedulerSlots(page,composition);
                     body = `<div class="grid h-full gap-1" style="grid-template-columns:repeat(${composition.columns},minmax(0,1fr));grid-template-rows:repeat(${composition.rows},minmax(0,1fr))">${dataset.months.map((monthItem,i) => {
                         if (composition.arrangement === 'annual') return grid(i+1,true);
                         const name = new Intl.DateTimeFormat('en',{month:'short',timeZone:'UTC'}).format(new Date(Date.UTC(year,i)));
                         const dates = (Array.isArray(monthItem.events) ? monthItem.events : []).slice(0,composition.entriesPerMonth);
-                        return `<div class="${box} grid overflow-hidden" style="font-size:2cqw;grid-template-rows:auto auto repeat(${composition.entriesPerMonth},minmax(0,1fr))"><b>${i+1}월 ${name.toUpperCase()}</b>${topic('scheduler-card',monthItem)}${Array.from({length:composition.entriesPerMonth},(_,line) => {
-                            const event = dates[line];
+                        return `<div class="${box} grid overflow-hidden" style="font-size:2cqw;grid-template-rows:auto auto repeat(${composition.entriesPerMonth},minmax(0,1fr))"><b>${i+1}월 ${name.toUpperCase()}</b>${topic('scheduler-card',monthItem)}${scheduleSlots.filter(slot=>slot.month===i+1).map(slot=>{
+                            const event = dates[slot.entry-1];
                             const label = typeof event === 'string' ? event : [event?.date,event?.title].filter(Boolean).join(' ');
-                            return '<div class="truncate border-b border-current/20">' + escapeHtml(label) + '</div>';
+                            return '<div data-slot-id="'+slot.slotId+'" class="truncate border-b border-current/20">' + escapeHtml(label) + '</div>';
                         }).join('')}</div>`;
                     }).join('')}</div>`;
                     break;

@@ -1,6 +1,11 @@
 (() => {
     'use strict';
 
+    const version = '2.4';
+    const contractVersion = 'layout-handoff.v1';
+    const scheduler = Object.freeze({id:'annual-scheduler',version:1,months:12,entriesPerMonth:3,
+        grids:Object.freeze([[4,3],[3,4],[6,2]].map(grid=>Object.freeze(grid)))});
+
     const frontThemeAreas = ['month-heading','memo-heading','memo-heading','memo-heading'];
     const backThemeAreas = ['memo-heading','image-caption','memo-heading'];
     const draftRecommendations = [
@@ -23,7 +28,7 @@
                 const arrangement = preset === 'numbers' ? 'number-annual' : preset === 'habits' ? 'habit-annual' : 'annual';
                 return {arrangement, columns:4, rows:3, main:arrangement === 'number-annual' ? ['year-watermark','monthly-calendars'] : ['monthly-calendars']};
             }
-            return {arrangement:'scheduler', columns:4, rows:3, entriesPerMonth:3, main:['month','theme-text','events']};
+            return {arrangement:'scheduler', columns:scheduler.grids[0][0], rows:scheduler.grids[0][1], entriesPerMonth:scheduler.entriesPerMonth, main:['month','theme-text','events']};
         }
         if (role === 'month-front') {
             if (preset === 'habits' && layout === '2') return {arrangement:'habit-month', main:['calendar','habit-prompt']};
@@ -187,11 +192,48 @@
         const base = monthBackComposition(page,draft.design_preset,draft.month_back_design);
         const variant = draft.face_designs?.[page.role]?.variant;
         if (!variant) return base;
-        if (base.columns && base.rows && ['annual','scheduler'].includes(base.arrangement))
-            return {...base,columns:variant === 1 ? 3 : 6,rows:variant === 1 ? 4 : 2};
+        if (base.columns && base.rows && ['annual','scheduler'].includes(base.arrangement)) {
+            const [columns,rows] = scheduler.grids[variant === 1 ? 1 : 2];
+            return {...base,columns,rows};
+        }
         if (page.role === 'month-front' && base.side)
             return {...base,imageSide:variant === 1 ? 'right' : 'left',tracks:variant === 1 ? [3,2] : [1,1]};
         return {...base,reviewInset:variant*2};
+    }
+
+    function schedulerSlots(page,composition) {
+        if (composition.arrangement !== 'scheduler') return [];
+        return Array.from({length:scheduler.months},(_,monthIndex)=>
+            Array.from({length:composition.entriesPerMonth},(_,index)=>({
+                slotId:`p${page.number}.schedule.${monthIndex+1}.${index+1}`,
+                role:'schedule-entry', type:'schedule',zone:'main',month:monthIndex+1,entry:index+1,
+                binding:{source:'template-editor.schedule',field:'events',month:monthIndex+1,entry:index+1}
+            }))).flat();
+    }
+
+    function describeHandoff(page,draft,composition = reviewComposition(page,draft)) {
+        const cover = page.role==='cover' ? draft.cover?.cover_design : undefined;
+        const assetId = composition.arrangement==='scheduler' ? scheduler.id
+            : cover ? `cover.${cover.archetype ?? cover.layout}` : `${page.role}.${page.layout ?? composition.arrangement}`;
+        const sampleId = cover?.wireframe?.sampleId;
+        const direction = draft.theme_classification?.requests?.layout?.pageIntents?.[page.role];
+        const entryCount = schedulerSlots(page,composition).length;
+        return {
+            contractVersion,producerVersion:version,pageIndex:page.number,pageRole:page.role,
+            asset:{id:assetId,version:composition.arrangement==='scheduler' ? scheduler.version : 1,...(sampleId ? {sampleId} : {}),
+                ...(composition.referenceSamples?.length ? {referenceSamples:composition.referenceSamples} : {})},
+            arrangement:composition.arrangement,
+            elements:(cover?.wireframe?.slots ?? [...composition.main,...(composition.side ?? [])])
+                .map(slot=>typeof slot==='string' ? {role:slot} : {
+                    role:slot.role,xPct:slot.xPct,yPct:slot.yPct,wPct:slot.wPct,hPct:slot.hPct
+                }),
+            ...(composition.columns ? {grid:{columns:composition.columns,rows:composition.rows}} : {}),
+            ...(composition.variant ? {variant:composition.variant} : {}),
+            ...(direction ? {intent:direction} : {}),
+            ...(entryCount ? {capacity:{entriesPerMonth:composition.entriesPerMonth,totalEntries:entryCount}} : {}),
+            ...(cover ? {coverBrief:{archetype:cover.archetype,conceptNote:cover.conceptNote,photoCount:cover.photos}} : {}),
+            ...(page.theme_area ? {textRole:page.theme_area} : {})
+        };
     }
 
     function recommendFaceType(values,draft,role) {
@@ -446,5 +488,5 @@
         return page?.slots.map(slot=>({...slot, selection:assets.restoreAsset(slot.assetId,slot.ratio,slot.assetUsage ?? slot.usage) ?? {}})) ?? [];
     }
 
-    window.LayoutArchitect = Object.freeze({planImages,imageSelections,imageRatio,copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, recommendFaceType, monthBackVariants, monthBackComposition, familyTimelineSlots, monthGrid, coverLayoutFor, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
+    window.LayoutArchitect = Object.freeze({version,contractVersion,schedulerSlots,describeHandoff,planImages,imageSelections,imageRatio,copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, recommendFaceType, monthBackVariants, monthBackComposition, familyTimelineSlots, monthGrid, coverLayoutFor, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
 })();
