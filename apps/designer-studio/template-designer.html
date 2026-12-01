@@ -31,6 +31,24 @@
         }
     </script>
     <style>
+.scheduler-thumbnail{display:block;aspect-ratio:2;background:url('./template-designer/scheduler-layout-thumbnails.webp') no-repeat;background-size:300% 600%}
+[data-scheduler-choice][aria-pressed="true"]{border-color:#fbbf24}
+.scheduler-sheet{position:relative;width:100%;height:100%;overflow:hidden;container-type:inline-size;background:var(--scheduler-paper);color:var(--scheduler-ink)}
+.scheduler-slot{position:absolute;overflow:hidden;padding:.55cqw;border:.12cqw solid color-mix(in srgb,var(--scheduler-accent) 38%,transparent);font-size:2cqw;line-height:1.1}
+.scheduler-slot>b{display:block;color:var(--scheduler-accent);margin-bottom:.25cqw}
+.scheduler-text{border:0;font-weight:700}
+.scheduler-text:first-child{font-size:3.35cqw}
+.scheduler-rule{display:block;height:15%;border-bottom:.12cqw dotted currentColor;opacity:.45}
+.scheduler-mini{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;font-size:1.25cqw}
+.scheduler-checks{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.25cqw;margin-top:1cqw}
+.scheduler-checks span,.scheduler-stamp{border:.15cqw solid currentColor;border-radius:50%;aspect-ratio:1;display:grid;place-items:center}
+.scheduler-stamp{width:23%;margin:.5cqw auto}
+.scheduler-event{display:block;border-bottom:1px dotted currentColor;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.55cqw}
+.scheduler-lane{padding:0 .4cqw;font-size:1.45cqw}
+.scheduler-mood{display:flex;align-items:center;gap:1cqw;padding:0 .45cqw;font-size:1.55cqw}
+.scheduler-mood .scheduler-rule{flex:1}
+.scheduler-goal,.scheduler-monthly-calendar{font-size:1.55cqw}
+
 #draftReview { position:fixed; inset:0; margin:0; width:100%; height:100%; max-width:none; max-height:none; padding:0; overflow:hidden; }
 #draftReview[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
 .review-header,.review-footer { padding: .75rem clamp(.65rem,2vw,2rem); }
@@ -321,6 +339,11 @@
 <label class="grid gap-1">표지 구성<select name="coverType" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="">테마에 맞게 추천</option><option value="full">전면 사진형</option><option value="split">사진·제목 분할형</option><option value="center">여백 있는 중앙 사진형</option><option value="multi">여러 사진 배열형</option><option value="graphic">사진 + 그래픽형</option><option value="illustration">일러스트·도형 중심형</option><option value="type">타이포그래피·라벨형</option><option value="numeric">숫자형 · 연도 그래픽</option></select></label>
 <label class="grid gap-1">표지 사진 수<select name="coverCount" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="">자동</option><option value="0">0컷</option><option value="1">1컷</option><option value="2">2컷</option><option value="3">3컷</option><option value="4">4컷</option><option value="8">8컷</option></select></label>
 <p id="draftCoverCountHint" class="draft-wide draft-note"></p></fieldset><fieldset class="draft-two"><legend>안쪽 면 <small>28면 구성</small></legend><label>2면 · 표지 뒷면<select name="insideFront"><option value="auto">자동</option><option value="annual">연력</option><option value="scheduler">스케줄러</option><option value="photo">사진 중심</option><option value="family-timeline">가족 연대기</option></select></label><label>27면 · 뒷표지 앞면<select name="insideBack"><option value="auto">자동</option><option value="annual">연력</option><option value="scheduler">스케줄러</option><option value="photo">사진 중심</option><option value="family-timeline">가족 연대기</option></select></label></fieldset>
+<fieldset class="draft-two"><legend>스케줄러 구성안</legend>
+<label>2면 · 표지 뒷면<select name="annualFrontScheduler"><option value="">기존 면 구성 사용</option></select></label>
+<label>27면 · 뒷표지 앞면<select name="annualBackScheduler"><option value="">기존 면 구성 사용</option></select></label>
+<label>월력 뒷면 12장<select name="monthlyScheduler"><option value="">기존 면 구성 사용</option></select></label>
+</fieldset>
 <fieldset class="draft-two"><legend>월별 페이지</legend><label>월력 앞면 구성<select name="front"><option value="auto">자동</option><option value="1">월력</option><option value="2">월력 + 메모</option><option value="3">월력 + 메모 + 이미지</option><option value="4">월력 + 메모 + 미니 월력</option><option value="5">프리셋 구성 1 · 숫자 중심</option></select></label>
 <label>월력 뒷면 구성<select name="back"><option value="auto">자동</option></select></label>
 <label>뒷면 이미지 수<select name="imageCount"><option value="auto">자동</option><option value="1">1장</option><option value="2">2장</option><option value="3">3장</option><option value="4">4장</option><option value="5">5장</option><option value="6">6장</option><option value="7">7장</option><option value="8">8장</option><option value="9">9장</option><option value="10">10장</option></select></label>
@@ -614,10 +637,11 @@
     <script src="./template-designer/cover-art-director.js?v=role-refinements1"></script>
     <script src="./template-designer/theme-profiles.js?v=theme-registration1"></script>
     <script src="./template-designer/theme-curator.js?v=cover-year-calendar1"></script>
-    <script src="./template-designer/layout-architect.js?v=role-refinements2"></script>
+    <script src="./template-designer/scheduler-layouts.js?v=1"></script>
+    <script src="./template-designer/layout-architect.js?v=scheduler-layouts1"></script>
     <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference6"></script>
     <script src="./template-designer/visual-stylist.js?v=role-refinements1"></script>
-    <script src="./template-designer/template-orchestrator.js?v=role-refinements1"></script>
+    <script src="./template-designer/template-orchestrator.js?v=scheduler-layouts1"></script>
     <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
     <script src="./template-designer/theme-curator-review.js?v=layout-handoff1"></script>
     <script>
@@ -1342,6 +1366,14 @@
             draftForm.reset();
             refreshPresetOptions(source);
             refreshThemeProfileOptions();
+            const scheduler = window.SchedulerLayouts;
+            for (const [role,key] of Object.entries(scheduler.fields)) {
+                const select = draftForm.elements.namedItem(key);
+                if (!select?.replaceChildren) continue;
+                select.replaceChildren(new Option('기존 면 구성 사용',''),new Option('테마에 맞게 자동 추천','auto'),
+                    ...scheduler.recommend(role,source ?? {}).map(entry=>new Option(entry.title,entry.id)));
+                select.value = source?.scheduler_layouts?.[key] ?? '';
+            }
             const layout = source?.draft_layout;
             const coverDesign = source?.cover.cover_design;
             if (source) {
@@ -1702,6 +1734,19 @@
                 <div class="mt-2 flex flex-wrap gap-2">${actions.map(([mode,label]) => `<button type="button" data-next-cover="${mode}" class="rounded border border-zinc-600 px-3 py-1">${label}</button>`).join('')}</div>`;
         }
         document.getElementById('draftReviewSummary').addEventListener('click', async event => {
+            const schedulerButton = event.target.closest('[data-scheduler-role]');
+            if (schedulerButton && generatedDraft) {
+                const {schedulerRole:role,schedulerChoice:id} = schedulerButton.dataset;
+                const key = window.SchedulerLayouts.fields[role];
+                if (!key || (id && !window.SchedulerLayouts.get(id,role))) return;
+                generatedDraft = {...generatedDraft,scheduler_layouts:{...generatedDraft.scheduler_layouts,[key]:id}};
+                draftForm.elements.namedItem(key).value = id;
+                generatedDraft = designer.withDesignSpec(generatedDraft);
+                draftOutput.value = JSON.stringify(generatedDraft,null,2);
+                showDraftReview(generatedDraft);
+                document.querySelector(`[data-scheduler-role="${role}"][data-scheduler-choice="${id}"]`)?.focus({preventScroll:true});
+                return;
+            }
             const typographyButton = event.target.closest('[data-cover-typography]');
             if (typographyButton && generatedDraft) {
                 const id = typographyButton.dataset.coverTypography;
@@ -1965,12 +2010,29 @@
             reviewTabs[next].focus();
         });
 
+        function renderSchedulerChoices(draft, page) {
+            const scheduler = window.SchedulerLayouts;
+            const key = scheduler.fields[page.role];
+            if (!key) return '';
+            const choices = scheduler.recommend(page.role,draft);
+            const current = scheduler.selection(draft,page);
+            return `<details class="mt-2">
+                <summary class="cursor-pointer">스케줄러 구성안 · ${escapeHtml(current?.title ?? '추천 및 선택')}</summary>
+                <div class="mt-2 grid grid-cols-2 gap-2">${choices.map((entry,index)=>`<button type="button" class="rounded border border-zinc-600 p-1 text-left" data-scheduler-role="${page.role}" data-scheduler-choice="${entry.id}" aria-pressed="${entry.id===current?.id}">
+                    <span class="scheduler-thumbnail" aria-hidden="true" style="background-position:${entry.index%3*50}% ${Math.floor(entry.index/3)*20}%"></span>
+                    <span>${escapeHtml(entry.title)}${index===0 ? ' · 추천' : ''}</span>
+                </button>`).join('')}</div>
+                <button type="button" class="mt-2 rounded border border-zinc-600 px-2 py-1" data-scheduler-role="${page.role}" data-scheduler-choice="">기존 면 구성 사용</button>
+            </details>`;
+        }
+
         function showDraftReview(draft) {
             const opening = !draftReview.open;
             const activeTab = opening ? (rebuildingPreset ? 'cover' : 'curator')
                 : draftReviewTabs.querySelector('[aria-selected="true"]').id.replace('reviewTab-','');
             const panel = (id,content) => `<section id="reviewPanel-${id}" role="tabpanel" aria-labelledby="reviewTab-${id}" tabindex="0"${id===activeTab ? '' : ' hidden'}>${content}</section>`;
             const scrollTop = reviewScroll.scrollTop;
+            const expandedScheduler = [...(reviewScroll.querySelectorAll?.('details[open] [data-scheduler-role]') ?? [])].map(node=>node.dataset.schedulerRole);
             const values = draft.face_preferences ?? {};
             if (draft.draft_layout?.pages) draft.image_plan = window.LayoutArchitect.planImages(draft);
             const nextEvaluation = evaluationSummary ? evaluatePreparedDraft(draft) : null;
@@ -2033,8 +2095,9 @@
                         const item = page.month ? draft.months[page.month-1] : {...draft.cover,month:page.number>=27 ? 13 : 0};
                         const typeField = {'inside-front':'insideFront','inside-back':'insideBack','month-front':'front','month-back':'back'}[page.role];
                         const canChangeType = window.LayoutArchitect.canRecommendFaceType(values,page.role);
-                        const typeAction = !typeField ? '' : `<button type="button" data-review-face-role="${page.role}" data-review-face-action="style" class="rounded border border-zinc-600 px-3 py-1 disabled:opacity-50"${canChangeType ? '' : ' disabled title="면 유형을 자동으로 설정하면 다른 유형을 추천받을 수 있습니다."'}>다른 디자인</button>`;
-                        return `<figure><figcaption>${page.number}면 · ${({1:'표지',2:'표지 뒷면',3:'1월 앞면',4:'1월 뒷면',27:'뒷표지 앞면',28:'뒷표지'})[page.number]}</figcaption><div class="aspect-[4/3] overflow-hidden rounded">${renderDraftFace(item,false,draft,page)}</div><div class="mt-2 flex gap-2"><button type="button" data-review-face-role="${page.role}" data-review-face-action="layout" class="rounded border border-zinc-600 px-3 py-1">다른 구성</button>${typeAction}</div></figure>`;
+                        const schedulerActive = window.SchedulerLayouts.selection(draft,page);
+                        const typeAction = !typeField || schedulerActive ? '' : `<button type="button" data-review-face-role="${page.role}" data-review-face-action="style" class="rounded border border-zinc-600 px-3 py-1 disabled:opacity-50"${canChangeType ? '' : ' disabled title="면 유형을 자동으로 설정하면 다른 유형을 추천받을 수 있습니다."'}>다른 디자인</button>`;
+                        return `<figure><figcaption>${page.number}면 · ${({1:'표지',2:'표지 뒷면',3:'1월 앞면',4:'1월 뒷면',27:'뒷표지 앞면',28:'뒷표지'})[page.number]}</figcaption><div class="aspect-[4/3] overflow-hidden rounded">${renderDraftFace(item,false,draft,page)}</div><div class="mt-2 flex gap-2"><button type="button" data-review-face-role="${page.role}" data-review-face-action="layout" class="rounded border border-zinc-600 px-3 py-1"${schedulerActive ? ' hidden' : ''}>다른 구성</button>${typeAction}</div>${renderSchedulerChoices(draft,page)}</figure>`;
                     }).join('')}</div>
                 </section>
                 ${renderMonthBackRecommendations(draft)}
@@ -2045,6 +2108,10 @@
                 selectReviewTab(document.getElementById('reviewTab-'+activeTab));
                 draftReview.showModal();
             } else {
+                for (const role of new Set(expandedScheduler)) {
+                    const details = reviewScroll.querySelector(`[data-scheduler-role="${role}"]`)?.closest('details');
+                    if (details) details.open = true;
+                }
                 reviewScroll.scrollTop = scrollTop;
             }
             inspectReviewTypography();
@@ -2165,11 +2232,42 @@
                 .flatMap(entry=>architect.imageSelections(plan,entry.pageNumber).map(binding=>binding.selection));
         }
 
+        function renderSchedulerFace(composition,draft,page) {
+            const surface = window.VisualStylist.describePageStyle(draft,page);
+            const images = draft.image_plan?.find(entry=>entry.pageNumber===page.number)?.slots ?? [];
+            const dateGrid = ({offset,days,weekRows}) => `<div class="scheduler-mini">${[...'일월화수목금토'].map(day=>`<b>${day}</b>`).join('')}${Array.from({length:weekRows*7},(_,i)=>`<span>${i>=offset && i<offset+days ? i-offset+1 : ''}</span>`).join('')}</div>`;
+            const lines = n => '<span class="scheduler-rule"></span>'.repeat(n);
+            const body = slot => {
+                if (slot.type==='monthly-calendar') return dateGrid(slot.grid);
+                if (slot.type==='schedule') {
+                    const limit = slot.wPct < 10 ? 8 : 6;
+                    const hidden = slot.content.length-limit;
+                    return slot.content.slice(0,limit).map(event=>`<span class="scheduler-event" title="${escapeHtml(event)}">${escapeHtml(event)}</span>`).join('')
+                        + (hidden > 0 ? `<span>+${hidden}건</span>` : '');
+                }
+                if (slot.type==='image') {
+                    const selection = images.find(binding=>binding.slotId===slot.slotId)?.selection;
+                    return selection ? window.DesignerPreviewAssets.renderSelection(selection) : '';
+                }
+                if (slot.count) return `<div class="scheduler-checks">${Array.from({length:slot.count},(_,i)=>`<span>${i+1}</span>`).join('')}</div>`;
+                if (slot.type==='stamp') return '<span class="scheduler-stamp">완료</span>';
+                if (slot.type==='review') return '☆ ☆ ☆ ☆ ☆'+lines(2);
+                if (slot.type==='mood') return '<span>○ ○ ○</span>'+lines(1);
+                if (slot.type==='goal') return lines(3);
+                if (slot.type==='checklist') return '<span class="scheduler-rule">□</span>'.repeat(3);
+                if (['memo','day-memo','checklist','time-block','timeline'].includes(slot.type)) return lines(slot.type==='day-memo' ? 2 : 4);
+                return '';
+            };
+            const color = value => /^#[0-9a-f]{6}$/i.test(value ?? '') ? value : undefined;
+            return `<div class="scheduler-sheet" data-scheduler-layout="${composition.schedulerLayout}" style="--scheduler-paper:${color(surface.background?.color) ?? '#fcfaf6'};--scheduler-ink:${color(surface.ink) ?? '#292524'};--scheduler-accent:${color(surface.accent) ?? '#527363'}">${composition.elements.map(slot=>`<div class="scheduler-slot scheduler-${slot.type}" data-slot-id="${slot.slotId}" style="left:${slot.xPct}%;top:${slot.yPct}%;width:${slot.wPct}%;height:${slot.hPct}%"><b>${escapeHtml(slot.label)}</b>${body(slot)}</div>`).join('')}</div>`;
+        }
+
         function renderDraftFace(item, backFace, dataset = calendarDataset, selectedPage) {
             const month = item.month;
             const index = month === 0 ? 0 : month === 13 ? 26 : month * 2;
             const page = selectedPage ?? dataset.draft_layout.pages[index + Number(backFace)];
             const composition = window.LayoutArchitect.reviewComposition(page,dataset);
+            if (composition.schedulerLayout) return renderSchedulerFace(composition,dataset,page);
             const backStyle = window.VisualStylist.reviewFaceStyle(dataset,page);
             const textBoxes = designer.pageCopyBoxes(dataset,page,composition);
             const renderTextBox = (role, month) => window.VisualStylist.renderCopyBox(

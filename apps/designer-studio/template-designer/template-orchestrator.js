@@ -52,6 +52,8 @@
             back_cover:{title},
             months:months.map((month, index) => ({...month, accent:style.monthAccent(index), photo_slots:imageCounts[index]})),
             draft_layout:draftLayout,
+            scheduler_layouts:Object.fromEntries(Object.entries(window.SchedulerLayouts.fields)
+                .map(([role,key])=>[key,options[key]==='auto' || window.SchedulerLayouts.get(options[key],role) ? options[key] : ''])),
             face_preferences:Object.fromEntries(['insideFront','insideBack','front','back'].map(key=>[key,options[key] ?? 'auto'])),
             ...(decision?.requests?.layout.back===draftLayout.month_back ? {month_back_design:{style:decision.requests.style.monthBackStyle}} : {}),
             ...(draftLayout.month_back === '5' ? {habit_rows:normalizeHabitRows(options.habitRows)} : {})
@@ -121,6 +123,7 @@
     }
 
     function pageSlots(draft, page, composition) {
+        if (composition.elements) return composition.elements.map(slot=>({...slot}));
         const copyBoxes = pageCopyBoxes(draft,page,composition);
         if (composition.arrangement === 'family-timeline') {
             return layout.familyTimelineSlots(page).map(slot => {

@@ -1,7 +1,7 @@
 (() => {
     'use strict';
 
-    const version = '2.7';
+    const version = '2.8';
     const contractVersion = 'layout-handoff.v1';
     const scheduler = Object.freeze({id:'annual-scheduler',version:1,months:12,entriesPerMonth:3,
         grids:Object.freeze([[4,3],[3,4],[6,2]].map(grid=>Object.freeze(grid)))});
@@ -189,6 +189,11 @@
     }
 
     function reviewComposition(page,draft) {
+        const schedulerLayout = window.SchedulerLayouts.selection(draft,page);
+        if (schedulerLayout) {
+            const elements = window.SchedulerLayouts.elements(draft,page,schedulerLayout,monthGrid);
+            return {arrangement:'scheduler-layout',schedulerLayout:schedulerLayout.id,main:[],elements};
+        }
         const base = monthBackComposition(page,draft.design_preset,draft.month_back_design);
         const variant = draft.face_designs?.[page.role]?.variant;
         if (!variant) return base;
@@ -213,8 +218,8 @@
 
     function describeHandoff(page,draft,composition = reviewComposition(page,draft)) {
         const cover = page.role==='cover' ? draft.cover?.cover_design : undefined;
-        const assetId = composition.arrangement==='scheduler' ? scheduler.id
-            : cover ? `cover.${cover.archetype ?? cover.layout}` : `${page.role}.${page.layout ?? composition.arrangement}`;
+        const assetId = composition.schedulerLayout ?? (composition.arrangement==='scheduler' ? scheduler.id
+            : cover ? `cover.${cover.archetype ?? cover.layout}` : `${page.role}.${page.layout ?? composition.arrangement}`);
         const sampleId = cover?.wireframe?.sampleId;
         const direction = draft.theme_classification?.requests?.layout?.pageIntents?.[page.role];
         const entryCount = schedulerSlots(page,composition).length;
@@ -224,7 +229,7 @@
                 ...(composition.referenceSamples?.length ? {referenceSamples:composition.referenceSamples} : {})},
             arrangement:composition.arrangement,
             ...(cover?.yearFormat ? {coverYearFormat:cover.yearFormat} : {}),
-            elements:(cover?.wireframe?.slots ?? [...composition.main,...(composition.side ?? [])])
+            elements:(cover?.wireframe?.slots ?? composition.elements ?? [...composition.main,...(composition.side ?? [])])
                 .map(slot=>typeof slot==='string' ? {role:slot} : {
                     role:slot.role,xPct:slot.xPct,yPct:slot.yPct,wPct:slot.wPct,hPct:slot.hPct,
                     ...(slot.yearGroup ? {yearGroup:slot.yearGroup} : {})
@@ -537,6 +542,7 @@
             const item = page.month ? draft.months?.[page.month-1] : draft.cover;
             const composition = reviewComposition(page,draft);
             const slots = page.role==='cover' ? coverImageSlots(draft,item?.cover_design).slice(Number(hasAuthoredImage(item,draft)))
+                : composition.elements ? composition.elements.filter(slot=>slot.type==='image').map(slot=>({slotId:slot.slotId,usage:'slot',ratio:slot.wPct/slot.hPct*260/180}))
                 : [...(composition?.main ?? []),...(composition?.side ?? [])].includes('images') && !composition.planner
                     ? Array.from({length:composition.imageCount ?? 0},(_,index)=>({slotId:`p${page.number}.images.${index+1}`,usage:'slot',
                         ratio:imageRatio(composition,composition.imageCount,index)})).slice(Number(hasAuthoredImage(item,draft)))

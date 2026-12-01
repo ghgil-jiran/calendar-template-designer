@@ -10,7 +10,7 @@ function engines() {
     const window = {};
     const context = vm.createContext({window});
     const scripts = [...html.matchAll(/<script src="(\.\/template-designer\/[^?]+)\?[^"]+"><\/script>/g)];
-    assert.equal(scripts.length, 14);
+    assert.equal(scripts.length, 15);
     for (const [,path] of scripts) {
         vm.runInContext(readFileSync(new URL(path, studio), 'utf8'), context);
     }
@@ -190,7 +190,7 @@ test('review renders the five non-cover representative faces, including both Jan
     const review = {open:false, showModal() { this.open = true; }};
     const context = vm.createContext({
         window, draft, evaluationSummary:null, rebuildingPreset:false, draftReview:review, reviewScroll:summary,
-        selectReviewTab:() => {}, document:{getElementById:() => summary},
+        selectReviewTab:() => {}, renderSchedulerChoices:() => '', document:{getElementById:() => summary},
         renderMonthBackRecommendations:() => '', renderCoverCandidates:() => '', renderCoverReview:() => '', renderDesignCopyReview:() => '',
         renderDraftFace: (item, back, dataset, face) => `<div data-rendered-face="${face.number}"></div>`,
         escapeHtml:String
@@ -1205,4 +1205,35 @@ test('face refinement keeps type for composition and changes only an automatic t
             ? entry.layout!==draft.draft_layout.pages[index].layout : entry.layout===draft.draft_layout.pages[index].layout));
     }
     assert.equal(architect.refineFace(draft,{...input,insideFront:'scheduler'},'inside-front','style'),null);
+});
+
+test('scheduler catalog resolves all 18 layouts with page-specific live elements and stable export', () => {
+    const {SchedulerLayouts:scheduler,LayoutArchitect:architect,ACDLDesignerOrchestrator:designer} = engines();
+    const values = {title:'학교 학사 일정',description:'학사 일정 표시',insideFront:'annual',insideBack:'annual',front:'1',back:'1',
+        annualFrontScheduler:'auto',annualBackScheduler:'sched_annual_03',monthlyScheduler:'sched_monthly_12'};
+    const draft = designer.generateDraft(designer.createContext(values),'scheduler-test',[],()=>[]);
+    draft.months.find(item=>item.month===2).events = [{date:'2027-02-11',title:'졸업식'}];
+    assert.equal(scheduler.recommend('inside-front',draft).length,8);
+    assert.equal(scheduler.recommend('month-back',draft).length,10);
+    assert.equal(scheduler.get('sched_annual_01','month-back'),undefined);
+    const serialized = JSON.parse(JSON.stringify(designer.withDesignSpec(draft)));
+    const annual = serialized.design_spec.pages[1];
+    assert.equal(annual.layoutHandoff.asset.id,'sched_annual_02');
+    assert.match(annual.slots.find(slot=>slot.month===2).content[0],/졸업식/);
+    const february = serialized.design_spec.pages.find(page=>page.pageRole==='month-back' && page.month===2);
+    assert.ok(february.slots.filter(slot=>slot.type==='habit').every(slot=>slot.count===28));
+    for (const role of ['inside-front','inside-back','month-back']) {
+        const page = draft.draft_layout.pages.find(item=>item.role===role);
+        for (const entry of scheduler.recommend(role,draft)) {
+            const next = {...draft,scheduler_layouts:{[scheduler.fields[role]]:entry.id}};
+            const composition = architect.reviewComposition(page,next);
+            assert.equal(composition.schedulerLayout,entry.id);
+            assert.ok(composition.elements.length>1);
+            assert.equal(new Set(composition.elements.map(slot=>slot.slotId)).size,composition.elements.length);
+            assert.ok(composition.elements.every(slot=>slot.xPct+slot.wPct<=100.001 && slot.yPct+slot.hPct<=100.001));
+        }
+    }
+    const sixWeeks = draft.draft_layout.pages.find(page=>page.role==='month-back' && architect.monthGrid(2027,page.month).weekRows===6);
+    const weekly = architect.reviewComposition(sixWeeks,{...draft,scheduler_layouts:{monthlyScheduler:'sched_monthly_10'}});
+    assert.equal(weekly.elements.filter(slot=>slot.label==='주간 일정').length,6);
 });
