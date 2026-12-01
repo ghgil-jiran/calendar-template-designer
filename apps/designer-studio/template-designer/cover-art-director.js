@@ -570,7 +570,7 @@
             symbol:label,
             caption:slot => renderCopy(slot),
             photo:slot => `<div class="design-object-frame relative grid h-full place-items-center overflow-hidden" style="background:${accent}20;border-radius:${Number(style.frameEffects?.radius) || 0}px">${sample(slot,'photo')}</div>` ,
-            title:slot => design.archetype === 'full_bleed_overlay' ? `<div class="h-full" style="background:${paper}">${renderCopy(slot)}</div>` : renderCopy(slot),
+            title:slot => renderCopy(slot),
             panel:() => `<div class="h-full" style="background:${accent}66"></div>`,
             circle:() => '<div class="mx-auto h-full aspect-square rounded-full bg-white"></div>',
             bubble:slot => `<div class="h-full rounded-full border border-current bg-white">${renderCopy(slot)}</div>`,
@@ -590,6 +590,9 @@
                     return `<svg viewBox="0 0 160 58" width="100%" height="100%" role="img" aria-label="2027" data-cover-year-type><text x="80" y="44" text-anchor="middle" font-family="${family}" font-size="49" font-weight="${typography.titleWeight}" fill="${ink}">2027</text></svg>`;
                 }
                 const treatment = style.yearTreatment;
+                if (layout.archetype==='full_bleed_overlay' && !design.yearFocus && !treatment) {
+                    return '<svg viewBox="0 0 160 58" width="100%" height="100%" role="img" aria-label="2027"><text x="80" y="44" text-anchor="middle" font-family="sans-serif" font-size="48" font-weight="800" fill="currentColor">2027</text></svg>';
+                }
                 if (!design.yearFocus && !treatment) return graphic || `<b style="font-size:${layout.archetype === 'hello_year_ruled' ? 13 : 8}cqw">${layout.archetype === 'hello_year_ruled' ? 'Hello ' : ''}2027</b>`;
                 const text = (digits,x,length,attributes) => `<text x="${x}" y="79" textLength="${length}" lengthAdjust="spacingAndGlyphs" ${attributes}>${digits}</text>`;
                 let layers = text('2027',1,98,`fill="${treatment === 'accent' ? accent : ink}"`);
@@ -614,7 +617,7 @@
             scatter:() => `<div class="grid grid-cols-12 gap-1">${tiles(true)}</div>`
         };
         return `<div data-cover-archetype="${layout.archetype}" class="relative h-full overflow-hidden" style="container-type:inline-size;background:${background[backgroundType] ?? paper};color:${ink};font-size:3cqw">${layer}${layout.slots.filter(slot => !design.yearOnly || slot.role === 'year').map(slot =>
-            `<div class="absolute overflow-hidden" style="left:${slot.xPct}%;top:${slot.yPct}%;width:${slot.wPct}%;height:${slot.hPct}%;z-index:${slot.zIndex}">${content[slot.role](slot)}</div>`).join('')}</div>`;
+            `<div class="absolute overflow-hidden" style="left:${slot.xPct}%;top:${slot.yPct}%;width:${slot.wPct}%;height:${slot.hPct}%;z-index:${layout.archetype==='full_bleed_overlay' && ['title','year','caption'].includes(slot.role) ? 100+slot.zIndex : slot.zIndex}">${content[slot.role](slot)}</div>`).join('')}</div>`;
     }
 
     function renderRecommendedCover(item, theme, {escapeHtml, illustrationSource, illustrationPlaceholder, yearPhoto, monthlyPalette, previewQuery, yearQuery, imageSelections}) {
