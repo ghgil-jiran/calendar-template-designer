@@ -13,6 +13,60 @@
  function waitForImages(root){
   return Promise.all([...root.querySelectorAll('img')].map(image=>image.complete?Promise.resolve():new Promise(resolve=>{image.addEventListener('load',resolve,{once:true});image.addEventListener('error',resolve,{once:true})})));
  }
+ async function bakeSemanticFeather(element,mask,canvas){
+  const photo=element.querySelector('img');
+  if(!photo?.naturalWidth)return;
+  const style=getComputedStyle(photo),mediaStyle=getComputedStyle(element);
+  const center=style.objectPosition==='50% 50%';
+  const boxWidth=photo.offsetWidth,boxHeight=photo.offsetHeight;
+  if(!center||!boxWidth||!boxHeight||!['cover','contain','fill'].includes(style.objectFit))return;
+  const matrix=new DOMMatrixReadOnly(style.transform==='none'?undefined:style.transform);
+  if(!matrix.is2D||matrix.b||matrix.c)return;
+  const [originX,originY]=style.transformOrigin.split(' ').map(parseFloat);
+  // Establish the image's local layout coordinates without measuring through page zoom or rotation.
+  if(mediaStyle.position==='static')element.style.position='relative';
+  if(photo.offsetParent!==element)return;
+  const width=element.clientWidth,height=element.clientHeight;
+  if(!width||!height)return;
+  const px=canvas.width/width,py=canvas.height/height;
+  const ctx=canvas.getContext('2d');
+  const ratioX=boxWidth/photo.naturalWidth,ratioY=boxHeight/photo.naturalHeight;
+  const ratio=style.objectFit==='cover'?Math.max(ratioX,ratioY):Math.min(ratioX,ratioY);
+  const imageWidth=style.objectFit==='fill'?boxWidth:photo.naturalWidth*ratio;
+  const imageHeight=style.objectFit==='fill'?boxHeight:photo.naturalHeight*ratio;
+  let source=photo;
+  if(/^https?:/i.test(photo.currentSrc)&&new URL(photo.currentSrc).origin!==location.origin){
+   const response=await fetch(photo.currentSrc);
+   if(!response.ok)throw new Error('editor_print_feather_photo_load_failed');
+   source=await createImageBitmap(await response.blob());
+  }
+  try{
+   ctx.save();
+   ctx.scale(px,py);
+   ctx.translate(photo.offsetLeft+originX,photo.offsetTop+originY);
+   ctx.transform(matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f);
+   ctx.translate(-originX,-originY);
+   ctx.beginPath();ctx.rect(0,0,boxWidth,boxHeight);ctx.clip();
+   ctx.drawImage(source,(boxWidth-imageWidth)/2,(boxHeight-imageHeight)/2,imageWidth,imageHeight);
+   ctx.restore();
+   ctx.globalCompositeOperation='destination-in';
+   ctx.drawImage(mask,0,0,canvas.width,canvas.height);
+   // Clear nearly invisible alpha left by rasterizing the SVG mask at its rectangular boundary.
+   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+   for(let i=3;i<pixels.data.length;i+=4)if(pixels.data[i]<=3)pixels.data[i]=0;
+   ctx.putImageData(pixels,0,0);
+   const baked=new Image();
+   baked.alt=photo.alt;baked.src=canvas.toDataURL('image/png');
+   baked.style.cssText='position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:fill;transform:none;';
+   await baked.decode();
+   photo.style.visibility='hidden';
+   element.style.maskImage='none';
+   element.append(baked);
+   return true;
+  }finally{
+   if(source!==photo)source.close();
+  }
+ }
  async function preparePrintFeatherMasks(root){
   const masks=new Map();
   for(const element of root.querySelectorAll('.frame-shell [style*="mask-image"], .semantic-media[style*="mask-image"]')){
@@ -33,10 +87,17 @@
     context.drawImage(image,0,0,width,height);
     const png=new Image();png.src=canvas.toDataURL('image/png');
     await png.decode();
-    masks.set(key,`url("${png.src}")`);
+    masks.set(key,png);
     canvas.width=canvas.height=1;
    }
-   element.style.maskImage=masks.get(key);
+   const mask=masks.get(key);
+   if(element.classList.contains('semantic-media')){
+    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+    try{
+     if(await bakeSemanticFeather(element,mask,canvas))continue;
+    }finally{canvas.width=canvas.height=1;}
+   }
+   element.style.maskImage=`url("${mask.src}")`;
    element.style.maskMode='alpha';
   }
  }
@@ -158,5 +219,3 @@
  window.ACDLReviewPdf=Object.freeze({export:exportReviewPdf});
  prepareWorkerPrintPage();
 })();
-
-
