@@ -234,7 +234,9 @@
 
     function reviseCover(values, selected, mode, variation, history, count = 2) {
         const wireframe = selected.wireframe;
-        if (mode==='new') return recommendNewCoverDesigns(values,selected,variation,history,count);
+        if (mode==='new' || (!mode && photoAlbumIntent(values))) {
+            return recommendNewCoverDesigns(values,selected,variation,history,count);
+        }
         if (mode==='background' && selected.type==='full' && selected.archetype==='full_bleed_overlay') return [];
         if (mode==='layout' && selected.type==='full' && selected.archetype==='full_bleed_overlay') {
             return Array.from({length:count},(_,offset)=>placeFullCoverCopy(selected,variation+offset));

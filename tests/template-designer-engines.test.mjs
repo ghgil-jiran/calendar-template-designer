@@ -1105,6 +1105,7 @@ test('a pet photo album keeps composition changes within the selected cover and 
     assert.ok(placements.every(candidate=>candidate.type==='full' && candidate.photos===1));
     assert.ok(placements.every(candidate=>candidate.wireframe.slots[0].wPct===100));
     assert.equal(new Set(placements.map(candidate=>JSON.stringify(candidate.wireframe.slots))).size,3);
+    assert.ok(alternatives(values,undefined).some(candidate=>candidate.type!==current.type));
     const fresh = alternatives(values,'new');
     assert.ok(new Set(fresh.map(candidate=>candidate.type)).size >= 3);
     assert.ok(fresh.some(candidate=>candidate.photos===3));
