@@ -189,7 +189,7 @@ test('review renders the five non-cover representative faces, including both Jan
     const summary = {};
     const review = {open:false, showModal() { this.open = true; }};
     const context = vm.createContext({
-        window, draft, evaluationSummary:null, draftReview:review, document:{getElementById:() => summary},
+        window, draft, evaluationSummary:null, rebuildingPreset:false, draftReview:review, document:{getElementById:() => summary},
         renderMonthBackRecommendations:() => '', renderCoverCandidates:() => '', renderCoverReview:() => '', renderDesignCopyReview:() => '',
         renderDraftFace: (item, back, dataset, face) => `<div data-rendered-face="${face.number}"></div>`,
         escapeHtml:String
@@ -1019,5 +1019,27 @@ test('editing every gallery preset preselects its own preset and curator theme w
         assert.equal(fields.description.value,set.description);
         assert.ok(fields.description.value.length > 60);
         assert.notEqual(fields.description.value,fields.coverSubtitle.value);
+    }
+});
+
+test('rebuilding eleven presets regenerates all pages using only current concept inputs', () => {
+    const window = engines();
+    const engine = window.ACDLDesignerOrchestrator;
+    for (const preset of window.DesignerThemePresets2027.create([],()=>[])) {
+        const source = {...preset,face_designs:{cover:{style:'old'}},
+            cover:{...preset.cover,illustration_image:'previous-cover'},
+            months:preset.months.map(month=>({...month,front_text:'old text',illustration_image:'previous-photo'}))};
+        const values = engine.presetRebuildInput(source);
+        assert.deepEqual(Object.keys(values),['title','description','themeProfile','language']);
+        const context = engine.createContext({...values,referenceThemeKey:values.themeProfile,referenceThemeMode:'selected',
+            insideFront:'auto',insideBack:'auto',front:'auto',back:'auto',imageCount:'auto'});
+        const candidate = engine.withDesignSpec(engine.generateDraft(context,source.set_id,[],()=>[]));
+        assert.equal(candidate.set_id,source.set_id);
+        assert.equal(candidate.theme_classification.key,source.theme_classification.key);
+        assert.equal(candidate.design_spec.pages.length,28);
+        assert.equal(candidate.face_designs,undefined);
+        assert.equal(candidate.cover.illustration_image,undefined);
+        assert.ok(candidate.months.every(month=>month.front_text!=='old text' && !month.illustration_image));
+        assert.equal(source.months[0].front_text,'old text');
     }
 });

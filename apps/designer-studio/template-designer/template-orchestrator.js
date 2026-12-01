@@ -9,6 +9,14 @@
     const engineVersions = Object.freeze({CoverArtDirector:'1.2', ThemeCopywriter:'4.1', LayoutArchitect:'2.3', VisualStylist:'1.2', ThemeCurator:'2.5'});
     const prepareDraft = draft => draft.draft_layout?.pages ? {...draft,image_plan:layout.planImages(draft)} : draft;
 
+    function presetRebuildInput(source) {
+        return {
+            title:source.title,description:source.description ?? '',
+            themeProfile:source.theme_classification?.key ?? '',
+            language:source.copy_language ?? 'auto'
+        };
+    }
+
     function generateDraft(context, id, referenceMonths, normalizeHabitRows) {
         const {title, description, preset} = context.theme;
         const {options} = context;
@@ -257,5 +265,5 @@
         }};
     }
 
-    window.ACDLDesignerOrchestrator = Object.freeze({pageCopyBoxes, createContext:curator.createBrief, generateDraft, selectCoverCandidate, recommendCoverYear, prepareDraft, withDesignSpec});
+    window.ACDLDesignerOrchestrator = Object.freeze({pageCopyBoxes, presetRebuildInput, createContext:curator.createBrief, generateDraft, selectCoverCandidate, recommendCoverYear, prepareDraft, withDesignSpec});
 })();
