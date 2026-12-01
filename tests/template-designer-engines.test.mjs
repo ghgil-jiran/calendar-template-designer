@@ -1164,3 +1164,38 @@ test('cover year format flows from the curator through recommendations, layout a
     assert.equal(run({description:'연도만 표시'}).cover.cover_design.yearFormat,'year-only');
     assert.equal(run({description:'연도만 표시',coverYearFormat:'year-calendar'}).cover.cover_design.yearFormat,'year-calendar');
 });
+
+test('cover expression recommendations keep the same slots and update the year and title styling', () => {
+    const {ACDLDesignerOrchestrator: designer,CoverArtDirector: director} = engines();
+    const values = {title:'함께 걷는 우리의 시간',description:'벚꽃길 사진',coverType:'full',coverCount:1,
+        insideFront:'annual',insideBack:'scheduler',front:'1',back:'1',imageCount:1};
+    const draft = designer.generateDraft(designer.createContext(values),'cover-expression',[],()=>[]);
+    const current = draft.cover.cover_design;
+    const candidates = director.reviseCover(values,current,'expression',0,[],3);
+    const titleStyle = design => director.coverCopyBoxes(draft.cover,design,design.wireframe.slots.find(slot=>slot.role==='title'))[0].textStyle;
+    assert.equal(titleStyle(current).color,'#FFFFFF');
+    assert.ok(candidates.every(candidate=>candidate.wireframe.slots===current.wireframe.slots && candidate.yearFormat==='year-calendar'));
+    assert.notDeepEqual(titleStyle(candidates[0]),titleStyle(candidates[1]));
+    for (const candidate of candidates) {
+        const markup = director.renderRecommendedCover(draft.cover,candidate,{escapeHtml:String,yearQuery:'벚꽃길'});
+        assert.match(markup, />CALENDAR</);
+        assert.match(markup, /함께 걷는 우리의 시간/);
+    }
+});
+
+test('face refinement keeps type for composition and changes only an automatic target type for design', () => {
+    const {ACDLDesignerOrchestrator: designer,LayoutArchitect: architect} = engines();
+    const input = {title:'사진과 함께',description:'일상의 기록',insideFront:'auto',insideBack:'auto',front:'auto',back:'auto',imageCount:1};
+    const draft = designer.generateDraft(designer.createContext(input),'face-refinement',[],()=>[]);
+    for (const role of ['inside-front','inside-back','month-front','month-back']) {
+        const page = draft.draft_layout.pages.find(entry=>entry.role===role);
+        const arranged = architect.refineFace(draft,input,role,'layout');
+        assert.equal(arranged.draft_layout,draft.draft_layout);
+        assert.notDeepEqual(architect.reviewComposition(page,arranged),architect.reviewComposition(page,draft));
+        const redesigned = architect.refineFace(arranged,input,role,'style');
+        assert.equal(redesigned.draft_layout.pages.length,28);
+        assert.ok(redesigned.draft_layout.pages.every((entry,index)=>entry.role===role
+            ? entry.layout!==draft.draft_layout.pages[index].layout : entry.layout===draft.draft_layout.pages[index].layout));
+    }
+    assert.equal(architect.refineFace(draft,{...input,insideFront:'scheduler'},'inside-front','style'),null);
+});

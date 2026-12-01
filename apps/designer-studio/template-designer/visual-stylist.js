@@ -112,20 +112,51 @@
         };
     }
 
-    const version = '1.4';
+    const version = '1.5';
     const typographyPresets = Object.freeze({
         'album-type': {label:'앨범 명조 · 활자 연도',font:'serif',yearMode:'type',titleWeight:700,titleScale:1.18,copyScale:1.02,monthFormat:'number-month'},
         'album-art': {label:'간결한 고딕 · 일러스트 연도',font:'sans',yearMode:'artwork',titleWeight:650,titleScale:1.08,copyScale:1.07,monthFormat:'english-month'}
     });
 
-    function renderCoverYearGroup(slot, yearMarkup, onPhoto) {
+    const coverExpressions = [
+        {label:'굵은 고딕 · 연도 강조',font:'sans',yearMode:'type',yearWeight:900,yearSize:52,titleWeight:750,titleScale:1,copyScale:1,calendarWeight:750,calendarScale:.9},
+        {label:'굵은 명조 · 제목 강조',font:'serif',yearMode:'type',yearWeight:700,yearSize:42,photoInk:'#FFF3DA',titleWeight:850,titleScale:1.24,copyScale:1.05,calendarWeight:800,calendarScale:1.1},
+        {label:'일러스트 연도 · 굵은 제목',font:'sans',yearMode:'artwork',yearWeight:800,yearSize:47,titleWeight:850,titleScale:1.12,copyScale:1,calendarWeight:700,calendarScale:1}
+    ];
+
+    function coverExpressionFor(design) {
+        const index = design?.coverExpression;
+        return Number.isInteger(index) ? coverExpressions[index] ?? null : null;
+    }
+
+    function recommendCoverExpressions(design, query, step, count) {
+        const slot = design.wireframe.slots.find(entry=>entry.role==='year');
+        const library = window.DesignerYearAssets;
+        const artwork = slot?.wPct >= 15 && slot.hPct >= 8
+            ? library.rank({pageRole:'cover',query,width:slot.wPct,height:slot.hPct,photos:design.photos,frame:false})
+                .find(asset=>!asset.maskFile) : null;
+        const pool = coverExpressions.map((expression,index)=>({expression,index}))
+            .filter(({expression})=>expression.yearMode==='type' || artwork);
+        const available = pool.filter(({index})=>index!==design.coverExpression);
+        return Array.from({length:Math.min(count,available.length)},(_,offset)=>{
+            const {expression,index} = available[(step+offset)%available.length];
+            return {...design,coverExpression:index,yearImageId:expression.yearMode==='artwork' ? artwork.id : null,
+                wireframe:{...design.wireframe,label:expression.label}};
+        });
+    }
+
+    function coverTextInk(design) {
+        return design.archetype==='full_bleed_overlay' ? coverExpressionFor(design)?.photoInk ?? '#FFFFFF' : design.coverStyleTokens.ink ?? design.ink;
+    }
+
+    function renderCoverYearGroup(slot, yearMarkup, onPhoto, expression) {
         if (!slot.yearGroup) return yearMarkup;
         const inline = slot.wPct >= 2.8 * slot.hPct;
-        const labelSize = Math.min(3, slot.wPct * (inline ? .075 : .19), slot.hPct * (inline ? .42 : .21));
+        const labelSize = Math.min(3 * (expression?.calendarScale ?? 1), slot.wPct * (inline ? .075 : .19), slot.hPct * (inline ? .42 : .21));
         const grid = inline ? 'grid-template-columns:minmax(0,57%) minmax(0,43%)' : 'grid-template-rows:minmax(0,76%) minmax(0,24%)';
         return `<div data-cover-year-group class="grid h-full w-full items-center text-center" style="${grid}">
             <div class="relative h-full min-h-0 overflow-hidden">${yearMarkup}</div>
-            <span data-cover-calendar-label style="font:650 ${labelSize}cqw/1 system-ui,sans-serif;letter-spacing:.08em;${onPhoto ? 'text-shadow:0 1px 3px #000' : ''}">CALENDAR</span>
+            <span data-cover-calendar-label style="font:${expression?.calendarWeight ?? (onPhoto ? 800 : 650)} ${labelSize}cqw/1 system-ui,sans-serif;letter-spacing:.08em;${onPhoto ? 'text-shadow:0 0 2px #171717,0 1px 3px #171717' : ''}">CALENDAR</span>
         </div>`;
     }
 
@@ -146,7 +177,7 @@
                 photos:design.photos,yearOnly:false,frame:false}).find(asset=>!asset.maskFile) : null;
         return Object.entries(typographyPresets).filter(([,preset])=>preset.yearMode!=='artwork'||artwork)
             .map(([id,preset])=>({id,label:preset.label,design:{
-                ...design,typographyPreset:id,yearImageId:preset.yearMode==='artwork' ? artwork.id : null
+                ...design,coverExpression:undefined,typographyPreset:id,yearImageId:preset.yearMode==='artwork' ? artwork.id : null
             }}));
     }
 
@@ -164,7 +195,8 @@
         const available = Math.min(verticalLimit,horizontalLimit);
         const size = Math.max(box.minimumSize, Math.min(preferredSize,available));
         return {family:serif ? 'Georgia, serif' : 'system-ui, sans-serif', sizeCqw:Math.round(size*100)/100,
-            weight:headline && options.typography ? options.typography.titleWeight : ['title','page-heading'].includes(box.anchor) ? 700 : 500,
+            weight:Math.max(options.onPhoto ? 700 : 0, headline && options.typography ? options.typography.titleWeight : ['title','page-heading'].includes(box.anchor) ? 700 : 500),
+            ...(options.onPhoto ? {onPhoto:true} : {}),
             ...(available < box.minimumSize ? {fit:'needs-space',minimumSizeCqw:box.minimumSize} : {}),
             lineHeight, letterSpacing:0, color, align:options.align === 'center' ? 'center' : 'left'};
     }
@@ -172,9 +204,9 @@
     function renderCopyBox(box, escapeHtml) {
         if (!box?.defaultText) return '';
         const {family,sizeCqw,weight,lineHeight,letterSpacing,color,align} = box.textStyle;
-        return `<div data-copy-box="${escapeHtml(box.slotId)}"${box.textStyle.fit ? ` data-copy-fit="${box.textStyle.fit}"` : ''} style="font-family:${family};font-size:${sizeCqw}cqw;font-weight:${weight};line-height:${lineHeight};letter-spacing:${letterSpacing}em;color:${color};text-align:${align};white-space:${box.role === 'design-quote' ? 'pre-line' : 'normal'};overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${box.maxLines};overflow:hidden">${escapeHtml(box.defaultText)}</div>`;
+        return `<div data-copy-box="${escapeHtml(box.slotId)}"${box.textStyle.fit ? ` data-copy-fit="${box.textStyle.fit}"` : ''} style="font-family:${family};font-size:${sizeCqw}cqw;font-weight:${weight};line-height:${lineHeight};letter-spacing:${letterSpacing}em;color:${color};${box.textStyle.onPhoto ? 'text-shadow:0 0 2px #171717,0 1px 3px #171717;' : ''}text-align:${align};white-space:${box.role === 'design-quote' ? 'pre-line' : 'normal'};overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${box.maxLines};overflow:hidden">${escapeHtml(box.defaultText)}</div>`;
     }
 
-    window.VisualStylist = Object.freeze({version,renderCoverYearGroup,typographyFor,coverTypographyCandidates,styleCopyBox, renderCopyBox, reviewFaceStyles, reviewFaceStyle, monthBackStyles, monthBackStyle, defaultPaperStyle, monthAccent, monthPrimary, coverStyle, describeBookStyle, describePageStyle,
+    window.VisualStylist = Object.freeze({version,coverExpressionFor,recommendCoverExpressions,coverTextInk,renderCoverYearGroup,typographyFor,coverTypographyCandidates,styleCopyBox, renderCopyBox, reviewFaceStyles, reviewFaceStyle, monthBackStyles, monthBackStyle, defaultPaperStyle, monthAccent, monthPrimary, coverStyle, describeBookStyle, describePageStyle,
         recommendYearVector:window.ACDLDesignerYearStyle.recommendVectorYearStyle});
 })();

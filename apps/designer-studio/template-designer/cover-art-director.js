@@ -4,7 +4,7 @@
     const {recommendYearStyle} = window.ACDLDesignerYearStyle;
 
     const coverTypes = {"full":"전면 사진형","split":"사진·제목 분할형","center":"여백 있는 중앙 사진형","multi":"여러 사진 배열형","graphic":"사진 + 그래픽형","illustration":"일러스트·도형 중심형","type":"타이포그래피·라벨형","numeric":"숫자형 · 연도 그래픽"};
-    const version = '1.4';
+    const version = '1.5';
     const coverTypesAssets = Object.freeze({
         full:{counts:[1],required:['photo'],defaults:['title','year'],layouts:['full_bleed_overlay'],background:false},
         split:{counts:[1],required:['photo','title'],defaults:['year'],layouts:['frame_margin_split','pet_photo_lower']},
@@ -253,6 +253,10 @@
             return Array.from({length:count},(_,offset) =>
                 composeCover({...values,coverPresetType:selected.copyPreset},selected,variation+offset));
         }
+        if (mode === 'expression') {
+            const query = [values.title,values.description,values.direction].filter(Boolean).join(' ');
+            return window.VisualStylist.recommendCoverExpressions(selected,query,variation,count);
+        }
         const style = selected.coverStyleTokens;
         return Array.from({length:count}, (_, offset) => {
             const step = variation + offset;
@@ -479,8 +483,8 @@
             if (role === 'subtitle') placement.maxLines = 1;
             if (designQuote) Object.assign(placement,{preferredSize:7,minimumSize:2.4,maxLines:4});
             const textStyle = window.VisualStylist.styleCopyBox(placement,region.text,{
-                font:strip || design.serif ? 'serif' : 'sans', typography:window.VisualStylist.typographyFor(design),
-                ink:design.coverStyleTokens.ink ?? design.ink, align:strip || slot.role === 'bubble' ? 'center' : 'left'
+                font:strip || design.serif ? 'serif' : 'sans', typography:window.VisualStylist.coverExpressionFor(design) ?? window.VisualStylist.typographyFor(design),
+                onPhoto:design.archetype==='full_bleed_overlay',ink:window.VisualStylist.coverTextInk(design), align:strip || slot.role === 'bubble' ? 'center' : 'left'
             });
             return {...placement,role,type:'text',slotId:`p1.${role}.${slot.zIndex}`,defaultText:region.text,textStyle};
         });
@@ -564,18 +568,21 @@
         };
         const renderCopy = slot => coverCopyBoxes(item,design,slot).map(box =>
             `<div class="absolute grid content-center" style="top:${100*(box.yPct-slot.yPct)/slot.hPct}%;width:100%;height:${100*box.hPct/slot.hPct}%">${window.VisualStylist.renderCopyBox(box,escapeHtml)}</div>`).join('');
+        const expression = window.VisualStylist.coverExpressionFor(design);
+        const onPhoto = layout.archetype==='full_bleed_overlay';
+        const yearInk = window.VisualStylist.coverTextInk(design);
         const renderYear = slot => {
-            const asset = yearQuery === undefined ? null : window.DesignerYearAssets.forCover(design,yearQuery);
+            const asset = yearQuery === undefined || onPhoto && !design.yearImageId ? null : window.DesignerYearAssets.forCover(design,yearQuery);
             const photo = asset?.maskFile && yearPhoto?.(item,0);
             const frameContent = asset?.maskFile ? (photo?.src
                 ? `<img class="absolute inset-0 h-full w-full object-cover" src="${escapeHtml(photo.src)}" alt="" style="object-position:${photo.x}% ${photo.y}%;transform:scale(${photo.zoom / 100})">`
                 : window.DesignerPreviewAssets.render(previewQuery,asset.width/asset.height,0)) : '';
             const image = window.DesignerYearAssets.render(asset,{frameContent});
             if (image) return image;
-            const typography = window.VisualStylist.typographyFor(design);
+            const typography = expression ?? window.VisualStylist.typographyFor(design);
             if (typography) {
                 const family = typography.font==='serif' ? 'Georgia, serif' : 'system-ui, sans-serif';
-                return `<svg viewBox="0 0 160 58" width="100%" height="100%" role="img" aria-label="2027" data-cover-year-type><text x="80" y="44" text-anchor="middle" font-family="${family}" font-size="49" font-weight="${typography.titleWeight}" fill="${ink}">2027</text></svg>`;
+                return `<svg viewBox="0 0 160 58" width="100%" height="100%" role="img" aria-label="2027" data-cover-year-type><text x="80" y="44" text-anchor="middle" font-family="${family}" font-size="${typography.yearSize ?? 49}" font-weight="${typography.yearWeight ?? typography.titleWeight}" fill="${yearInk}">2027</text></svg>`;
             }
             const treatment = style.yearTreatment;
             if (!design.yearFocus && !treatment && (layout.archetype==='full_bleed_overlay' || slot.yearGroup && !graphic)) {
@@ -583,13 +590,13 @@
             }
             if (!design.yearFocus && !treatment) return graphic || `<b style="font-size:${layout.archetype === 'hello_year_ruled' ? 13 : 8}cqw">${layout.archetype === 'hello_year_ruled' ? 'Hello ' : ''}2027</b>`;
             const text = (digits,x,length,attributes) => `<text x="${x}" y="79" textLength="${length}" lengthAdjust="spacingAndGlyphs" ${attributes}>${digits}</text>`;
-            let layers = text('2027',1,98,`fill="${treatment === 'accent' ? accent : ink}"`);
+            let layers = text('2027',1,98,`fill="${onPhoto ? yearInk : treatment === 'accent' ? accent : ink}"`);
             if (treatment === 'two-tone') layers = text('20',1,48,`fill="${accent}"`) + text('27',51,48,`fill="${ink}"`);
             if (treatment === 'outline') layers = text('2027',2,96,`fill="none" stroke="${ink}" stroke-width="2"`);
             if (treatment === 'overprint') layers += text('2027',5,90,`fill="none" stroke="${accent}" stroke-width="1" font-family="cursive" font-style="italic" font-weight="400" font-size="63"`);
             if (treatment === 'shadow') layers = text('2027',4,95,`fill="${accent}" opacity=".68"`) + layers;
             if (treatment === 'stencil') layers += '<path d="M0 47h100v4H0z" fill="'+paper+'"/>';
-            const weight = treatment === 'light' ? 300 : [600,800,900].includes(style.yearWeight) ? style.yearWeight : 800;
+            const weight = onPhoto ? 800 : treatment === 'light' ? 300 : [600,800,900].includes(style.yearWeight) ? style.yearWeight : 800;
             return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-label="2027" role="img" font-size="105" font-weight="${weight}" font-family="${treatment === 'serif' ? 'serif' : 'sans-serif'}">${layers}</svg>`;
         };
         const content = {
@@ -606,7 +613,7 @@
             bubble:slot => `<div class="h-full rounded-full border border-current bg-white">${renderCopy(slot)}</div>`,
             rules:() => `<div class="h-full" style="background:repeating-linear-gradient(to bottom,${accent}80 0 1px,transparent 1px 16.6%)"></div>`,
             card:() => '<div class="h-full border-4 border-double border-current bg-white/75"></div>',
-            year:slot => window.VisualStylist.renderCoverYearGroup(slot,renderYear(slot),layout.archetype==='full_bleed_overlay'),
+            year:slot => window.VisualStylist.renderCoverYearGroup(slot,renderYear(slot),onPhoto,expression),
             line:() => '<div class="border-t border-current"></div>',
             blank:slot => {
                 const image = planFor(slot)?.[0]?.selection ?? presetImage;
@@ -620,7 +627,7 @@
             scatter:() => `<div class="grid grid-cols-12 gap-1">${tiles(true)}</div>`
         };
         return `<div data-cover-archetype="${layout.archetype}" class="relative h-full overflow-hidden" style="container-type:inline-size;background:${background[backgroundType] ?? paper};color:${ink};font-size:3cqw">${layer}${layout.slots.filter(slot => !design.yearOnly || slot.role === 'year').map(slot =>
-            `<div class="absolute overflow-hidden" style="left:${slot.xPct}%;top:${slot.yPct}%;width:${slot.wPct}%;height:${slot.hPct}%;z-index:${layout.archetype==='full_bleed_overlay' && ['title','year','caption'].includes(slot.role) ? 100+slot.zIndex : slot.zIndex}">${content[slot.role](slot)}</div>`).join('')}</div>`;
+            `<div class="absolute overflow-hidden" style="left:${slot.xPct}%;top:${slot.yPct}%;width:${slot.wPct}%;height:${slot.hPct}%;color:${onPhoto && ['title','year','caption'].includes(slot.role) ? yearInk : 'inherit'};${onPhoto && slot.role==='year' ? 'filter:drop-shadow(0 1px 1px #171717);' : ''}z-index:${layout.archetype==='full_bleed_overlay' && ['title','year','caption'].includes(slot.role) ? 100+slot.zIndex : slot.zIndex}">${content[slot.role](slot)}</div>`).join('')}</div>`;
     }
 
     function renderRecommendedCover(item, theme, {escapeHtml, illustrationSource, illustrationPlaceholder, yearPhoto, monthlyPalette, previewQuery, yearQuery, imageSelections}) {
@@ -636,7 +643,7 @@
         const titleStyle = Object.hasOwn(coverTitleStyles, theme.titleStyle) ? theme.titleStyle : 'editorial';
         const compactTitle = ['splitSide','graphicSide','surround'].includes(theme.layout);
         const titleSize = compactTitle ? '5cqw' : String(item.title ?? '').length > 22 ? '5cqw' : '7cqw';
-        const name = '<h3 class="font-semibold leading-tight" style="font-size:' + (titleStyle === 'year' ? '4cqw' : titleSize) + '">' + escapeHtml(item.title) + '</h3>';
+        const name = '<h3 class="leading-tight" style="font-weight:' + (theme.layout === 'full' ? '800' : '600') + ';font-size:' + (titleStyle === 'year' ? '4cqw' : titleSize) + '">' + escapeHtml(item.title) + '</h3>';
         const subtitle = typeof item.cover_subtitle === 'string' && item.cover_subtitle.trim()
             ? '<p class="leading-tight" style="font-size:2.5cqw">' + escapeHtml(item.cover_subtitle) + '</p>' : '';
         const year = '<span class="leading-none" style="font-size:' + (titleStyle === 'year' ? (compactTitle ? '9cqw' : '14cqw') : '4.5cqw') + '">2027</span>';
@@ -652,7 +659,7 @@
         const grid = (columns, contents) => '<div class="grid min-h-0 gap-1" style="grid-template-columns:repeat(' + columns + ',minmax(0,1fr))">' + contents.join('') + '</div>';
         let body;
         switch (composition.layout) {
-            case 'full': body = '<div class="absolute inset-0 grid">' + frames[0] + '</div><div class="absolute bottom-4 left-4 max-w-[80%] bg-white/90 p-2">' + title + '</div>'; break;
+            case 'full': body = '<div class="absolute inset-0 grid">' + frames[0] + '</div><div class="absolute bottom-4 left-4 max-w-[80%] font-bold text-white p-2">' + title + '</div>'; break;
             case 'splitSide':
             case 'graphicSide': body = '<div class="grid min-h-0 items-center gap-3" style="grid-template-columns:' + columns + '"><div class="grid h-full">' + frames[0] + '</div>' + title + '</div>'; break;
             case 'surround': body = grid(composition.gridColumns,[...frames.slice(0,composition.titleSlot),'<div class="grid place-items-center text-center">' + title + '</div>',...frames.slice(composition.titleSlot)]); break;

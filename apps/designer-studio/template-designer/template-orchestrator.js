@@ -52,6 +52,7 @@
             back_cover:{title},
             months:months.map((month, index) => ({...month, accent:style.monthAccent(index), photo_slots:imageCounts[index]})),
             draft_layout:draftLayout,
+            face_preferences:Object.fromEntries(['insideFront','insideBack','front','back'].map(key=>[key,options[key] ?? 'auto'])),
             ...(decision?.requests?.layout.back===draftLayout.month_back ? {month_back_design:{style:decision.requests.style.monthBackStyle}} : {}),
             ...(draftLayout.month_back === '5' ? {habit_rows:normalizeHabitRows(options.habitRows)} : {})
         };
@@ -231,6 +232,7 @@
                 ...(page.role === 'cover' && draft.cover?.cover_design?.wireframe
                     ? {coverArchetype:draft.cover.cover_design.archetype, coverStyleTokens:draft.cover.cover_design.coverStyleTokens,
                         conceptNote:draft.cover.cover_design.conceptNote,
+                        ...(style.coverExpressionFor(draft.cover.cover_design) ? {coverExpression:style.coverExpressionFor(draft.cover.cover_design)} : {}),
                         ...(draft.cover.cover_design.wireframe.sampleId ? {
                             sourceSampleId:draft.cover.cover_design.wireframe.sampleId,
                             sourceStyleId:draft.cover.cover_design.coverStyleTokens.styleSampleId

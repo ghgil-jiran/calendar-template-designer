@@ -585,13 +585,13 @@
     <script src="./template-designer/preview-asset-catalog.js?v=408"></script>
     <script src="./template-designer/preview-assets.js?v=cover-direction1"></script>
     <script src="./template-designer/year-assets.js?v=visual-typography1"></script>
-    <script src="./template-designer/cover-art-director.js?v=cover-year-calendar1"></script>
+    <script src="./template-designer/cover-art-director.js?v=role-refinements1"></script>
     <script src="./template-designer/theme-profiles.js?v=theme-registration1"></script>
     <script src="./template-designer/theme-curator.js?v=cover-year-calendar1"></script>
-    <script src="./template-designer/layout-architect.js?v=cover-year-calendar1"></script>
+    <script src="./template-designer/layout-architect.js?v=role-refinements1"></script>
     <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference6"></script>
-    <script src="./template-designer/visual-stylist.js?v=cover-year-calendar1"></script>
-    <script src="./template-designer/template-orchestrator.js?v=cover-year-calendar1"></script>
+    <script src="./template-designer/visual-stylist.js?v=role-refinements1"></script>
+    <script src="./template-designer/template-orchestrator.js?v=role-refinements1"></script>
     <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
     <script src="./template-designer/theme-curator-review.js?v=layout-handoff1"></script>
     <script>
@@ -967,7 +967,7 @@
         let coverVariation = 0;
         let layoutVariation = -1;
         let coverCandidates = [];
-        const refinementSteps = {layout:0,number:0,background:0};
+        const refinementSteps = {layout:0,expression:0,background:0};
         let selectedCoverIndex = 0;
         let yearVariation = 0;
         let numericCoverHistory = [];
@@ -1329,8 +1329,8 @@
                     userPreference: source.copy_preference || '',
                     coverPresetType: source.cover_preset_type || 'standard_textbox',
                     backPagePurpose: source.back_copy_purpose || 'free_memo',
-                    insideFront: layout?.inside_front ?? 'auto', insideBack: layout?.inside_back ?? 'auto',
-                    front: layout?.month_front ?? 'auto', back: layout?.month_back ?? 'auto',
+                    insideFront: source.face_preferences?.insideFront ?? layout?.inside_front ?? 'auto', insideBack: source.face_preferences?.insideBack ?? layout?.inside_back ?? 'auto',
+                    front: source.face_preferences?.front ?? layout?.month_front ?? 'auto', back: source.face_preferences?.back ?? layout?.month_back ?? 'auto',
                     imageCount: layout?.image_count ? String(layout.image_count) : 'auto', imageCountMode: layout?.image_count_mode ?? 'auto'
                 };
                 for (const [name, value] of Object.entries(values)) draftForm.elements.namedItem(name).value = value;
@@ -1652,7 +1652,7 @@
             </fieldset>` : '';
             const hasTitle = !design.wireframe || design.wireframe.slots.some(slot => ['title','bubble'].includes(slot.role));
             const hasYear = design.wireframe?.slots.some(slot => slot.role === 'year');
-            const actions = [...(design.wireframe ? [['layout','다른 구성'], ...(hasYear ? [['number','다른 숫자 표현']] : []), ...(design.type==='full' && design.archetype==='full_bleed_overlay' ? [] : [['background','다른 배경']])] : []), ['new','새로운 추천']];
+            const actions = [...(design.wireframe ? [['layout','다른 구성'], ...(hasYear || hasTitle ? [['expression','다른 연도 및 주제 표현']] : []), ...(design.type==='full' && design.archetype==='full_bleed_overlay' ? [] : [['background','다른 배경']])] : []), ['new','새로운 추천']];
             return `<div class="mt-3 mx-auto aspect-[4/3] max-w-lg overflow-hidden rounded">${renderDraftFace(cover,false,draft,draft.draft_layout.pages[0])}</div>
                 <p class="mt-2 font-semibold">${escapeHtml(design.wireframe?.label ?? coverTypes[design.type] + " · " + coverLayouts[design.layout][0])} · ${design.type === 'type' && design.yearFill === 'photo' ? (usesDigitTiles(design.yearLayout) && design.yearPhotoMode === 'digits' ? '숫자 프레임 4개' : '연도 사진 프레임 1개') : '사진 '+design.photos+'컷'}</p>
                 ${design.wireframe ? "" : `<p>${coverBackgrounds[design.background]}${design.type === 'numeric' ? (yearAsset ? ' · 연도 벡터 ' + yearAsset.label : '') : ` · ${coverTitleStyles[design.titleStyle] || coverTitleStyles.editorial} · ${design.serif ? '명조 계열' : '고딕 계열'} · ${design.reason}`}</p>`}
@@ -1688,44 +1688,11 @@
             const faceButton = event.target.closest('[data-review-face-action]');
             if (faceButton && generatedDraft) {
                 const {reviewFaceRole:role, reviewFaceAction:action} = faceButton.dataset;
-                const draft = generatedDraft;
-                const architect = window.LayoutArchitect;
-                const stylist = window.VisualStylist;
-                const page = draft.draft_layout.pages.find(face => face.role === role);
-                const face = {...draft.face_designs?.[role]};
-                const back = {...draft.month_back_design};
-                const variants = architect.monthBackVariants.filter(option => option.layouts.includes(page.layout)
-                    && (page.layout !== '11' || draft.draft_layout.image_count < 2 || option.gallery));
-                if (action === 'layout') {
-                    const next = architect.recommendFaceType(coverInput ?? {},draft,role);
-                    if (next) {
-                        draft.draft_layout = next;
-                        if (role === 'month-back') {
-                            delete back.variant;
-                            draft.months = draft.months.map(month => ({...month,photo_slots:next.pages[month.month*2+1].image_count}));
-                        }
-                    } else if (role === 'month-back' && variants.length) {
-                        const index = variants.findIndex(option => option.id === back.variant);
-                        back.variant = variants[(index+1)%variants.length].id;
-                        const redistributed = architect.nextMonthBackImageLayout(draft.draft_layout);
-                        if (redistributed !== draft.draft_layout) {
-                            draft.draft_layout = redistributed;
-                            draft.months = draft.months.map(month => ({...month,photo_slots:redistributed.pages[month.month*2+1].image_count}));
-                        }
-                    } else {
-                        face.variant = ((face.variant ?? 0)+1)%3;
-                    }
-                } else if (role === 'month-back' && !['4','5'].includes(page.layout)) {
-                    const styles = stylist.monthBackStyles;
-                    const index = styles.findIndex(option => option.id === back.style);
-                    back.style = styles[(index+1)%styles.length].id;
-                } else {
-                    face.style = ((face.style ?? -1)+1)%stylist.reviewFaceStyles.length;
-                }
-                draft.face_designs = {...draft.face_designs,[role]:face};
-                if (role === 'month-back') draft.month_back_design = back;
-                draftOutput.value = JSON.stringify(designer.withDesignSpec(draft),null,2);
-                showDraftReview(draft);
+                const next = window.LayoutArchitect.refineFace(generatedDraft,{...coverInput,...generatedDraft.face_preferences},role,action);
+                if (!next) return;
+                generatedDraft = next;
+                draftOutput.value = JSON.stringify(designer.withDesignSpec(next),null,2);
+                showDraftReview(next);
                 document.querySelector(`[data-review-face-role="${role}"][data-review-face-action="${action}"]`)?.focus();
                 return;
             }
@@ -1814,7 +1781,7 @@
             };
             refreshCoverCandidates({direction, numericOptions, mode:recommendation.dataset.nextCover});
             showDraftReview(generatedDraft);
-            document.getElementById('coverChange').textContent = ({layout:'새 구성 3개를 제안했습니다. 기존 선택은 아래 미리보기에 유지됩니다.',number:'연도 표현 후보를 제안했습니다.',background:'배경 후보를 제안했습니다.'})[recommendation.dataset.nextCover] ?? '선택한 표지와 비교할 새 후보를 추가했습니다.';
+            document.getElementById('coverChange').textContent = ({layout:'새 구성 3개를 제안했습니다. 기존 선택은 아래 미리보기에 유지됩니다.',expression:'연도 및 주제 표현 후보를 제안했습니다.',background:'배경 후보를 제안했습니다.'})[recommendation.dataset.nextCover] ?? '선택한 표지와 비교할 새 후보를 추가했습니다.';
             document.getElementById('coverDirection').value = direction;
             document.querySelector(`[data-next-cover="${recommendation.dataset.nextCover}"]`)?.focus();
         });
@@ -1942,6 +1909,7 @@
             </section>`;
         }
         function showDraftReview(draft) {
+            const values = draft.face_preferences ?? {};
             if (draft.draft_layout?.pages) draft.image_plan = window.LayoutArchitect.planImages(draft);
             const nextEvaluation = evaluationSummary ? evaluatePreparedDraft(draft) : null;
             if (nextEvaluation && draft.curator_review) {
@@ -1999,7 +1967,10 @@
                     <p id="reviewLayoutStatus" role="status"></p>
                     <div class="mt-3 grid gap-2 sm:grid-cols-2">${layout.pages.filter(page => [2,3,4,27,28].includes(page.number)).map(page => {
                         const item = page.month ? draft.months[page.month-1] : {...draft.cover,month:page.number>=27 ? 13 : 0};
-                        return `<figure><figcaption>${page.number}면 · ${({1:'표지',2:'표지 뒷면',3:'1월 앞면',4:'1월 뒷면',27:'뒷표지 앞면',28:'뒷표지'})[page.number]}</figcaption><div class="aspect-[4/3] overflow-hidden rounded">${renderDraftFace(item,false,draft,page)}</div><div class="mt-2 flex gap-2"><button type="button" data-review-face-role="${page.role}" data-review-face-action="layout" class="rounded border border-zinc-600 px-3 py-1">다른 구성</button><button type="button" data-review-face-role="${page.role}" data-review-face-action="style" class="rounded border border-zinc-600 px-3 py-1">다른 디자인</button></div></figure>`;
+                        const typeField = {'inside-front':'insideFront','inside-back':'insideBack','month-front':'front','month-back':'back'}[page.role];
+                        const canChangeType = window.LayoutArchitect.canRecommendFaceType(values,page.role);
+                        const typeAction = !typeField ? '' : `<button type="button" data-review-face-role="${page.role}" data-review-face-action="style" class="rounded border border-zinc-600 px-3 py-1 disabled:opacity-50"${canChangeType ? '' : ' disabled title="면 유형을 자동으로 설정하면 다른 유형을 추천받을 수 있습니다."'}>다른 디자인</button>`;
+                        return `<figure><figcaption>${page.number}면 · ${({1:'표지',2:'표지 뒷면',3:'1월 앞면',4:'1월 뒷면',27:'뒷표지 앞면',28:'뒷표지'})[page.number]}</figcaption><div class="aspect-[4/3] overflow-hidden rounded">${renderDraftFace(item,false,draft,page)}</div><div class="mt-2 flex gap-2"><button type="button" data-review-face-role="${page.role}" data-review-face-action="layout" class="rounded border border-zinc-600 px-3 py-1">다른 구성</button>${typeAction}</div></figure>`;
                     }).join('')}</div>
                 </section>
                 ${renderMonthBackRecommendations(draft)}
@@ -2153,7 +2124,7 @@
                     }).join('')}
                 </section>`;
             }
-            if (composition?.arrangement === 'habit-annual') return '<div class="habit-page">' + renderHabitAnnual(dataset,yearBadge,renderTextBox('page-heading')) + '</div>';
+            if (composition?.arrangement === 'habit-annual') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%">` + renderHabitAnnual(dataset,yearBadge,renderTextBox('page-heading')) + '</div>';
             if (composition?.arrangement === 'habit-ending') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'};--habit-ink:${backStyle?.ink ?? '#274638'}"><div class="habit-face habit-end">${habitMarks(1)}<h2>${renderTextBox('title')}</h2><small>${yearBadge || '2027'}</small></div></div>`;
             if (composition?.arrangement === 'habit-cover' && !item.cover_design?.wireframe) return '<div class="habit-page">' + renderHabitCover(item) + '</div>';
             if (composition?.arrangement === 'habit-tracker') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'};--habit-ink:${backStyle?.ink ?? '#274638'}">` + renderHabitTracker(item,dataset.habit_rows,renderTextBox('month-heading')) + '</div>';
