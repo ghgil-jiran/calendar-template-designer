@@ -67,6 +67,10 @@
 
     function forCover(design, query = '') {
         if (design?.yearImageId === null) return null;
+        if (design?.typographyPreset==='album-art' && design.yearImageId) {
+            const asset = assets.find(entry=>entry.id===design.yearImageId && !entry.maskFile);
+            if (asset) return asset;
+        }
         const choices = coverChoices(design,query,!!design?.yearImageId,design?.yearImageId);
         return design?.yearImageId ? choices.find(asset => asset.id === design.yearImageId) ?? choices[0] : choices[0];
     }
@@ -75,6 +79,7 @@
         const query = [draft.title,draft.description].filter(Boolean).join(' ');
         if (Number(draft.year ?? year) !== year) return null;
         if (page.role === 'cover') return forCover(draft.cover?.cover_design,query);
+        if (page.role==='back-cover' && window.VisualStylist?.typographyFor(draft.cover?.cover_design)) return null;
         const {arrangement} = composition;
         const boxes = {'number-annual':[92,68],'annual':[22,18],'scheduler':[22,18],
             'habit-annual':[22,18],'habit-month':[18,16],'habit-ending':[32,25],'ending':[32,25]};

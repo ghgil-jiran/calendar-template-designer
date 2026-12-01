@@ -1116,3 +1116,24 @@ test('a pet photo album keeps composition changes within the selected cover and 
     assert.ok(alternatives({...values,coverCount:'0'},'new').every(candidate=>candidate.photos===0));
     assert.equal(engine.withDesignSpec(draft).design_spec.pages[0].layoutHandoff.coverBrief.artDirection.contractVersion,'cover-direction.v1');
 });
+
+test('cover typography compares text and library artwork without moving slots and flows into the interior', () => {
+    const {ACDLDesignerOrchestrator:engine,VisualStylist:style,DesignerYearAssets:years,CoverArtDirector:cover} = engines();
+    const input = {title:'내 사랑 냥이',description:'고양이 사계절 포토앨범',coverType:'split',coverCount:'1',
+        insideFront:'annual',insideBack:'scheduler',front:'2',back:'2',imageCount:'auto'};
+    const draft = engine.generateDraft(engine.createContext(input),'cat-typography',[],()=>[]);
+    const choices = style.coverTypographyCandidates(draft);
+    assert.deepEqual(Array.from(choices,entry=>entry.id),['album-type','album-art']);
+    assert.ok(choices.every(({design})=>design.wireframe===draft.cover.cover_design.wireframe));
+    const variants = choices.map(({design})=>engine.withDesignSpec(engine.selectCoverCandidate(draft,design)));
+    assert.equal(years.forCover(variants[0].cover.cover_design),null);
+    assert.equal(years.forCover(variants[1].cover.cover_design).id,choices[1].design.yearImageId);
+    assert.match(cover.renderRecommendedCover(variants[0].cover,choices[0].design,{escapeHtml:String,yearQuery:''}),/data-cover-year-type/);
+    assert.match(cover.renderRecommendedCover(variants[1].cover,choices[1].design,{escapeHtml:String,yearQuery:''}),/data-year-artwork/);
+    const tokens = variants.map(value=>value.design_spec.roleOutputs.styleTokenSet[2]);
+    assert.notEqual(tokens[0].monthFormat,tokens[1].monthFormat);
+    assert.notEqual(variants[0].design_spec.pages[2].slots.find(s=>s.textStyle)?.textStyle.family,
+        variants[1].design_spec.pages[2].slots.find(s=>s.textStyle)?.textStyle.family);
+    assert.equal(style.styleCopyBox({anchor:'title',preferredSize:5,minimumSize:2.5,maxLines:1,widthPct:4,hPct:2},
+        '공간이 부족한 제목입니다').fit,'needs-space');
+});

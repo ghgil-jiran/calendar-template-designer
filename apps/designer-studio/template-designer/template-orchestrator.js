@@ -6,7 +6,7 @@
     const cover = window.CoverArtDirector;
     const copy = window.ThemeCopywriter;
     const style = window.VisualStylist;
-    const engineVersions = Object.freeze({CoverArtDirector:cover.version, ThemeCopywriter:'4.1', LayoutArchitect:layout.version, VisualStylist:'1.2', ThemeCurator:'2.5'});
+    const engineVersions = Object.freeze({CoverArtDirector:cover.version, ThemeCopywriter:'4.1', LayoutArchitect:layout.version, VisualStylist:style.version, ThemeCurator:'2.5'});
     const prepareDraft = draft => draft.draft_layout?.pages ? {...draft,image_plan:layout.planImages(draft)} : draft;
 
     function presetRebuildInput(source) {
@@ -73,7 +73,7 @@
             const placement = layout.copyBoxPlacement(role,width,bounds);
             return [{...placement,role,type:'text',slotId:slotId ?? `p${page.number}.${role}${monthNumber ? '.'+monthNumber : ''}`,
                 ...(monthNumber ? {month:monthNumber} : {}),defaultText:text,
-                textStyle:style.styleCopyBox(placement,text,{font:pageStyle.headingStyle?.font,ink:pageStyle.ink})}];
+                textStyle:style.styleCopyBox(placement,text,{font:pageStyle.headingStyle?.font,ink:pageStyle.ink,typography:style.typographyFor(draft.cover?.cover_design)})}];
         };
         const arrangement = composition.arrangement;
         if (page.role === 'cover') return [];
@@ -260,7 +260,13 @@
                     })))},
                 layoutGridSet:pages.map(({pageIndex, composition, layoutHandoff}) => ({pageIndex, composition, layoutHandoff})),
                 imageBindings:draft.image_plan.map(({pageNumber,slots})=>({pageNumber,slots})),
-                styleTokenSet:pages.map(({pageIndex, style, layoutHandoff}) => ({pageIndex, ...style, layoutAsset:layoutHandoff.asset})),
+                styleTokenSet:pages.map(({pageIndex, style:pageStyle, layoutHandoff, slots}) => ({
+                    pageIndex,...pageStyle,layoutAsset:layoutHandoff.asset,
+                    ...(style.typographyFor(draft.cover?.cover_design) ? {typographyPreset:draft.cover.cover_design.typographyPreset,
+                        ...(['month-front','month-back'].includes(layoutHandoff.pageRole) ? {monthFormat:style.typographyFor(draft.cover.cover_design).monthFormat} : {})} : {}),
+                    fitIssues:slots.filter(slot=>slot.textStyle?.fit==='needs-space')
+                        .map(slot=>({slotId:slot.slotId,role:slot.role,minimumSizeCqw:slot.textStyle.minimumSizeCqw,widthPct:slot.widthPct,heightPct:slot.hPct}))
+                })),
                 coverCandidateSet:draft.cover?.cover_design ? [draft.cover.cover_design] : []
             },
             engineVersions, pages

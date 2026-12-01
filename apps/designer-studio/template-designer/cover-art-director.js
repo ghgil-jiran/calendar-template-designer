@@ -169,10 +169,13 @@
         const yearChoices = design.yearFocus ? architect.recommendYearCoverArchetypes(design.photos,design.yearFocus === 'only') : [];
         const named = window.DesignerSampleCatalog.forPage('cover').filter(sample => sample.layout.photoCount === design.photos && (brief.includes(sample.layout.label) || brief.includes(sample.style.label)));
         const choices = yearChoices.length ? [...new Set([...named.map(sample => sample.layout.id), ...yearChoices])] : architect.recommendCoverArchetypes(brief,design.photos,design.type);
-        const eligible = choices.filter(choice => !excluded.includes(choice));
+        const retainAlbumYear = photoAlbumIntent(values) && !/연도\s*(?:숨김|없이|생략)|연도\s*(?:는|를)?\s*빼/.test(brief);
+        const hasAlbumYear = id => !retainAlbumYear || architect.coverLayoutFor(id,design.photos,variation)?.slots.some(slot=>slot.role==='year');
+        const eligible = choices.filter(choice => !excluded.includes(choice) && hasAlbumYear(choice));
         const keepPhotoStrip = choices[0] === 'three_photo_strip' && /사진\s*(띠|스트립)|동일\s*크기|같은\s*크기/.test(brief);
         const typography = values.coverPresetType === 'typo_design_element';
-        const archetype = values.coverArchetype ?? (!typography && design.type==='full' && (values.coverType==='full' || photoAlbumIntent(values)) ? 'full_bleed_overlay' : typography ? 'typo_poster' : keepPhotoStrip ? choices[0] : eligible[0] ?? choices[0]);
+        const requestedArchetype = hasAlbumYear(values.coverArchetype) ? values.coverArchetype : undefined;
+        const archetype = requestedArchetype ?? (!typography && design.type==='full' && (values.coverType==='full' || photoAlbumIntent(values)) ? 'full_bleed_overlay' : typography ? 'typo_poster' : keepPhotoStrip ? choices[0] : eligible[0] ?? choices.find(hasAlbumYear) ?? choices[0]);
         const layout = architect.coverLayoutFor(archetype,design.photos,variation);
         if (typography) {
             layout.slots = layout.slots.filter(slot => ['title','year'].includes(slot.role)).map(slot =>
@@ -474,7 +477,7 @@
             if (role === 'subtitle') placement.maxLines = 1;
             if (designQuote) Object.assign(placement,{preferredSize:7,minimumSize:2.4,maxLines:4});
             const textStyle = window.VisualStylist.styleCopyBox(placement,region.text,{
-                font:strip || design.serif ? 'serif' : 'sans',
+                font:strip || design.serif ? 'serif' : 'sans', typography:window.VisualStylist.typographyFor(design),
                 ink:design.coverStyleTokens.ink ?? design.ink, align:strip || slot.role === 'bubble' ? 'center' : 'left'
             });
             return {...placement,role,type:'text',slotId:`p1.${role}.${slot.zIndex}`,defaultText:region.text,textStyle};
@@ -581,6 +584,11 @@
                     : window.DesignerPreviewAssets.render(previewQuery,asset.width/asset.height,0)) : '';
                 const image = window.DesignerYearAssets.render(asset,{frameContent});
                 if (image) return image;
+                const typography = window.VisualStylist.typographyFor(design);
+                if (typography) {
+                    const family = typography.font==='serif' ? 'Georgia, serif' : 'system-ui, sans-serif';
+                    return `<svg viewBox="0 0 160 58" width="100%" height="100%" role="img" aria-label="2027" data-cover-year-type><text x="80" y="44" text-anchor="middle" font-family="${family}" font-size="49" font-weight="${typography.titleWeight}" fill="${ink}">2027</text></svg>`;
+                }
                 const treatment = style.yearTreatment;
                 if (!design.yearFocus && !treatment) return graphic || `<b style="font-size:${layout.archetype === 'hello_year_ruled' ? 13 : 8}cqw">${layout.archetype === 'hello_year_ruled' ? 'Hello ' : ''}2027</b>`;
                 const text = (digits,x,length,attributes) => `<text x="${x}" y="79" textLength="${length}" lengthAdjust="spacingAndGlyphs" ${attributes}>${digits}</text>`;
