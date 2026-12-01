@@ -290,7 +290,7 @@
             if (usage === 'full_bleed' ? asset.usage !== usage : asset.usage === 'full_bleed') continue;
             const keys = (query.primarySubjectOnly ? axes.subject.slice(0,1) : usage === 'full_bleed' ? axes.subject : [...axes.subject,asset.category]).map(tag=>normalize(canonicalSubject(tag)));
             const primaryMatch = required.some(tag=>normalize(canonicalSubject(axes.subject[0])).includes(tag));
-            const confirmedCoverScene = usage === 'full_bleed' && query.primarySubjectOnly &&
+            const confirmedCoverScene = usage === 'full_bleed' && query.primarySubjectOnly && !query.strictPrimarySubject &&
                 required.some(tag=>axes.subject.some(subject=>normalize(canonicalSubject(subject)).includes(tag)) &&
                     axes.applicableThemes.some(theme=>normalize(canonicalSubject(theme))===tag));
             if (required.length && !required.some(tag=>keys.some(key=>key.includes(tag))) && !confirmedCoverScene) continue;

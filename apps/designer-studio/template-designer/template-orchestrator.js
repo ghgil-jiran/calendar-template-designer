@@ -6,7 +6,7 @@
     const cover = window.CoverArtDirector;
     const copy = window.ThemeCopywriter;
     const style = window.VisualStylist;
-    const engineVersions = Object.freeze({CoverArtDirector:'1.2', ThemeCopywriter:'4.1', LayoutArchitect:layout.version, VisualStylist:'1.2', ThemeCurator:'2.5'});
+    const engineVersions = Object.freeze({CoverArtDirector:cover.version, ThemeCopywriter:'4.1', LayoutArchitect:layout.version, VisualStylist:'1.2', ThemeCurator:'2.5'});
     const prepareDraft = draft => draft.draft_layout?.pages ? {...draft,image_plan:layout.planImages(draft)} : draft;
 
     function presetRebuildInput(source) {
@@ -31,7 +31,7 @@
         }
         const {draftLayout,imageCounts} = layout.generatePageLayout(input, id);
         const {theme, months} = copy.generateThemeCopy(title, description, referenceMonths, context.monthlyDirections);
-        const coverInput = {...input,coverGuidance:requests?.cover, suggestedCoverType:preset ? undefined : requests?.cover?.coverType};
+        const coverInput = {...input,coverGuidance:requests?.cover, themeKey:decision?.key, suggestedCoverType:preset ? undefined : requests?.cover?.coverType};
         const design = cover.recommendCover(options.coverPresetType === 'typo_design_element'
             ? {...coverInput,coverType:'type',coverCount:0} : coverInput);
         const coverDesign = preset === 'habits' && options.coverPresetType !== 'typo_design_element' ? design : cover.composeCover(coverInput,design);
@@ -43,6 +43,7 @@
                 ...(intent ? {intent, monthlyDirections:context.monthlyDirections} : {})},
             design_preset:Object.hasOwn(layout.designerPresets, preset) ? preset : undefined,
             copy_language:options.language ?? 'auto', copy_preference:options.userPreference ?? '',
+            cover_preferences:{type:options.coverType ?? '',count:options.coverCount ?? ''},
             cover_preset_type:options.coverPresetType ?? 'standard_textbox', back_copy_purpose:options.backPagePurpose ?? 'free_memo',
             global_style_lock:style.defaultPaperStyle(preset ? undefined : requests?.style?.palette),
             cover:{title, cover_subtitle:(options.coverSubtitle || '').trim(), concept_text:description,

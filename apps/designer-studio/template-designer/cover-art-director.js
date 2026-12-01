@@ -4,6 +4,59 @@
     const {recommendYearStyle} = window.ACDLDesignerYearStyle;
 
     const coverTypes = {"full":"전면 사진형","split":"사진·제목 분할형","center":"여백 있는 중앙 사진형","multi":"여러 사진 배열형","graphic":"사진 + 그래픽형","illustration":"일러스트·도형 중심형","type":"타이포그래피·라벨형","numeric":"숫자형 · 연도 그래픽"};
+    const version = '1.3';
+    const coverTypesAssets = Object.freeze({
+        full:{counts:[1],required:['photo'],defaults:['title','year'],layouts:['full_bleed_overlay'],background:false},
+        split:{counts:[1],required:['photo','title'],defaults:['year'],layouts:['frame_margin_split','pet_photo_lower']},
+        center:{counts:[1],required:['photo'],defaults:['title','year'],layouts:['art_canvas_footnote']},
+        multi:{counts:[2,3,4,8],required:['photo'],defaults:['title','year'],layouts:['photo_album_grid']},
+        graphic:{counts:[1],required:['photo','symbol'],defaults:['title','year'],layouts:['flower_framed_portrait','illustrated_left_photo_right']},
+        illustration:{counts:[0],required:['illustration'],defaults:['title','year'],layouts:['symbol_year_merge','calendar_icon_grid']},
+        type:{counts:[0],required:['title'],defaults:['year'],layouts:['typo_poster','editorial_ticket_split']},
+        numeric:{counts:[0],required:['year'],defaults:[],layouts:['year_only_focus']}
+    });
+    const themeCoverTypes = {
+        'child-growth':['split','center','multi'],'family-home':['full','multi','center'],
+        'couple-anniversary':['center','full','type'],'pet-care':['split','full','multi','illustration'],
+        'seasonal-travel':['full','multi','split'],'home-cafe':['center','graphic','illustration'],
+        'modern-office':['type','numeric'],'lucky-characters':['illustration','type','numeric'],
+        'school-class':['split','multi','graphic'],'color-grid':['numeric','illustration','type'],
+        'plant-observation':['center','multi','illustration']
+    };
+
+    function photoAlbumIntent(values) {
+        const text = [values.title,values.description,values.direction].filter(Boolean).join(' ');
+        return /포토\s*앨범|사진\s*(?:앨범|중심)|사진을 넣|photo\s*album/i.test(text) &&
+            !/사진\s*(?:없이|없는|없음)|무사진|0\s*(?:장|컷)/.test(text);
+    }
+
+    function recommendNewCoverDesigns(values,selected,variation,history,count) {
+        if (values.preset || values.coverPresetType==='typo_design_element' || selected.yearFocus==='only' ||
+            /(?:연도|숫자)\s*(?:만|로만)/.test(values.direction ?? '')) {
+            return recommendCoverAlternatives(values,selected,variation,history);
+        }
+        const brief = [values.title,values.description,values.direction].filter(Boolean).join(' ');
+        const withoutPhotos = /사진\s*(?:없이|없는|없음)|무사진|0\s*(?:장|컷)/.test(brief);
+        const requestedCount = values.coverCount === '' || values.coverCount == null ? (withoutPhotos ? 0 : null) : Number(values.coverCount);
+        const intentTypes = requestedCount!==0 && photoAlbumIntent(values) ? ['full','split','multi','center','graphic']
+            : [...(themeCoverTypes[values.themeKey] ?? [selected.type]),...Object.keys(coverTypesAssets)];
+        const types = (values.coverType ? [values.coverType] : [...new Set(intentTypes)])
+            .filter(type=>coverTypesAssets[type]?.counts.some(photos=>requestedCount===null||photos===requestedCount));
+        const selectedType = types.includes(selected.type) && types.length>1
+            ? [...types.filter(type=>type!==selected.type),selected.type] : types;
+        if (!selectedType.length) return [];
+        return Array.from({length:count},(_,index)=>{
+            const type = selectedType[(Math.floor(variation/count)*count+index)%selectedType.length];
+            const asset = coverTypesAssets[type];
+            const step = variation + index;
+            const photos = requestedCount ?? (type==='multi' ? [3,4,2,8][Math.floor(step/selectedType.length)%4] : asset.counts[0]);
+            const archetype = asset.layouts[Math.floor(step/selectedType.length)%asset.layouts.length];
+            const input = {...values,coverType:type,coverCount:photos,coverArchetype:archetype};
+            const candidate = composeCover(input,recommendCover(input,step,history),step);
+            return type==='full' ? placeFullCoverCopy(candidate,step) : candidate;
+        });
+    }
+
     const coverLayouts = {
         full:['전면 사진', 'full'], splitTop:['상하 분할', 'split'], splitSide:['좌우 분할','split'],
         center:['중앙 사진','center'], row:['가로 나열','multi'], grid:['2×2 격자','multi'],
@@ -58,7 +111,7 @@
         const suggestsThreePhotos = /(?:사진\s*세\s*장|3\s*컷\s*사진)/.test(brief);
         const namedSample = !values.coverType && window.DesignerSampleCatalog.forPage('cover').find(sample =>
             brief.includes(sample.layout.label) || brief.includes(sample.style.label));
-        const sampleSuggestsNoPhotos = !values.coverType && !countMatch && !suggestsThreePhotos
+        const sampleSuggestsNoPhotos = !photoAlbumIntent(values) && !values.coverType && !countMatch && !suggestsThreePhotos
             && window.DesignerSampleCatalog.forPage('cover').some(sample =>
                 sample.layout.photoCount === 0 && sample.layout.keywords?.test(brief));
         const onePhoto = /사진\s*(?:도|은|는|을)?\s*한\s*(?:장|컷)/.test(brief);
@@ -70,7 +123,7 @@
         if (locked && count !== null && (zeroType ? count !== 0 : locked === 'multi' ? count < 2 : count !== 1)) {
             throw new Error('표지 구성과 사진 장수가 맞지 않습니다. 예를 들어 여러 사진 배열형은 2장 이상을 사용합니다.');
         }
-        const type = locked || (count === null ? values.suggestedCoverType : '') || (count === 0 ? corporate ? 'type' : 'illustration'
+        const type = locked || (count === null ? (photoAlbumIntent(values) ? 'full' : values.suggestedCoverType) : '') || (count === 0 ? corporate ? 'type' : 'illustration'
             : count > 1 ? 'multi' : count === 1 ? child || graphic ? 'graphic' : /풍경|여행|전면/.test(brief) ? 'full' : 'split'
             : corporate ? 'type' : graphic && !child ? 'illustration' : child ? 'graphic' : family ? 'multi'
             : /풍경|여행/.test(brief) ? 'full' : 'center');
@@ -119,7 +172,7 @@
         const eligible = choices.filter(choice => !excluded.includes(choice));
         const keepPhotoStrip = choices[0] === 'three_photo_strip' && /사진\s*(띠|스트립)|동일\s*크기|같은\s*크기/.test(brief);
         const typography = values.coverPresetType === 'typo_design_element';
-        const archetype = values.coverArchetype ?? (typography ? 'typo_poster' : keepPhotoStrip ? choices[0] : eligible[0] ?? choices[0]);
+        const archetype = values.coverArchetype ?? (!typography && design.type==='full' && (values.coverType==='full' || photoAlbumIntent(values)) ? 'full_bleed_overlay' : typography ? 'typo_poster' : keepPhotoStrip ? choices[0] : eligible[0] ?? choices[0]);
         const layout = architect.coverLayoutFor(archetype,design.photos,variation);
         if (typography) {
             layout.slots = layout.slots.filter(slot => ['title','year'].includes(slot.role)).map(slot =>
@@ -129,17 +182,23 @@
         const yearOnly = !typography && (archetype === 'year_only_focus' && values.coverArchetype === archetype || design.yearFocus === 'only'
             || (!values.coverArchetype && yearChoices.length > 0 && design.yearFocus === 'large' && design.photos === 0 && excluded.length === 0));
         const visibleSlots = yearOnly ? layout.slots.filter(slot => slot.role === 'year') : layout.slots;
-        const slots = visibleSlots.map(slot => {
+        const plannedSlots = archetype==='full_bleed_overlay' && design.type==='full'
+            ? visibleSlots.filter(slot=>!['panel','blank'].includes(slot.role)) : visibleSlots;
+        const slots = plannedSlots.map(slot => {
             if (!slot.displayLabel && slot.role !== 'year') return slot;
             const assetType = slot.role === 'year' ? 'year_graphic' : (slot.role === 'photo' || slot.role === 'art' && design.photos) ? 'photo' : 'illustration';
             const intent = assetType === 'year_graphic'
                 ? (window.ACDLDesignerYearStyle.vectorYearLibrary.find(asset => asset.id === design.yearArt?.assetId)?.label ?? '연도 타이포그래피') + ' · 2027'
                 : window.ThemeCurator.describeCoverDirection(brief, assetType === 'photo');
             return {...slot, assetSpec:{assetType,intent,promptSeed:intent},
+                ...(slot.role==='art' && archetype==='photo_album_grid' ? {frameColumns:design.photos===8 ? 4 : design.photos===4 ? 2 : design.photos} : {}),
                 ...(slot.displayLabel ? {frameEffects:style.frameEffects, uploadGuideText:window.ThemeCopywriter.uploadGuideText(assetType)} : {})};
         });
         return {...design, ...(typography ? {photos:0,copyPreset:'typo_design_element'} : {}), archetype, coverStyleTokens:style,
             yearOnly,
+            artDirection:{contractVersion:'cover-direction.v1',producerVersion:version,type:design.type,
+                layoutId:archetype,photoAlbum:photoAlbumIntent(values),photoCount:typography ? 0 : design.photos,
+                elements:slots.map(slot=>slot.role),...(layout.sampleId ? {sampleId:layout.sampleId} : {})},
             conceptNote:[`${layout.label} · ${style.backgroundType} 배경으로 ‘${values.title}’ 표현`,
                 values.coverGuidance?.guidance].filter(Boolean).join(' · '), wireframe:{...layout,slots,label:yearOnly
                 ? `대형 숫자 · ${yearTreatmentLabels[style.yearTreatment] ?? (style.yearTreatment === 'accent' ? '강조색' : '단색')}`
@@ -155,9 +214,32 @@
         motifs:'테마 패턴', gradient:'그라데이션', arc:'곡선 색면'
     };
 
+    function placeFullCoverCopy(design,step) {
+        const variants = [
+            ['중앙 하단',[34,64,32,11],[15,77,70,15]],
+            ['좌우 하단',[63,78,28,12],[8,76,48,16]],
+            ['왼쪽 여백',[7,49,36,13],[7,65,43,18]],
+            ['오른쪽 여백',[58,49,35,13],[51,65,42,18]],
+            ['중앙',[34,32,32,12],[15,47,70,15]]
+        ];
+        const [label,year,title] = variants[step % variants.length];
+        const slots = design.wireframe.slots.map(slot=>{
+            const bounds = slot.role==='year' ? year : slot.role==='title' ? title : null;
+            if (!bounds) return slot;
+            const [xPct,yPct,wPct,hPct] = bounds;
+            return {...slot,xPct,yPct,wPct,hPct};
+        });
+        return {...design,artDirection:{...design.artDirection,placement:label},wireframe:{...design.wireframe,slots,label:'전면 사진 · '+label}};
+    }
+
     function reviseCover(values, selected, mode, variation, history, count = 2) {
         const wireframe = selected.wireframe;
-        if (!mode || mode === 'new' || !wireframe) {
+        if (mode==='new') return recommendNewCoverDesigns(values,selected,variation,history,count);
+        if (mode==='background' && selected.type==='full' && selected.archetype==='full_bleed_overlay') return [];
+        if (mode==='layout' && selected.type==='full' && selected.archetype==='full_bleed_overlay') {
+            return Array.from({length:count},(_,offset)=>placeFullCoverCopy(selected,variation+offset));
+        }
+        if (!mode || !wireframe) {
             return recommendCoverAlternatives(values,selected,variation,history);
         }
         if (mode === 'layout' && selected.copyPreset === 'typo_design_element') {
@@ -240,7 +322,7 @@
                 return slot.role === 'art' ? {...arranged,frameColumns:[2,3,2,1,3,1][variant]} : arranged;
             });
             const label = media.length ? names[variant] : ['상단 강조','중앙 강조','하단 강조','오른쪽 정렬','좁은 중앙','가로 강조'][variant];
-            return {...selected,wireframe:{...wireframe,slots,label:'다른 구성 · '+label}};
+            return {...selected,artDirection:{...selected.artDirection,placement:label},wireframe:{...wireframe,slots,label:'다른 구성 · '+label}};
         });
     }
 
@@ -582,5 +664,5 @@
     }
 
 
-    window.CoverArtDirector = Object.freeze({coverTypes, coverLayouts, coverBackgrounds, coverTitleStyles, numericCanvas, renderObjectHint, recommendCover, coverCopyBoxes, composeCover, recommendCoverAlternatives, reviseCover, resolveCoverComposition, renderRecommendedCover});
+    window.CoverArtDirector = Object.freeze({version,coverTypesAssets,coverTypes, coverLayouts, coverBackgrounds, coverTitleStyles, numericCanvas, renderObjectHint, recommendCover, coverCopyBoxes, composeCover, recommendCoverAlternatives, reviseCover, resolveCoverComposition, renderRecommendedCover});
 })();

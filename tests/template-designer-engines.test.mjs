@@ -1089,3 +1089,29 @@ test('the versioned annual scheduler asset drives output slots and curator capac
         assert.ok(draft.design_spec.pages.every(entry=>entry.layoutHandoff.asset.id));
     }
 });
+
+test('a pet photo album keeps composition changes within the selected cover and reconsiders only automatic preferences', () => {
+    const {ACDLDesignerOrchestrator:engine,CoverArtDirector:cover,LayoutArchitect:layout,DesignerPreviewAssets:assets} = engines();
+    const values = {title:'내 사랑 냥이',description:'고양이를 주제로 한 포토앨범 컨셉으로 월별로 계절과 어울리는 디자인 스타일에 사진을 넣을 수 있었으면 좋겠어.',
+        coverType:'',coverCount:'',insideFront:'auto',insideBack:'auto',front:'auto',back:'auto',imageCount:'auto'};
+    const draft = engine.prepareDraft(engine.generateDraft(engine.createContext(values),'cat-album',[],()=>[]));
+    const current = draft.cover.cover_design;
+    assert.equal(current.type,'full');
+    assert.equal(draft.cover_preferences.type,'');
+    assert.equal(draft.cover_preferences.count,'');
+    assert.equal(assets.describeAsset(draft.image_plan[0].slots[0].assetId).subject,'고양이');
+    const alternatives = (input,mode) => cover.reviseCover(input,current,mode,0,[],3);
+    const placements = alternatives(values,'layout');
+    assert.ok(placements.every(candidate=>candidate.type==='full' && candidate.photos===1));
+    assert.ok(placements.every(candidate=>candidate.wireframe.slots[0].wPct===100));
+    assert.equal(new Set(placements.map(candidate=>JSON.stringify(candidate.wireframe.slots))).size,3);
+    const fresh = alternatives(values,'new');
+    assert.ok(new Set(fresh.map(candidate=>candidate.type)).size >= 3);
+    assert.ok(fresh.some(candidate=>candidate.photos===3));
+    assert.ok(fresh.every(candidate=>layout.imageSelections(draft,1,{...draft.cover,cover_design:candidate})
+        .some(binding=>assets.describeAsset(binding.assetId)?.subject==='고양이')));
+    assert.ok(alternatives({...values,coverType:'full'},'new').every(candidate=>candidate.type==='full'));
+    assert.ok(alternatives({...values,coverCount:'1'},'new').every(candidate=>candidate.photos===1));
+    assert.ok(alternatives({...values,coverCount:'0'},'new').every(candidate=>candidate.photos===0));
+    assert.equal(engine.withDesignSpec(draft).design_spec.pages[0].layoutHandoff.coverBrief.artDirection.contractVersion,'cover-direction.v1');
+});

@@ -1,7 +1,7 @@
 (() => {
     'use strict';
 
-    const version = '2.4';
+    const version = '2.5';
     const contractVersion = 'layout-handoff.v1';
     const scheduler = Object.freeze({id:'annual-scheduler',version:1,months:12,entriesPerMonth:3,
         grids:Object.freeze([[4,3],[3,4],[6,2]].map(grid=>Object.freeze(grid)))});
@@ -231,7 +231,7 @@
             ...(composition.variant ? {variant:composition.variant} : {}),
             ...(direction ? {intent:direction} : {}),
             ...(entryCount ? {capacity:{entriesPerMonth:composition.entriesPerMonth,totalEntries:entryCount}} : {}),
-            ...(cover ? {coverBrief:{archetype:cover.archetype,conceptNote:cover.conceptNote,photoCount:cover.photos}} : {}),
+            ...(cover ? {coverBrief:{archetype:cover.archetype,conceptNote:cover.conceptNote,photoCount:cover.photos,...(cover.artDirection ? {artDirection:cover.artDirection} : {})}} : {}),
             ...(page.theme_area ? {textRole:page.theme_area} : {})
         };
     }
@@ -271,6 +271,7 @@
     }
 
     const coverArchetypes = {
+        photo_album_grid:['사진 앨범 배열', ['art',6,20,88,65], ['year',69,5,25,10], ['title',6,5,59,12]],
         frame_margin_split:['여백과 프레임', ['art',8,15,58,70], ['year',69,33,23,16], ['title',69,53,23,26]],
         full_bleed_overlay:['전면 오버레이', ['art',0,0,100,100], ['year',8,63,36,12], ['title',8,77,84,14]],
         year_only_focus:['연도 단독', ['year',10,22,80,49], ['title',18,77,64,13]],
@@ -425,7 +426,7 @@
     }
 
     function matchImagePage(draft,pageNumber,item,slots,used,previous) {
-        const query = {...imageQuery(draft,item), primarySubjectOnly:pageNumber===1, ...(pageNumber===1 ? {coverRules:3} : {})};
+        const query = {...imageQuery(draft,item), primarySubjectOnly:pageNumber===1, ...(pageNumber===1 ? {coverRules:3,strictPrimarySubject:item.cover_design?.artDirection?.photoAlbum===true} : {})};
         const signature = JSON.stringify([query,slots]);
         const old = Array.isArray(previous) && previous.find(entry=>entry?.pageNumber===pageNumber && entry.signature===signature && Array.isArray(entry.slots));
         const assets = window.DesignerPreviewAssets;

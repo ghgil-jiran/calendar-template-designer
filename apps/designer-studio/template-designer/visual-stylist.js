@@ -32,7 +32,7 @@
     }
 
     const backgrounds = {
-        frame_margin_split:['split','grid','band'], full_bleed_overlay:['none'],
+        frame_margin_split:['split','grid','band'], photo_album_grid:['paper','solid','grid'], full_bleed_overlay:['none'],
         year_only_focus:['paper','band'], symbol_year_merge:['solid','split'],
         typo_poster:['ruled','paper'], pattern_scatter_center:['solid','paper'],
         art_canvas_footnote:['paper','solid'], editorial_ticket_split:['grid','band'],
