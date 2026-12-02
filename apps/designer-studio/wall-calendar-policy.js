@@ -187,11 +187,15 @@ minimal:{listPosition:'bottom',gridStyle:'none',schedulePlacement:'list',referen
  const sideRails=v.gridStyle==='horizontal-sides',fractionalGrid=sideRails||v.lineMm<.1;
  const lineColor=hex(v.gridColor,accent),lineWidth=cw(v.lineMm);
  // Solid fills preserve subpixel widths without PDF gradient shading objects.
- const edgesMarkup=edges=>edges.map(edge=>{
-  const vertical=edge==='left'||edge==='right';
-  const span=vertical?'top:0;bottom:0;width:':'left:0;right:0;height:';
-  return '<span aria-hidden="true" data-wall-grid-edge="'+edge+'" style="position:absolute;pointer-events:none;'+edge+':0;'+span+lineWidth+';background-color:'+lineColor+'"></span>';
- }).join('');
+ const edgesMarkup=edges=>{
+  if(!edges.length)return '';
+  const rects=edges.map(edge=>{
+   const vertical=edge==='left'||edge==='right';
+   const offset='calc(100% - '+lineWidth+')';
+   return '<rect data-wall-grid-edge="'+edge+'" fill="'+lineColor+'" style="x:'+(edge==='right'?offset:'0')+';y:'+(edge==='bottom'?offset:'0')+';width:'+(vertical?lineWidth:'100%')+';height:'+(vertical?'100%':lineWidth)+'"/>';
+  }).join('');
+  return '<svg aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">'+rects+'</svg>';
+ };
  const weekdayEdges=index=>!sideRails&&v.gridStyle!=='boxed'?[]:index===0?['left']:index===weekdayNames.length-1?['right']:[];
  const dateEdges=index=>{
   if(v.gridStyle==='none')return [];
