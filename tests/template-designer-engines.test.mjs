@@ -1237,3 +1237,22 @@ test('scheduler catalog resolves all 18 layouts with page-specific live elements
     const weekly = architect.reviewComposition(sixWeeks,{...draft,scheduler_layouts:{monthlyScheduler:'sched_monthly_10'}});
     assert.equal(weekly.elements.filter(slot=>slot.label==='주간 일정').length,6);
 });
+
+test('theme creator entry and integrated copy output preserve the configured scheduler and inside pages', () => {
+    const entry = readFileSync(new URL('index.html', studio), 'utf8');
+    assert.match(entry, /id="designerHomeTemplateDesigner"[^>]*>[^\n]+<strong>테마 크리에이터<\/strong>/);
+    assert.match(html, /id="copyFeedback"/);
+    assert.match(html, /name="copyLength"/);
+    const {ThemeCopywriter:copy} = engines();
+    const longText = '달마다 관찰할 장면을 기록하는 도감 문구입니다. '.repeat(5).trim();
+    const output = copy.describeDraftCopy({
+        title:'고래 도감', copy_length:'long', inside_copy:{front:'도입',back:'회고',scheduler:'월별 계획'},
+        months:[{month:1,front_text:'첫 장면',back_text:longText,copy_keyword:'바다',
+            copy_details:{lineBreakHint:'첫\n장면',uploadGuideText:'고래 이미지를 넣어 주세요'}}]
+    });
+    assert.equal(output.rulesVersion,'4.1');
+    assert.equal(output.specialPages.coverBack,'도입');
+    assert.equal(output.inside.scheduler,'월별 계획');
+    assert.equal(output.months[0].backContent,longText);
+    assert.equal(output.months[0].frontKeyword,'바다');
+});

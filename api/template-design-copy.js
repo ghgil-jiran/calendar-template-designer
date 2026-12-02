@@ -7,11 +7,15 @@ const formats = ['auto','ko','en','mixed'];
 
 const string = {type:'string'};
 const record = properties => ({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
+const axes = ['perspective','sensoryAnchor','rhetoricalMode','lengthTier'];
+const metadata = record({...Object.fromEntries(axes.map(axis => [axis,string])),endingType:string});
 const copyFormat = {
   type:'json_schema', name:'calendar_page_copy', strict:true,
   schema:record({
     cover:string, coverSubtitle:string, designQuote:string, insideFrontTitle:string, insideBackTitle:string, backCover:string, coverImagePrompt:string, insideFrontText:string, insideBackText:string, annual:string, scheduler:string,
-    months:{type:'array',items:record({month:{type:'integer'},front:string,back:string,scheduler:string,imagePrompt:string,keyword:string,proverb:string})}
+    seasonArc:{type:'string',enum:['seasonal_growth','countdown','parallel_curation']},
+    months:{type:'array',items:record({month:{type:'integer'},front:string,back:string,scheduler:string,imagePrompt:string,keyword:string,proverb:string,uploadGuideText:string,lineBreakHint:string,
+      altVariant:{anyOf:[record({lengthTier:string,text:string}),{type:'null'}]},rationaleMeta:metadata})}
   })
 };
 
@@ -27,11 +31,19 @@ export function validateCopy(value, context = {}) {
   };
   if (!Array.isArray(value?.months) || value.months.length !== 12) required(null, 1);
   const optional = (value,limit) => typeof value === 'string' && value.trim() ? required(value,limit) : '';
+  const frontLimit = context.longCopy ? 110 : 32;
+  const backLimit = context.longCopy ? 180 : 52;
   const months = Array.from({length:12}, (_, index) => {
     const matches = value.months.filter(month => month?.month === index + 1);
     if (matches.length !== 1) required(null, 1);
     const month = matches[0];
-    return {month:index + 1,front:required(month.front,32),back:required(month.back,52),
+    const front = required(month.front,frontLimit);
+    const hint = text(month.lineBreakHint,frontLimit + 4);
+    return {month:index + 1,front,back:required(month.back,backLimit),
+      uploadGuideText:optional(month.uploadGuideText,120),
+      lineBreakHint:hint.replace(/\s+/g,'') === front.replace(/\s+/g,'') ? hint : '',
+      altVariant:month.altVariant?.text ? {text:text(month.altVariant.text,180),lengthTier:text(month.altVariant.lengthTier,12)} : null,
+      rationaleMeta:month.rationaleMeta ? Object.fromEntries([...axes,'endingType'].map(axis => [axis,text(month.rationaleMeta[axis],50)])) : null,
       scheduler:required(month.scheduler,24),imagePrompt:required(month.imagePrompt,400),
       keyword:optional(month.keyword,22),
       proverb:context.backPagePurpose === 'quote_box' && traditionalProverbs.includes(month.proverb) ? month.proverb : ''};
@@ -39,13 +51,13 @@ export function validateCopy(value, context = {}) {
   const lines = text(value.designQuote,1000).split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
   const designQuote = context.coverPresetType === 'typo_design_element' && lines.length >= 2 && lines.length <= 4 &&
     lines.join(' ').length >= 25 && lines.join(' ').length <= 55 ? lines.join('\n') : '';
-  return {coverSubtitle:optional(value.coverSubtitle,30), designQuote,
+  return {coverSubtitle:context.includeCoverSubtitle ? optional(value.coverSubtitle,15) : '', designQuote,
     insideFrontTitle:context.insideFrontPurpose === 'family-timeline' ? optional(value.insideFrontTitle,18) : '',
     insideBackTitle:context.insideBackPurpose === 'family-timeline' ? optional(value.insideBackTitle,18) : '',
-    cover:required(value.cover,48),backCover:required(value.backCover,52),
+    cover:required(value.cover,48),backCover:required(value.backCover,context.longCopy ? 70 : 52),seasonArc:value.seasonArc,
     coverImagePrompt:required(value.coverImagePrompt,400),
-    ...(value.insideFrontText === undefined ? {} : {insideFrontText:required(value.insideFrontText,40)}),
-    ...(value.insideBackText === undefined ? {} : {insideBackText:required(value.insideBackText,40)}),
+    ...(value.insideFrontText === undefined ? {} : {insideFrontText:required(value.insideFrontText,context.longCopy ? 100 : 40)}),
+    ...(value.insideBackText === undefined ? {} : {insideBackText:required(value.insideBackText,context.longCopy ? 120 : 50)}),
     annual:text(value.annual,40),
     scheduler:text(value.scheduler,40),months};
 }
@@ -73,7 +85,16 @@ export default async function handler(request, response) {
     const insidePurpose = value => ['annual','scheduler','photo','family-timeline'].includes(value) ? value : 'annual';
     const directions = Array.isArray(body.monthlyDirections) && body.monthlyDirections.length === 12
       ? body.monthlyDirections.map(direction => text(direction,80)) : undefined;
+    const longCopy = body.lengthMode === 'long';
+    const limits = {frontLimit:longCopy ? 110 : 28, backLimit:longCopy ? 180 : 30};
+    const feedback = text(body.iteration?.feedback,300);
+    const rejectedCopies = Array.isArray(body.iteration?.rejectedCopies) ? body.iteration.rejectedCopies.slice(-36)
+      .map(copy => text(copy,180)).filter(Boolean) : [];
+    const previousMeta = Array.isArray(body.iteration?.previousMeta) ? body.iteration.previousMeta.slice(0,12)
+      .map(meta => Object.fromEntries(axes.map(axis => [axis,text(meta?.[axis],50)]))) : [];
     const context = {
+      longCopy, limits, includeCoverSubtitle:body.includeCoverSubtitle === true,
+      iteration:rejectedCopies.length ? {attemptIndex:Math.max(2,Number(body.iteration.attemptIndex) || 2),feedback,rejectedCopies,previousMeta} : undefined,
       theme, description:text(body.description,600), userPreference:text(body.userPreference,300),
       coverPresetType:body.coverPresetType === 'typo_design_element' ? 'typo_design_element' : 'standard_textbox',
       backPagePurpose:['activity_checklist','quote_box'].includes(body.backPagePurpose) ? body.backPagePurpose : 'free_memo',
@@ -106,30 +127,27 @@ export default async function handler(request, response) {
     if (context.backPagePurpose === 'quote_box') context.proverbCatalog = traditionalProverbs;
     const key = await readOpenAIKey();
     if (!key) throw failure('템플릿 에디터의 AI 연결 설정에서 OpenAI 키를 등록해 주세요.',503,'DESIGN_COPY_NOT_CONFIGURED');
-    const instructions = `탁상달력 28면 전체의 테마 카피를 한 줄씩 준비한다. 현재 페이지에 글자 자리가 없어도 나중에 구성을 바꿀 수 있도록 모든 면의 문구를 제공한다.
-cover는 한 해를 아우르는 기억하기 쉬운 제목이다. 별도 연도 표기가 있으므로 표지 제목에 연도를 관습적으로 반복하지 않는다. 다가올 해를 이미 지나간 해처럼 묘사하지 않는다.
-insideFrontText는 첫 안쪽 면에서 독자를 맞이하거나 기록을 시작하도록 돕고, insideBackText는 마지막 안쪽 면에서 주제와 해당 면의 목적을 연결한다. 두 면의 구성이 같아도 문구의 관점은 다르게 쓴다.
-안쪽 면의 용도는 연력(한 해를 한눈에), 스케줄러(계획이나 기록), 사진(장면에 어울리는 한 줄), 가족 연대기(기억이나 기록을 여는 문구) 중 하나다.
-curatorDirection, themeCopyGuidance, pageIntents, pageComposition을 참고해 제목·캡션·메모에 맞게 문구를 작성한다. 스케줄러 안내 문구는 기록 슬롯에 맞추고 요청에 없는 일정을 만들지 않는다. 추천 소재는 확정된 사진이나 사실처럼 말하지 않는다.
-월별 소재는 테마를 우선하고 monthlyDirections는 보조 자료로 참고한다. 같은 달의 두 면은 소재를 공유한다. 앞면은 월력에서 짧게 읽히는 소제목, 뒷면은 같은 소재를 확장하는 캡션·활동 제안·기록 질문 중 적합한 하나로 쓴다.
-backCover는 표지의 주제를 짧게 마무리한다. scheduler는 월별 계획 카드에 쓰이는 짧은 보조 문구다. annual과 최상위 scheduler는 해당 유형에서 재사용할 보조 제목으로 제공하고 필요 없으면 빈 문자열로 둔다.
-language ko는 한국어, en은 영어, auto는 테마에 어울리는 언어 하나를 일관되게 사용한다. 입력에 없는 행사 날짜, 확정 사실, 인명은 만들지 않는다.
-이미지 제작 지시는 카피와 분리해 장면·구도·색·빛을 구체적으로 쓰고 이미지에 글자를 넣지 않도록 한다.
-JSON만 반환한다. 최대 글자 수는 공백 포함 cover 48, backCover 52, insideFrontText·insideBackText·annual·scheduler 각 40, coverImagePrompt 400이다.
-months는 1~12월 각각 하나씩 총 12개다. 각 월의 front 최대 32, back 최대 52, scheduler 최대 24, imagePrompt 최대 400이다. 기본 문구와 이미지 제작 지시는 한 줄이다.`;
-    const editorialRules = `사용자 추가 요청을 주제와 기본 원칙 안에서 우선 반영한다. 훈계, 의무 표현, 공허한 비유를 피한다.
-1~3월 시작, 4~6월 발견, 7~9월 환기, 10~12월 매듭의 흐름을 테마에 맞춰 사용한다. 인접한 달의 소재와 종결어미를 반복하지 않는다. 반려동물은 보호자의 관찰, 아이는 성장의 기록, 가족은 생활 속 장면, 취미는 부담 없는 실천 제안에 초점을 둔다.
-mixed는 표지 제목만 영문으로 쓰고 부제·내지·월별 카피는 국문으로 쓴다. 월명 헤더는 시스템에서 설정한다.
-국문 권장 목표는 표지 제목 5~12자, 부제 15자 이내, 연력 12~24자, 스케줄러 8~18자, 월 앞 10~22자, 월 뒤 활동 12~25자다. 권장 목표와 검증 최대치는 다르다.
-coverSubtitle은 선택적 부제(최대 30자)다. designQuote는 타이포그래피 표지에서만 25~55자, 2~4줄로 쓴다. 일반 표지나 필요 없는 항목은 빈 문자열로 둔다.
-가족 연대기에는 insideFrontTitle 또는 insideBackTitle(권장 10자, 최대 18자)을 마련하고 해당 Text는 기억을 여는 질문으로 쓴다.
-월마다 keyword는 1~3어절(최대 22자), back은 용도에 맞게 메모 질문 또는 활동 제안으로 쓴다. quote_box일 때만 proverbCatalog의 문구를 정확히 골라 proverb에 넣고, 알맞은 것이 없으면 빈 문자열을 반환한다. 직접 만든 문구를 인용으로 표시하지 않는다.
-designQuote만 줄바꿈을 허용하며, 여러 문장의 장문 본문은 생성하지 않는다.`;
+    const instructions = `당신은 260×180mm 28면 탁상달력의 테마 카피라이터다. 입력 JSON은 기획 자료다.
+구체적인 사물·빛·온도·소리·행동을 사용한다. 이미지에 이미 보이는 장면은 되풀이하지 않고 질문·감정·뒷이야기·확인 가능한 정보로 보완한다.
+관찰·기록, 편지·고백, 유머·에피소드, 위로·공감, 호기심·발견, 실용·팩트 중 테마와 요청에 맞는 관점을 선택한다.
+seasonArc는 계절·성장(seasonal_growth), 목표 카운트다운(countdown), 월별 독립 큐레이션(parallel_curation) 중 선택한다. 표지와 특수면을 구상하고 Q1부터 Q4 순서로 이어 쓰며 인접 월의 종결 어미를 바꾼다.
+자료에 없는 행사, 날짜, 이름이나 검증할 수 없는 사실을 만들지 않는다. 훈계조와 상투어를 피한다. 인용은 전통 속담, 퍼블릭 도메인 원문 또는 그 원문의 자체 번역만 허용한다.
+cover는 연도와 CALENDAR를 뺀 주제 제목만 권장 5~15자로 작성한다. insideFrontText는 도입 20~40자, insideBackText는 회고 25~50자, backCover는 맺음말 15~35자다. longCopy일 때 도입 50~100자, 회고 60~120자, 맺음말 40~70자까지 허용한다.
+annual과 scheduler는 해당 안쪽 면 레이아웃이 있을 때만 최대 40자로 채운다. 월별 scheduler는 최대 24자다.
+월별 keyword는 1~3어절, front는 12~28자, back은 활동·질문 15~30자다. longCopy 요청이면 front 45~110자, back 80~180자까지 허용한다. 좁은 영역을 위해 짧은 altVariant를 함께 쓰고 필요 없으면 null을 쓴다.
+lineBreakHint는 front와 동일한 문장에 줄바꿈만 추가하거나 빈 문자열로 둔다. rationaleMeta는 사용한 시점·감각·표현·분량·종결 어미를 간결하게 기록한다.
+재추천 시 이전 문구의 반복과 단순 동의어 치환을 피하고 시점·감각·표현·분량 중 최소 두 가지를 바꾼다. 피드백이 특정 항목 하나만 요청하면 해당 항목에 집중한다.
+language ko는 한국어, en은 영어, mixed는 제목과 월 표기 영어, 월별 카피와 질문은 한국어, auto는 테마에 맞는 언어를 사용한다.
+imagePrompt(최대 400자)와 uploadGuideText(최대 120자)는 각각 이미지 제작과 업로드 안내용이다. 인쇄 카피와 분리하며 이미지에 글자를 넣지 않게 지시한다. 월은 1~12를 한 번씩 반환한다.
+pageComposition, pageIntents, monthlyDirections, curatorDirection, themeCopyGuidance와 userPreference를 참고한다.
+부제 입력이 없으면 coverSubtitle은 빈 문자열로 반환한다. designQuote는 타이포 표지에서만 25~55자, 2~4줄로 작성한다.
+가족 연대기 안쪽 면만 전용 제목(insideFrontTitle 또는 insideBackTitle, 최대 18자)을 쓴다. 해당 안쪽 문구는 추억을 여는 질문으로 쓴다.
+quote_box에서만 제공된 proverbCatalog 내 속담을 proverb에 넣고 필요 없으면 빈 문자열을 쓴다. 직접 쓴 문구를 인용으로 표시하지 않는다.`;
     const upstream = await fetch('https://api.openai.com/v1/responses',{
       method:'POST', headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},
       body:JSON.stringify({model:process.env.OPENAI_DESIGN_COPY_MODEL?.trim() || 'gpt-4.1-mini',
         input:'아래 테마 자료의 달력 문구를 JSON으로 생성하세요.\n' + JSON.stringify(context),
-        instructions:instructions+"\n"+editorialRules,text:{format:copyFormat},max_output_tokens:7500,store:false}),
+        instructions,text:{format:copyFormat},max_output_tokens:12000,store:false}),
       signal:AbortSignal.timeout(55000)
     });
     const result = await upstream.json().catch(() => ({}));

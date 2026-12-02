@@ -64,3 +64,32 @@ test('poster switches holiday label placement while retaining the substitute hol
  assert.match(hidden,/data-poster-date="2027-03-02"[^>]*>[\s\S]*?color:#d92d20">2<\/b>/);
  assert.deepEqual(wall.validateCustomer({schedulePt:3}),{schedulePt:3});
 });
+
+test('boxed weekday bands extend the date grid edges with the same month color',()=>{
+ const m=model();
+ m.item.wallCalendarSettings={showWeekdays:true,gridStyle:'boxed',titlePalette:['#f08349','#318267'],titleColorMode:'month'};
+ const monthMarkup=()=>html(m).split('data-poster-month=').slice(1);
+ const weekdayStyles=markup=>markup.match(/data-wall-weekdays[^>]*>(.*?)<\/div>/)?.[1]||'';
+ const months=monthMarkup();
+ assert.ok(months.length>1);
+ for(const [index,month] of months.entries()){
+  const color=index%2===0?'#f08349':'#318267';
+  const dateBorder=month.match(/data-wall-grid[^]*?border-left:([^;]+);/)?.[1];
+  assert.ok(dateBorder?.endsWith(' solid '+color),dateBorder);
+  for(const edge of ['left','right']){
+   assert.ok(weekdayStyles(month).includes('border-'+edge+':'+dateBorder+';'));
+   assert.equal(weekdayStyles(month).split('border-'+edge+':').length,2);
+  }
+ }
+ m.item.wallCalendarSettings.gridStyle='horizontal-sides';
+ for(const month of monthMarkup()){
+  const weekday=weekdayStyles(month);
+  assert.match(weekday,/data-wall-grid-edge="left"[^>]*fill=/);
+  assert.match(weekday,/data-wall-grid-edge="right"[^>]*fill=/);
+  assert.equal((weekday.match(/data-wall-grid-edge=/g)||[]).length,2);
+  assert.doesNotMatch(month,/linear-gradient/);
+  assert.match(month,/data-wall-grid-edge="top"[^>]*height:[^"]+/);
+ }
+ m.item.wallCalendarSettings.gridStyle='none';
+ for(const month of monthMarkup())assert.doesNotMatch(weekdayStyles(month),/border-(left|right):/);
+});

@@ -86,17 +86,24 @@
                 ...(page.role.startsWith('inside-') ? {purpose:page.layout} : {}),text:text ?? ''};
         });
         return {
-            rulesVersion:'4.0', copyKind:'short-page-copy',
+            schemaVersion:'4.1', rulesVersion:'4.1', copyKind:draft.copy_length === 'long' ? 'long-page-copy' : 'short-page-copy',
+            seasonArc:draft.copy_season_arc,
             input:{theme:{title:draft.title,description:draft.description ?? ''},language:draft.copy_language ?? 'auto',userPreference:draft.copy_preference ?? '',
                 coverPresetType:draft.cover_preset_type ?? 'standard_textbox',backPagePurpose:draft.back_copy_purpose ?? 'free_memo',
                 monthlyDirections:[...window.ThemeCurator.monthlyDirections]},
             pages,
-            cover:{title:draft.cover?.title, subtitle:draft.cover?.cover_subtitle, ...(draft.cover_preset_type === 'typo_design_element' ? {designQuote:draft.cover?.design_quote} : {})},
+            cover:{title:draft.cover?.title, subtitle:draft.cover?.cover_subtitle,
+                frontTitle:draft.cover?.title,frontSubtitle:draft.cover?.cover_subtitle || null,
+                backClosing:draft.back_cover?.title,typoDesignQuote:draft.cover?.design_quote ?? null,
+                ...(draft.cover_preset_type === 'typo_design_element' ? {designQuote:draft.cover?.design_quote} : {})},
             backCover:draft.back_cover?.title,
             inside:draft.inside_copy,
+            specialPages:{coverBack:draft.inside_copy?.front,backFront:draft.inside_copy?.back,
+                annual:draft.inside_copy?.annual,scheduler:draft.inside_copy?.scheduler},
             months:draft.months?.map(month => ({
                 month:month.month, keyword:month.copy_keyword, proverb:draft.back_copy_purpose === 'quote_box' ? month.copy_proverb : undefined, front:month.front_text ?? month.theme_text,
-                back:month.back_text, scheduler:month.scheduler_text
+                back:month.back_text, scheduler:month.scheduler_text,...month.copy_details,
+                frontKeyword:month.copy_keyword,frontText:month.front_text ?? month.theme_text,backContent:month.back_text
             })) ?? []
         };
     }

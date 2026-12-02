@@ -334,6 +334,7 @@
 <label class="grid gap-1">문구 언어<select name="language" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="auto">테마에 맞게 선택</option><option value="ko">한국어</option><option value="en">English</option><option value="mixed">영문 표지 제목 + 국문 카피</option></select></label>
 <label class="grid gap-1">문구 추가 요청<input name="userPreference" maxlength="300" class="rounded bg-zinc-900 border border-zinc-600 p-2"></label>
 <label class="grid gap-1">월력 뒷면 문구<select name="backPagePurpose" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="free_memo">메모·기록 질문</option><option value="activity_checklist">활동 제안</option><option value="quote_box">전통 속담 포함</option></select></label>
+<label class="grid gap-1">월력 문구 분량<select name="copyLength" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="short">짧은 문구</option><option value="long">긴 문구 · 도감, 에세이, 명언</option></select></label>
 </fieldset><fieldset class="draft-two"><legend>표지</legend><label class="grid gap-1">표지 문구 유형<select name="coverPresetType" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="standard_textbox">일반 제목형</option><option value="typo_design_element">타이포그래피 글귀형</option></select></label><label class="draft-wide">표지 부제 <input name="coverSubtitle" maxlength="60" class="rounded bg-zinc-900 border border-zinc-600 p-2" placeholder="선택 사항"></label>
 <label class="grid gap-1">표지 연도 표기<select name="coverYearFormat" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="">자동 · 연도 + CALENDAR 기본</option><option value="year-calendar">연도 + CALENDAR</option><option value="year-only">연도만</option></select></label>
 <label class="grid gap-1">표지 구성<select name="coverType" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="">테마에 맞게 추천</option><option value="full">전면 사진형</option><option value="split">사진·제목 분할형</option><option value="center">여백 있는 중앙 사진형</option><option value="multi">여러 사진 배열형</option><option value="graphic">사진 + 그래픽형</option><option value="illustration">일러스트·도형 중심형</option><option value="type">타이포그래피·라벨형</option><option value="numeric">숫자형 · 연도 그래픽</option></select></label>
@@ -639,9 +640,9 @@
     <script src="./template-designer/theme-curator.js?v=cover-year-calendar1"></script>
     <script src="./template-designer/scheduler-layouts.js?v=1"></script>
     <script src="./template-designer/layout-architect.js?v=scheduler-layouts1"></script>
-    <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/theme-copywriter.js?v=copy41-integrated"></script>
     <script src="./template-designer/visual-stylist.js?v=role-refinements1"></script>
-    <script src="./template-designer/template-orchestrator.js?v=scheduler-layouts1"></script>
+    <script src="./template-designer/template-orchestrator.js?v=copy41-integrated"></script>
     <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
     <script src="./template-designer/theme-curator-review.js?v=layout-handoff1"></script>
     <script>
@@ -1017,6 +1018,7 @@
         let generatedDraft = null;
         let coverInput = null;
         let pendingReviewCopy = null;
+        let copyAttempts = [];
         let coverVariation = 0;
         let layoutVariation = -1;
         let coverCandidates = [];
@@ -1250,6 +1252,7 @@
             draftRevision++;
             generatedDraft = null;
             pendingReviewCopy = null;
+            copyAttempts = [];
             evaluationSummary = null;
             generateDraft.disabled = false;
             draftProgress.hidden = true;
@@ -1382,6 +1385,7 @@
                     preset: savedPresets().some(set=>set.set_id===source.set_id) ? 'saved:'+source.set_id : source.design_preset || '',
                     themeProfile: window.ThemeProfiles.get(source.theme_classification?.key) ? source.theme_classification.key : '',
                     title: source.title, description: source.description ?? source.subtitle ?? '',
+                    copyLength: source.copy_length || 'short',
                     coverSubtitle: source.cover.cover_subtitle ?? '',
                     coverYearFormat: source.cover_preferences?.yearFormat ?? '',
                     coverType: source.cover_preferences?.type ?? (Object.hasOwn(coverTypes, coverDesign?.type) ? coverDesign.type : ''),
@@ -1546,6 +1550,7 @@
                     if (revision !== draftRevision) return;
                     if (copy) {
                         draft.copy_language = values.language;
+                        draft.copy_length = values.copyLength;
                         applyReviewCopy(draft, copy);
                     } else {
                         usedDefaultCopy = true;
@@ -1778,8 +1783,18 @@
                 status.textContent = '문구를 다시 추천하고 있습니다.';
                 try {
                     if (window.parent === window) throw new Error('템플릿 에디터에서 디자이너를 열어 주세요.');
-                    const copy = await requestReviewCopy(draft, coverInput);
+                    const previous = pendingReviewCopy ?? reviewCopyFromDraft(draft);
+                    const feedbackInput = document.getElementById('copyFeedback');
+                    const feedback = feedbackInput.value;
+                    const rejectedCopies = [...copyAttempts,previous].reverse().flatMap(entry =>
+                        entry.months.flatMap(month => [month.front,month.back])).filter(Boolean).slice(0,36);
+                    const copy = await requestReviewCopy(draft, coverInput, {
+                        attemptIndex:copyAttempts.length + 2,feedback,rejectedCopies,
+                        previousMeta:previous.months.map(month => month.rationaleMeta)
+                    });
+                    if (!retryCopy.isConnected || feedbackInput.value !== feedback) return;
                     if (generatedDraft !== draft || !retryCopy.isConnected) return;
+                    copyAttempts.push(previous);
                     pendingReviewCopy = copy;
                     showDraftReview(draft);
                     document.getElementById('reviewCopyStatus').textContent = '새 문구를 받았습니다. 미리보기 갱신으로 적용할 수 있습니다.';
@@ -1793,6 +1808,7 @@
             }
             if (event.target.closest('[data-refresh-copy]') && generatedDraft) {
                 if (pendingReviewCopy) {
+                    generatedDraft.copy_length = coverInput.copyLength;
                     applyReviewCopy(generatedDraft, pendingReviewCopy);
                     generatedDraft.cover.show_numeric_title = true;
                     pendingReviewCopy = null;
@@ -1859,11 +1875,11 @@
             document.getElementById('coverDirection').value = direction;
             document.querySelector(`[data-next-cover="${recommendation.dataset.nextCover}"]`)?.focus();
         });
-        function requestReviewCopy(draft, values) {
+        function requestReviewCopy(draft, values, iteration) {
             const layout = draft.draft_layout;
             return generateDesignCopy({
                 title:values.title, description:[draft.theme_classification?.requests?.copy?.themeLabel,values.description].filter(Boolean).join(' · '), language:values.language,
-                coverPresetType:values.coverPresetType, userPreference:values.userPreference, backPagePurpose:values.backPagePurpose,
+                lengthMode:values.copyLength, includeCoverSubtitle:Boolean(values.coverSubtitle?.trim()), iteration, coverPresetType:values.coverPresetType, userPreference:values.userPreference, backPagePurpose:values.backPagePurpose,
                 insideFront:layout.inside_front, insideBack:layout.inside_back,
                 monthlyDirections:draft.theme_brief?.monthlyDirections ?? designer.createContext(values).monthlyDirections,
                 curatorDirection:draft.theme_brief?.intent?.direction,
@@ -1875,18 +1891,20 @@
 
         function reviewCopyFromDraft(draft) {
             return {
+                seasonArc:draft.copy_season_arc,
                 cover:draft.cover.title, coverSubtitle:draft.cover.cover_subtitle, designQuote:draft.cover.design_quote,
                 insideFrontTitle:draft.inside_copy?.frontTitle, insideBackTitle:draft.inside_copy?.backTitle, backCover:draft.back_cover?.title, coverImagePrompt:draft.cover.prompt_subject,
                 annual:draft.inside_copy?.annual, scheduler:draft.inside_copy?.scheduler,
                 insideFrontText:window.ThemeCopywriter.insideFaceText(draft,{role:'inside-front',layout:draft.draft_layout.inside_front}),
                 insideBackText:window.ThemeCopywriter.insideFaceText(draft,{role:'inside-back',layout:draft.draft_layout.inside_back}),
                 months:draft.months.map(month => ({front:month.front_text ?? month.theme_text,
-                    back:month.back_text, scheduler:month.scheduler_text, imagePrompt:month.prompt_subject, keyword:month.copy_keyword, proverb:month.copy_proverb}))
+                    back:month.back_text, scheduler:month.scheduler_text, imagePrompt:month.prompt_subject, keyword:month.copy_keyword, proverb:month.copy_proverb, ...month.copy_details}))
             };
         }
 
         function applyReviewCopy(draft, copy) {
             draft.cover.title = copy.cover;
+            draft.copy_season_arc = copy.seasonArc;
             if (copy.coverSubtitle !== undefined) draft.cover.cover_subtitle = copy.coverSubtitle;
             if (copy.designQuote !== undefined) draft.cover.design_quote = copy.designQuote;
             draft.cover.prompt_subject = copy.coverImagePrompt;
@@ -1900,13 +1918,18 @@
                 const entry = copy.months[index];
                 return {...month, theme_text:entry.front, front_text:entry.front, back_text:entry.back,
                     scheduler_text:entry.scheduler, prompt_subject:entry.imagePrompt,
-                    copy_keyword:entry.keyword ?? month.copy_keyword, copy_proverb:entry.proverb ?? month.copy_proverb};
+                    copy_keyword:entry.keyword ?? month.copy_keyword, copy_proverb:entry.proverb ?? month.copy_proverb,
+                    copy_details:{uploadGuideText:entry.uploadGuideText,lineBreakHint:entry.lineBreakHint,
+                        altVariant:entry.altVariant,rationaleMeta:entry.rationaleMeta}};
             });
         }
 
         function designCopyField(page, field, label, value, limit) {
-            return `<label class="grid gap-1">${label}<input data-copy-page="${page}" data-copy-field="${field}" maxlength="${limit}"
-                class="rounded border border-zinc-600 bg-zinc-900 p-2" value="${escapeHtml(value)}"></label>`;
+            const attributes = `data-copy-page="${page}" data-copy-field="${field}" maxlength="${limit}"
+                class="rounded border border-zinc-600 bg-zinc-900 p-2"`;
+            return `<label class="grid gap-1">${label}${limit >= 70 && limit <= 180
+                ? `<textarea ${attributes} rows="2">${escapeHtml(value)}</textarea>`
+                : `<input ${attributes} value="${escapeHtml(value)}">`}</label>`;
         }
 
         function renderDesignCopyReview(draft) {
@@ -1920,10 +1943,10 @@
                     ${draft.cover_preset_type === 'typo_design_element' ? `<label class="grid gap-1">표지 타이포그래피 글귀<textarea data-copy-page="cover" data-copy-field="designQuote" rows="4" maxlength="55" class="rounded border border-zinc-600 bg-zinc-900 p-2">${escapeHtml(copy.designQuote)}</textarea></label>` : ''}
                     ${draft.draft_layout.inside_front === 'family-timeline' ? field('inside_copy','insideFrontTitle','표지 뒷면 연대기 제목',copy.insideFrontTitle,18) : ''}
                     ${draft.draft_layout.inside_back === 'family-timeline' ? field('inside_copy','insideBackTitle','뒷표지 앞면 연대기 제목',copy.insideBackTitle,18) : ''}
-                    ${field('back_cover','title','뒷표지 문구',copy.backCover,52)}
+                    ${field('back_cover','title','뒷표지 문구',copy.backCover,70)}
                     ${field('cover','prompt_subject','표지 이미지 프롬프트',copy.coverImagePrompt,400)}
-                    ${field('inside_copy','insideFrontText','표지 뒷면 문구',copy.insideFrontText,40)}
-                    ${field('inside_copy','insideBackText','뒷표지 앞면 문구',copy.insideBackText,40)}
+                    ${field('inside_copy','insideFrontText','표지 뒷면 문구',copy.insideFrontText,100)}
+                    ${field('inside_copy','insideBackText','뒷표지 앞면 문구',copy.insideBackText,120)}
                 </div>
                 ${copy.months.map((entry,index) => {
                     const month = index + 1;
@@ -1931,14 +1954,16 @@
                         <summary class="cursor-pointer">${month}월</summary>
                         <div class="mt-2 grid gap-2">
                             ${field(month,'keyword','월별 핵심 키워드',entry.keyword,22)}
-                            ${field(month,'front','월력 앞면 문구',entry.front,32)}
-                            ${field(month,'back','월력 뒷면 문구',entry.back,52)}
+                            ${field(month,'front','월력 앞면 문구',entry.front,110)}
+                            ${field(month,'back','월력 뒷면 문구',entry.back,180)}
                             ${entry.proverb && draft.back_copy_purpose === 'quote_box' ? `<p>전통 속담 · ${escapeHtml(entry.proverb)}</p>` : ''}
                             ${field(month,'scheduler','스케줄러 카드 문구',entry.scheduler,24)}
+                            ${field(month,'uploadGuideText','이미지 업로드 안내',entry.uploadGuideText,120)}
                             ${field(month,'imagePrompt','이미지 제작 프롬프트',entry.imagePrompt,400)}
                         </div>
                     </details>`;
                 }).join('')}
+                <label class="grid gap-1">재추천에 반영할 의견<input id="copyFeedback" maxlength="300" class="rounded border border-zinc-600 bg-zinc-900 p-2"></label>
                 <div class="flex flex-wrap gap-2">
                     <button type="button" data-refresh-copy class="rounded border border-zinc-600 px-3 py-1">미리보기 갱신</button>
                     <button type="button" data-next-copy class="rounded border border-zinc-600 px-3 py-1">다시 추천 받기</button>
@@ -1952,7 +1977,9 @@
             if (!copyField || !generatedDraft) return;
             pendingReviewCopy ??= reviewCopyFromDraft(generatedDraft);
             if (Number(copyPage)) {
-                pendingReviewCopy.months[Number(copyPage)-1][copyField] = event.target.value;
+                const entry = pendingReviewCopy.months[Number(copyPage)-1];
+                entry[copyField] = event.target.value;
+                if (copyField === 'front') entry.lineBreakHint = '';
             } else {
                 const key = copyPage === 'inside_copy' ? copyField : copyPage === 'back_cover' ? 'backCover'
                     : copyField === 'title' ? 'cover' : copyField === 'prompt_subject' ? 'coverImagePrompt' : copyField;

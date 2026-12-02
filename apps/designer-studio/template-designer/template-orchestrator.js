@@ -100,7 +100,8 @@
                 (draft.months ?? []).flatMap(entry => add('scheduler-card',(page.role === 'inside-back' ? entry.closing_text : undefined) ?? entry.scheduler_text ?? entry.theme_text,21,entry.month)) : [])];
         }
         if (!month || (arrangement === 'full' && composition.main[0] === 'images')) return [];
-        const text = page.role === 'month-back' ? month.back_text ?? month.theme_text : month.front_text ?? month.theme_text;
+        const text = page.role === 'month-back' ? month.back_text ?? month.theme_text
+            : (month.copy_details?.lineBreakHint || month.front_text) ?? month.theme_text;
         if (arrangement === 'number-month' || arrangement === 'number-memo' || arrangement === 'habit-tracker' || arrangement === 'habit-month') {
             return add('month-heading',text,76);
         }
@@ -208,7 +209,7 @@
             const slots = pageSlots(draft,page,composition).map(slot => {
                 const type = slot.assetSpec?.assetType ?? slot.type;
                 if (!['photo','image','illustration'].includes(type)) return slot;
-                return {...slot,uploadGuideText:copy.uploadGuideText(type,{
+                return {...slot,uploadGuideText:draft.months?.[page.month-1]?.copy_details?.uploadGuideText || copy.uploadGuideText(type,{
                     title:draft.title, month:page.month, keyword:draft.months?.[page.month-1]?.copy_keyword, language:draft.copy_language
                 })};
             });
