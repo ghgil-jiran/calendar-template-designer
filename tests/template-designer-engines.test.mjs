@@ -670,3 +670,23 @@ test('year images match eligible cover and inside slots, with year bindings kept
     const changed = director.reviseCover({title},draft.cover.cover_design,'number',0,[],1)[0];
     assert.deepEqual(changed.wireframe.slots,draft.cover.cover_design.wireframe.slots);
 });
+
+test('copy version 4.1 exports long copy and keeps the existing annual and scheduler fields', () => {
+    const {ACDLDesignerOrchestrator: designer} = engines();
+    const draft = designer.generateDraft(designer.createContext({
+        title:'고래 도감', description:'월별 큐레이션', insideFront:'annual', insideBack:'scheduler', front:'2', back:'2', imageCount:1
+    }), 'copy-41', [], () => []);
+    draft.inside_copy = {annual:'한 해의 지도',scheduler:'관찰 기록'};
+    draft.special_copy = {coverBack:'어떤 바다부터 만나볼까요?',backFront:'기억에 남는 바다를 적어보세요.'};
+    draft.months[0].back_text = '고래의 유영을 기록하는 월별 해설입니다. '.repeat(5).trim();
+    draft.months[0].copy_details = {uploadGuideText:'고래 일러스트를 넣어 주세요'};
+    const {roleOutputs, pages} = designer.withDesignSpec(draft).design_spec;
+    const {copySet} = roleOutputs;
+    assert.equal(copySet.schemaVersion,'4.1');
+    assert.equal(copySet.cover.frontSubtitle,null);
+    assert.equal(copySet.inside.annual,'한 해의 지도');
+    assert.equal(copySet.specialPages.scheduler,'관찰 기록');
+    assert.equal(copySet.months[0].backContent,draft.months[0].back_text);
+    assert.equal(pages[1].slots.find(slot => slot.role === 'inside-message').defaultText,draft.special_copy.coverBack);
+    assert.equal(pages[3].slots.find(slot => slot.type === 'image').uploadGuideText,'고래 일러스트를 넣어 주세요');
+});

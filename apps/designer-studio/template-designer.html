@@ -296,7 +296,8 @@
 <p id="draftEditHint" hidden class="text-sm text-gray-300"></p>
 <fieldset><legend>테마와 문구</legend><label>테마 프리셋<select name="preset"><option value="">직접 설정</option><option value="numbers">숫자로 표현하는 디자인 달력</option><option value="habits">하루하루 체크하기</option></select></label><label>콘셉트/테마 제목<input name="title" required maxlength="120" class="rounded bg-zinc-900 border border-zinc-600 p-2"></label>
 <label class="grid gap-1">설명<textarea name="description" maxlength="600" rows="3" class="rounded bg-zinc-900 border border-zinc-600 p-2"></textarea></label>
-<label class="grid gap-1">문구 언어<select name="language" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="auto">테마에 맞게 선택</option><option value="ko">한국어</option><option value="en">English</option></select></label>
+<label class="grid gap-1">문구 언어<select name="language" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="auto">테마에 맞게 선택</option><option value="ko">한국어</option><option value="en">English</option><option value="mixed">영어 제목 + 한국어 문구</option></select></label>
+<label class="grid gap-1">월력 문구 분량<select name="copyLength" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="short">짧은 문구</option><option value="long">긴 문구 · 도감, 에세이, 명언</option></select></label>
 </fieldset><fieldset class="draft-two"><legend>표지</legend><label class="draft-wide">표지 부제 <input name="coverSubtitle" maxlength="60" class="rounded bg-zinc-900 border border-zinc-600 p-2" placeholder="선택 사항"></label>
 <label class="grid gap-1">표지 구성<select name="coverType" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="">테마에 맞게 추천</option><option value="full">전면 사진형</option><option value="split">사진·제목 분할형</option><option value="center">여백 있는 중앙 사진형</option><option value="multi">여러 사진 배열형</option><option value="graphic">사진 + 그래픽형</option><option value="illustration">일러스트·도형 중심형</option><option value="type">타이포그래피·라벨형</option><option value="numeric">숫자형 · 연도 그래픽</option></select></label>
 <label class="grid gap-1">표지 사진 수<select name="coverCount" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="">자동</option><option value="0">0컷</option><option value="1">1컷</option><option value="2">2컷</option><option value="3">3컷</option><option value="4">4컷</option><option value="8">8컷</option></select></label>
@@ -560,9 +561,9 @@
     <script src="./template-designer/cover-art-director.js?v=20261128.sample-reference6"></script>
     <script src="./template-designer/theme-curator.js?v=20261128.sample-reference6"></script>
     <script src="./template-designer/layout-architect.js?v=20261128.sample-reference6"></script>
-    <script src="./template-designer/theme-copywriter.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/theme-copywriter.js?v=20261203.copy41"></script>
     <script src="./template-designer/visual-stylist.js?v=20261128.sample-reference6"></script>
-    <script src="./template-designer/template-orchestrator.js?v=20261128.sample-reference6"></script>
+    <script src="./template-designer/template-orchestrator.js?v=20261203.copy41"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
         const CALENDAR_SETS_REGISTRY = [
@@ -920,6 +921,7 @@
         let generatedDraft = null;
         let coverInput = null;
         let pendingReviewCopy = null;
+        let copyAttempts = [];
         let coverVariation = 0;
         let layoutVariation = -1;
         let coverCandidates = [];
@@ -932,6 +934,7 @@
             draftRevision++;
             generatedDraft = null;
             pendingReviewCopy = null;
+            copyAttempts = [];
             generateDraft.disabled = false;
             draftProgress.hidden = true;
             draftProgress.value = 0;
@@ -1056,6 +1059,7 @@
                     coverSubtitle: source.cover.cover_subtitle ?? '',
                     coverType: Object.hasOwn(coverTypes, coverDesign?.type) ? coverDesign.type : '',
                     coverCount: [0,1,2,3,4,8].includes(coverDesign?.photos ?? slots) ? String(coverDesign?.photos ?? slots) : '',
+                    copyLength: source.copy_length || 'short',
                     language: source.copy_language || 'auto',
                     insideFront: layout?.inside_front ?? 'auto', insideBack: layout?.inside_back ?? 'auto',
                     front: layout?.month_front ?? 'auto', back: layout?.month_back ?? 'auto',
@@ -1099,6 +1103,7 @@
             const previousMonths = new Map(source.months.map(month => [month.month, month]));
             return {
                 ...source, ...draft,
+                back_cover: source.back_cover ?? draft.back_cover,
                 global_style_lock: source.global_style_lock ?? draft.global_style_lock,
                 cover: {
                     ...originalCover, ...draft.cover,
@@ -1190,13 +1195,14 @@
                 let usedDefaultCopy = false;
                 if (values.preset === 'habits') {
                     applyHabitCopy(draft,editedDesign?.design_preset === 'habits' ? editedDesign : null);
-                } else if (!familyTimeline && values.preset !== 'numbers' && !(presetSource &&
-                    ['title','description'].every(key => values[key] === initialDraftValues[key]))) {
+                } else if (!familyTimeline && values.preset !== 'numbers' && !((presetSource || editedDesign) &&
+                    ['title','description','language','copyLength'].every(key => values[key] === initialDraftValues[key]))) {
                     if (window.parent === window) throw new Error('템플릿 에디터에서 디자이너를 열어 AI 문구를 생성해 주세요.');
                     const copy = await requestReviewCopy(draft, values).catch(() => null);
                     if (revision !== draftRevision) return;
                     if (copy) {
                         draft.copy_language = values.language;
+                        draft.copy_length = values.copyLength;
                         applyReviewCopy(draft, copy);
                     } else {
                         usedDefaultCopy = true;
@@ -1434,8 +1440,19 @@
                 status.textContent = '문구를 다시 추천하고 있습니다.';
                 try {
                     if (window.parent === window) throw new Error('템플릿 에디터에서 디자이너를 열어 주세요.');
-                    const copy = await requestReviewCopy(draft, coverInput);
+                    const previous = pendingReviewCopy ?? reviewCopyFromDraft(draft);
+                    const feedbackInput = document.getElementById('copyFeedback');
+                    const feedback = feedbackInput.value;
+                    const rejectedCopies = [...copyAttempts,previous].reverse().flatMap(entry =>
+                        entry.months.flatMap(month => [month.front,month.back])).slice(0,36);
+                    const copy = await requestReviewCopy(draft, coverInput, {attemptIndex:copyAttempts.length + 2,
+                        feedback,rejectedCopies,previousMeta:previous.months.map(month => month.rationaleMeta)});
                     if (generatedDraft !== draft || !retryCopy.isConnected) return;
+                    if ((pendingReviewCopy && pendingReviewCopy !== previous) || feedbackInput.value !== feedback) {
+                        status.textContent = '입력 내용이 바뀌었습니다. 다시 추천을 요청해 주세요.';
+                        return;
+                    }
+                    copyAttempts.push(previous);
                     pendingReviewCopy = copy;
                     showDraftReview(draft);
                     document.getElementById('reviewCopyStatus').textContent = '새 문구를 받았습니다. 미리보기 갱신으로 적용할 수 있습니다.';
@@ -1515,10 +1532,11 @@
             document.getElementById('coverDirection').value = direction;
             document.querySelector(`[data-next-cover="${recommendation.dataset.nextCover}"]`)?.focus();
         });
-        function requestReviewCopy(draft, values) {
+        function requestReviewCopy(draft, values, iteration) {
             const layout = draft.draft_layout;
             return generateDesignCopy({
                 title:values.title, description:values.description, language:values.language,
+                lengthMode:values.copyLength, iteration,
                 coverLayout:draft.cover.cover_design?.layout, front:layout.month_front, back:layout.month_back,
                 insideFront:layout.inside_front, insideBack:layout.inside_back,
                 backImageCounts:draft.months.map(month => month.photo_slots)
@@ -1528,9 +1546,10 @@
         function reviewCopyFromDraft(draft) {
             return {
                 cover:draft.cover.title, backCover:draft.back_cover?.title, coverImagePrompt:draft.cover.prompt_subject,
+                coverBack:draft.special_copy?.coverBack, backFront:draft.special_copy?.backFront, seasonArc:draft.copy_season_arc,
                 annual:draft.inside_copy?.annual, scheduler:draft.inside_copy?.scheduler,
                 months:draft.months.map(month => ({front:month.front_text ?? month.theme_text,
-                    back:month.back_text, scheduler:month.scheduler_text, imagePrompt:month.prompt_subject}))
+                    back:month.back_text, scheduler:month.scheduler_text, imagePrompt:month.prompt_subject, ...month.copy_details}))
             };
         }
 
@@ -1539,16 +1558,23 @@
             draft.cover.prompt_subject = copy.coverImagePrompt;
             draft.back_cover = {...draft.back_cover, title:copy.backCover};
             draft.inside_copy = {annual:copy.annual, scheduler:copy.scheduler};
+            draft.special_copy = {coverBack:copy.coverBack, backFront:copy.backFront};
+            draft.copy_season_arc = copy.seasonArc;
             draft.months = draft.months.map((month, index) => {
                 const entry = copy.months[index];
                 return {...month, theme_text:entry.front, front_text:entry.front, back_text:entry.back,
-                    scheduler_text:entry.scheduler, prompt_subject:entry.imagePrompt};
+                    scheduler_text:entry.scheduler, prompt_subject:entry.imagePrompt,
+                    copy_details:{frontKeyword:entry.frontKeyword, uploadGuideText:entry.uploadGuideText,
+                        lineBreakHint:entry.lineBreakHint, altVariant:entry.altVariant, rationaleMeta:entry.rationaleMeta}};
             });
         }
 
         function designCopyField(page, field, label, value, limit) {
-            return `<label class="grid gap-1">${label}<input data-copy-page="${page}" data-copy-field="${field}" maxlength="${limit}"
-                class="rounded border border-zinc-600 bg-zinc-900 p-2" value="${escapeHtml(value)}"></label>`;
+            const attributes = `data-copy-page="${page}" data-copy-field="${field}" maxlength="${limit}"
+                class="rounded border border-zinc-600 bg-zinc-900 p-2"`;
+            return `<label class="grid gap-1">${label}${limit >= 70 && limit <= 180
+                ? `<textarea ${attributes} rows="2">${escapeHtml(value)}</textarea>`
+                : `<input ${attributes} value="${escapeHtml(value)}">`}</label>`;
         }
 
         function renderDesignCopyReview(draft) {
@@ -1558,7 +1584,9 @@
                 <h3 class="font-semibold text-amber-200">테마 카피라이터 · 페이지별 문구와 이미지 프롬프트</h3>
                 <div class="grid gap-2 sm:grid-cols-2">
                     ${field('cover','title','표지 제목',copy.cover,48)}
-                    ${field('back_cover','title','뒷표지 문구',copy.backCover,52)}
+                    ${field('back_cover','title','뒷표지 문구',copy.backCover,70)}
+                    ${field('special','coverBack','표지 뒷면 도입 문구',copy.coverBack,100)}
+                    ${field('special','backFront','뒷표지 앞면 회고 문구',copy.backFront,120)}
                     ${field('cover','prompt_subject','표지 이미지 프롬프트',copy.coverImagePrompt,400)}
                     ${['annual','scheduler'].filter(kind => [draft.draft_layout.inside_front,draft.draft_layout.inside_back].includes(kind))
                         .map(kind => field('inside_copy',kind,kind === 'annual' ? '연력 메시지' : '스케줄러 메시지',copy[kind],40)).join('')}
@@ -1568,13 +1596,15 @@
                     return `<details class="rounded border border-zinc-700 p-2">
                         <summary class="cursor-pointer">${month}월</summary>
                         <div class="mt-2 grid gap-2">
-                            ${field(month,'front','월력 앞면 문구',entry.front,32)}
-                            ${field(month,'back','월력 뒷면 문구',entry.back,52)}
+                            ${field(month,'front','월력 앞면 문구',entry.front,110)}
+                            ${field(month,'back','월력 뒷면 문구',entry.back,180)}
                             ${field(month,'scheduler','스케줄러 카드 문구',entry.scheduler,24)}
+                            ${field(month,'uploadGuideText','이미지 업로드 안내',entry.uploadGuideText,120)}
                             ${field(month,'imagePrompt','이미지 제작 프롬프트',entry.imagePrompt,400)}
                         </div>
                     </details>`;
                 }).join('')}
+                <label class="grid gap-1">재추천에 반영할 의견<input id="copyFeedback" maxlength="300" class="rounded border border-zinc-600 bg-zinc-900 p-2" placeholder="예: 더 담백하게"></label>
                 <div class="flex flex-wrap gap-2">
                     <button type="button" data-refresh-copy class="rounded border border-zinc-600 px-3 py-1">미리보기 갱신</button>
                     <button type="button" data-next-copy class="rounded border border-zinc-600 px-3 py-1">다시 추천 받기</button>
@@ -1588,9 +1618,11 @@
             if (!copyField || !generatedDraft) return;
             pendingReviewCopy ??= reviewCopyFromDraft(generatedDraft);
             if (Number(copyPage)) {
-                pendingReviewCopy.months[Number(copyPage)-1][copyField] = event.target.value;
+                const entry = pendingReviewCopy.months[Number(copyPage)-1];
+                entry[copyField] = event.target.value;
+                if (copyField === 'front') entry.lineBreakHint = '';
             } else {
-                const key = copyPage === 'inside_copy' ? copyField : copyPage === 'back_cover' ? 'backCover'
+                const key = ['inside_copy','special'].includes(copyPage) ? copyField : copyPage === 'back_cover' ? 'backCover'
                     : copyField === 'title' ? 'cover' : 'coverImagePrompt';
                 pendingReviewCopy[key] = event.target.value;
             }
@@ -1827,7 +1859,9 @@
             const themeArea = page.theme_area ?? (page.role === 'month-front' ? frontThemeAreas[Number(page.layout)-1] : backThemeAreas[Number(page.layout)-1]);
             const displayText = (area, monthItem) => area === 'scheduler-card' ? monthItem.scheduler_text
                 : page.role === 'month-back' ? monthItem.back_text : monthItem.front_text;
-            const topic = (area, monthItem = item) => `<b data-theme-area="${area}" class="block line-clamp-2 break-words leading-tight" style="color:var(--page-accent)">${escapeHtml(displayText(area,monthItem) ?? monthlyTheme(monthItem))}</b>`;
+            const specialCopy = page.role === 'inside-front' ? dataset.special_copy?.coverBack
+                : page.role === 'inside-back' ? dataset.special_copy?.backFront : '';
+            const topic = (area, monthItem = item) => `<b data-theme-area="${area}" class="block ${dataset.copy_length === 'long' && area !== 'scheduler-card' ? 'whitespace-pre-line' : 'line-clamp-2'} break-words leading-tight" style="color:var(--page-accent)">${escapeHtml(dataset.copy_length === 'long' && page.role === 'month-front' && monthItem.copy_details?.lineBreakHint || displayText(area,monthItem) || monthlyTheme(monthItem))}</b>`;
             const memo = `<div class="${box} grid content-start gap-[2cqw]" style="background:color-mix(in srgb,var(--page-accent) 10%,white)">${topic('memo-heading')}${Array.from({length: 4}, () => '<div class="border-b border-current/20"></div>').join('')}</div>`;
             const grid = (m, tiny = false) => {
                 const date = new Date(Date.UTC(year, m - 1, 1));
@@ -1946,7 +1980,7 @@
             const headingFont = backStyle?.headingStyle?.font === 'serif' ? 'font-family:Georgia,serif' : '';
             const motif = backdrop?.motif ? ({snow:'❄',petals:'✿',leaves:'❧',dots:'•',celebration:'✦'})[backdrop.motif] : '';
             const heading = monthName ? `<b style="font-size:${backStyle?.headingStyle?.emphasis === 'large' ? 9 : 7}cqw;line-height:1;color:var(--page-accent);${headingFont}">${monthNumber}</b> <span style="font-size:4cqw">${monthName.toUpperCase()}</span>` : `<b style="font-size:4cqw">${escapeHtml(dataset.inside_copy?.[page.layout] || (yearBadge ? label : label + ' · ' + year))}</b> ${page.role.startsWith('inside-') ? yearBadge : ''}`;
-            return `<div class="h-full w-full overflow-hidden" style="container-type:inline-size;--page-accent:${accent};background:${background};color:${ink}"><div class="h-full grid grid-rows-[auto_minmax(0,1fr)] gap-[1cqw] p-[3cqw]" style="font-size:2.65cqw"><header class="flex items-baseline justify-between border-b border-current/20 pb-1"><div><span class="whitespace-nowrap">${heading}</span>${themeArea === 'month-heading' ? topic(themeArea) : ''}</div><span>${motif ? `<span aria-hidden="true" style="color:var(--page-accent);margin-right:1cqw">${motif}</span>` : ''}${page.number}면 · ${label}</span></header><div class="min-h-0" style="padding:${composition.reviewInset ?? 0}cqw">${body}</div></div></div>`;
+            return `<div class="h-full w-full overflow-hidden" style="container-type:inline-size;--page-accent:${accent};background:${background};color:${ink}"><div class="h-full grid grid-rows-[auto_minmax(0,1fr)] gap-[1cqw] p-[3cqw]" style="font-size:2.65cqw"><header class="flex items-baseline justify-between border-b border-current/20 pb-1"><div><span class="whitespace-nowrap">${heading}</span>${themeArea === 'month-heading' ? topic(themeArea) : ''}${specialCopy ? `<p class="break-words leading-tight">${escapeHtml(specialCopy)}</p>` : ''}</div><span>${motif ? `<span aria-hidden="true" style="color:var(--page-accent);margin-right:1cqw">${motif}</span>` : ''}${page.number}면 · ${label}</span></header><div class="min-h-0" style="padding:${composition.reviewInset ?? 0}cqw">${body}</div></div></div>`;
         }
 
         const objectSample = CALENDAR_SETS_REGISTRY[0];

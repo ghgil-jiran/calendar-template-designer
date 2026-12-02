@@ -27,7 +27,6 @@
     ];
     function applyHabitCopy(draft, previous) {
         draft.cover.title = previous?.cover.title ?? '하루만큼, 꾸준히';
-        draft.cover.cover_subtitle ||= '나에게 맞는 속도로, 하루 한 칸.';
         draft.back_cover.title = previous?.back_cover?.title ?? '내일도 한 칸부터';
         draft.inside_copy = previous?.inside_copy ?? {annual:'한 해를 한눈에',scheduler:'이번 달에 지킬 한 가지'};
         const previousMonths = new Map(previous?.months.map(month=>[month.month,month]));
@@ -53,12 +52,18 @@
 
     function describeDraftCopy(draft) {
         return {
-            cover:{title:draft.cover?.title, subtitle:draft.cover?.cover_subtitle},
+            cover:{title:draft.cover?.title, subtitle:draft.cover?.cover_subtitle,
+                frontTitle:draft.cover?.title, frontSubtitle:draft.cover?.cover_subtitle || null,
+                typoDesignQuote:draft.cover?.typo_design_quote ?? null, backClosing:draft.back_cover?.title},
+            schemaVersion:'4.1',
             backCover:draft.back_cover?.title,
+            specialPages:{...draft.special_copy, ...draft.inside_copy},
+            seasonArc:draft.copy_season_arc,
             inside:draft.inside_copy,
             months:draft.months?.map(month => ({
                 month:month.month, front:month.front_text ?? month.theme_text,
-                back:month.back_text, scheduler:month.scheduler_text
+                back:month.back_text, scheduler:month.scheduler_text, ...month.copy_details,
+                frontText:month.front_text ?? month.theme_text, backContent:month.back_text
             })) ?? []
         };
     }

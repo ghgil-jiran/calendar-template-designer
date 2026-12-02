@@ -6,7 +6,7 @@
     const cover = window.CoverArtDirector;
     const copy = window.ThemeCopywriter;
     const style = window.VisualStylist;
-    const engineVersions = Object.freeze({CoverArtDirector:'v1_rule', ThemeCopywriter:'v1_rule', LayoutArchitect:'v1_rule', VisualStylist:'v1_rule', ThemeCurator:'v1_rule'});
+    const engineVersions = Object.freeze({CoverArtDirector:'v1_rule', ThemeCopywriter:'v4.1', LayoutArchitect:'v1_rule', VisualStylist:'v1_rule', ThemeCurator:'v1_rule'});
 
     function generateDraft(context, id, referenceMonths, normalizeHabitRows) {
         const {title, description, preset} = context.theme;
@@ -55,24 +55,28 @@
         const roles = coverPage
             ? [...new Set([...areas, 'title', ...(draft.cover?.cover_subtitle ? ['subtitle'] : [])])]
             : areas;
+        const insideCopy = page.role === 'inside-front' ? draft.special_copy?.coverBack
+            : page.role === 'inside-back' ? draft.special_copy?.backFront : undefined;
         const photoCount = coverPage ? draft.cover?.photo_slots ?? 0 : composition.imageCount ?? page.image_count ?? 0;
+        const backText = month?.back_text ?? month?.theme_text;
         const defaultText = {
+            'inside-message':insideCopy,
             title:coverPage ? draft.cover?.title : draft.back_cover?.title,
             subtitle:draft.cover?.cover_subtitle,
-            'theme-text':month?.theme_text, caption:month?.back_text ?? month?.theme_text,
-            'habit-prompt':month?.front_text, 'text-box':month?.back_text ?? month?.theme_text
+            'theme-text':month?.theme_text, caption:backText,
+            'habit-prompt':month?.front_text, 'text-box':backText
         };
-        return [...roles.map(role=>({role, zone:'main'})), ...(composition.side ?? []).map(role=>({role, zone:'side'}))]
+        return [...(insideCopy ? [{role:'inside-message',zone:'main'}] : []), ...roles.map(role=>({role, zone:'main'})), ...(composition.side ?? []).map(role=>({role, zone:'side'}))]
             .flatMap(({role, zone})=>{
                 if (role === 'images' || role === 'photos') {
                     return Array.from({length:photoCount}, (_,index)=>({
                         slotId:`p${page.number}.${role}.${index+1}`, role, zone, type:'image',
                         ...(composition.imageFrames?.[index] ?? {}),
-                        displayLabel:page.role === 'month-back' ? '사진 또는 일러스트 이미지' : '사진 이미지', uploadGuideText:copy.uploadGuideText('photo'),
+                        displayLabel:page.role === 'month-back' ? '사진 또는 일러스트 이미지' : '사진 이미지', uploadGuideText:month?.copy_details?.uploadGuideText || copy.uploadGuideText('photo'),
                         assetSpec:{assetType:'photo', ...(page.role === 'month-back' ? {acceptedAssetTypes:['photo','illustration']} : {}),intent:month?.prompt_subject ?? draft.cover?.prompt_subject ?? draft.title}
                     }));
                 }
-                return [{slotId:`p${page.number}.${role}`, role, zone, type:slotTypes[role],
+                return [{slotId:`p${page.number}.${role}`, role, zone, type:role === 'inside-message' ? 'text' : slotTypes[role],
                     ...(defaultText[role] ? {defaultText:defaultText[role]} : {}),
                     ...(page.role === 'month-back' && role === 'events' ? {binding:{source:'template-editor.schedule',field:'events',month:page.month}} : {})}];
             });
