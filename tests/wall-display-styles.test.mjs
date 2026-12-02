@@ -84,9 +84,11 @@ test('boxed weekday bands extend the date grid edges with the same month color',
  m.item.wallCalendarSettings.gridStyle='horizontal-sides';
  for(const month of monthMarkup()){
   const weekday=weekdayStyles(month);
-  assert.match(weekday,/linear-gradient\(to right,/);
-  assert.match(weekday,/linear-gradient\(to left,/);
-  assert.equal((weekday.match(/background-image:/g)||[]).length,2);
+  assert.match(weekday,/data-wall-grid-edge="left"[^>]*background-color:/);
+  assert.match(weekday,/data-wall-grid-edge="right"[^>]*background-color:/);
+  assert.equal((weekday.match(/data-wall-grid-edge=/g)||[]).length,2);
+  assert.doesNotMatch(month,/linear-gradient/);
+  assert.match(month,/data-wall-grid-edge="top"[^>]*height:[^;]+;background-color:/);
  }
  m.item.wallCalendarSettings.gridStyle='none';
  for(const month of monthMarkup())assert.doesNotMatch(weekdayStyles(month),/border-(left|right):/);
