@@ -158,7 +158,8 @@
     clone.classList.remove('editor-bleed-visible','export-crop-marks','export-guides-visible');clone.classList.add('review-pdf-page');clone.style.setProperty('border','0','important');clone.style.width='100%';clone.style.height='100%';window.ACDLCanvasProductionGuides?.binding(clone,project.productType,{review:true});
     clone.querySelectorAll('.empty-frame').forEach(node=>{const element=node.closest('.free-element');if(element)element.remove();else node.remove()});
     const sheet=document.createElement('section');sheet.className='review-pdf-sheet';sheet.dataset.pageId=pageInfo.id;sheet.setAttribute('aria-label',roleLabel(pageInfo));sheet.style.width=`${width}mm`;sheet.style.height=`${height}mm`;sheet.appendChild(clone);root.appendChild(sheet);
-    layouts.push({clone,fitSchedule});
+    const scheduleLayer=fitSchedule && clone.querySelector('.range-event-layer');
+    layouts.push({clone,fitSchedule,scheduleLayer,unfittedSchedule:scheduleLayer?.cloneNode(true)});
    }
   }catch(error){failed=error;console.error('review PDF render failed',error)}
   const restored=window.ACDLPreviewState.restore(project,saved);selectedPageId=restored.pageId;selectedElementId=restored.elementId;selectedElementScope=restored.scope;calendarEditing=restored.calendarEditing;preview=restored.preview;previewType=restored.previewType;
@@ -168,21 +169,36 @@
    @page{size:${width}mm ${height}mm;margin:0}
    @media screen{
     .review-pdf-root.review-pdf-measuring{display:block!important;position:fixed;top:0;left:-100000px;visibility:hidden;pointer-events:none}
-    .review-pdf-measuring .review-pdf-sheet{position:relative;box-sizing:border-box;overflow:hidden}
-    .review-pdf-measuring .review-pdf-sheet>.page{position:relative!important;inset:auto!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;margin:0!important;transform:none!important;zoom:1!important;overflow:hidden!important}
-   }`;
+   }
+   .review-pdf-measuring .review-pdf-sheet{position:relative;box-sizing:border-box;overflow:hidden}
+   .review-pdf-measuring .review-pdf-sheet>.page{position:relative!important;inset:auto!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;margin:0!important;transform:none!important;zoom:1!important;overflow:hidden!important}`;
   root.classList.add('review-pdf-measuring');
   document.head.appendChild(pageStyle);document.body.appendChild(root);normalizePrintCompositing(root);
   const originalTitle=document.title;
   const metadata=project?.template?.metadata||{};document.title=`${safeFilePart(metadata.name||project?.book?.id)}-review-${safeFilePart(metadata.version||'draft')}`;
-  const cleanup=()=>{document.body.classList.remove('review-pdf-printing');root.remove();pageStyle.remove();document.title=originalTitle;finish()};
+  const fitOutputSchedules=()=>{
+   for(const layout of layouts){
+    const {clone,fitSchedule,scheduleLayer,unfittedSchedule}=layout;
+    if(fitSchedule){
+     if(scheduleLayer){
+      const freshLayer=unfittedSchedule.cloneNode(true);
+      scheduleLayer.replaceWith(freshLayer);
+      layout.scheduleLayer=freshLayer;
+     }
+     fitSchedule(clone);
+    }else window.ACDLSharedCalendarAnnotations?.fit(clone);
+   }
+  };
+  const cleanup=()=>{window.removeEventListener('beforeprint',fitOutputSchedules);document.body.classList.remove('review-pdf-printing');root.remove();pageStyle.remove();document.title=originalTitle;finish()};
   try{
    if(document.fonts?.ready)await document.fonts.ready;await optimizeReviewBackgrounds(root);await waitForImages(root);await nextFrame();
-   document.body.classList.add('review-pdf-printing');await nextFrame();for(const {clone,fitSchedule} of layouts){
-    if(fitSchedule)fitSchedule(clone);
-    else window.ACDLSharedCalendarAnnotations?.fit(clone);
-   }
-   window.ACDLWallCalendar?.assertFits(root);await preparePrintFeatherMasks(root);await nextFrame();
+   document.body.classList.add('review-pdf-printing');
+   await preparePrintFeatherMasks(root);
+   await nextFrame();
+   fitOutputSchedules();
+   window.ACDLWallCalendar?.assertFits(root);
+   // Printing can reflow the calendar after the off-screen layout has been measured.
+   window.addEventListener('beforeprint',fitOutputSchedules);
    showEditorToast(optimize ? '인쇄 창에서 PDF로 저장한 다음, 최적화 창에서 저장한 파일을 선택하세요.' : '인쇄 화면에서 대상을 “PDF로 저장”으로 선택하세요. 이 파일은 검토용이며 인쇄 원고가 아닙니다.');
    window.print();
    if(optimize)setTimeout(openPreviewOptimizer,0);
