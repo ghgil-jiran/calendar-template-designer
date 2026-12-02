@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "ignoreCommand": "test \"$(git log -1 --format=%s)\" = 'Merge PR #25: school calendar work rules (skip Vercel once)' && test \"$(git rev-parse HEAD^1)\" = '54692f7b2b6e3a046a747d6a45665ba869ed1298' && git diff --quiet HEAD^1 HEAD -- . ':(exclude)AGENTS.md' ':(exclude)AI_START_HERE.md' ':(exclude)vercel.json'",
+  "ignoreCommand": "test \"$(git log -1 --format=%s)\" = 'Repair PR 25 Vercel skip' && test \"$(git rev-parse HEAD^1)\" = 'f70e3169a1119355c7a4a915141ad1ec5b2af384'",
   "buildCommand": "node scripts/build-vercel-static.mjs",
   "outputDirectory": "public",
   "headers": [
