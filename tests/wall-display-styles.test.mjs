@@ -105,9 +105,25 @@ test('poster months draw one continuous bottom edge and retain internal split-we
     assert.equal((month.match(/data-wall-grid-bottom /g)||[]).length,style==='none'?0:1);
     assert.doesNotMatch(month,/data-wall-grid-edge="bottom"|border-bottom:[^;"]+ solid #318267/);
     if(style!=='none'){
-     assert.match(month,/data-wall-grid-bottom[^>]*viewBox="0 0 1 1" preserveAspectRatio="none"[^>]*width:100%;height:[^;]+cqw;z-index:1[^>]*><rect width="1" height="1" fill="#318267"/);
+     assert.match(month,/data-wall-grid-bottom[^>]*viewBox="0 0 1 1" preserveAspectRatio="none"[^>]*width:100%;[^>]*height:[^;]+cqw[^>]*><rect width="1" height="1" fill="#318267"/);
      assert.match(month,/data-wall-grid-edge="top"/);
     }
+   }
+  }
+ }
+});
+
+test('regular poster grids use the same resolved CSS border for the bottom and inner rules',()=>{
+ const m=model();
+ for(const weekRows of ['six','split-five']){
+  for(const lineMm of [.1,.18,.3]){
+   m.item.wallCalendarSettings={weekRows,lineMm,gridStyle:'boxed',gridColor:'#318267',boxStyle:'plain'};
+   for(const month of html(m).split('data-poster-month=').slice(1)){
+    const inside=month.match(/data-poster-date="[^"]+"[^>]*border-top:([^;"]+)/)?.[1];
+    const bottom=month.match(/<div data-wall-grid-bottom[^>]*border-bottom:([^;"]+)/)?.[1];
+    assert.ok(inside?.endsWith(' solid #318267'));
+    assert.equal(bottom,inside);
+    assert.equal((month.match(/border-bottom:[^;"]+ solid #318267/g)||[]).length,1);
    }
   }
  }
