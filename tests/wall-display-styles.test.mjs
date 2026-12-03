@@ -93,3 +93,22 @@ test('boxed weekday bands extend the date grid edges with the same month color',
  m.item.wallCalendarSettings.gridStyle='none';
  for(const month of monthMarkup())assert.doesNotMatch(weekdayStyles(month),/border-(left|right):/);
 });
+
+test('poster months draw one continuous bottom edge and retain internal split-week lines',()=>{
+ const m=model();
+ for(const weekRows of ['six','split-five']){
+  for(const style of ['boxed','horizontal-sides','horizontal','none']){
+   m.item.wallCalendarSettings={weekRows,gridStyle:style,lineMm:.08,gridColor:'#318267'};
+   const months=html(m).split('data-poster-month=').slice(1);
+   assert.ok(months.length);
+   for(const month of months){
+    assert.equal((month.match(/data-wall-grid-bottom /g)||[]).length,style==='none'?0:1);
+    assert.doesNotMatch(month,/data-wall-grid-edge="bottom"|border-bottom:[^;"]+ solid #318267/);
+    if(style!=='none'){
+     assert.match(month,/data-wall-grid-bottom[^>]*width:100%;height:[^;]+cqw[^>]*><rect width="100%" height="100%" fill="#318267"/);
+     assert.match(month,/data-wall-grid-edge="top"/);
+    }
+   }
+  }
+ }
+});
