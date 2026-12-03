@@ -128,3 +128,27 @@ test('regular poster grids use the same resolved CSS border for the bottom and i
   }
  }
 });
+
+test('poster title overrides survive common updates and saved data reload',()=>{
+ const {p,item}=model();
+ const otherPage=p.book.pageInstances[1];
+ const other=p.book.elementsByPage[otherPage.id].find(e=>e.academicPoster);
+ const titles={titleNumberPt:31,titleEnglishPt:17,titleNumberColor:'#127899',titleEnglishColor:'#444444'};
+ wall.apply(p,item,{...wall.resolve(item,p),...titles},{month:4,changedSettings:Object.keys(titles)});
+ assert.deepEqual({...item.wallMonthOverrides['4']},titles);
+ assert.equal(other.wallMonthOverrides?.['4'],undefined);
+ wall.apply(p,item,{...wall.resolve(item,p),titleNumberPt:22,titleEnglishPt:14},{
+  allPages:true,changedSettings:['titleNumberPt','titleEnglishPt']
+ });
+ const saved=JSON.parse(JSON.stringify(p));
+ const reopened=saved.book.elementsByPage[p.book.pageInstances[0].id].find(e=>e.academicPoster);
+ assert.equal(wall.resolve(reopened,saved,4).titleNumberPt,31);
+ assert.equal(wall.resolve(reopened,saved,4).titleEnglishPt,17);
+ assert.equal(wall.resolve(reopened,saved,5).titleNumberPt,22);
+ assert.equal(wall.resolve(other,p,10).titleEnglishPt,14);
+ wall.apply(p,item,{...wall.resolve(item,p,4),titleNumberColor:undefined},{month:4,changedSettings:['titleNumberColor']});
+ assert.equal(item.wallMonthOverrides['4'].titleNumberColor,undefined);
+ assert.equal(item.wallMonthOverrides['4'].titleEnglishColor,'#444444');
+ wall.apply(p,item,wall.resolve(item,p),{resetMonths:true});
+ assert.equal(item.wallMonthOverrides,undefined);
+});
