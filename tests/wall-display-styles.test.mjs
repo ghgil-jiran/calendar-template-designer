@@ -105,7 +105,7 @@ test('poster months draw one continuous bottom edge and retain internal split-we
     assert.equal((month.match(/data-wall-grid-bottom /g)||[]).length,style==='none'?0:1);
     assert.doesNotMatch(month,/data-wall-grid-edge="bottom"|border-bottom:[^;"]+ solid #318267/);
     if(style!=='none'){
-     assert.match(month,/data-wall-grid-bottom[^>]*width:100%;height:[^;]+cqw[^>]*><rect width="100%" height="100%" fill="#318267"/);
+     assert.match(month,/data-wall-grid-bottom[^>]*viewBox="0 0 1 1" preserveAspectRatio="none"[^>]*width:100%;height:[^;]+cqw;z-index:1[^>]*><rect width="1" height="1" fill="#318267"/);
      assert.match(month,/data-wall-grid-edge="top"/);
     }
    }

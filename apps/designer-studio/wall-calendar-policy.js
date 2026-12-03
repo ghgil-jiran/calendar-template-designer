@@ -197,7 +197,7 @@ minimal:{listPosition:'bottom',gridStyle:'none',schedulePlacement:'list',referen
   return '<svg aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">'+rects+'</svg>';
  };
  // Draw the outside bottom as one filled vector so PDF export cannot join different cell edge types.
- const bottomGridMarkup=v.gridStyle==='none'?'':'<svg data-wall-grid-bottom aria-hidden="true" style="position:absolute;left:0;bottom:0;width:100%;height:'+lineWidth+';pointer-events:none"><rect width="100%" height="100%" fill="'+lineColor+'"/></svg>';
+ const bottomGridMarkup=v.gridStyle==='none'?'':'<svg data-wall-grid-bottom aria-hidden="true" viewBox="0 0 1 1" preserveAspectRatio="none" style="position:absolute;left:0;bottom:0;width:100%;height:'+lineWidth+';z-index:1;display:block;overflow:visible;pointer-events:none"><rect width="1" height="1" fill="'+lineColor+'"/></svg>';
  const weekdayEdges=index=>!sideRails&&v.gridStyle!=='boxed'?[]:index===0?['left']:index===weekdayNames.length-1?['right']:[];
  const dateEdges=index=>{
   if(v.gridStyle==='none')return [];
