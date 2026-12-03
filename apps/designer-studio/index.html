@@ -89,7 +89,7 @@
 <header class="app-header"><div class="brand-block"><div id="appBrand" class="brand">우리학교인쇄 CALENDAR EDITOR <span class="framework-badge">v2.0 Alpha</span></div><div class="editor-context" aria-label="현재 작업 위치"><span id="currentWorkflowMenu" class="current-workflow-menu">새 템플릿 만들기</span><span class="context-divider">/</span><span id="currentTemplateTitle" class="current-template-title">새 템플릿</span></div></div><a href="./production-review.html" class="admin-session-btn production-review-nav editor-chrome" hidden>제작 검수</a><button id="adminSessionBtn" class="admin-session-btn editor-chrome" type="button">Sign Out</button><input id="fileInput" class="hidden" type="file" accept=".json,.acdlpkg,application/json,application/zip"></header>
 <nav id="workspaceMenubar" class="workspace-menubar editor-chrome" aria-label="서비스 및 템플릿 메뉴">
  <button id="returnHomeBtn" class="workspace-menu home-btn" type="button">처음으로</button>
- <div class="header-group template-menu-wrap"><button id="templateMenuBtn" class="workspace-menu">템플릿 ▾</button><div id="templateMenuDropdown" class="template-menu-dropdown hidden"><button id="newBtn">새 템플릿</button><button id="libraryBtn">템플릿 라이브러리</button><button id="loadBtn">템플릿 열기</button><button id="saveBtn">템플릿 저장</button><button id="reviewPdfBtn">검토용 PDF 저장</button><button id="aiImageReviewPdfBtn">AI 생성 이미지 검토용 PDF</button></div></div>
+ <div class="header-group template-menu-wrap"><button id="templateMenuBtn" class="workspace-menu">템플릿 ▾</button><div id="templateMenuDropdown" class="template-menu-dropdown hidden"><button id="newBtn">새 템플릿</button><button id="libraryBtn">템플릿 라이브러리</button><button id="loadBtn">템플릿 열기</button><button id="saveBtn">템플릿 저장</button><button id="reviewPdfBtn">검토용 PDF 저장</button><button id="previewPdfBtn">미리보기용 PDF 저장</button><button id="aiImageReviewPdfBtn">AI 생성 이미지 검토용 PDF</button></div></div>
  <button id="templateSettingsBtn" class="workspace-menu">템플릿 설정</button><span class="menubar-spacer"></span><div class="header-group template-menu-wrap preview-menu-wrap"><button id="previewMenuBtn" class="workspace-menu preview-menu" type="button">미리 보기 ▾</button><div id="previewMenuDropdown" class="template-menu-dropdown hidden"><button type="button" data-menu-action="preview-page">현재 페이지 미리보기</button><button id="fullPreviewBtn" type="button">전체 미리보기</button></div></div>
 </nav>
 <div id="pagePreviewToolbar" class="preview-toolbar" role="toolbar" aria-label="현재 페이지 미리보기 메뉴"><div class="preview-heading"><strong>현재 페이지 미리보기</strong><span id="pagePreviewName"></span></div><span class="preview-spacer"></span><button id="previewPrevPageBtn">이전 페이지</button><button id="previewNextPageBtn">다음 페이지</button><button id="returnToEditBtn">편집으로 돌아가기</button></div>
@@ -326,7 +326,16 @@
 <script src="./features/preview-entry-runtime.js?v=20260907.3" data-runtime-source="preview-entry-runtime"></script>
 <script src="./editor-session.js?v=20261127.text-outline"></script>
 <script src="./features/object-editing-workspace-layout-v38.js?v=20261122.editor-controls" data-runtime-source="workspace-layout-v38-runtime editor-page-auto-fit-runtime"></script>
-<script src="./production-editor-adapter.js?v=20261006.2"></script><script src="./features/production-render-context.js?v=20261130.pdf-desk-schedule"></script><script src="./features/preview-pdf-review-export.js?v=20261130.print-bleed" data-runtime-source="review-pdf-export-runtime editor-worker-print-runtime"></script><script src="./features/ai-image-review-export.js?v=20260922.1" data-runtime-source="ai-image-review-pdf-runtime"></script>
+<script src="./production-editor-adapter.js?v=20261006.2"></script><script src="./features/production-render-context.js?v=20261130.pdf-desk-schedule"></script><dialog id="previewPdfOptimizeDialog" aria-labelledby="previewPdfOptimizeTitle" style="max-width:min(430px,92vw);padding:20px">
+ <h2 id="previewPdfOptimizeTitle">미리보기용 PDF 최적화</h2>
+ <p>인쇄 창에서 PDF로 저장한 파일을 선택하면 무손실로 최적화한 PDF를 다운로드합니다.</p>
+ <label for="previewPdfOptimizeInput">저장한 PDF 파일</label>
+ <input type="file" id="previewPdfOptimizeInput" accept=".pdf,application/pdf">
+ <p id="previewPdfOptimizeStatus" role="status" aria-live="polite"></p>
+ <form method="dialog"><button>닫기</button></form>
+</dialog>
+<script src="./features/preview-pdf-lossless.js?v=20261202.1"></script>
+<script src="./features/preview-pdf-review-export.js?v=20261202.schedule-print" data-runtime-source="review-pdf-export-runtime editor-worker-print-runtime"></script><script src="./features/ai-image-review-export.js?v=20260922.1" data-runtime-source="ai-image-review-pdf-runtime"></script>
 <script src="./schedule-api-client.js"></script>
 <script src="./calendar-type-platform-runtime.js?v=20261002.4"></script>
 <script src="./features/no-ai-design-runtime.js?v=20261115.packages1"></script>

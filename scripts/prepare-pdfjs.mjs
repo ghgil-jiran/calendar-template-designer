@@ -9,6 +9,7 @@ export async function preparePdfJs(root=resolve(dirname(fileURLToPath(import.met
  const pdfTools=resolve(root,'apps/designer-studio/pdf-tools');
  await mkdir(pdfTools,{recursive:true});
  await cp(resolve(root,'node_modules/pdf-lib/dist/pdf-lib.esm.min.js'),resolve(pdfTools,'pdf-lib.esm.min.js'));
+ await cp(resolve(root,'node_modules/pdf-lib/dist/pdf-lib.min.js'),resolve(pdfTools,'pdf-lib.min.js'));
  await cp(resolve(root,'node_modules/pdf-lib/LICENSE.md'),resolve(pdfTools,'LICENSE.md'));
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))await preparePdfJs();
