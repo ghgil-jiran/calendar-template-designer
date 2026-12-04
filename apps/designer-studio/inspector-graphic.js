@@ -69,7 +69,9 @@
           ...(values.softEdgePt === undefined ? {} : {softEdgePt: root.ACDLPhotoFrameModel.softEdgeSize(values.softEdgePt)}),
           shadow: values.shadow === true || values.shadow === 'true',
           shadowColor: values.shadowColor || item.style?.shadowColor || '#000000',
-          shadowBlur: Number(values.shadowBlur ?? item.style?.shadowBlur ?? 0)
+          shadowBlur: Number(values.shadowBlur ?? item.style?.shadowBlur ?? 0),
+          shadowX: Number(values.shadowX ?? item.style?.shadowX ?? 0),
+          shadowY: Number(values.shadowY ?? item.style?.shadowY ?? 0)
         };
       }
     }
