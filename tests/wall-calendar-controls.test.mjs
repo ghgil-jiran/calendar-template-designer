@@ -14,7 +14,7 @@ import '../apps/designer-studio/shared-screen-mini-calendar.js';
 const wall=ACDLWallCalendar,mini=ACDLSharedMiniCalendar,grid=(p,i)=>p.book.elementsByPage[p.book.pageInstances[i].id].find(e=>e.academicPoster);
 function inspector(project=ACDLWallSampleB.create()){
  const nodes=new Map();let html='';
- const host={querySelector:()=>({querySelector:()=>({}),querySelectorAll:()=>[]}),querySelectorAll:()=>[]};
+ const host={addEventListener(){},querySelector:()=>({querySelector:()=>({}),querySelectorAll:()=>[]}),querySelectorAll:()=>[]};
  function node(id,attrs=''){const listeners=new Map();return {id,disabled:false,value:attrs.match(/value="([^"]*)"/)?.[1]||'',checked:/\bchecked\b/.test(attrs),min:attrs.match(/min="([^"]*)"/)?.[1]||'',max:attrs.match(/max="([^"]*)"/)?.[1]||'',parentElement:{firstChild:{}},dataset:{},closest:()=>({}),after(){},addEventListener(name,fn){listeners.set(name,[...(listeners.get(name)||[]),fn]);},dispatchEvent(e){for(const fn of listeners.get(e.type)||[])fn(e);this['on'+e.type]?.(e);}};}
  const panel={get innerHTML(){return html},set innerHTML(value){html=value;nodes.clear();for(const m of value.matchAll(/<[a-z]+\b([^>]*\bid="([^"]+)"[^>]*)>/g))nodes.set(m[2],node(m[2],m[1]));for(const m of value.matchAll(/<select\b[^>]*id="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)){const opts=[...m[2].matchAll(/<option([^>]*)>([^<]*)<\/option>/g)],selected=opts.find(o=>/selected/.test(o[1]))||opts[0];nodes.get(m[1]).value=selected?.[1].match(/value="([^"]*)"/)?.[1]??selected?.[2]??'';}},querySelector:()=>({querySelector:()=>({}),querySelectorAll:()=>[]}),querySelectorAll:()=>[]};
  const ctx=vm.createContext({ACDLFontCatalog:globalThis.ACDLFontCatalog,ACDLWallCalendar:wall,ACDLSharedMiniCalendar:mini,project,renderInspector(){},startElementPointer(){},sourceElement:()=>grid(project,0),selectedPage:()=>project.book.pageInstances[0],document:{createElement:()=>({}),getElementById:id=>id==='inspector'?{querySelector:()=>panel}:['wallCommonFields','wallMonthFields'].includes(id)?host:nodes.get(id),querySelector:()=>null},inspectorDirty:false,inspectorTracked:[],registerInspectorSaveButton(){},change:fn=>{fn();ctx.renderInspector()},confirmDiscardInspectorChanges:()=>true,Event:class {constructor(type){this.type=type}},structuredClone});ctx.window=ctx;vm.runInContext(fs.readFileSync(new URL('../apps/designer-studio/wall-calendar-editor.js',import.meta.url),'utf8'),ctx);ctx.renderInspector();
@@ -161,4 +161,40 @@ test('wall editor exposes and saves the list column separator option',()=>{
  ui.change('listColumnColors',true);
  ui.apply();
  assert.equal(inspector(JSON.parse(JSON.stringify(ui.project))).nodes.get('walllistColumnColors').checked,true);
+});
+
+test('month fields survive switching months and reloading, with common values inherited per field',()=>{
+ const ui=inspector(),p=ui.project;
+ const select=(editor,month)=>{
+  const field=editor.nodes.get('wallMonthScope');
+  field.value=month;
+  field.onchange();
+ };
+ const set=(editor,id,value)=>{editor.nodes.get('wallMonth'+id).value=String(value);};
+ select(ui,'2027-03');
+ set(ui,'titleNumberPt',31);
+ set(ui,'titleNumberFontFamily','ONE Mobile POP');
+ set(ui,'dateAlign','center');
+ ui.nodes.get('wallMonthApply').onclick();
+ select(ui,'2027-04');
+ set(ui,'titleEnglishPt',14);
+ set(ui,'titleEnglishColorMode','custom');
+ set(ui,'titleEnglishColor','#123456');
+ ui.nodes.get('wallMonthApply').onclick();
+ select(ui,'2027-03');
+ assert.equal(ui.nodes.get('wallMonthtitleNumberFontFamily').value,'ONE Mobile POP');
+ assert.equal(ui.nodes.get('wallMonthdateAlign').value,'center');
+ assert.match(ui.nodes.get('wallOverrideNotice').textContent,/개별 설정이 있는 월 2개/);
+ ui.change('titleNumberPt',26);
+ ui.apply();
+
+ const reopened=inspector(JSON.parse(JSON.stringify(p)));
+ select(reopened,'2027-03');
+ assert.equal(reopened.nodes.get('wallMonthtitleNumberPt').value,'31');
+ assert.equal(reopened.nodes.get('wallMonthtitleNumberFontFamily').value,'ONE Mobile POP');
+ assert.equal(reopened.nodes.get('wallMonthdateAlign').value,'center');
+ select(reopened,'2027-04');
+ assert.equal(reopened.nodes.get('wallMonthtitleNumberPt').value,'26');
+ assert.equal(reopened.nodes.get('wallMonthtitleEnglishPt').value,'14');
+ assert.equal(reopened.nodes.get('wallMonthtitleEnglishColor').value,'#123456');
 });

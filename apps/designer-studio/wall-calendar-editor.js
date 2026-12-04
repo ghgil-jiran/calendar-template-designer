@@ -8,10 +8,10 @@
  function check(id,title,description='',checked=false){return '<label class="wall-check-row"><input id="'+id+'" type="checkbox" '+(checked?'checked':'')+'><span class="wall-check-copy"><span class="wall-check-title">'+title+'</span>'+(description?'<span class="wall-check-description">'+description+'</span>':'')+'</span></label>';}
 
  function section(key,title,content,open=false){return '<details class="poster-inspector-section" data-wall-section="'+key+'" '+(open?'open':'')+'><summary>'+title+'</summary>'+content+'</details>';}
- function form(v,prefix,columns,canChangeArrangement=false,sample,arrangementField=''){const bounds=key=>api.fontBounds[key]||({columnGapMm:[0,15],rowGapMm:[0,15],paddingMm:[0,5],lineMm:[.01,1],listPercent:[15,50],listWidthPercent:[20,55],listLineHeight:[8,48],listPaddingTop:[0,15],listPaddingRight:[0,15],listPaddingBottom:[0,15],listPaddingLeft:[0,15]}[key]||[0,100]);const n=(key,value=v[key],hint='')=>'<label>'+numbers[key]+'<input id="'+prefix+key+'" type="number" min="'+bounds(key)[0]+'" max="'+bounds(key)[1]+'" step="'+(key==='lineMm'?'.01':'.1')+'" value="'+value+'" placeholder="'+esc(hint)+'"></label>',choice=key=>{const [label,options]=choices[key];return '<label>'+label+'<select id="'+prefix+key+'">'+options.map(([id,name])=>'<option value="'+id+'" '+(String(v[key])===String(id)?'selected':'')+'>'+name+'</option>').join('')+'</select></label>';};
+ function form(v,prefix,columns,canChangeArrangement=false,sample,arrangementField=''){const bounds=key=>api.fontBounds[key]||({columnGapMm:[0,15],rowGapMm:[0,15],paddingMm:[0,5],lineMm:[.01,1],listPercent:[15,50],listWidthPercent:[20,55],listLineHeight:[8,48],listPaddingTop:[0,15],listPaddingRight:[0,15],listPaddingBottom:[0,15],listPaddingLeft:[0,15]}[key]||[0,100]);const n=(key,value=v[key],hint='')=>'<label>'+numbers[key]+'<input id="'+prefix+key+'" type="number"'+(key==='eventPt'?' data-optional="true"':'')+' min="'+bounds(key)[0]+'" max="'+bounds(key)[1]+'" step="'+(key==='lineMm'?'.01':'.1')+'" value="'+value+'" placeholder="'+esc(hint)+'"></label>',choice=key=>{const [label,options]=choices[key];return '<label>'+label+'<select id="'+prefix+key+'">'+options.map(([id,name])=>'<option value="'+id+'" '+(String(v[key])===String(id)?'selected':'')+'>'+name+'</option>').join('')+'</select></label>';};
   const font=(key,label)=>'<label>'+label+'<select id="'+prefix+key+'"><option value="">공통 글꼴 사용</option>'+window.ACDLFontCatalog.choices(v[key]).map(name=>'<option'+(name===v[key]?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
   const color=key=>'<label>'+optionalColors[key]+'<select id="'+prefix+key+'Mode"><option value="">템플릿 색상 사용</option><option value="custom" '+(v[key]?'selected':'')+'>직접 지정</option></select></label><label data-wall-color="'+key+'">색상<input type="color" id="'+prefix+key+'" value="'+(v[key]||'#17202e')+'"></label>';
-  const titlePart=(key,label)=>'<fieldset data-wall-title-part="'+key+'"><legend>'+label+'</legend>'+font('title'+key+'FontFamily',label+' 글꼴')+'<label>'+label+' 크기 (pt)<input type="number" min="6" max="72" step="0.1" placeholder="'+(key==='Year'?'기본 크기 사용':'공통 크기 사용')+'" id="'+prefix+'title'+key+'Pt" value="'+(v['title'+key+'Pt']??'')+'"></label>'+color('title'+key+'Color')+'</fieldset>';
+  const titlePart=(key,label)=>'<fieldset data-wall-title-part="'+key+'"><legend>'+label+'</legend>'+font('title'+key+'FontFamily',label+' 글꼴')+'<label>'+label+' 크기 (pt)<input type="number" data-optional="true" min="6" max="72" step="0.1" placeholder="'+(key==='Year'?'기본 크기 사용':'공통 크기 사용')+'" id="'+prefix+'title'+key+'Pt" value="'+(v['title'+key+'Pt']??'')+'"></label>'+color('title'+key+'Color')+'</fieldset>';
   const modeCards='<div class="schedule-style-options" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px" role="group" aria-label="일정 표시">'+[['bar','색상 막대'],['text','텍스트만'],['line','가는 선']].map(([mode,label])=>'<button type="button" class="action secondary" data-wall-mode="'+mode+'" aria-pressed="false">'+label+'</button>').join('')+'</div><div hidden>'+choice('scheduleDisplayMode')+'</div>';
   return section('layout','기본 구성','<label>적용 스타일<select id="'+prefix+'StylePreset">'+[['custom','사용자 설정'],...(canChangeArrangement?Object.entries(api.onePageStyles).map(([key,style])=>[key,style.label]):[]),['basic-1-1','기본형 1-1 · 아래 목록'],['basic-1-2','기본형 1-2 · 오른쪽 목록'],['basic-2-1','기본형 2-1 · 아래 목록'],['basic-2-2','기본형 2-2 · 오른쪽 목록'],['minimal','간결형 · 날짜와 하단 목록'],['grid','격자형 · 격자와 하단 목록'],['schedule','일정형 · 날짜 칸에 표시']].filter(([key])=>!['E','F'].includes(sample)||['custom','poster-bottom','poster-right'].includes(key)).map(([key,label])=>'<option value="'+key+'" '+(api.presetName(v,canChangeArrangement?columns:undefined)===key?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+choice('schedulePlacement')+choice('referencePlacement')+choice('listPosition')+arrangementField+'<p class="hint">스타일은 표시 형태만 바꿉니다. 연결 연월·일정 데이터·포함 정보·개체 배치는 유지됩니다.</p>',true)+'<p id="'+prefix+'SmallTypeHint" class="wall-small-type-hint" role="status"></p>'+
   section('dates','월 제목·요일·날짜',
@@ -19,7 +19,7 @@
    titlePart('Number','월 숫자')+titlePart('English','영문 월명')+titlePart('Year','내년 연도')+'</fieldset>'+
    '<fieldset><legend>요일</legend>'+check(prefix+'showWeekdays','요일 표시','날짜 위에 요일을 표시합니다.',v.showWeekdays)+choice('weekdayFormat')+n('weekdayPt')+font('weekdayFontFamily','요일 글꼴')+color('weekdayColor')+color('weekdayBackgroundColor')+'</fieldset>'+
    '<fieldset><legend>날짜</legend>'+n('datePt')+choice('dateAlign')+'</fieldset>')+
-  section('cell-info','날짜 칸 정보·일정',check(prefix+'cellAutoFit','날짜 칸 일정 자동 맞춤','일정 행간과 글자 크기를 조정합니다. 최소 3pt입니다.',v.cellAutoFit)+'<p id="'+prefix+'SizeHint" class="hint"></p><div data-wall-field="school">'+modeCards+n('eventPt',v.schedulePt??(v.autoSchedulePt==null?v.eventPt:''),v.autoSchedulePt==null?'':'자동 ('+v.autoSchedulePt+')')+check(prefix+'cellScheduleBullet','일정 앞 불릿 표시','',v.scheduleBullet)+'<label>일정 영역 높이 (px)<input id="'+prefix+'scheduleBarHeight" type="number" min="1" max="24" placeholder="'+(v.autoScheduleHeight==null?'자동':'자동 ('+v.autoScheduleHeight+')')+'" step="0.1" value="'+(v.scheduleBarHeight??'')+'"></label>'+check(prefix+'scheduleRangeEachDay','기간 일정을 날짜마다 표시','',v.scheduleRangeEachDay)+check(prefix+'scheduleJoinText','텍스트 일정을 한 줄로 연결','',v.scheduleJoinText)+'<div data-wall-field="legacy-range">'+choice('rangeMode')+'</div>'+choice('rangeLabelMode')+'</div><div data-wall-field="references">'+choice('referenceLayout')+n('referencePt')+'</div>',true)+
+  section('cell-info','날짜 칸 정보·일정',check(prefix+'cellAutoFit','날짜 칸 일정 자동 맞춤','일정 행간과 글자 크기를 조정합니다. 최소 3pt입니다.',v.cellAutoFit)+'<p id="'+prefix+'SizeHint" class="hint"></p><div data-wall-field="school">'+modeCards+n('eventPt',v.schedulePt??(v.autoSchedulePt==null?v.eventPt:''),v.autoSchedulePt==null?'':'자동 ('+v.autoSchedulePt+')')+check(prefix+'cellScheduleBullet','일정 앞 불릿 표시','',v.scheduleBullet)+'<label>일정 영역 높이 (px)<input id="'+prefix+'scheduleBarHeight" type="number" data-optional="true" min="1" max="24" placeholder="'+(v.autoScheduleHeight==null?'자동':'자동 ('+v.autoScheduleHeight+')')+'" step="0.1" value="'+(v.scheduleBarHeight??'')+'"></label>'+check(prefix+'scheduleRangeEachDay','기간 일정을 날짜마다 표시','',v.scheduleRangeEachDay)+check(prefix+'scheduleJoinText','텍스트 일정을 한 줄로 연결','',v.scheduleJoinText)+'<div data-wall-field="legacy-range">'+choice('rangeMode')+'</div>'+choice('rangeLabelMode')+'</div><div data-wall-field="references">'+choice('referenceLayout')+n('referencePt')+'</div>',true)+
   section('list','월별 일정 목록',check(prefix+'listAutoFit','월별 일정 목록 자동 맞춤','단 수를 직접 지정하면 글자와 행간을 맞춥니다. 단 수가 자동이면 글자 크기와 줄 높이를 유지합니다.',v.listAutoFit)+choice('listLayout')+font('listFontFamily','목록 글꼴')+n('listPt')+n('listLineHeight')+'<fieldset><legend>목록 안쪽 여백</legend><div class="grid2">'+['Top','Right','Bottom','Left'].map(side=>n('listPadding'+side)).join('')+'</div></fieldset>'+'<div data-wall-field="bottom-list">'+n('listPercent')+'</div><div data-wall-field="right-list">'+n('listWidthPercent')+'</div>'+choice('listGrouping')+check(prefix+'listColumnColors','단 구분선 표시','',v.listColumnColors)+check(prefix+'scheduleBullet','일정 앞 불릿 표시','',v.scheduleBullet)+check(prefix+'listHolidays','공휴일 표시','',v.includeHolidays))+
   section('grid','격자·간격',choice('gridStyle')+color('gridColor')+'<div class="grid2">'+n('lineMm')+n('paddingMm')+'</div>'+(prefix==='ctpWall'?gapFields(v,prefix):''))+
   section('fonts','글꼴·색상','<label>일정 자간 (em)<input type="number" id="'+prefix+'scheduleTracking" min="-0.1" max="0.2" step="0.01" value="'+(v.scheduleTracking??0)+'"></label><label>공통 글꼴<select id="'+prefix+'fontFamily">'+window.ACDLFontCatalog.choices(v.fontFamily).map(font=>'<option'+(font===v.fontFamily?' selected':'')+'>'+esc(font)+'</option>').join('')+'</select></label><div class="grid2">'+[['dateColor','평일','#17202e'],['sunday','일요일·공휴일','#d92d20'],['saturday','토요일','#175cd3']].map(([key,label,fallback])=>'<label>'+label+'<input type="color" id="'+prefix+key+'" value="'+esc(v[key]||fallback)+'"></label>').join('')+'</div><p class="hint">공공 정보 종류별 색상은 탁상형과 같은 공통 색상 설정을 사용합니다.</p>')+
@@ -148,7 +148,7 @@
     '<label>배열<select id="wallColumns">'+columns.map(c=>'<option value="'+c+'" '+(geometry.columns===c?'selected':'')+'>'+c+'열 × '+Math.ceil(item.monthCount/c)+'행</option>').join('')+'</select></label>')+
    section('columns','월 간격·구분선',gapFields(common,'wall')+dividerFields(common))+
    section('sharing','적용 범위·공간 검사',sharing+check('wallResetMonths','월별 개별 설정 초기화')+'<button type="button" id="wallCheck" class="action secondary">공간 부족 확인</button><p id="wallStatus" role="status"></p>')+
-   '<button type="button" id="wallApply" class="action">공통 설정 적용</button></div>'+
+   '<p id="wallOverrideNotice" class="hint" role="status"></p><button type="button" id="wallApply" class="action">공통 설정 적용</button></div>'+
    '<label>편집할 월<select id="wallMonthScope"><option value="">공통 설정만 보기</option>'+months.map(m=>'<option value="'+monthKey(m)+'" '+(m===selected?'selected':'')+'>'+m.year+'년 '+m.month+'월</option>').join('')+'</select></label>'+monthForm+'</section>';
 
   const commonHost=$('wallCommonFields');
@@ -162,11 +162,26 @@
    });
   }
   const initial=read('wall',common);
+  const commonChanges=()=>{
+   const value=read('wall',common);
+   return {value,changedSettings:Object.keys({...initial,...value}).filter(key=>initial[key]!==value[key]),
+    allPages:$('wallAllPages')?.checked||false,resetMonths:$('wallResetMonths').checked,newColumns:Number($('wallColumns').value)};
+  };
+  const explainOverrides=()=>{
+   const {allPages,resetMonths,changedSettings,newColumns}=commonChanges();
+   const candidates=allPages?[...Object.values(project.template.masterElements||{}),...Object.values(project.book.elementsByPage||{})].flat().filter(e=>e.academicPoster):[item];
+   const months=candidates.reduce((count,e)=>count+Object.values(e.wallMonthOverrides||{}).filter(value=>Object.keys(value).length>0).length,0);
+   $('wallOverrideNotice').textContent=!months?'':resetMonths
+    ?'초기화를 적용하면 선택한 범위의 월별 개별 설정이 지워지고 공통값으로 바뀝니다.'
+    :changedSettings.length||newColumns!==geometry.columns
+     ?'공통 변경은 개별값이 없는 항목에 적용됩니다. 개별값은 유지되며, 배열·간격이나 표시 방식에 따라 개별 설정한 월의 배치와 표시가 달라질 수 있습니다.'
+     :'개별 설정이 있는 월 '+months+'개 · 공통 변경 시 개별값은 유지됩니다.';
+  };
+  commonHost.addEventListener('input',explainOverrides);
+  commonHost.addEventListener('change',explainOverrides);
+  explainOverrides();
   $('wallApply').onclick=()=>change(()=>{
-   const value=read('wall',common),changedSettings=Object.keys({...initial,...value}).filter(key=>initial[key]!==value[key]);
-   const resetMonths=$('wallResetMonths').checked;
-   const allPages=$('wallAllPages')?.checked||false;
-   const newColumns=Number($('wallColumns').value);
+   const {value,changedSettings,allPages,resetMonths,newColumns}=commonChanges();
    api.apply(project,item,value,{allPages,columns:newColumns===geometry.columns?null:newColumns,resetMonths,changedSettings});
    for(const [key] of flags)if(changedSettings.includes(key))(project.settings.calendarData||={})[key]=value[key];
   });

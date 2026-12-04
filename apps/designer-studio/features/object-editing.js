@@ -1093,7 +1093,12 @@ function captureInspectorDrafts(){
  if(key!==inspectorRenderedKey||(!inspectorDirty&&!inspectorSavedContainer))return [];
  const fields=new Map();
  inspectorTracked.filter(entry=>entry.container!==inspectorSavedContainer&&entry.button.classList.contains("has-changes")&&inspectorSignature(entry.container)!==entry.initial).forEach(entry=>{
-  entry.container.querySelectorAll("input,select,textarea").forEach(node=>{if(node.id&&node.type!=="file")fields.set(node.id,{id:node.id,value:node.value,checked:node.checked});});
+  entry.container.querySelectorAll("input,select,textarea").forEach(node=>{
+   if(!node.id||node.type==="file")return;
+   const initial=entry.initialFields?.get(node.id);
+   if(initial&&initial.value===node.value&&initial.checked===node.checked)return;
+   fields.set(node.id,{id:node.id,value:node.value,checked:node.checked,wall:!!entry.initialFields});
+  });
  });
  return [...fields.values()];
 }
@@ -1103,7 +1108,10 @@ function registerInspectorSaveButton(button){
  container.querySelectorAll("input,select,textarea").forEach((node,index)=>{if(!node.id)node.id=`inspector-field-${id}-${index}`;});
  const initial=inspectorSignature(container);
  button.classList.add("inspector-save");button.dataset.initialSignature=initial;
- const entry={button,container,initial};inspectorTracked.push(entry);
+ const initialFields=["wallApply","wallMonthApply"].includes(id)
+  ?new Map([...container.querySelectorAll("input,select,textarea")].map(node=>[node.id,{value:node.value,checked:node.checked}]))
+  :null;
+ const entry={button,container,initial,initialFields};inspectorTracked.push(entry);
  const update=()=>{
   const draftChanged=(id==="applySemanticSample"&&semanticImageDraftElementId===sourceElement()?.id&&!!semanticImageDraft)||(["applyElementGeometry","applyGraphicLayout"].includes(id)&&pendingCanvasGeometrySaveId===selectedElementId);
   const changed=inspectorSignature(container)!==initial||draftChanged;
@@ -1267,7 +1275,12 @@ function renderInspector(){
  inspectorRenderedKey=inspectorSelectionKey();
  if(drafts.length){const current=ins;queueMicrotask(()=>{
   if(draftVersion!==inspectorRenderVersion||current!==el("inspector")||draftKey!==inspectorSelectionKey())return;
-  for(const draft of drafts){const node=el(draft.id);if(!node||!current.contains(node))continue;node.value=draft.value;node.checked=draft.checked;node.dispatchEvent(new Event("input",{bubbles:true}));}
+  for(const draft of drafts){
+   const node=el(draft.id);
+   if(!node||!current.contains(node))continue;
+   if(draft.wall&&node.tagName==="SELECT"&&![...node.options].some(option=>option.value===draft.value))continue;
+   node.value=draft.value;node.checked=draft.checked;node.dispatchEvent(new Event("input",{bubbles:true}));
+  }
  });}
 }
 
