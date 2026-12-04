@@ -20,6 +20,16 @@
    return [key,(2027+Math.floor(offset/12))+'년 '+(offset%12+1)+'월 · 월력 '+(match[1]==='back'?'뒷면':'앞면')];
   })]);
  }
+ function pageTargets(pkg){
+  const labels=packageSlots(pkg);
+  if(pkg.pageLayout!==layout32||pkg.size?.startsWith('poster-'))return Object.entries(labels);
+  const months=Object.entries(labels).filter(([key])=>key.startsWith('month-'));
+  return [
+   ['cover','1면 · 표지'],['cover-inside','2면 · 연력'],['interleaf-front','3면 · 학교 상징'],
+   ...months.map(([key,label],index)=>[key,(index+4)+'면 · '+label]),
+   ['back-cover','32면 · 뒷표지 안쪽면 · 학교 정보']
+  ];
+ }
  function monthSlot(pkg,page,legacyOrdinal){
   const side=page.role==='monthly-back'?'back':'front';
   if(pkg?.pageLayout!==layout32)return 'month-'+side+'-'+String(legacyOrdinal).padStart(2,'0');
@@ -39,5 +49,5 @@
  function pageKey(page){return slots[page]?page:null}
  function sourceRef(document,pageNumber){const p=document.pages[pageNumber-1];if(!p)error('PDF 페이지가 없습니다.');return {schemaVersion:'graphic-pdf-source.v1',documentId:document.id,sha256:document.sha256,byteSize:document.byteSize,fileName:document.fileName,pageNumber,widthPt:p.widthPt,heightPt:p.heightPt};}
  function suggestedSlot(name,pageNumber=1){const lower=String(name).toLowerCase();if(/표지|cover/.test(lower)&&!/뒤|뒷|back|안쪽|inside/.test(lower))return 'cover';if(/뒷표지|뒤표지|back.cover/.test(lower))return 'back-cover';if(/월력.*뒤|월력.*뒷|month.back/.test(lower)){const n=lower.match(/(?:^|[^0-9])(\d{1,2})월/);if(n){const m=Number(n[1]);if(m>=1&&m<=12)return 'month-back-'+String((m+9)%12+1).padStart(2,'0');}if(pageNumber<=12)return 'month-back-'+String(pageNumber).padStart(2,'0');}return '';}
- root.ACDLGraphicPdfPackageModel=Object.freeze({CHUNK_BYTES,MAX_BYTES,MAX_PAGES,slots:Object.freeze(slots),layout32,packageSlots,monthSlot,uploadMetadata,pageKey,sourceRef,suggestedSlot});
+ root.ACDLGraphicPdfPackageModel=Object.freeze({CHUNK_BYTES,MAX_BYTES,MAX_PAGES,slots:Object.freeze(slots),layout32,packageSlots,pageTargets,monthSlot,uploadMetadata,pageKey,sourceRef,suggestedSlot});
 })(typeof window==='undefined'?globalThis:window);

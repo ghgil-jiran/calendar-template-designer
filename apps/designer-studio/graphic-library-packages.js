@@ -6,7 +6,7 @@
  function mount({dialog,api,generator,setBusy,feedback,getGraphics,getPackages,onChanged,showGenerator}){
   const $=id=>dialog.querySelector('#'+id),form=$('graphicPackageForm');let current=null,copySource=null,selectedPage=null,formDirty=false,stage='home',saving=false;
   const graphic=id=>getGraphics().find(g=>g.id===id);
-  const pdfEditor=root.ACDLGraphicPdfPackageUI.mount({dialog,api,setBusy,feedback,getPackage:()=>current,changed:async response=>{if(response.package)current=response.package;await onChanged(response);render();}});
+  const pdfEditor=root.ACDLGraphicPdfPackageUI.mount({dialog,api,setBusy,feedback,getGraphics,getPackage:()=>current,changed:async response=>{if(response.package)current=response.package;await onChanged(response);render();}});
   function context(page){const cover=graphic(current.pages.cover?.graphicId);return {packageId:current.id,page,expectedRevision:current.revision,referenceDesign:cover?.design||null}}
   function show(next){stage=next;for(const [id,key] of [['graphicPackageHome','home'],['graphicPackageInfo','info'],['graphicPackageWorkspace','work']])$(id).hidden=next!==key;showGenerator(next==='work'&&Boolean(selectedPage)&&current?.mode!=='pdf');}
   function render(){
