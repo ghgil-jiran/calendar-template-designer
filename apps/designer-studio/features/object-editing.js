@@ -644,7 +644,7 @@ function renderFreeElements(pageNode){
    ["e","s","se"].forEach(pos=>{const h=document.createElement("span");h.className="elem-handle "+pos;h.dataset.handle=pos;box.appendChild(h)})
   }
   if(view.role!=="ai-design-background")box.addEventListener("pointerdown",startElementPointer);layer.appendChild(box)
- });pageNode.appendChild(layer)
+ });pageNode.appendChild(layer);fitPosterSingleLines(layer)
 }
 function applyTextOutline(css, style){
  const width=Number(style.strokeWidth??style.textStrokeWidth??0);
@@ -657,15 +657,41 @@ function applyTextOutline(css, style){
   css.overflowClipMargin=width+"px";
  }
 }
+function fitPosterSingleLines(layer){
+ const frames=[...layer.querySelectorAll("[data-poster-single-line]")];
+ if(!frames.length)return;
+ const fit=()=>{
+  for(const frame of frames){
+   if(!frame.isConnected)continue;
+   const text=frame.firstElementChild;
+   const css=window.getComputedStyle(frame);
+   const width=frame.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
+   const textWidth=text.offsetWidth;
+   text.style.transform=width>0&&textWidth>width?"scaleX("+width/textWidth+")":"";
+  }
+ };
+ fit();
+ window.requestAnimationFrame(fit);
+ window.document.fonts?.ready.then(fit);
+}
 function applyTextElementStyles(node,view){
  const style=view.style||{},size=style.fontSize||project.template.masters.cover.titleSize||18,align=style.textAlign||"left",vertical=style.verticalAlign||"top";
  if(style.padding!=null)node.style.padding=Number(style.padding)+"px";node.style.fontSize=Number(style.fontReferenceWidthPx)>0?(size/Number(style.fontReferenceWidthPx)*100)+"cqw":size+"px";node.style.setProperty("--element-font-size",String(size));node.style.fontFamily=style.fontFamily||(["year","school-name"].includes(view.role)?"var(--tpl-title-font)":"var(--tpl-body-font)");node.style.fontWeight=String(style.fontWeight||"normal");node.style.fontStyle=style.fontStyle||"normal";node.style.textDecoration=style.textDecoration||"none";node.style.textDecorationColor=style.textDecorationColor||"currentColor";node.style.textDecorationThickness=style.textDecorationThickness?style.textDecorationThickness+"px":"auto";node.style.textUnderlineOffset=style.textUnderlineOffset?style.textUnderlineOffset+"px":"auto";node.style.textAlign=align;node.style.justifyContent=align==="center"?"center":align==="right"?"flex-end":"flex-start";node.style.alignItems=vertical==="middle"?"center":vertical==="bottom"?"flex-end":"flex-start";node.style.whiteSpace=style.whiteSpace||"pre-line";node.style.color=style.color||"#17202e";node.style.letterSpacing=Number(style.letterSpacing||0)+"px";node.style.lineHeight=String(style.lineHeight||1.2);node.style.opacity=String(style.opacity??1);node.style.background=style.background?(style.backgroundColor||"#ffffff"):"transparent";applyTextOutline(node.style,style);if(view.binding==="school.contacts"&&view.bindingEnabled!==false){const contacts=window.ACDLPageObjectModel.renderSchoolContacts(project.book.school,view);if(contacts)node.innerHTML=contacts;}node.style.textShadow=style.shadow?`${Number(style.shadowX||0)}px ${Number(style.shadowY||0)}px ${Number(style.shadowBlur||0)}px ${style.shadowColor||"#000000"}`:"none"
  // Center plain single-line text using font edges. The frame keeps its original padding.
- if(vertical==="middle"&&node.textContent?.trim()&&!node.textContent.trim().includes("\n")&&!node.childElementCount){
+ const singleLine=node.textContent?.trim()&&!/[\r\n]/.test(node.textContent.trim())&&!node.childElementCount;
+ const posterBinding=project.productType?.category==="poster"&&view.bindingEnabled!==false&&
+  (view.binding==="calendar.year"||view.binding==="school.website");
+ if(singleLine&&(vertical==="middle"||posterBinding)){
   const text=document.createElement("span");
-  text.style.textBox="trim-both cap alphabetic";
+  if(vertical==="middle")text.style.textBox="trim-both cap alphabetic";
   text.textContent=node.textContent;
   node.replaceChildren(text);
+  if(posterBinding){
+   node.dataset.posterSingleLine="";
+   node.style.whiteSpace="nowrap";
+   text.style.flex="none";
+   text.style.transformOrigin=align==="right"?"right center":align==="center"?"center":"left center";
+  }
  }
 }
 function startElementPointer(e){
