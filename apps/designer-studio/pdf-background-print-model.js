@@ -5,6 +5,7 @@
  const fail=message=>{throw new Error('PDF_BACKGROUND: '+message)};
  const number=(value,name)=>{const n=Number(value);if(!Number.isFinite(n))fail(name+' 값이 올바르지 않습니다.');return n};
  function source(value,packageId){
+  packageId=value?.packageId||packageId;
   if(value?.schemaVersion!=='graphic-pdf-source.v1'||!uuid.test(value.documentId)||!uuid.test(packageId)||!/^[a-f0-9]{64}$/i.test(value.sha256)||!Number.isSafeInteger(value.byteSize)||value.byteSize<8||value.byteSize>250*1024*1024||!Number.isInteger(value.pageNumber)||value.pageNumber<1||!(value.widthPt>0&&value.heightPt>0))fail('등록 원본 식별 정보가 올바르지 않습니다.');
   return {...value,packageId};
  }

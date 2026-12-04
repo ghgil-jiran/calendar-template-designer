@@ -202,9 +202,10 @@ export async function duplicateGraphicPackage(body){
  const source=await packageForUpdate(body);
  const metadata=packageMetadata({...source,name:body.name});
  const now=new Date().toISOString();
+ const pages=Object.fromEntries(Object.entries(source.pages||{}).map(([key,slot])=>[key,slot.pdfSource?{...slot,pdfSource:{...slot.pdfSource,packageId:slot.pdfSource.packageId||source.id}}:slot]));
  return write({
   schemaVersion:'graphic-package.v1',id:randomUUID(),...metadata,mode:source.mode||'vector',
-  status:'active',revision:1,pages:source.pages||{},thumbnailDataUrl:source.thumbnailDataUrl||null,
+  status:'active',revision:1,pages,thumbnailDataUrl:source.thumbnailDataUrl||null,
   ...(source.mode==='pdf'?{pdfDocuments:source.pdfDocuments||[],referencePdfId:source.referencePdfId||null}:{}),
   createdAt:now,updatedAt:now
  });
