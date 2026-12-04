@@ -198,6 +198,17 @@ const packageModel=globalThis.ACDLGraphicPackageModel;
 function packageMetadata(body){try{return packageModel.metadata(body)}catch{fail('INVALID_GRAPHIC_PACKAGE')}}
 export async function createGraphicPackage(body){await ensureGraphicBucket();const metadata=packageMetadata(body),now=new Date().toISOString();return write({schemaVersion:'graphic-package.v1',id:randomUUID(),...metadata,mode:body.mode==='pdf'?'pdf':'vector',status:'active',revision:1,pages:{},thumbnailDataUrl:null,createdAt:now,updatedAt:now})}
 async function packageForUpdate(body){const pkg=await getGraphic(body.packageId||body.id);if(pkg.schemaVersion!=='graphic-package.v1')fail('INVALID_GRAPHIC_PACKAGE');if(!Number.isInteger(body.expectedRevision)||pkg.revision!==body.expectedRevision)fail('GRAPHIC_PACKAGE_CONFLICT',409);return pkg}
+export async function duplicateGraphicPackage(body){
+ const source=await packageForUpdate(body);
+ const metadata=packageMetadata({...source,name:body.name});
+ const now=new Date().toISOString();
+ return write({
+  schemaVersion:'graphic-package.v1',id:randomUUID(),...metadata,mode:source.mode||'vector',
+  status:'active',revision:1,pages:source.pages||{},thumbnailDataUrl:source.thumbnailDataUrl||null,
+  ...(source.mode==='pdf'?{pdfDocuments:source.pdfDocuments||[],referencePdfId:source.referencePdfId||null}:{}),
+  createdAt:now,updatedAt:now
+ });
+}
 export async function updateGraphicPackage(body){const pkg=await packageForUpdate(body),changes={};if(body.status!==undefined){if(!['active','archived'].includes(body.status))fail('INVALID_GRAPHIC_STATUS');changes.status=body.status}if(['name','tags','source','size'].some(k=>Object.hasOwn(body,k)))Object.assign(changes,packageMetadata({...pkg,...body,mode:pkg.mode}));return write({...pkg,...changes,revision:pkg.revision+1,updatedAt:new Date().toISOString()})}
 export async function saveGraphicPackagePage(body){
  const pkg=await packageForUpdate(body),page=body.page;if(pkg.mode==='pdf')fail('PDF_PACKAGE_USE_PDF_ASSIGNMENT');if(!packageModel.pages[page]||pkg.status!=='active')fail('INVALID_GRAPHIC_PACKAGE_PAGE');
