@@ -38,6 +38,25 @@
   }
   return count;
  }
+ // Authoring metadata and both renderers use the same school profile fields.
+ function updateSchoolSymbolMetadata(project,role,{name,description}){
+  if(role!=='school-tree'&&role!=='school-flower')return false;
+  const key=role.slice(7),school=project.book.school||={},profile=school.profile||={},symbol=profile[key]||={};
+  Object.assign(symbol,{name,description});
+  const binding='school.profile.'+key;
+  const arrays=[...Object.values(project.book.elementsByPage||{}),...Object.values(project.template.masterElements||{})];
+  for(const elements of arrays){
+   if(!Array.isArray(elements))continue;
+   connectSymbolText(elements,key);
+   for(const item of elements){
+    if(item.bindingEnabled===false)continue;
+    if(item.type==='text'&&item.binding===binding+'.name')item.content=name;
+    if(item.type==='text'&&item.binding===binding+'.description')item.content=description;
+    if(item.type==='semantic-object'&&item.binding===binding)item.sampleContent={...item.sampleContent,name,description};
+   }
+  }
+  return true;
+ }
  function schoolText(element,school){
   if(element?.bindingEnabled===false)return undefined;
   if(element?.binding==='school.name'&&element?.format==='school-song-title')return String(school?.name||'').trim()?String(school.name).trim()+' 교가':'교가';
@@ -50,7 +69,7 @@
   if(!/^school\.profile\.(tree|flower)\.(name|description)$/.test(path||''))return undefined;
   return path.split('.').slice(1).reduce((value,key)=>value?.[key],school);
  }
- function connectSymbolText(elements){
+ function connectSymbolText(elements,onlySymbol){
   for(const e of elements){
    if(e.type!=='text'||e.metadata?.schoolSymbolBindingVersion||e.bindingEnabled===false)continue;
    let key,part;
@@ -60,12 +79,13 @@
    else if(standard){key=standard[1];part=standard[2]==='desc'?'description':'title';}
    else {
     const suffix=/^(.*)\.(title|name|description)$/.exec(e.id||'');
-    const parent=suffix&&elements.find(item=>item.id===suffix[1]&&/^school-(tree|flower|song)$/.test(item.role||''));
+    const parent=suffix&&elements.find(item=>item.id===suffix[1]&&(/^school-(tree|flower|song)$/.test(item.role||'')||/^school\.profile\.(tree|flower|song)$/.test(item.image?.binding||item.binding||'')));
     if(!parent)continue;
-    key=parent.role.replace('school-','');part=suffix[2]==='description'?'description':'title';
+    key=/^school-(tree|flower|song)$/.test(parent.role||'')?parent.role.slice(7):(parent.image?.binding||parent.binding).split('.').at(-1);part=suffix[2]==='description'?'description':'title';
     // A category heading and a separately bound name are two distinct authored parts.
-    if(key!=='song'&&suffix[2]==='title'&&elements.some(item=>item.id===suffix[1]+'.name'&&item.binding===`school.profile.${key}.name`))continue;
+    if(key!=='song'&&suffix[2]==='title'&&elements.some(item=>item.type==='text'&&item.id===suffix[1]+'.name'))continue;
    }
+   if(onlySymbol&&key!==onlySymbol)continue;
    const binding=key==='song'&&part==='title'?'school.name':`school.profile.${key}.${part==='title'?'name':'description'}`;
    if(e.binding&&e.binding!==binding)continue;
    e.binding=binding;e.bindingEnabled=true;
@@ -162,6 +182,6 @@
   const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   return '<div class="school-contact-list" style="display:flex;flex-wrap:wrap;justify-content:inherit;align-content:flex-start;column-gap:.8em;row-gap:0;width:100%;min-width:0;white-space:normal">'+items.map(item=>'<span class="school-contact-item" style="display:inline-block;white-space:nowrap">'+'<strong style="font-weight:700">'+escape(item.label)+'</strong>&nbsp;'+escape(item.value)+'</span>').join('')+'</div>';
  }
- root.ACDLPageObjectModel=Object.freeze({version:'1.1.0',normalizeProject,normalizeWallSampleA,updateBoundSchoolImage,schoolText,connectSymbolText,splitCoverYear,coverYearText,monthText,renderPlanLines,schoolContactItems,schoolContactsText,renderSchoolContacts});
+ root.ACDLPageObjectModel=Object.freeze({version:'1.1.0',normalizeProject,normalizeWallSampleA,updateBoundSchoolImage,updateSchoolSymbolMetadata,schoolText,connectSymbolText,splitCoverYear,coverYearText,monthText,renderPlanLines,schoolContactItems,schoolContactsText,renderSchoolContacts});
 })(globalThis);
 
