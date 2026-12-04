@@ -422,6 +422,20 @@ el("libraryBtn")?.addEventListener("click",()=>{if(appMode!=="designer")return;e
 // Designer save now opens metadata/state dialog; user save keeps original file save behavior.
 el("saveBtn").addEventListener("click",e=>{if(appMode!=="designer")return;e.stopImmediatePropagation();if(el("templatePaperCatalog"))el("templatePaperCatalog").hidden=true;normalizeElementData();const m=project?.template?.metadata||{},dialog=el("templateSaveDialog"),scope=window.ACDLTemplateLibrarySettings?.scopeOf?.({state:m.state||"draft",libraryScope:project?.template?.libraryScope,source:project?.template?.librarySource})||"custom";dialog.dataset.mode="content";delete dialog.dataset.recordId;el("deleteTemplatePermanentlyBtn")?.classList.add("hidden");el("templateSaveDialogTitle").textContent=project?.template?.id?"현재 템플릿 저장":"새 템플릿 저장";el("templateSaveDialogHelp").textContent=project?.template?.id?"현재 템플릿의 새 버전으로 저장합니다.":"새 템플릿을 라이브러리에 초안으로 등록합니다.";el("saveTemplateName").value=m.name||"학교 기본형";el("saveTemplateDescription").value=m.description||"";el("saveTemplateEdition").value=project?.settings?.year||2027;window.ACDLTemplateLibrarySettings?.configureStateOptions?.(scope,m.state||"draft");el("saveTemplateStandard").checked=m.isStandard===true;dialog.classList.remove("hidden")},true);
 el("cancelTemplateSaveBtn")?.addEventListener("click",()=>{const dialog=el("templateSaveDialog");dialog.classList.add("hidden");if(!window.ACDLReturnToLibraryOnSaveCancel)return;window.ACDLReturnToLibraryOnSaveCancel=false;beginProjectTransition({clearProject:true});el("templateLibraryModal").classList.remove("hidden");renderTemplateLibrary();refreshRemoteTemplateLibrary()});
+function persistTextReferenceWidths(document, referenceWidth){
+  if(!Number.isFinite(referenceWidth)||referenceWidth<=0)return;
+  const pageElements=Object.values(document.book?.elementsByPage||{});
+  const masterElements=Object.values(document.template?.masterElements||{});
+  for(const elements of [...pageElements,...masterElements]){
+    if(!Array.isArray(elements))continue;
+    for(const element of elements){
+      if(element?.type!=="text")continue;
+      const style=element.style??={};
+      const savedWidth=Number(style.fontReferenceWidthPx);
+      if(!Number.isFinite(savedWidth)||savedWidth<=0)style.fontReferenceWidthPx=referenceWidth;
+    }
+  }
+}
 el("confirmTemplateSaveBtn")?.addEventListener("click",async ()=>{
  const saveDialog=el("templateSaveDialog");if(!project&&saveDialog.dataset.mode!=="settings")return;
  const feedback=el("templateSaveFeedback");feedback.className="save-feedback hidden";feedback.textContent="";
@@ -430,6 +444,7 @@ el("confirmTemplateSaveBtn")?.addEventListener("click",async ()=>{
   const dialog=el("templateSaveDialog");
   if(dialog.dataset.mode==="settings"){await window.ACDLTemplateLibrarySettings.save(dialog.dataset.recordId,{name:el("saveTemplateName").value.trim(),description:el("saveTemplateDescription").value.trim(),edition:Number(el("saveTemplateEdition").value),state:el("saveTemplateState").value,isStandard:el("saveTemplateStandard").checked});dialog.classList.add("hidden");window.ACDLTemplateSaveJob?.complete('템플릿 설정과 사용자 서비스 목록 동기화가 완료되었습니다.');return}
   normalizeElementData();ensureV22Metadata();
+  persistTextReferenceWidths(project,window.ACDLEditorPageFit?.designSize?.()?.width);
   let name=el("saveTemplateName").value.trim()||"이름 없는 템플릿";const description=el("saveTemplateDescription").value.trim(),edition=Number(el("saveTemplateEdition").value)||2027,state=el("saveTemplateState").value,isStandard=el("saveTemplateStandard").checked;
   window.ACDLNativePrintPackageCompiler?.assertLifecycleReady?.(project,state);
   const id=project.template.id||("tpl-"+Date.now()),stableKey=project.template.remoteStableKey||id;project.template.id=id;
