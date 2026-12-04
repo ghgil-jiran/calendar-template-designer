@@ -564,7 +564,7 @@
   updateWebPrintButton();
   button.textContent='인쇄본 받는 중…';
   try{
-   const {createWebPrintPdf}=await import(new URL('./web-print-pdf.js?v=20261202.1',document.baseURI));
+   const {createWebPrintPdf}=await import(new URL('./web-print-pdf.js?v=20261204.vector-220',document.baseURI));
    const response=await fetchPrintPdf(artifact);
    const bytes=await createWebPrintPdf(new Uint8Array(await response.arrayBuffer()),{
     desk,onProgress:(n,total)=>{button.textContent=`웹용 PDF 준비 중 · ${n}/${total}`}
