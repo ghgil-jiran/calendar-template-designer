@@ -207,15 +207,24 @@ const posterArrangements=[
 function WallColumnDividerTools({settings,onChange,allPages=false}:{settings:Record<string,unknown>;onChange:Props['onCalendar'];allPages?:boolean}){
  const update=(key:string,value:string|number)=>onChange?.({[key]:value},allPages);
  return <details className="editor-tool-card">
-  <summary>월 배열 · 전체 월력 공통</summary>
-  <fieldset>
-   <legend>월력 세로 구분선</legend>
-   <label>색상<input type="color" value={String(settings.columnDividerColor)} onChange={e=>update('columnDividerColor',e.target.value)}/></label>
-   <label>두께 (mm)<input type="number" min="0" max="2" step="0.01" value={Number(settings.columnDividerMm)} onChange={e=>{const n=e.target.valueAsNumber;if(n>=0&&n<=2)update('columnDividerMm',n);}}/></label>
-   <label>불투명도 (%)<input type="number" min="0" max="100" step="any" value={Number(settings.columnDividerOpacity)} onChange={e=>{const n=e.target.valueAsNumber;if(n>=0&&n<=100)update('columnDividerOpacity',n);}}/></label>
-   <label>선 종류<select value={String(settings.columnDividerStyle)} onChange={e=>update('columnDividerStyle',e.target.value)}><option value="solid">실선</option><option value="dotted">점선</option><option value="dashed">파선</option></select></label>
-   <p className="field-hint">두께가 0 mm이면 표시하지 않습니다.</p>
-  </fieldset>
+  <summary>월력 구분선</summary>
+  {([['column','세로'],['row','가로']] as const).map(([axis,label])=>{
+   const key=axis+'Divider';
+   return <fieldset key={axis}>
+    <legend>월력 {label} 구분선</legend>
+    <label>표시<select value={String(settings[key+'Enabled']??(axis==='column'&&Number(settings[key+'Mm'])>0&&Number(settings[key+'Opacity'])>0))} onChange={e=>{
+     const enabled=e.target.value==='true';
+     const patch:Record<string,string|boolean|number>={[key+'Enabled']:enabled};
+     if(enabled&&Number(settings[key+'Mm'])===0)patch[key+'Mm']=.3;
+     if(enabled&&Number(settings[key+'Opacity'])===0)patch[key+'Opacity']=100;
+     onChange?.(patch,allPages);
+    }}><option value="true">표시함</option><option value="false">표시하지 않음</option></select></label>
+    <label>색상<input type="color" value={String(settings[key+'Color'])} onChange={e=>update(key+'Color',e.target.value)}/></label>
+    <label>두께 (mm)<input type="number" min="0" max="2" step="0.01" value={Number(settings[key+'Mm'])} onChange={e=>{const n=e.target.valueAsNumber;if(n>=0&&n<=2)update(key+'Mm',n);}}/></label>
+    <label>불투명도 (%)<input type="number" min="0" max="100" step="any" value={Number(settings[key+'Opacity'])} onChange={e=>{const n=e.target.valueAsNumber;if(n>=0&&n<=100)update(key+'Opacity',n);}}/></label>
+    <label>선 종류<select value={String(settings[key+'Style'])} onChange={e=>update(key+'Style',e.target.value)}><option value="solid">실선</option><option value="dotted">점선</option><option value="dashed">파선</option></select></label>
+   </fieldset>;
+  })}
  </details>;
 }
 
@@ -245,7 +254,7 @@ function PosterCalendarTools({project,item,onChange,templateName,scheduleOverflo
    <summary>공통</summary>
    <label>연력 프레임 구성{isG
     ? <select disabled value="custom"><option value="custom">사용자 설정</option></select>
-    : <select value={arrangement} onChange={e=>{const preset=posterArrangements.find(([key])=>key===e.target.value);if(preset)update({scheduleStylePreset:preset[0]});}}>{!arrangement&&<option value="" disabled>목록형 선택</option>}{posterArrangements.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>}
+    : <select value={arrangement} onChange={e=>{const preset=posterArrangements.find(([key])=>key===e.target.value);if(preset)update({scheduleStylePreset:preset[0]});}}>{!arrangement&&<option value="" disabled>목록형 선택</option>}{posterArrangements.filter(([key])=>key!=='poster-cells').map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>}
    </label>
   </details>
   <details className="editor-tool-card schedule-style-card" open>

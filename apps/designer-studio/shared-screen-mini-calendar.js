@@ -98,7 +98,7 @@
         calendarRowsMode: rowMode === "6" ? "fixed" : rowMode === "adaptive" ? "adaptive" : defaults.calendarRowsMode,
         sampleFamily: rowMode === "adaptive" ? "desk-6" : defaults.sampleFamily,
       }, { calendarYear: year, calendarMonth: month }, { year, startMonth: month, ...defaults });
-      const transition = element?.showTransitionYear !== false && year !== baseYear;
+      const transition = element?.showTransitionYear !== false && year !== (element?.academicPoster ? Number(defaults.year || page?.calendarYear) : baseYear);
       const names = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
       const label = element?.monthLabelStyle === "number-en" ? month + " " + names[month - 1] + (transition ? " · " + year : "") : (transition ? year + " " : "") + month + "월";
       return { year, month, transition, label, rows: mini?.rows ?? 6, cells: mini?.cells ?? [], headers: (element?.sampleFamily ?? defaults.sampleFamily) === "desk-6" ? (mini?.headers ?? []).map(label => label[0]) : (mini?.headers ?? []) };
