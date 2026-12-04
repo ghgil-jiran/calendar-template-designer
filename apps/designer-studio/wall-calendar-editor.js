@@ -21,13 +21,13 @@
    '<fieldset><legend>날짜</legend>'+n('datePt')+choice('dateAlign')+'</fieldset>')+
   section('cell-info','날짜 칸 정보·일정',check(prefix+'cellAutoFit','날짜 칸 일정 자동 맞춤','일정 행간과 글자 크기를 조정합니다. 최소 3pt입니다.',v.cellAutoFit)+'<p id="'+prefix+'SizeHint" class="hint"></p><div data-wall-field="school">'+modeCards+n('eventPt',v.schedulePt??(v.autoSchedulePt==null?v.eventPt:''),v.autoSchedulePt==null?'':'자동 ('+v.autoSchedulePt+')')+check(prefix+'cellScheduleBullet','일정 앞 불릿 표시','',v.scheduleBullet)+'<label>일정 영역 높이 (px)<input id="'+prefix+'scheduleBarHeight" type="number" min="1" max="24" placeholder="'+(v.autoScheduleHeight==null?'자동':'자동 ('+v.autoScheduleHeight+')')+'" step="0.1" value="'+(v.scheduleBarHeight??'')+'"></label>'+check(prefix+'scheduleRangeEachDay','기간 일정을 날짜마다 표시','',v.scheduleRangeEachDay)+check(prefix+'scheduleJoinText','텍스트 일정을 한 줄로 연결','',v.scheduleJoinText)+'<div data-wall-field="legacy-range">'+choice('rangeMode')+'</div>'+choice('rangeLabelMode')+'</div><div data-wall-field="references">'+choice('referenceLayout')+n('referencePt')+'</div>',true)+
   section('list','월별 일정 목록',check(prefix+'listAutoFit','월별 일정 목록 자동 맞춤','단 수를 직접 지정하면 글자와 행간을 맞춥니다. 단 수가 자동이면 글자 크기와 줄 높이를 유지합니다.',v.listAutoFit)+choice('listLayout')+font('listFontFamily','목록 글꼴')+n('listPt')+n('listLineHeight')+'<fieldset><legend>목록 안쪽 여백</legend><div class="grid2">'+['Top','Right','Bottom','Left'].map(side=>n('listPadding'+side)).join('')+'</div></fieldset>'+'<div data-wall-field="bottom-list">'+n('listPercent')+'</div><div data-wall-field="right-list">'+n('listWidthPercent')+'</div>'+choice('listGrouping')+check(prefix+'listColumnColors','단 구분선 표시','',v.listColumnColors)+check(prefix+'scheduleBullet','일정 앞 불릿 표시','',v.scheduleBullet)+check(prefix+'listHolidays','공휴일 표시','',v.includeHolidays))+
-  section('grid','격자·간격',choice('gridStyle')+color('gridColor')+'<div class="grid2">'+n('lineMm')+n('paddingMm')+'</div>'+(prefix==='wall'?'':gapFields(v,prefix)))+
+  section('grid','격자·간격',choice('gridStyle')+color('gridColor')+'<div class="grid2">'+n('lineMm')+n('paddingMm')+'</div>'+(prefix==='ctpWall'?gapFields(v,prefix):''))+
   section('fonts','글꼴·색상','<label>일정 자간 (em)<input type="number" id="'+prefix+'scheduleTracking" min="-0.1" max="0.2" step="0.01" value="'+(v.scheduleTracking??0)+'"></label><label>공통 글꼴<select id="'+prefix+'fontFamily">'+window.ACDLFontCatalog.choices(v.fontFamily).map(font=>'<option'+(font===v.fontFamily?' selected':'')+'>'+esc(font)+'</option>').join('')+'</select></label><div class="grid2">'+[['dateColor','평일','#17202e'],['sunday','일요일·공휴일','#d92d20'],['saturday','토요일','#175cd3']].map(([key,label,fallback])=>'<label>'+label+'<input type="color" id="'+prefix+key+'" value="'+esc(v[key]||fallback)+'"></label>').join('')+'</div><p class="hint">공공 정보 종류별 색상은 탁상형과 같은 공통 색상 설정을 사용합니다.</p>')+
   section('information','표시할 정보 · 모든 월 공통',flags.map(([k,label])=>check(prefix+k,label,'',v[k])).join('')+'<p class="hint">모든 월에 함께 적용합니다. 음력은 기존 달력과 동일한 자료·표시 기준을 사용합니다.</p>');
  }
  function gapFields(v,prefix){return '<div class="grid2">'+[['columnGapMm','가로 간격'],['rowGapMm','세로 간격']].map(([key,label])=>'<label>'+label+' (mm)<input id="'+prefix+key+'" type="number" min="0" max="15" step="any" value="'+v[key]+'"></label>').join('')+'</div>';}
  function dividerFields(v){return '<fieldset><legend>월력 세로 구분선</legend><label>색상<input id="wallColumnDividerColor" type="color" value="'+v.columnDividerColor+'"></label><div class="grid2"><label>두께 (mm)<input id="wallColumnDividerMm" type="number" min="0" max="2" step=".01" value="'+v.columnDividerMm+'"></label><label>불투명도 (%)<input id="wallColumnDividerOpacity" type="number" min="0" max="100" step="any" value="'+v.columnDividerOpacity+'"></label></div><label>선 종류<select id="wallColumnDividerStyle">'+[['solid','실선'],['dotted','점선'],['dashed','파선']].map(([value,label])=>'<option value="'+value+'" '+(v.columnDividerStyle===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label><p class="hint">두께가 0 mm이면 표시하지 않습니다.</p></fieldset>';}
- function read(prefix,base={}){const v={...base};for(const key of Object.keys(numbers))v[key]=Number($(prefix+key).value);for(const key of Object.keys(choices))v[key]=key==='listColumns'?Number($(prefix+key).value):$(prefix+key).value;v.showWeekdays=$(prefix+'showWeekdays').checked;v.scheduleBarHeight=Number($(prefix+'scheduleBarHeight').value)||undefined;for(const key of ['listColumnColors','scheduleBullet','scheduleRangeEachDay','scheduleJoinText'])v[key]=$(prefix+key).checked;const eventSize=$(prefix+'eventPt');if(base.autoSchedulePt!=null||base.schedulePt!=null){v.eventPt=base.eventPt;v.schedulePt=eventSize.value===''?undefined:Number(eventSize.value);}else if(eventSize.value==='')v.eventPt=base.eventPt;v.cellAutoFit=$(prefix+'cellAutoFit').checked;v.listAutoFit=$(prefix+'listAutoFit').checked;v.scheduleTracking=Number($(prefix+'scheduleTracking').value);for(const [key] of flags)v[key]=$(prefix+key).checked;for(const k of ['fontFamily','titleFontFamily','titleNumberFontFamily','titleEnglishFontFamily','titleYearFontFamily','weekdayFontFamily','listFontFamily','dateColor','sunday','saturday'])v[k]=$(prefix+k).value;for(const key of Object.keys(optionalColors))v[key]=$(prefix+key+'Mode').value==='custom'?$(prefix+key).value:undefined;for(const key of ['titleNumberPt','titleEnglishPt','titleYearPt'])v[key]=$(prefix+key).value||undefined;if(prefix==='wall'&&$('wallColumnDividerColor')){v.columnDividerColor=$('wallColumnDividerColor').value;v.columnDividerMm=Number($('wallColumnDividerMm').value);v.columnDividerOpacity=$('wallColumnDividerOpacity').value===''?base.columnDividerOpacity:Number($('wallColumnDividerOpacity').value);v.columnDividerStyle=$('wallColumnDividerStyle').value;}return api.normalize(v);}
+ function read(prefix,base={}){const v={...base};for(const key of Object.keys(numbers)){const input=$(prefix+key);if(input)v[key]=Number(input.value);}for(const key of Object.keys(choices))v[key]=key==='listColumns'?Number($(prefix+key).value):$(prefix+key).value;v.showWeekdays=$(prefix+'showWeekdays').checked;v.scheduleBarHeight=Number($(prefix+'scheduleBarHeight').value)||undefined;for(const key of ['listColumnColors','scheduleBullet','scheduleRangeEachDay','scheduleJoinText'])v[key]=$(prefix+key).checked;const eventSize=$(prefix+'eventPt');if(base.autoSchedulePt!=null||base.schedulePt!=null){v.eventPt=base.eventPt;v.schedulePt=eventSize.value===''?undefined:Number(eventSize.value);}else if(eventSize.value==='')v.eventPt=base.eventPt;v.cellAutoFit=$(prefix+'cellAutoFit').checked;v.listAutoFit=$(prefix+'listAutoFit').checked;v.scheduleTracking=Number($(prefix+'scheduleTracking').value);for(const [key] of flags)v[key]=$(prefix+key).checked;for(const k of ['fontFamily','titleFontFamily','titleNumberFontFamily','titleEnglishFontFamily','titleYearFontFamily','weekdayFontFamily','listFontFamily','dateColor','sunday','saturday'])v[k]=$(prefix+k).value;for(const key of Object.keys(optionalColors))v[key]=$(prefix+key+'Mode').value==='custom'?$(prefix+key).value:undefined;for(const key of ['titleNumberPt','titleEnglishPt','titleYearPt'])v[key]=$(prefix+key).value||undefined;if(prefix==='wall'&&$('wallColumnDividerColor')){v.columnDividerColor=$('wallColumnDividerColor').value;v.columnDividerMm=Number($('wallColumnDividerMm').value);v.columnDividerOpacity=$('wallColumnDividerOpacity').value===''?base.columnDividerOpacity:Number($('wallColumnDividerOpacity').value);v.columnDividerStyle=$('wallColumnDividerStyle').value;}return api.normalize(v);}
  function wire(prefix,host,stateKey){const sync=()=>{const school=$(prefix+'includeSchoolEvents').checked,publicInfo=flags.slice(1).some(([key])=>$(prefix+key).checked),schedule=$(prefix+'schedulePlacement').value,reference=$(prefix+'referencePlacement').value,event=school&&schedule!=='list',refs=publicInfo&&reference==='cells',list=(school&&schedule!=='cells')||(publicInfo&&reference==='list');for(const [key,active] of [['eventPt',event],['referencePt',refs],['listPt',list],['listFontFamily',list],['listPosition',list],['referenceLayout',refs],['listPercent',list],['listLayout',list],['listGrouping',list],['rangeMode',event],['rangeLabelMode',event&&$(prefix+'rangeMode').value==='bars'],['weekdayPt',$(prefix+'showWeekdays').checked],['weekdayFormat',$(prefix+'showWeekdays').checked]])$(prefix+key).disabled=!active;
   host.querySelector('[data-wall-title-parts]').hidden=!['bilingual','center-english','split-english'].includes($(prefix+'monthFormat').value);
   for(const key of Object.keys(optionalColors))host.querySelector('[data-wall-color="'+key+'"]').hidden=$(prefix+key+'Mode').value!=='custom';
@@ -47,8 +47,8 @@
   $(prefix+'listAutoFit').disabled=!list||$(prefix+'listLayout').value==='auto';
   $(prefix+'listPosition').disabled=!list;
   const right=$(prefix+'listPosition').value==='right';
-  listSection.querySelector('[data-wall-field="bottom-list"]').hidden=right;
-  listSection.querySelector('[data-wall-field="right-list"]').hidden=!right;
+  listSection.querySelector('[data-wall-field="bottom-list"]').hidden=prefix==='wallMonth'||right;
+  listSection.querySelector('[data-wall-field="right-list"]').hidden=prefix==='wallMonth'||!right;
   $(prefix+'SizeHint').textContent='실제 인쇄 크기(pt)입니다. 자동 맞춤을 켜면 날짜 칸의 일반 일정에 적용됩니다.';
   const small=[['eventPt',event,'학교 일정'],['referencePt',refs,'공공 정보'],['listPt',list,'하단 목록']].filter(([key,active])=>active&&Number($(prefix+key).value)<6).map(([, ,label])=>label);$(prefix+'SmallTypeHint').textContent=small.length?small.join(' · ')+': 6pt 미만의 작은 글씨입니다. 실제 크기로 출력해 확인해 주세요. 저장과 적용은 가능합니다.':'';
  };
@@ -67,12 +67,95 @@
   const host=document.createElement('section');host.className='section poster-object-sharing';host.innerHTML='<strong>다른 페이지에 공통 적용</strong><p class="hint">현재 개체의 변경사항을 먼저 저장하세요. 적용 후 템플릿 저장까지 해주세요.</p><button type="button" id="wallShareObjectBoth" class="action" '+(!(style.changed||layout.changed)?'disabled':'')+'>선택 개체 · 스타일·배치 함께 적용</button><button type="button" id="wallShareObjectStyle" class="action secondary" '+(!style.changed?'disabled':'')+'>스타일만 적용'+(!style.changed?' · 동일함':'')+'</button><button type="button" id="wallShareObjectLayout" class="action secondary" '+(!layout.changed?'disabled':'')+'>위치·크기만 적용'+(!layout.changed?' · 동일함':'')+'</button>'+(group?'<hr><strong>'+(region==='footer'?'하단 학교 정보 전체':'상단 제목·학교 정보 전체')+'</strong><p class="hint">현재 페이지의 '+group.items+'개 개체의 스타일·위치·크기를 다른 페이지에 함께 적용합니다.</p><button type="button" id="wallShareObjectRegion" class="action" '+(!group.changed||group.missing?'disabled':'')+'>'+(region==='footer'?'하단 정보 전체 적용':'상단 정보 전체 적용')+'</button>'+(group.missing?'<p role="alert">대응 개체 누락 또는 중복 '+group.missing+'곳이 있어 전체 적용을 중단합니다.</p>':''):'')+'<p class="hint">배경·월 연결·페이지 번호·각 페이지의 내용은 유지됩니다.</p>';panel.append(host);
   for(const [id,kind] of [['wallShareObjectStyle','style'],['wallShareObjectLayout','layout'],['wallShareObjectBoth','both'],['wallShareObjectRegion','region']]){const button=$(id);if(!button)continue;button.onclick=()=>{if(inspectorDirty){window.showEditorToast?.('현재 개체의 변경사항을 먼저 저장한 뒤 공통 적용하세요.');return;}const current=sourceElement();if(!current||selectedPage().id!==pageId)return;const state=kind==='region'?sharing.posterRegionState(project,pageId,region):null;if(state?.missing){window.showEditorToast?.('대응 개체가 없거나 중복되어 전체 적용을 중단했습니다.');return;}change(()=>{if(kind==='region')sharing.applyPosterRegion(project,pageId,region);else sharing.applyPosterAppearance(project,pageId,current,kind==='both'?{style:true,layout:true}:{[kind]:true});});const after=kind==='region'?sharing.posterRegionState(project,pageId,region):kind==='both'?{changed:sharing.posterSharingState(project,pageId,current,'style').changed+sharing.posterSharingState(project,pageId,current,'layout').changed}:sharing.posterSharingState(project,pageId,current,kind);window.showEditorToast?.(after.changed?'적용 후 다른 값이 남아 있습니다. 개체 연결과 자동 크기 설정을 확인해 주세요.':'다른 페이지에 적용했습니다. 템플릿을 저장해 주세요.');};}
  }
- const original=renderInspector;renderInspector=function(){const result=original.apply(this,arguments),item=sourceElement(),panel=$('inspector')?.querySelector('[data-panel="design"]');const add=document.querySelector('[data-widget-add="year-calendar"] strong');if(add)add.textContent=project?.productType?.category==='poster'?'전체 월력':'연간 월력';if(!item?.academicPoster||!panel){if(item)renderObjectSharing(item,panel);return result;}if(window.wallScopeItem!==item.id){window.wallCalendarMonthScope='';window.wallScopeItem=item.id;}
- const scope=window.wallCalendarMonthScope||'',v=api.resolve(item,project,scope?Number(scope):undefined);v.scheduleDisplayMode??=Number(item.monthCount)===6&&v.schedulePlacement==='cells'&&v.rangeMode!=='bars'?'text':'legacy';v.cellAutoFit??=v.scheduleDisplayMode==='text';const g=api.geometry(project,item,{...v,gapMm:api.resolve(item,project).gapMm}),months=window.ACDLSharedMiniCalendar.resolveAnnualCalendar(item,selectedPage(),{year:project.settings.year,startMonth:project.settings.startMonth,weekStart:project.settings.weekStart})?.months||[];
- panel.innerHTML='<section class="section"><strong>전체 월력 · 벽보형</strong><p class="hint">'+Number(project.productType.pageSize.width)+' × '+Number(project.productType.pageSize.height)+'mm · 월 영역 '+g.monthWidth.toFixed(1)+' × '+g.monthHeight.toFixed(1)+'mm · 날짜 칸 폭 '+g.dayWidth.toFixed(1)+'mm</p><label>편집 대상<select id="wallMonthScope"><option value="">전체 월력</option>'+months.map(m=>'<option value="'+m.month+'" '+(String(m.month)===scope?'selected':'')+'>'+m.year+'년 '+m.month+'월</option>').join('')+'</select></label><div class="inspector-group">'+form(v,'wall',item.columns,!scope&&project.book.pageInstances.length===1&&Number(item.monthCount)===12)+section('columns','월 배열 · 전체 월력 공통','<label>배열<select id="wallColumns">'+[...new Set([...(item.monthCount===6?[2,3]:[2,3,4]),Number(item.columns)||3])].sort((a,b)=>a-b).map(c=>'<option value="'+c+'" '+(item.columns===c?'selected':'')+'>'+c+'열 × '+Math.ceil(item.monthCount/c)+'행</option>').join('')+'</select></label>'+gapFields(v,'wall')+'<p class="hint">항상 6주로 표시합니다. 연결 연월과 일정 데이터는 유지됩니다.</p>'+dividerFields(v))+'<p class="hint">'+(scope?'월 사이 간격과 월 배열은 전체 월력을 선택했을 때 조절할 수 있습니다.':'이 페이지의 월별 개별 설정 '+Object.keys(item.wallMonthOverrides||{}).length+'개는 전체 설정보다 우선합니다. 모두 통일하려면 아래 초기화 항목을 선택하세요.')+'</p>'+'<div class="wall-inspector-actions">'+section('sharing','공통 적용·공간 검사','<p class="hint">월별 개별 설정은 전체 기본값보다 우선합니다.</p>'+check('wallAllPages','다른 페이지에도 적용','표시 설정과 월 배열을 함께 적용합니다. 월 연결과 배경은 유지합니다.')+check('wallResetMonths','월별 개별 설정 초기화','선택한 적용 범위의 월별 조정값을 지우고 전체 설정으로 통일합니다.')+'<button type="button" id="wallCheck" class="action">공간 부족 확인</button><p id="wallStatus" role="status"></p>')+'<button type="button" id="wallApply" class="action">변경사항 적용</button></div></div></section>';
- wire('wall',panel,'item:'+item.id);for(const node of panel.querySelectorAll('[data-wall-section="columns"],[data-wall-field="common-layout"]'))node.hidden=!!scope;$('wallColumns').disabled=!!scope;for(const key of ['columnGapMm','rowGapMm'])$('wall'+key).disabled=!!scope;$('wallResetMonths').disabled=!!scope;
- if(scope){const reset=document.createElement('button');reset.type='button';reset.className='action secondary';reset.textContent='이 월을 전체 설정으로 되돌리기';reset.disabled=!item.wallMonthOverrides?.[scope];reset.onclick=()=>{if(!confirmDiscardInspectorChanges())return;change(()=>{delete item.wallMonthOverrides[scope];});};$('wallMonthScope').after(reset);}
- $('wallMonthScope').onchange=()=>{if(!confirmDiscardInspectorChanges()){$('wallMonthScope').value=scope;return;}inspectorDirty=false;window.wallCalendarMonthScope=$('wallMonthScope').value;renderInspector();};
- $('wallApply').onclick=()=>change(()=>{const allPages=$('wallAllPages').checked,value=read('wall',v);api.apply(project,item,value,{month:scope?Number(scope):null,allPages,columns:scope?null:Number($('wallColumns').value),resetMonths:!scope&&$('wallResetMonths').checked,changedSettings:[...new Set([...Object.keys(v),...Object.keys(value)])].filter(key=>value[key]!==v[key]||key==='listColumns'&&value.listLayout!==v.listLayout||key==='listAutoFit'&&$('walllistAutoFit').dataset.manualListEdit==='true')});project.settings.calendarData||={};for(const [key] of flags)project.settings.calendarData[key]=value[key];});
- $('wallCheck').onclick=()=>{const issues=api.inspect($('page'));$('wallStatus').textContent=issues.length?'공간 부족 '+issues.length+'곳: '+issues.slice(0,5).map(i=>(i.date||i.month)+' '+({list:'목록',day:'날짜 칸',month:'월력',range:'기간 일정'}[i.region]||i.region)+' (높이 '+i.height+'px / 내용 '+i.contentHeight+'px)').join('; ')+'. 주황색 경계 영역을 확인하세요.':'현재 화면에서 넘침이 없습니다.';};inspectorTracked=inspectorTracked.filter(entry=>entry.button.isConnected);registerInspectorSaveButton($('wallApply'));return result;};
+ let selection=null;
+ const originalPointer=typeof startElementPointer==='function'?startElementPointer:null;
+ if(originalPointer)startElementPointer=function(event){
+  if(event.button===0&&!event.target.dataset.handle&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey){
+   const box=event.currentTarget;
+   if(box.querySelector('.academic-poster-grid')){
+    if(!confirmDiscardInspectorChanges())return;
+    selection={pageId:selectedPage().id,itemId:box.dataset.elementId,scope:box.dataset.scope,month:event.target.closest('[data-poster-month]')?.dataset.posterMonth};
+    inspectorDirty=false;
+   }
+  }
+  return originalPointer.call(this,event);
+ };
+
+ function displaySettings(item,month){
+  const value=api.resolve(item,project,month);
+  value.scheduleDisplayMode??=Number(item.monthCount)===6&&value.schedulePlacement==='cells'&&value.rangeMode!=='bars'?'text':'legacy';
+  value.cellAutoFit??=value.scheduleDisplayMode==='text';
+  return value;
+ }
+
+ const commonOnly=new Set(['schedulePlacement','referencePlacement','listPosition','listPercent','listWidthPercent',...flags.map(([key])=>key)]);
+ const original=renderInspector;
+ renderInspector=function(){
+  const result=original.apply(this,arguments),item=sourceElement(),panel=$('inspector')?.querySelector('[data-panel="design"]');
+  const add=document.querySelector('[data-widget-add="year-calendar"] strong');
+  if(add)add.textContent=project?.productType?.category==='poster'?'전체 월력':'연간 월력';
+  if(!item?.academicPoster||!panel){selection=null;if(item)renderObjectSharing(item,panel);return result;}
+  const selectedScope=typeof selectedElementScope==='undefined'?null:selectedElementScope;
+  const page=selectedPage(),months=window.ACDLSharedMiniCalendar.resolveAnnualCalendar(item,page,{year:project.settings.year,startMonth:project.settings.startMonth,weekStart:project.settings.weekStart})?.months||[];
+  const monthKey=m=>m.year+'-'+String(m.month).padStart(2,'0');
+  if(selection&&(selection.pageId!==page.id||selection.itemId!==item.id||selection.scope!==selectedScope))selection=null;
+  const selected=months.find(m=>monthKey(m)===selection?.month);
+  const common=displaySettings(item),geometry=api.geometry(project,item,common);
+  const columns=[...new Set([...(Number(item.monthCount)===6?[2,3]:[2,3,4]),geometry.columns])].sort((a,b)=>a-b);
+  const sample=project.template.metadata?.name?.match(/벽보형 샘플 ([EFG])(?:\s|$)/)?.[1];
+  const type=sample?({E:'E · 하단 일정 목록',F:'F · 오른쪽 일정 목록',G:'G · 2페이지 · 날짜 칸 일정'})[sample]:'전체 월력';
+  const local=selected?displaySettings(item,selected.month):null;
+  const sharing=project.book.pageInstances.length>1?check('wallAllPages','양면에 적용','변경한 공통 항목을 양면에 적용합니다.'):'';
+  const monthForm=selected?'<div class="inspector-group" id="wallMonthFields"><h4>'+selected.year+'년 '+selected.month+'월 설정</h4>'+
+   form(local,'wallMonth',geometry.columns)+
+   '<button type="button" class="action secondary" id="wallResetMonth">이 월의 개별 설정 초기화</button><button type="button" class="action" id="wallMonthApply">선택 월 설정 적용</button></div>':'';
+  panel.innerHTML='<section class="section"><strong>벽보형 '+type+'</strong>'+
+   '<p class="hint">'+geometry.columns+'열 × '+geometry.rows+'행 · 월 영역 '+geometry.monthWidth.toFixed(1)+' × '+geometry.monthHeight.toFixed(1)+'mm · 날짜 칸 폭 '+geometry.dayWidth.toFixed(1)+'mm</p>'+
+   '<div class="inspector-group" id="wallCommonFields"><h4>월력 공통 설정</h4>'+
+   form(common,'wall',item.columns,project.book.pageInstances.length===1&&Number(item.monthCount)===12)+
+   section('columns','월 배열·간격·구분선','<label>배열<select id="wallColumns">'+columns.map(c=>'<option value="'+c+'" '+(geometry.columns===c?'selected':'')+'>'+c+'열 × '+Math.ceil(item.monthCount/c)+'행</option>').join('')+'</select></label>'+gapFields(common,'wall')+dividerFields(common))+
+   section('sharing','적용 범위·공간 검사',sharing+check('wallResetMonths','월별 개별 설정 초기화')+'<button type="button" id="wallCheck" class="action secondary">공간 부족 확인</button><p id="wallStatus" role="status"></p>')+
+   '<button type="button" id="wallApply" class="action">공통 설정 적용</button></div>'+
+   '<label>편집할 월<select id="wallMonthScope"><option value="">공통 설정만 보기</option>'+months.map(m=>'<option value="'+monthKey(m)+'" '+(m===selected?'selected':'')+'>'+m.year+'년 '+m.month+'월</option>').join('')+'</select></label>'+monthForm+'</section>';
+
+  const commonHost=$('wallCommonFields');
+  wire('wall',commonHost,'common:'+item.id);
+  const initial=read('wall',common);
+  $('wallApply').onclick=()=>change(()=>{
+   const value=read('wall',common),changedSettings=Object.keys({...initial,...value}).filter(key=>initial[key]!==value[key]);
+   const resetMonths=$('wallResetMonths').checked;
+   const allPages=$('wallAllPages')?.checked||false;
+   const newColumns=Number($('wallColumns').value);
+   api.apply(project,item,value,{allPages,columns:newColumns===geometry.columns?null:newColumns,resetMonths,changedSettings});
+   for(const [key] of flags)if(changedSettings.includes(key))(project.settings.calendarData||={})[key]=value[key];
+  });
+  $('wallMonthScope').onchange=()=>{
+   if(!confirmDiscardInspectorChanges()){$('wallMonthScope').value=selected?monthKey(selected):'';return;}
+   inspectorDirty=false;
+   selection={pageId:page.id,itemId:item.id,scope:selectedScope,month:$('wallMonthScope').value};
+   renderInspector();
+  };
+  if(selected){
+   const host=$('wallMonthFields');
+   wire('wallMonth',host,'month:'+item.id);
+   for(const key of ['layout','information'])host.querySelector('[data-wall-section="'+key+'"]').hidden=true;
+   const before=read('wallMonth',local);
+   const reset=$('wallResetMonth');
+   reset.disabled=!item.wallMonthOverrides?.[selected.month];
+   reset.onclick=()=>{if(confirmDiscardInspectorChanges())change(()=>{delete item.wallMonthOverrides[selected.month];});};
+   $('wallMonthApply').onclick=()=>change(()=>{
+    const value=read('wallMonth',local);
+    const changedSettings=Object.keys({...before,...value}).filter(key=>!commonOnly.has(key)&&before[key]!==value[key]);
+    api.apply(project,item,value,{month:selected.month,changedSettings});
+   });
+  }
+  $('wallCheck').onclick=()=>{
+   const issues=api.inspect($('page'));
+   $('wallStatus').textContent=issues.length?'공간 부족 '+issues.length+'곳: '+issues.slice(0,5).map(i=>(i.date||i.month)+' '+({list:'목록',day:'날짜 칸',month:'월력',range:'기간 일정'}[i.region]||i.region)).join(', '):'현재 화면에서 넘침이 없습니다.';
+  };
+  inspectorTracked=inspectorTracked.filter(entry=>entry.button.isConnected);
+  registerInspectorSaveButton($('wallApply'));
+  if(selected)registerInspectorSaveButton($('wallMonthApply'));
+  return result;
+ };
 })();

@@ -49,7 +49,16 @@
   }
   if(Object.keys(next).length)overrides[key]=next;
   else delete overrides[key];
- }}else{target.wallCalendarSettings=structuredClone(value);if(resetMonths)delete target.wallMonthOverrides;if(columns!==null&&Number(target.monthCount)===Number(item.monthCount)&&(Number(item.monthCount)===6?[2,3]:[2,3,4]).includes(Number(columns)))target.columns=Number(columns);if(startMonth===0)delete target.posterStartMonth;else if(Number.isInteger(startMonth)&&startMonth>=1&&startMonth<=12)target.posterStartMonth=startMonth;}target.label=target.label||'전체 월력';}return targets.length;}
+ }}else{if(changedSettings===null)target.wallCalendarSettings=structuredClone(value);
+ else if(changedSettings.length){
+  const next={...target.wallCalendarSettings};
+  for(const key of changedSettings){
+   if(value[key]===undefined)delete next[key];
+   else next[key]=structuredClone(value[key]);
+  }
+  target.wallCalendarSettings=next;
+ }
+ if(resetMonths)delete target.wallMonthOverrides;if(columns!==null&&Number(target.monthCount)===Number(item.monthCount)&&(Number(item.monthCount)===6?[2,3]:[2,3,4]).includes(Number(columns)))target.columns=Number(columns);if(startMonth===0)delete target.posterStartMonth;else if(Number.isInteger(startMonth)&&startMonth>=1&&startMonth<=12)target.posterStartMonth=startMonth;}target.label=target.label||'전체 월력';}return targets.length;}
  function validateCustomer(value){if(!value||Object.keys(value).some(k=>!customerKeys.includes(k)))throw Error('허용하지 않은 전체 월력 설정입니다.');const normalized=normalize(value);for(const [k,v] of Object.entries(value))if(normalized[k]!==v)throw Error('전체 월력 설정을 확인해 주세요.');return value;}
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),hex=(v,f)=>/^#[a-f0-9]{6}$/i.test(v||'')?v:f;
  const onePageStyles=Object.freeze({
