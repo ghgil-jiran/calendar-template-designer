@@ -206,11 +206,18 @@ export async function duplicateGraphicPackage(body){
  return write({
   schemaVersion:'graphic-package.v1',id:randomUUID(),...metadata,mode:source.mode||'vector',
   status:'active',revision:1,pages,thumbnailDataUrl:source.thumbnailDataUrl||null,
+  ...(source.pageLayout?{pageLayout:source.pageLayout}:{}),
   ...(source.mode==='pdf'?{pdfDocuments:source.pdfDocuments||[],referencePdfId:source.referencePdfId||null}:{}),
   createdAt:now,updatedAt:now
  });
 }
-export async function updateGraphicPackage(body){const pkg=await packageForUpdate(body),changes={};if(body.status!==undefined){if(!['active','archived'].includes(body.status))fail('INVALID_GRAPHIC_STATUS');changes.status=body.status}if(['name','tags','source','size'].some(k=>Object.hasOwn(body,k)))Object.assign(changes,packageMetadata({...pkg,...body,mode:pkg.mode}));return write({...pkg,...changes,revision:pkg.revision+1,updatedAt:new Date().toISOString()})}
+export async function updateGraphicPackage(body){const pkg=await packageForUpdate(body),changes={};
+ if(Object.hasOwn(body,'pageLayout')){
+  const {layout32}=globalThis.ACDLGraphicPdfPackageModel;
+  if(pkg.mode!=='pdf'||pkg.size!=='desk-standard'||pkg.status!=='active'||body.pageLayout!==layout32)fail('INVALID_GRAPHIC_PACKAGE');
+  changes.pageLayout=layout32;
+ }
+ if(body.status!==undefined){if(!['active','archived'].includes(body.status))fail('INVALID_GRAPHIC_STATUS');changes.status=body.status}if(['name','tags','source','size'].some(k=>Object.hasOwn(body,k)))Object.assign(changes,packageMetadata({...pkg,...body,mode:pkg.mode}));return write({...pkg,...changes,revision:pkg.revision+1,updatedAt:new Date().toISOString()})}
 export async function saveGraphicPackagePage(body){
  const pkg=await packageForUpdate(body),page=body.page;if(pkg.mode==='pdf')fail('PDF_PACKAGE_USE_PDF_ASSIGNMENT');if(!packageModel.pages[page]||pkg.status!=='active')fail('INVALID_GRAPHIC_PACKAGE_PAGE');
  if(page!=='cover'&&!pkg.pages.cover?.graphicId)fail('GRAPHIC_PACKAGE_COVER_REQUIRED');
