@@ -34,3 +34,33 @@ test('poster column dividers preserve legacy colors, follow columns, and validat
  e.wallCalendarSettings.columnDividerMm=0;
  assert.doesNotMatch(html(p),/data-wall-column-divider/);
 });
+
+test('horizontal and vertical dividers toggle independently and retain their styles',()=>{
+ const p=ACDLPosterOnePageSample.create({}),e=grid(p);
+ e.columns=3;
+ e.wallCalendarSettings={...e.wallCalendarSettings,columnDividerMm:.6,columnDividerColor:'#123456'};
+ const count=(markup,axis)=>(markup.match(new RegExp('data-wall-'+axis+'-divider','g'))||[]).length;
+ assert.equal(count(html(p),'column'),2);
+ assert.equal(count(html(p),'row'),0);
+ const patch={columnDividerEnabled:false,rowDividerEnabled:true,rowDividerMm:.4,rowDividerColor:'#abcdef'};
+ wall.apply(p,e,{...wall.resolve(e,p),...wall.validateCustomer(patch)},{changedSettings:Object.keys(patch)});
+ const reopened=JSON.parse(JSON.stringify(p)),out=html(reopened);
+ assert.equal(count(out,'column'),0);
+ assert.equal(count(out,'row'),3);
+ assert.equal(wall.resolve(grid(reopened),reopened).columnDividerColor,'#123456');
+ assert.match(out,/data-wall-row-divider[^>]*background:#abcdef/);
+});
+
+test('G keeps the schedule mode common and shows the next year on the correct face',()=>{
+ const p=ACDLPosterTwoPageSample.create({}),e=grid(p,1);
+ p.template.metadata.name='2027학년도 · 벽보형 샘플 G · 검토용';
+ p.settings.startMonth=8;
+ e.wallCalendarSettings={...e.wallCalendarSettings,scheduleDisplayMode:'line'};
+ e.wallMonthOverrides={'2':{scheduleDisplayMode:'text',schedulePt:7}};
+ assert.equal(wall.resolve(e,p,2).scheduleDisplayMode,'line');
+ assert.equal(wall.resolve(e,p,2).schedulePt,7);
+ assert.equal(e.wallMonthOverrides['2'].scheduleDisplayMode,'text');
+ const annual=mini.resolveAnnualCalendar(e,p.book.pageInstances[1],p.settings);
+ assert.equal(annual.months[0].year,2028);
+ assert.ok(annual.months.every(m=>m.transition));
+});

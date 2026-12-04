@@ -8,15 +8,15 @@
  function check(id,title,description='',checked=false){return '<label class="wall-check-row"><input id="'+id+'" type="checkbox" '+(checked?'checked':'')+'><span class="wall-check-copy"><span class="wall-check-title">'+title+'</span>'+(description?'<span class="wall-check-description">'+description+'</span>':'')+'</span></label>';}
 
  function section(key,title,content,open=false){return '<details class="poster-inspector-section" data-wall-section="'+key+'" '+(open?'open':'')+'><summary>'+title+'</summary>'+content+'</details>';}
- function form(v,prefix,columns,canChangeArrangement=false){const bounds=key=>api.fontBounds[key]||({columnGapMm:[0,15],rowGapMm:[0,15],paddingMm:[0,5],lineMm:[.01,1],listPercent:[15,50],listWidthPercent:[20,55],listLineHeight:[8,48],listPaddingTop:[0,15],listPaddingRight:[0,15],listPaddingBottom:[0,15],listPaddingLeft:[0,15]}[key]||[0,100]);const n=(key,value=v[key],hint='')=>'<label>'+numbers[key]+'<input id="'+prefix+key+'" type="number" min="'+bounds(key)[0]+'" max="'+bounds(key)[1]+'" step="'+(key==='lineMm'?'.01':'.1')+'" value="'+value+'" placeholder="'+esc(hint)+'"></label>',choice=key=>{const [label,options]=choices[key];return '<label>'+label+'<select id="'+prefix+key+'">'+options.map(([id,name])=>'<option value="'+id+'" '+(String(v[key])===String(id)?'selected':'')+'>'+name+'</option>').join('')+'</select></label>';};
+ function form(v,prefix,columns,canChangeArrangement=false,sample,arrangementField=''){const bounds=key=>api.fontBounds[key]||({columnGapMm:[0,15],rowGapMm:[0,15],paddingMm:[0,5],lineMm:[.01,1],listPercent:[15,50],listWidthPercent:[20,55],listLineHeight:[8,48],listPaddingTop:[0,15],listPaddingRight:[0,15],listPaddingBottom:[0,15],listPaddingLeft:[0,15]}[key]||[0,100]);const n=(key,value=v[key],hint='')=>'<label>'+numbers[key]+'<input id="'+prefix+key+'" type="number" min="'+bounds(key)[0]+'" max="'+bounds(key)[1]+'" step="'+(key==='lineMm'?'.01':'.1')+'" value="'+value+'" placeholder="'+esc(hint)+'"></label>',choice=key=>{const [label,options]=choices[key];return '<label>'+label+'<select id="'+prefix+key+'">'+options.map(([id,name])=>'<option value="'+id+'" '+(String(v[key])===String(id)?'selected':'')+'>'+name+'</option>').join('')+'</select></label>';};
   const font=(key,label)=>'<label>'+label+'<select id="'+prefix+key+'"><option value="">공통 글꼴 사용</option>'+window.ACDLFontCatalog.choices(v[key]).map(name=>'<option'+(name===v[key]?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
   const color=key=>'<label>'+optionalColors[key]+'<select id="'+prefix+key+'Mode"><option value="">템플릿 색상 사용</option><option value="custom" '+(v[key]?'selected':'')+'>직접 지정</option></select></label><label data-wall-color="'+key+'">색상<input type="color" id="'+prefix+key+'" value="'+(v[key]||'#17202e')+'"></label>';
-  const titlePart=(key,label)=>'<fieldset><legend>'+label+'</legend>'+font('title'+key+'FontFamily',label+' 글꼴')+'<label>'+label+' 크기 (pt)<input type="number" min="6" max="72" step="0.1" placeholder="'+(key==='Year'?'기본 크기 사용':'공통 크기 사용')+'" id="'+prefix+'title'+key+'Pt" value="'+(v['title'+key+'Pt']??'')+'"></label>'+color('title'+key+'Color')+'</fieldset>';
+  const titlePart=(key,label)=>'<fieldset data-wall-title-part="'+key+'"><legend>'+label+'</legend>'+font('title'+key+'FontFamily',label+' 글꼴')+'<label>'+label+' 크기 (pt)<input type="number" min="6" max="72" step="0.1" placeholder="'+(key==='Year'?'기본 크기 사용':'공통 크기 사용')+'" id="'+prefix+'title'+key+'Pt" value="'+(v['title'+key+'Pt']??'')+'"></label>'+color('title'+key+'Color')+'</fieldset>';
   const modeCards='<div class="schedule-style-options" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px" role="group" aria-label="일정 표시">'+[['bar','색상 막대'],['text','텍스트만'],['line','가는 선']].map(([mode,label])=>'<button type="button" class="action secondary" data-wall-mode="'+mode+'" aria-pressed="false">'+label+'</button>').join('')+'</div><div hidden>'+choice('scheduleDisplayMode')+'</div>';
-  return section('layout','기본 구성','<label>적용 스타일<select id="'+prefix+'StylePreset">'+[['custom','사용자 설정'],...(canChangeArrangement?Object.entries(api.onePageStyles).map(([key,style])=>[key,style.label]):[]),['basic-1-1','기본형 1-1 · 아래 목록'],['basic-1-2','기본형 1-2 · 오른쪽 목록'],['basic-2-1','기본형 2-1 · 아래 목록'],['basic-2-2','기본형 2-2 · 오른쪽 목록'],['minimal','간결형 · 날짜와 하단 목록'],['grid','격자형 · 격자와 하단 목록'],['schedule','일정형 · 날짜 칸에 표시']].map(([key,label])=>'<option value="'+key+'" '+(api.presetName(v,canChangeArrangement?columns:undefined)===key?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+choice('schedulePlacement')+choice('referencePlacement')+choice('listPosition')+'<p class="hint">스타일은 표시 형태만 바꿉니다. 연결 연월·일정 데이터·포함 정보·개체 배치는 유지됩니다.</p>',true)+'<p id="'+prefix+'SmallTypeHint" class="wall-small-type-hint" role="status"></p>'+
+  return section('layout','기본 구성','<label>적용 스타일<select id="'+prefix+'StylePreset">'+[['custom','사용자 설정'],...(canChangeArrangement?Object.entries(api.onePageStyles).map(([key,style])=>[key,style.label]):[]),['basic-1-1','기본형 1-1 · 아래 목록'],['basic-1-2','기본형 1-2 · 오른쪽 목록'],['basic-2-1','기본형 2-1 · 아래 목록'],['basic-2-2','기본형 2-2 · 오른쪽 목록'],['minimal','간결형 · 날짜와 하단 목록'],['grid','격자형 · 격자와 하단 목록'],['schedule','일정형 · 날짜 칸에 표시']].filter(([key])=>!['E','F'].includes(sample)||['custom','poster-bottom','poster-right'].includes(key)).map(([key,label])=>'<option value="'+key+'" '+(api.presetName(v,canChangeArrangement?columns:undefined)===key?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+choice('schedulePlacement')+choice('referencePlacement')+choice('listPosition')+arrangementField+'<p class="hint">스타일은 표시 형태만 바꿉니다. 연결 연월·일정 데이터·포함 정보·개체 배치는 유지됩니다.</p>',true)+'<p id="'+prefix+'SmallTypeHint" class="wall-small-type-hint" role="status"></p>'+
   section('dates','월 제목·요일·날짜',
    '<fieldset><legend>월 제목</legend>'+choice('monthFormat')+choice('titleStyle')+n('titlePt')+font('titleFontFamily','공통 글꼴')+color('titleColor')+
-   '<details data-wall-title-parts><summary>월 숫자·영문 월 개별 설정</summary>'+titlePart('Number','월 숫자') +titlePart('English','영문 월')+titlePart('Year','내년 연도')+'</details></fieldset>'+
+   titlePart('Number','월 숫자')+titlePart('English','영문 월명')+titlePart('Year','내년 연도')+'</fieldset>'+
    '<fieldset><legend>요일</legend>'+check(prefix+'showWeekdays','요일 표시','날짜 위에 요일을 표시합니다.',v.showWeekdays)+choice('weekdayFormat')+n('weekdayPt')+font('weekdayFontFamily','요일 글꼴')+color('weekdayColor')+color('weekdayBackgroundColor')+'</fieldset>'+
    '<fieldset><legend>날짜</legend>'+n('datePt')+choice('dateAlign')+'</fieldset>')+
   section('cell-info','날짜 칸 정보·일정',check(prefix+'cellAutoFit','날짜 칸 일정 자동 맞춤','일정 행간과 글자 크기를 조정합니다. 최소 3pt입니다.',v.cellAutoFit)+'<p id="'+prefix+'SizeHint" class="hint"></p><div data-wall-field="school">'+modeCards+n('eventPt',v.schedulePt??(v.autoSchedulePt==null?v.eventPt:''),v.autoSchedulePt==null?'':'자동 ('+v.autoSchedulePt+')')+check(prefix+'cellScheduleBullet','일정 앞 불릿 표시','',v.scheduleBullet)+'<label>일정 영역 높이 (px)<input id="'+prefix+'scheduleBarHeight" type="number" min="1" max="24" placeholder="'+(v.autoScheduleHeight==null?'자동':'자동 ('+v.autoScheduleHeight+')')+'" step="0.1" value="'+(v.scheduleBarHeight??'')+'"></label>'+check(prefix+'scheduleRangeEachDay','기간 일정을 날짜마다 표시','',v.scheduleRangeEachDay)+check(prefix+'scheduleJoinText','텍스트 일정을 한 줄로 연결','',v.scheduleJoinText)+'<div data-wall-field="legacy-range">'+choice('rangeMode')+'</div>'+choice('rangeLabelMode')+'</div><div data-wall-field="references">'+choice('referenceLayout')+n('referencePt')+'</div>',true)+
@@ -26,10 +26,28 @@
   section('information','표시할 정보 · 모든 월 공통',flags.map(([k,label])=>check(prefix+k,label,'',v[k])).join('')+'<p class="hint">모든 월에 함께 적용합니다. 음력은 기존 달력과 동일한 자료·표시 기준을 사용합니다.</p>');
  }
  function gapFields(v,prefix){return '<div class="grid2">'+[['columnGapMm','가로 간격'],['rowGapMm','세로 간격']].map(([key,label])=>'<label>'+label+' (mm)<input id="'+prefix+key+'" type="number" min="0" max="15" step="any" value="'+v[key]+'"></label>').join('')+'</div>';}
- function dividerFields(v){return '<fieldset><legend>월력 세로 구분선</legend><label>색상<input id="wallColumnDividerColor" type="color" value="'+v.columnDividerColor+'"></label><div class="grid2"><label>두께 (mm)<input id="wallColumnDividerMm" type="number" min="0" max="2" step=".01" value="'+v.columnDividerMm+'"></label><label>불투명도 (%)<input id="wallColumnDividerOpacity" type="number" min="0" max="100" step="any" value="'+v.columnDividerOpacity+'"></label></div><label>선 종류<select id="wallColumnDividerStyle">'+[['solid','실선'],['dotted','점선'],['dashed','파선']].map(([value,label])=>'<option value="'+value+'" '+(v.columnDividerStyle===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label><p class="hint">두께가 0 mm이면 표시하지 않습니다.</p></fieldset>';}
- function read(prefix,base={}){const v={...base};for(const key of Object.keys(numbers)){const input=$(prefix+key);if(input)v[key]=Number(input.value);}for(const key of Object.keys(choices))v[key]=key==='listColumns'?Number($(prefix+key).value):$(prefix+key).value;v.showWeekdays=$(prefix+'showWeekdays').checked;v.scheduleBarHeight=Number($(prefix+'scheduleBarHeight').value)||undefined;for(const key of ['listColumnColors','scheduleBullet','scheduleRangeEachDay','scheduleJoinText'])v[key]=$(prefix+key).checked;const eventSize=$(prefix+'eventPt');if(base.autoSchedulePt!=null||base.schedulePt!=null){v.eventPt=base.eventPt;v.schedulePt=eventSize.value===''?undefined:Number(eventSize.value);}else if(eventSize.value==='')v.eventPt=base.eventPt;v.cellAutoFit=$(prefix+'cellAutoFit').checked;v.listAutoFit=$(prefix+'listAutoFit').checked;v.scheduleTracking=Number($(prefix+'scheduleTracking').value);for(const [key] of flags)v[key]=$(prefix+key).checked;for(const k of ['fontFamily','titleFontFamily','titleNumberFontFamily','titleEnglishFontFamily','titleYearFontFamily','weekdayFontFamily','listFontFamily','dateColor','sunday','saturday'])v[k]=$(prefix+k).value;for(const key of Object.keys(optionalColors))v[key]=$(prefix+key+'Mode').value==='custom'?$(prefix+key).value:undefined;for(const key of ['titleNumberPt','titleEnglishPt','titleYearPt'])v[key]=$(prefix+key).value||undefined;if(prefix==='wall'&&$('wallColumnDividerColor')){v.columnDividerColor=$('wallColumnDividerColor').value;v.columnDividerMm=Number($('wallColumnDividerMm').value);v.columnDividerOpacity=$('wallColumnDividerOpacity').value===''?base.columnDividerOpacity:Number($('wallColumnDividerOpacity').value);v.columnDividerStyle=$('wallColumnDividerStyle').value;}return api.normalize(v);}
- function wire(prefix,host,stateKey){const sync=()=>{const school=$(prefix+'includeSchoolEvents').checked,publicInfo=flags.slice(1).some(([key])=>$(prefix+key).checked),schedule=$(prefix+'schedulePlacement').value,reference=$(prefix+'referencePlacement').value,event=school&&schedule!=='list',refs=publicInfo&&reference==='cells',list=(school&&schedule!=='cells')||(publicInfo&&reference==='list');for(const [key,active] of [['eventPt',event],['referencePt',refs],['listPt',list],['listFontFamily',list],['listPosition',list],['referenceLayout',refs],['listPercent',list],['listLayout',list],['listGrouping',list],['rangeMode',event],['rangeLabelMode',event&&$(prefix+'rangeMode').value==='bars'],['weekdayPt',$(prefix+'showWeekdays').checked],['weekdayFormat',$(prefix+'showWeekdays').checked]])$(prefix+key).disabled=!active;
-  host.querySelector('[data-wall-title-parts]').hidden=!['bilingual','center-english','split-english'].includes($(prefix+'monthFormat').value);
+ const dividerAxes=[['column','세로'],['row','가로']];
+ function dividerFields(v){
+  return dividerAxes.map(([axis,label])=>{
+   const key=axis+'Divider',id='wall'+axis[0].toUpperCase()+axis.slice(1)+'Divider';
+   const enabled=v[key+'Enabled']??(axis==='column'&&v[key+'Mm']>0&&v[key+'Opacity']>0);
+   return '<fieldset><legend>월력 '+label+' 구분선</legend><label>표시<select id="'+id+'Enabled"><option value="true" '+(enabled?'selected':'')+'>표시함</option><option value="false" '+(!enabled?'selected':'')+'>표시하지 않음</option></select></label>'+
+    '<label>색상<input id="'+id+'Color" type="color" value="'+v[key+'Color']+'"></label><div class="grid2"><label>두께 (mm)<input id="'+id+'Mm" type="number" min="0" max="2" step=".01" value="'+v[key+'Mm']+'"></label>'+
+    '<label>불투명도 (%)<input id="'+id+'Opacity" type="number" min="0" max="100" step="any" value="'+v[key+'Opacity']+'"></label></div>'+
+    '<label>선 종류<select id="'+id+'Style">'+[['solid','실선'],['dotted','점선'],['dashed','파선']].map(([value,name])=>'<option value="'+value+'" '+(v[key+'Style']===value?'selected':'')+'>'+name+'</option>').join('')+'</select></label></fieldset>';
+  }).join('');
+ }
+ function read(prefix,base={}){const v={...base};for(const key of Object.keys(numbers)){const input=$(prefix+key);if(input)v[key]=Number(input.value);}for(const key of Object.keys(choices))v[key]=key==='listColumns'?Number($(prefix+key).value):$(prefix+key).value;v.showWeekdays=$(prefix+'showWeekdays').checked;v.scheduleBarHeight=Number($(prefix+'scheduleBarHeight').value)||undefined;for(const key of ['listColumnColors','scheduleBullet','scheduleRangeEachDay','scheduleJoinText'])v[key]=$(prefix+key).checked;const eventSize=$(prefix+'eventPt');if(base.autoSchedulePt!=null||base.schedulePt!=null){v.eventPt=base.eventPt;v.schedulePt=eventSize.value===''?undefined:Number(eventSize.value);}else if(eventSize.value==='')v.eventPt=base.eventPt;v.cellAutoFit=$(prefix+'cellAutoFit').checked;v.listAutoFit=$(prefix+'listAutoFit').checked;v.scheduleTracking=Number($(prefix+'scheduleTracking').value);for(const [key] of flags)v[key]=$(prefix+key).checked;for(const k of ['fontFamily','titleFontFamily','titleNumberFontFamily','titleEnglishFontFamily','titleYearFontFamily','weekdayFontFamily','listFontFamily','dateColor','sunday','saturday'])v[k]=$(prefix+k).value;for(const key of Object.keys(optionalColors))v[key]=$(prefix+key+'Mode').value==='custom'?$(prefix+key).value:undefined;for(const key of ['titleNumberPt','titleEnglishPt','titleYearPt'])v[key]=$(prefix+key).value||undefined;if(prefix==='wall')for(const [axis] of dividerAxes){
+  const key=axis+'Divider',id='wall'+axis[0].toUpperCase()+axis.slice(1)+'Divider';
+  v[key+'Enabled']=$(id+'Enabled').value==='true';
+  v[key+'Color']=$(id+'Color').value;
+  v[key+'Mm']=Number($(id+'Mm').value);
+  v[key+'Opacity']=$(id+'Opacity').value===''?base[key+'Opacity']:Number($(id+'Opacity').value);
+  v[key+'Style']=$(id+'Style').value;
+ }return api.normalize(v);}
+ function wire(prefix,host,stateKey,{sample,transition=true}={}){const sync=()=>{const school=$(prefix+'includeSchoolEvents').checked,publicInfo=flags.slice(1).some(([key])=>$(prefix+key).checked),schedule=$(prefix+'schedulePlacement').value,reference=$(prefix+'referencePlacement').value,event=school&&schedule!=='list',refs=publicInfo&&reference==='cells',list=(school&&schedule!=='cells')||(publicInfo&&reference==='list');for(const [key,active] of [['eventPt',event],['referencePt',refs],['listPt',list],['listFontFamily',list],['listPosition',list],['referenceLayout',refs],['listPercent',list],['listLayout',list],['listGrouping',list],['rangeMode',event],['rangeLabelMode',event&&$(prefix+'rangeMode').value==='bars'],['weekdayPt',$(prefix+'showWeekdays').checked],['weekdayFormat',$(prefix+'showWeekdays').checked]])$(prefix+key).disabled=!active;
+  host.querySelector('[data-wall-title-part="English"]').hidden=!['bilingual','center-english','split-english'].includes($(prefix+'monthFormat').value);
+  host.querySelector('[data-wall-title-part="Year"]').hidden=!transition;
   for(const key of Object.keys(optionalColors))host.querySelector('[data-wall-color="'+key+'"]').hidden=$(prefix+key+'Mode').value!=='custom';
   const mode=$(prefix+'scheduleDisplayMode').value, textOnly=mode==='text';
   const cellSection=host.querySelector('[data-wall-section="cell-info"]');
@@ -43,9 +61,21 @@
   const activeMode=mode==='legacy'?($(prefix+'rangeMode').value==='bars'?'bar':'text'):mode;
   for(const button of host.querySelectorAll('[data-wall-mode]')){button.setAttribute('aria-pressed',String(button.dataset.wallMode===activeMode));button.style.outline=button.dataset.wallMode===activeMode?'2px solid currentColor':'';}
   const listSection=host.querySelector('[data-wall-section="list"]');
+  if(sample){
+   const lists=sample==='E'||sample==='F';
+   for(const key of ['schedulePlacement',...(lists?['referencePlacement']:['StylePreset','listPosition'])])$(prefix+key).closest('label').hidden=true;
+   if(!lists)listSection.hidden=!list;
+   if(lists)cellSection.hidden=!(event||refs);
+   if(sample==='G'&&prefix==='wallMonth'){
+    for(const key of ['cellAutoFit','cellScheduleBullet','scheduleRangeEachDay','scheduleJoinText','rangeLabelMode','referenceLayout'])$(prefix+key).closest('label').hidden=true;
+    for(const node of host.querySelectorAll('[data-wall-mode]'))node.parentElement.hidden=true;
+    cellSection.querySelector('[data-wall-field="legacy-range"]').hidden=true;
+    $(prefix+'scheduleTracking').closest('label').hidden=true;
+   }
+  }
   listSection.querySelectorAll('input,select').forEach(control=>{control.disabled=!list;});
   $(prefix+'listAutoFit').disabled=!list||$(prefix+'listLayout').value==='auto';
-  $(prefix+'listPosition').disabled=!list;
+  $(prefix+'listPosition').disabled=!list&&!['E','F'].includes(sample);
   const right=$(prefix+'listPosition').value==='right';
   listSection.querySelector('[data-wall-field="bottom-list"]').hidden=prefix==='wallMonth'||right;
   listSection.querySelector('[data-wall-field="right-list"]').hidden=prefix==='wallMonth'||!right;
@@ -57,7 +87,7 @@
   first.addEventListener('change',()=>{second.checked=first.checked;sync();});
   second.addEventListener('change',()=>{first.checked=second.checked;sync();});
  }
- for(const button of host.querySelectorAll('[data-wall-mode]'))button.onclick=()=>{const field=$(prefix+'scheduleDisplayMode');field.value=button.dataset.wallMode;field.dispatchEvent(new Event('change',{bubbles:true}));};for(const key of ['listPt','listFontFamily','listPercent','listWidthPercent','listLineHeight','listPaddingTop','listPaddingRight','listPaddingBottom','listPaddingLeft','listLayout','listPosition','listGrouping','listColumnColors','scheduleTracking']){for(const event of ['input','change'])$(prefix+key).addEventListener(event,()=>{const fit=$(prefix+'listAutoFit');fit.checked=false;fit.dataset.manualListEdit='true';});}for(const key of ['monthFormat',...Object.keys(optionalColors).map(key=>key+'Mode'),'schedulePlacement','referencePlacement','scheduleDisplayMode','rangeMode','listPosition','listLayout','showWeekdays','eventPt','referencePt','listPt',...flags.map(([key])=>key)]){for(const event of ['change','input'])$(prefix+key).addEventListener(event,sync);}sync();$(prefix+'StylePreset').onchange=()=>{const key=$(prefix+'StylePreset').value;if(!api.presets[key])return;const arrangement=api.onePageStyles[key],columns=$('wallColumns');if(arrangement&&columns&&!columns.disabled){columns.value=String(arrangement.columns);columns.dispatchEvent(new Event('change',{bubbles:true}));}for(const [field,val] of Object.entries(api.presets[key])){const input=$(prefix+field);if(typeof val==='boolean')input.checked=val;else input.value=val;input.dispatchEvent(new Event('change',{bubbles:true}));}sync();};host.querySelectorAll('[data-wall-section]').forEach(el=>{const key=stateKey+':'+el.dataset.wallSection;if(remembered.has(key))el.open=remembered.get(key);el.ontoggle=()=>remembered.set(key,el.open);});}
+ for(const button of host.querySelectorAll('[data-wall-mode]'))button.onclick=()=>{const field=$(prefix+'scheduleDisplayMode');field.value=button.dataset.wallMode;field.dispatchEvent(new Event('change',{bubbles:true}));};for(const key of ['listPt','listFontFamily','listPercent','listWidthPercent','listLineHeight','listPaddingTop','listPaddingRight','listPaddingBottom','listPaddingLeft','listLayout','listPosition','listGrouping','listColumnColors','scheduleTracking']){for(const event of ['input','change'])$(prefix+key).addEventListener(event,()=>{const fit=$(prefix+'listAutoFit');fit.checked=false;fit.dataset.manualListEdit='true';});}for(const key of ['monthFormat',...Object.keys(optionalColors).map(key=>key+'Mode'),'schedulePlacement','referencePlacement','scheduleDisplayMode','rangeMode','listPosition','listLayout','showWeekdays','eventPt','referencePt','listPt',...flags.map(([key])=>key)]){for(const event of ['change','input'])$(prefix+key).addEventListener(event,sync);}sync();$(prefix+'StylePreset').onchange=()=>{const key=$(prefix+'StylePreset').value;if(!api.presets[key])return;const arrangement=api.onePageStyles[key],columns=$('wallColumns');if(arrangement&&columns&&!columns.disabled){columns.value=String(arrangement.columns);columns.dispatchEvent(new Event('change',{bubbles:true}));}for(const [field,val] of Object.entries(api.presets[key])){const input=$(prefix+field);if(!input)continue;if(typeof val==='boolean')input.checked=val;else input.value=val;input.dispatchEvent(new Event('change',{bubbles:true}));}sync();};host.querySelectorAll('[data-wall-section]').forEach(el=>{const key=stateKey+':'+el.dataset.wallSection;if(remembered.has(key))el.open=remembered.get(key);el.ontoggle=()=>remembered.set(key,el.open);});}
  let typeDefaults;
  function renderType(type){typeDefaults=type.wallCalendarDefaults;const section=document.createElement('section');section.className='type-setting-card';section.innerHTML='<h4>벽보형 · 전체 월력 기본 구성</h4><p>새 템플릿의 기본값입니다. 기존 템플릿은 전체 월력에서 적용합니다.</p>'+form(api.normalize(type.wallCalendarDefaults),'ctpWall');$('typeDetailPanel')?.querySelector('.type-detail-grid')?.append(section);wire('ctpWall',section,'type:'+type.id);}
  window.ACDLWallCalendarEditor={renderType,readType:()=>read('ctpWall',typeDefaults)};
@@ -102,24 +132,35 @@
   const selected=months.find(m=>monthKey(m)===selection?.month);
   const common=displaySettings(item),geometry=api.geometry(project,item,common);
   const columns=[...new Set([...(Number(item.monthCount)===6?[2,3]:[2,3,4]),geometry.columns])].sort((a,b)=>a-b);
-  const sample=project.template.metadata?.name?.match(/벽보형 샘플 ([EFG])(?:\s|$)/)?.[1];
-  const type=sample?({E:'E · 하단 일정 목록',F:'F · 오른쪽 일정 목록',G:'G · 2페이지 · 날짜 칸 일정'})[sample]:'전체 월력';
+  const sample=api.sampleType(project);
+  const type=sample==='G'?'G · 2페이지 · 날짜 칸 일정':sample?sample+' · '+(common.listPosition==='right'?'오른쪽':'하단')+' 일정 목록':'전체 월력';
   const local=selected?displaySettings(item,selected.month):null;
   const sharing=project.book.pageInstances.length>1?check('wallAllPages','양면에 적용','변경한 공통 항목을 양면에 적용합니다.'):'';
   const monthForm=selected?'<div class="inspector-group" id="wallMonthFields"><h4>'+selected.year+'년 '+selected.month+'월 설정</h4>'+
-   form(local,'wallMonth',geometry.columns)+
+   form(local,'wallMonth',geometry.columns,false,sample)+
    '<button type="button" class="action secondary" id="wallResetMonth">이 월의 개별 설정 초기화</button><button type="button" class="action" id="wallMonthApply">선택 월 설정 적용</button></div>':'';
   panel.innerHTML='<section class="section"><strong>벽보형 '+type+'</strong>'+
    '<p class="hint">'+geometry.columns+'열 × '+geometry.rows+'행 · 월 영역 '+geometry.monthWidth.toFixed(1)+' × '+geometry.monthHeight.toFixed(1)+'mm · 날짜 칸 폭 '+geometry.dayWidth.toFixed(1)+'mm</p>'+
    '<div class="inspector-group" id="wallCommonFields"><h4>월력 공통 설정</h4>'+
-   form(common,'wall',item.columns,project.book.pageInstances.length===1&&Number(item.monthCount)===12)+
-   section('columns','월 배열·간격·구분선','<label>배열<select id="wallColumns">'+columns.map(c=>'<option value="'+c+'" '+(geometry.columns===c?'selected':'')+'>'+c+'열 × '+Math.ceil(item.monthCount/c)+'행</option>').join('')+'</select></label>'+gapFields(common,'wall')+dividerFields(common))+
+   form(common,'wall',item.columns,project.book.pageInstances.length===1&&Number(item.monthCount)===12,sample,
+    ['E','F'].includes(sample)?'<input type="hidden" id="wallColumns" value="'+geometry.columns+'">':
+    sample==='G'?'<p>'+geometry.columns+'열 × '+geometry.rows+'행</p><input type="hidden" id="wallColumns" value="'+geometry.columns+'">':
+    '<label>배열<select id="wallColumns">'+columns.map(c=>'<option value="'+c+'" '+(geometry.columns===c?'selected':'')+'>'+c+'열 × '+Math.ceil(item.monthCount/c)+'행</option>').join('')+'</select></label>')+
+   section('columns','월 간격·구분선',gapFields(common,'wall')+dividerFields(common))+
    section('sharing','적용 범위·공간 검사',sharing+check('wallResetMonths','월별 개별 설정 초기화')+'<button type="button" id="wallCheck" class="action secondary">공간 부족 확인</button><p id="wallStatus" role="status"></p>')+
    '<button type="button" id="wallApply" class="action">공통 설정 적용</button></div>'+
    '<label>편집할 월<select id="wallMonthScope"><option value="">공통 설정만 보기</option>'+months.map(m=>'<option value="'+monthKey(m)+'" '+(m===selected?'selected':'')+'>'+m.year+'년 '+m.month+'월</option>').join('')+'</select></label>'+monthForm+'</section>';
 
   const commonHost=$('wallCommonFields');
-  wire('wall',commonHost,'common:'+item.id);
+  wire('wall',commonHost,'common:'+item.id,{sample});
+  for(const [axis] of dividerAxes){
+   const id='wall'+axis[0].toUpperCase()+axis.slice(1)+'Divider';
+   $(id+'Enabled').addEventListener('change',()=>{
+    if($(id+'Enabled').value!=='true')return;
+    if(Number($(id+'Mm').value)===0)$(id+'Mm').value='.3';
+    if(Number($(id+'Opacity').value)===0)$(id+'Opacity').value='100';
+   });
+  }
   const initial=read('wall',common);
   $('wallApply').onclick=()=>change(()=>{
    const value=read('wall',common),changedSettings=Object.keys({...initial,...value}).filter(key=>initial[key]!==value[key]);
@@ -137,7 +178,7 @@
   };
   if(selected){
    const host=$('wallMonthFields');
-   wire('wallMonth',host,'month:'+item.id);
+   wire('wallMonth',host,'month:'+item.id,{sample,transition:selected.transition});
    for(const key of ['layout','information'])host.querySelector('[data-wall-section="'+key+'"]').hidden=true;
    const before=read('wallMonth',local);
    const reset=$('wallResetMonth');
@@ -145,7 +186,7 @@
    reset.onclick=()=>{if(confirmDiscardInspectorChanges())change(()=>{delete item.wallMonthOverrides[selected.month];});};
    $('wallMonthApply').onclick=()=>change(()=>{
     const value=read('wallMonth',local);
-    const changedSettings=Object.keys({...before,...value}).filter(key=>!commonOnly.has(key)&&before[key]!==value[key]);
+    const changedSettings=Object.keys({...before,...value}).filter(key=>!commonOnly.has(key)&&!(sample==='G'&&api.isGCommonSetting(key))&&(selected.transition||!key.startsWith('titleYear'))&&before[key]!==value[key]);
     api.apply(project,item,value,{month:selected.month,changedSettings});
    });
   }

@@ -173,7 +173,7 @@
     const patch=arrangement?{...wall.presets[scheduleStylePreset],...settings}:settings;
     if(arrangement)item.columns=arrangement.columns;
     item.wallCalendarSettings={...item.wallCalendarSettings,...patch};
-    const monthPatch=Object.fromEntries(Object.entries(patch).filter(([key])=>!key.startsWith('columnDivider')));
+    const monthPatch=Object.fromEntries(Object.entries(patch).filter(([key])=>!/^(column|row)Divider/.test(key)));
     for(const value of Object.values(item.wallMonthOverrides||{}))Object.assign(value,monthPatch);
    }
    if(edit.text!==undefined)item.content=edit.text;
