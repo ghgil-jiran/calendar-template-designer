@@ -254,7 +254,7 @@ function PosterCalendarTools({project,item,onChange,templateName,scheduleOverflo
    <summary>공통</summary>
    <label>연력 프레임 구성{isG
     ? <select disabled value="custom"><option value="custom">사용자 설정</option></select>
-    : <select value={arrangement} onChange={e=>{const preset=posterArrangements.find(([key])=>key===e.target.value);if(preset)update({scheduleStylePreset:preset[0]});}}>{!arrangement&&<option value="" disabled>목록형 선택</option>}{posterArrangements.filter(([key])=>key!=='poster-cells').map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>}
+    : <select value={arrangement} onChange={e=>{const preset=posterArrangements.find(([key])=>key===e.target.value);if(preset)update({scheduleStylePreset:preset[0]});}}>{!arrangement&&<option value="" disabled>목록형 선택</option>}{posterArrangements.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>}
    </label>
   </details>
   <details className="editor-tool-card schedule-style-card" open>
