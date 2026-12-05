@@ -21,7 +21,9 @@
         'seasonal-travel':['full','multi','split'],'home-cafe':['center','graphic','illustration'],
         'modern-office':['type','numeric'],'lucky-characters':['illustration','type','numeric'],
         'school-class':['split','multi','graphic'],'color-grid':['numeric','illustration','type'],
-        'plant-observation':['center','multi','illustration']
+        'plant-observation':['center','multi','illustration'],
+        'youth-daily':['full','split','multi'],'korea-small-cities':['full','multi','split'],
+        'city-illustration':['full','split','illustration'],'indoor-plants':['illustration','graphic','center']
     };
 
     function photoAlbumIntent(values) {
