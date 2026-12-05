@@ -13,7 +13,7 @@ export function normalizeSharedSchedules(data:unknown,year:number,startMonth:num
   if(!isScheduleDate(start)||!isScheduleDate(end)||end<start||!title||title.length>200){invalid++;warnings.push(`${i+1}번 분석 항목: 날짜 또는 일정명을 확인하지 못해 추가하지 않았어요. ${title.slice(0,80)}`);continue;}
   const key=JSON.stringify([start,end,title.replace(/\s+/g,' ')]);if(seen.has(key))continue;seen.add(key);events.push({id:`shared-${i+1}`,startDate:start,endDate:end,title});
  }
- if(!events.length)throw Error('파일에서 유효한 일정을 찾지 못했어요. 날짜가 포함된 원본을 확인해 주세요.');
+ if(!events.length&&(source.schedules.length>0||!(Number(source.holidayExcluded)>0)))throw Error('파일에서 유효한 일정을 찾지 못했어요. 날짜가 포함된 원본을 확인해 주세요.');
  warnings.push('여러 행의 같은 일정이 기간으로 합쳐지거나 ‘주간’의 종료일이 추정될 수 있어요. 특히 방학·시험·상담주간의 시작일과 종료일을 원본과 비교해 주세요.');
  if(monthCount>12)warnings.unshift('분석 결과의 연도를 유지했어요. 같은 달이 두 번 나오는 경우 원본에서 각 일정의 연도를 확인해 주세요.');
  else warnings.unshift(`원본의 월·일을 ${year}년 ${startMonth}월부터 시작하는 학사연도에 맞췄어요. 원본과 날짜·기간·일정명·누락 여부를 최종 확인해 주세요.`);

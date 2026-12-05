@@ -131,6 +131,28 @@
  const schedule=document.createElement('section');schedule.className='resource-page';schedule.dataset.resourceContent='schedule';schedule.innerHTML='<h3>일정 등록</h3><p class="resource-description">템플릿에서 사용할 샘플 일정을 등록하고 변환 결과를 확인합니다.</p><div class="settings-card"><div class="settings-section-head"><div><h4>등록 일정</h4><p class="resource-description">파일에서 읽은 일정을 확인하고 수정한 뒤 저장합니다.</p></div></div><div id="settingsScheduleOverview" class="schedule-overview"></div><div id="settingsScheduleMount"></div></div><details class="settings-disclosure"><summary>일정 분류 설정</summary><div id="settingsEventCategoryMount" class="settings-disclosure-body"></div></details>';if(colors)main.insertBefore(schedule,colors);else main.appendChild(schedule);
  if(events){const mount=$('settingsEventCategoryMount');[...events.children].filter(node=>!node.matches('h3,.resource-description')).forEach(node=>mount.appendChild(node));events.remove()}
  let scheduleProject, scheduleBundle;
+ function excludeImportedPublicHolidays(result,target){
+  const normalize=value=>String(value||'').normalize('NFKC').replace(/[\s()·ㆍ.,-]/g,'').replace(/대체휴일/g,'대체공휴일').replace(/기독탄신일|크리스마스/g,'성탄절');
+  const holidays=new Map();
+  for(const year of Object.values(target.book.calendarReference?.years||{})){
+   for(const item of year.public_holiday?.items||[]){
+    if(!item.date||!item.name||item.isHoliday===false)continue;
+    const names=holidays.get(item.date)||new Set();
+    const name=normalize(item.name);
+    names.add(name);
+    if(name.includes('대체공휴일'))names.add('대체공휴일');
+    holidays.set(item.date,names);
+   }
+  }
+  const events=result.events.filter(event=>{
+   if((event.endDate||event.startDate)!==event.startDate)return true;
+   const names=holidays.get(event.startDate);
+   const title=normalize(event.title);
+   return !names?.has(title)&&!(names?.has('대체공휴일')&&title.includes('대체공휴일')&&[...names].some(name=>name!=='대체공휴일'&&name.replace('대체공휴일','')===title.replace('대체공휴일','')));
+  });
+  const excluded=result.events.length-events.length;
+  return excluded?{...result,events,warnings:[...(result.warnings||[]),`달력에 기본 표시되는 공휴일 ${excluded}건을 등록 목록에서 제외했어요.`]}:result;
+ }
  async function mountTemplateSchedule(){
   const target=project,host=$('settingsScheduleMount');
   if(!target){host.textContent='템플릿을 편집 화면에 연 뒤 일정을 등록할 수 있습니다.';return}
@@ -159,7 +181,7 @@
      const response=await fetch('/api/schedule-extract?format=workspace',{method:'POST',headers:{Authorization:`Bearer ${token}`},body:form,signal:AbortSignal.timeout(155000)});
      const result=await response.json().catch(()=>null);
      if(!response.ok||!Array.isArray(result?.events))throw Error(result?.error?.message||result?.error||'일정을 읽지 못했습니다.');
-     return result;
+     return excludeImportedPublicHolidays(result,target);
     },
     async save(next,extraction){
      if(project!==target)throw Error('편집 중인 템플릿이 변경되었습니다.');
