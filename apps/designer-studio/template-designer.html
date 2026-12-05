@@ -1059,7 +1059,10 @@
             const select = draftForm.elements.themeProfile;
             const selected = select.value;
             select.replaceChildren(new Option('자동 추천',''));
-            for (const profile of window.ThemeCurator.profileOptions()) select.add(new Option(profile.label,profile.id));
+            for (const profile of window.ThemeCurator.profileOptions()) {
+                const pending = window.ThemeCreatorAssetBundles2027?.[profile.id]?.status === 'source-zip-pending-upload';
+                select.add(new Option(profile.label+(pending ? ' · 원본 에셋 연결 대기' : ''),profile.id));
+            }
             if (Array.from(select.options).some(option=>option.value===selected)) select.value = selected;
         }
 
