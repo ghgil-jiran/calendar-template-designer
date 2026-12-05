@@ -2602,7 +2602,7 @@
             initCardStates();
             populateSelectOptions();
             renderGridCards();
-            renderDeskCard();
+
             renderSpreadView(calendarDataset.draft_layout ? 0 : 1);
         }
 
@@ -3079,17 +3079,17 @@
 
         function changeDeskMonth(val) {
             currentDeskIndex = parseInt(val, 10);
-            renderDeskCard();
+
         }
 
         function prevDeskMonth() {
             currentDeskIndex = (currentDeskIndex - 1 + designPairs().length) % designPairs().length;
-            renderDeskCard();
+
         }
 
         function nextDeskMonth() {
             currentDeskIndex = (currentDeskIndex + 1) % designPairs().length;
-            renderDeskCard();
+
         }
 
         // --- 8. SPREAD VIEW LOGIC ---
@@ -3240,7 +3240,7 @@
                 const updated = {...calendarDataset,back_cover:{...calendarDataset.back_cover,title}};
                 CALENDAR_SETS_REGISTRY[currentSetIndex] = calendarDataset = updated;
                 renderGridCards();
-                renderDeskCard();
+
                 renderSpreadView(document.getElementById('spreadMonthSelect').value);
                 openSpecModal(item.id);
                 requestDesignerStorage('save',updated);
@@ -3254,7 +3254,7 @@
                     const updated = {...current,cover};
                     CALENDAR_SETS_REGISTRY[currentSetIndex] = calendarDataset = updated;
                     renderGridCards();
-                    renderDeskCard();
+
                     renderSpreadView(document.getElementById('spreadMonthSelect').value);
                     openSpecModal(item.id);
                     requestDesignerStorage('save',updated);
@@ -3278,7 +3278,7 @@
                         : { ...design, cover: updatedItem };
                     CALENDAR_SETS_REGISTRY[currentSetIndex] = calendarDataset = updated;
                     renderGridCards();
-                    renderDeskCard();
+
                     renderSpreadView(document.getElementById('spreadMonthSelect').value);
                     openSpecModal(item.id);
                     if (!requestDesignerStorage('save', updated)) showToast('미리보기를 갱신했습니다. 서버 저장은 템플릿 에디터에서 사용할 수 있습니다.');
