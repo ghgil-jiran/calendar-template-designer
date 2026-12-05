@@ -749,7 +749,7 @@
         const allThemesCount = document.getElementById('allThemesCount');
         function renderAllThemesGallery() {
             const entries = CALENDAR_SETS_REGISTRY.map((set,index)=>({set,index}))
-                .filter(({set})=>set && set.cover && Array.isArray(set.months));
+                .filter(({set,index})=>activeDesignIndex(index)===index && set && set.cover && Array.isArray(set.months));
             allThemesCount.textContent = `총 ${entries.length}개 테마 · 프리셋 ${entries.filter(({set})=>isDesignPreset(set)).length}개`;
             allThemesCards.innerHTML = entries.map(({set,index})=>{
                 const cover=createFrontCardHTML({...set.cover,month:0},set);
