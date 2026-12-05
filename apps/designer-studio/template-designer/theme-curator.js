@@ -90,7 +90,7 @@
         ['school-class','학교·학급·유치원',/학교|학급|유치원|우리 반|학사|등교/gi,['학교','학생','유치원'],'split','1','3'],
         ['color-grid','디자인 달력',/숫자 중심|연도 단독|기하학|색면|타이포그래피|포스터형|조형/gi,['도형','기하','색면'],'numeric','5','11'],
         ['plant-observation','스페셜 테마 달력',/식물 관찰|식물도감|식물 도감|도판|관찰 일지|관찰 기록|도감|탐조|별자리|제철 식재료/gi,[],'illustration','2','10'],
-        ['youth-daily','청춘·일상 기록',/청춘|청소년|일상 기록|이솔|해준|구름|보리|청춘 일상/gi,['청춘','일상','친구','산책'],'full','2','10'],
+        ['youth-daily','청춘·일상 기록',/청춘|청소년|일상 기록|이솔|해준|구름|보리|청춘 일상/gi,['친구','강아지','고양이'],'full','2','10'],
         ['korea-small-cities','한국 소도시 여행',/한국 소도시|소도시 여행|국내 소도시|강릉|전주|광양|경주|담양|서귀포|속초|통영|순천|단양|공주|양평/gi,['소도시','도시','여행'],'full','4','2'],
         ['city-illustration','도시 골목·카페 일러스트',/도시 일러스트|도시 스케치|카페 거리|도시 골목|건축 일러스트|도시 풍경/gi,['도시','건축','카페'],'full','4','2'],
         ['indoor-plants','실내 관엽식물',/실내 식물|실내식물|관엽식물|플랜테리어|식물 관찰|몬스테라|알로카시아|스킨답서스|극락조|테이블야자|아레카야자|고무나무|산세베리아|스투키|필레아|호야|아이비|금전수|아글라오네마|필로덴드론|싱고니움|드라세나|칼라테아|알로에 베라|켄챠야자/gi,['식물','잎','화분'],'illustration','2','10']
@@ -171,7 +171,8 @@
                 layout:{front,back,requiredSubjects,insideFront,insideBack,
                     guidance:roleGuidance.layout,pageIntents,assetHints:profile.expandedKeywords,
                     assetBundle:window.ThemeCreatorAssetBundles2027?.[key]?.id ?? null,
-                    assetBundleStatus:window.ThemeCreatorAssetBundles2027?.[key]?.status ?? null},
+                    assetBundleStatus:window.ThemeCreatorAssetBundles2027?.[key]?.status ?? null,
+                    assetRules:key==='indoor-plants' ? {primarySubjectOnly:true} : {}},
                 copy:{themeLabel:label,direction:description,guidance:roleGuidance.copy,pageIntents},
                 style:{themeLabel:label,guidance:roleGuidance.style,palette,monthBackStyle:['4','12'].includes(back) ? 'planner' : back==='5' ? 'motifs' : back==='11' ? 'blocks' : 'editorial'}}};
     }
