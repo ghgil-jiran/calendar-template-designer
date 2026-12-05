@@ -2100,7 +2100,7 @@
             }
             const layout = draft.draft_layout;
             const curatorProfile = window.ThemeProfiles.get(draft.theme_classification?.key);
-            const curatorIntents = curatorProfile?.pageIntents ?? draft.theme_classification?.requests?.copy?.pageIntents ?? {};
+            const curatorIntents = draft.theme_classification?.requests?.layout?.pageIntents ?? curatorProfile?.pageIntents ?? {};
             const curatorRoleGuidance = draft.theme_classification?.requests ? {
                 cover:draft.theme_classification.requests.cover?.guidance ?? curatorProfile?.roleGuidance?.cover,
                 layout:draft.theme_classification.requests.layout?.guidance ?? curatorProfile?.roleGuidance?.layout,
