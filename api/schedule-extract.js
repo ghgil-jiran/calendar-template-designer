@@ -4,9 +4,7 @@ export const config = { api: { bodyParser: false } };
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024 + 1024 * 1024;
 
-function userServiceOrigin(workspace = false) {
-  // The legacy preview service and the current customer workspace have different routes.
-  if (workspace) return 'https://calendar-customer-workspace.vercel.app';
+function userServiceOrigin() {
   const origin = process.env.VERCEL_ENV === 'preview'
     ? (process.env.USER_SERVICE_PREVIEW_ORIGIN || 'https://school-calendar-editor-servic-git-8cf1b7-gil-gighyun-s-projects.vercel.app')
     : process.env.USER_SERVICE_ORIGIN;
@@ -51,13 +49,23 @@ export default async function handler(request, response) {
       return;
     }
 
-    const workspace = new URL(request.url, 'https://localhost').searchParams.get('format') === 'workspace';
-    const route = workspace ? '/api/workspace/schedule' : '/api/ai/schedule-extract';
-    const upstream = await fetch(`${userServiceOrigin(workspace)}${route}`, {
+    const workspace = new URL(request.url || '/', 'https://localhost').searchParams.get('format') === 'workspace';
+    if (workspace) {
+      try {
+        const { extractScheduleForm } = await import('../apps/customer-workspace/src/server/shared-schedule-extraction.ts');
+        const data = await new Response(await readBody(request), { headers: { 'Content-Type': contentType } }).formData();
+        response.setHeader('Cache-Control', 'no-store');
+        response.status(200).json(await extractScheduleForm(data));
+      } catch (error) {
+        response.status(error.statusCode || 400).json({ error: error.message || '일정을 읽지 못했습니다.' });
+      }
+      return;
+    }
+    const upstream = await fetch(`${userServiceOrigin()}/api/ai/schedule-extract`, {
       method: 'POST',
       headers: { 'content-type': contentType },
       body: await readBody(request),
-      signal: workspace ? AbortSignal.timeout(145_000) : AbortSignal.timeout(58_000)
+      signal: AbortSignal.timeout(58_000)
     });
     const body = await upstream.text();
     response.statusCode = upstream.status;

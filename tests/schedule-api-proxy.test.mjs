@@ -15,8 +15,8 @@ assert.match(proxy, /process\.env\.USER_SERVICE_ORIGIN/);
 assert.match(proxy, /\/api\/ai\/schedule-extract/);
 assert.match(proxy, /body: await readBody\(request\)/);
 assert.match(proxy, /AbortSignal\.timeout\(58_000\)/);
-assert.ok(proxy.includes("'/api/workspace/schedule'"));
-assert.ok(proxy.includes("AbortSignal.timeout(145_000)"));
+assert.match(proxy, /extractScheduleForm\(data\)/);
+
 assert.match(client, /root\.location\.origin \+ '\/api\/schedule-extract'/);
 assert.match(client, /headers\.Authorization = `Bearer \$\{accessToken\}`/);
 assert.match(client, /ACDLTemplateRemotePersistence\?\.accessToken/);
