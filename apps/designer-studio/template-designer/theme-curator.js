@@ -187,6 +187,45 @@
             ? 'year-only' : 'year-calendar';
     }
 
+    function refineDraft(draft, feedback) {
+        const request = String(feedback ?? '').trim().slice(0,600);
+        if (!request) throw new Error('큐레이터에게 전달할 추가 요청을 입력해 주세요.');
+        const previous = draft.theme_brief?.options ?? {};
+        const originalDescription = String(previous.description ?? draft.description ?? '');
+        const description = [originalDescription, request].filter(Boolean).join(' · ');
+        const values = {
+            ...previous, title:draft.title, description, userPreference:request,
+            referenceThemeKey:draft.theme_classification?.key ?? '',
+            referenceThemeMode:'selected'
+        };
+        const brief = createBrief(values);
+        const profile = window.ThemeProfiles.get(brief.classification?.key);
+        const pageIntents = profile?.pageIntents ?? {};
+        const roleGuidance = profile?.roleGuidance ?? {};
+        const months = (draft.months ?? []).map((month,index) => ({
+            ...month,
+            prompt_subject:[month.prompt_subject,brief.monthlyDirections[index],request].filter(Boolean).join(' · ')
+        }));
+        return {
+            ...draft,
+            description:originalDescription,
+            theme_brief:{
+                ...brief,
+                options:{...values,description:originalDescription},
+                originalDescription,
+                curatorFeedback:request,
+                pageIntents,
+                roleGuidance
+            },
+            theme_classification:brief.classification,
+            cover:{
+                ...draft.cover,
+                prompt_subject:[draft.cover?.prompt_subject,roleGuidance.cover,request].filter(Boolean).join(' · ')
+            },
+            months
+        };
+    }
+
     function createBrief(values) {
         const {title, description, preset, language} = values;
         const intent = interpretTheme(title,description);
@@ -260,5 +299,5 @@
     const profileOptions = () => [...themes.map(([id,label])=>({id,label})),
         ...window.ThemeProfiles.registered.map(({id,label})=>({id,label}))];
 
-    window.ThemeCurator = Object.freeze({profileOptions, createBrief,coverYearFormat, classifyTheme, proposeProfile, describeCoverDirection, describeParticipation, planPages, monthBackOptions, monthBackUsesImages, designerPresets, monthlyDirections:Object.freeze(monthlyDirections)});
+    window.ThemeCurator = Object.freeze({refineDraft,profileOptions, createBrief,coverYearFormat, classifyTheme, proposeProfile, describeCoverDirection, describeParticipation, planPages, monthBackOptions, monthBackUsesImages, designerPresets, monthlyDirections:Object.freeze(monthlyDirections)});
 })();
