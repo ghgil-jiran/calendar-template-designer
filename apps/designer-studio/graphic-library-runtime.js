@@ -123,6 +123,60 @@
  $('graphicUploadForm').elements.file.addEventListener('change',event=>{const file=event.target.files[0];if(file){$('graphicUploadForm').elements.name.value=defaultName(file.name);if(uploadPreviewUrl)root.URL.revokeObjectURL(uploadPreviewUrl);uploadPreviewUrl=root.URL.createObjectURL(file);$('graphicUploadPreview').src=uploadPreviewUrl;$('graphicUploadPreview').hidden=false}});
  function dataUrl(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)})}
  async function imageInfo(file){const url=root.URL.createObjectURL(file),image=new Image();try{image.src=url;await image.decode();const canvas=document.createElement('canvas'),scale=Math.min(1,640/Math.max(image.naturalWidth,image.naturalHeight));canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);return {width:image.naturalWidth,height:image.naturalHeight,previewDataUrl:canvas.toDataURL('image/png'),thumbnailDataUrl:await thumbnail(url)}}finally{root.URL.revokeObjectURL(url)}}
+
+ // Import only explicitly selected source ZIPs, using the existing authenticated upload pipeline.
+ const bundleImportButton=document.createElement('button');
+ bundleImportButton.type='button';bundleImportButton.textContent='테마 이미지 ZIP 가져오기';
+ const bundleInput=document.createElement('input');bundleInput.type='file';bundleInput.accept='.zip';bundleInput.multiple=true;bundleInput.hidden=true;
+ $('graphicUploadForm').before(bundleImportButton,bundleInput);
+ bundleImportButton.addEventListener('click',()=>{if(!busy)bundleInput.click()});
+ async function readThemeZip(file){
+  const bytes=new Uint8Array(await file.arrayBuffer()),v=new DataView(bytes.buffer);
+  let end=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(v.getUint32(i,true)===0x06054b50&&i+22+v.getUint16(i+20,true)===bytes.length){end=i;break}
+  if(end<0||v.getUint16(end+4,true)||v.getUint16(end+6,true))throw Error('지원하지 않는 ZIP 형식입니다.');
+  const count=v.getUint16(end+10,true);if(count>100)throw Error('ZIP 항목이 너무 많습니다.');
+  let p=v.getUint32(end+16,true),total=0;const entries=[];
+  for(let i=0;i<count;i++){
+   if(p+46>bytes.length||v.getUint32(p,true)!==0x02014b50)throw Error('ZIP 목록 오류');
+   const flags=v.getUint16(p+8,true),method=v.getUint16(p+10,true),packed=v.getUint32(p+20,true),size=v.getUint32(p+24,true),n=v.getUint16(p+28,true),extra=v.getUint16(p+30,true),comment=v.getUint16(p+32,true),offset=v.getUint32(p+42,true);
+   const name=new TextDecoder().decode(bytes.slice(p+46,p+46+n));p+=46+n+extra+comment;
+   if(!/\.(png|webp|jpe?g)$/i.test(name))continue;
+   if(flags&1||![0,8].includes(method)||size>25*1048576||offset+30>bytes.length||v.getUint32(offset,true)!==0x04034b50)throw Error('지원하지 않는 이미지 ZIP 항목: '+name);
+   total+=size;if(total>200*1048576)throw Error('ZIP 압축 해제 용량 초과');
+   const start=offset+30+v.getUint16(offset+26,true)+v.getUint16(offset+28,true);if(start+packed>bytes.length)throw Error('ZIP 데이터 오류');
+   entries.push({name,size,method,start,packed});
+  }
+  return {bytes,entries};
+ }
+ bundleInput.addEventListener('change',async()=>{
+  const files=[...bundleInput.files];bundleInput.value='';if(!files.length||busy)return;
+  const labels={'city_theme_covers_6_webp.zip':'도시 골목·카페 일러스트','korea_small_cities_13_images.zip':'한국 소도시 여행','youth_daily_assets_14_webp.zip':'청춘·일상 기록','식물.zip':'실내 관엽식물'};
+  if(files.some(f=>!labels[f.name])){feedback('지정된 테마 ZIP 4종만 선택해주세요.');return}
+  if(!root.confirm('선택한 ZIP의 원본 이미지를 공통 그래픽 라이브러리에 등록할까요?'))return;
+  setBusy(true);let done=0,skipped=0;try{
+   await load();
+   for(const zip of files){
+    const {bytes,entries}=await readThemeZip(zip),label=labels[zip.name];
+    for(const e of entries){
+     const source='theme-bundle:'+zip.name+'/'+e.name;
+     if(records.some(g=>g.source===source&&g.status==='active')){skipped++;continue}
+     let blob=new Blob([bytes.subarray(e.start,e.start+e.packed)]);
+     if(e.method===8)blob=await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+     if(blob.size!==e.size)throw Error('ZIP 이미지 크기 불일치: '+e.name);
+     const mimeType=/\.webp$/i.test(e.name)?'image/webp':/\.png$/i.test(e.name)?'image/png':'image/jpeg';
+     const file=new File([blob],e.name.split('/').pop(),{type:mimeType}),info=await imageInfo(file),uploadId=root.crypto.randomUUID(),total=Math.ceil(file.size/1048576);
+     for(let index=0;index<total;index++){
+      feedback(label+' · '+(done+1)+'번째 이미지 전송 '+Math.round(index/total*100)+'%');
+      const chunk=await dataUrl(file.slice(index*1048576,(index+1)*1048576));
+      await api({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'chunk',uploadId,index,total,data:chunk.split(',')[1]})});
+     }
+     const result=await api({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...info,uploadId,total,mimeType,fileName:file.name,name:label+' · '+file.name,category:'illustration',tags:label+', 테마 원본',source})});
+     if(result.graphic)records.push(result.graphic);done++;
+    }
+   }
+   await load();feedback('테마 이미지 등록 '+done+'개 · 기존 등록 '+skipped+'개 건너뜀');
+  }catch(error){feedback('등록 '+done+'개 완료 후 중단: '+error.message)}finally{setBusy(false)}
+ });
  $('graphicUploadForm').addEventListener('submit',async event=>{event.preventDefault();if(busy)return;const form=event.target,file=form.elements.file.files[0];if(!file||!['image/png','image/jpeg','image/webp','image/svg+xml'].includes(file.type)||file.size>(file.type==='image/svg+xml'?4*1048576:25*1048576)){feedback('지원하는 이미지 파일과 용량을 확인해주세요.');return}setBusy(true);try{const info=await imageInfo(file),uploadId=root.crypto.randomUUID(),total=Math.ceil(file.size/1048576);for(let index=0;index<total;index++){feedback(`이미지 파일 1개 전송 중 · ${Math.round(index/total*100)}%`);const chunk=await dataUrl(file.slice(index*1048576,(index+1)*1048576));await api({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'chunk',uploadId,index,total,data:chunk.split(',')[1]})})}feedback('이미지 파일 1개 전송 완료 · 100% · 등록 정보를 저장하고 있습니다.');await api({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...info,uploadId,total,mimeType:file.type,fileName:file.name,name:form.elements.name.value.trim(),category:form.elements.category.value,tags:form.elements.tags.value,source:form.elements.source.value})});const category=form.elements.category.value;form.reset();if(uploadPreviewUrl)root.URL.revokeObjectURL(uploadPreviewUrl);uploadPreviewUrl=null;$('graphicUploadPreview').hidden=true;switchTab(['background','photo'].includes(category)?category:'artwork');await load();feedback('이미지 등록 완료.')}catch(e){feedback(e.message)}finally{setBusy(false)}});
  dialog.addEventListener('click',async event=>{const button=event.target.closest('[data-gl-package-action]');if(!button||busy)return;const pkg=packages.find(p=>p.id===button.dataset.id);if(!pkg)return;if(button.dataset.glPackageAction==='open'){if(!canLeave())return;switchTab('packages');packageEditor.open(pkg);generatorOwner='packages';return}if(['archive','restore'].includes(button.dataset.glPackageAction)){setBusy(true);try{await api({method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'update-package',id:pkg.id,expectedRevision:pkg.revision,status:button.dataset.glPackageAction==='archive'?'archived':'active'})});await load();feedback('패키지 상태를 변경했습니다. 기존 템플릿의 배경 연결은 유지됩니다.')}catch(error){feedback(error.message)}finally{setBusy(false)}return}if(button.dataset.glPackageAction!=='delete'||!root.confirm(`‘${pkg.name}’ 패키지를 삭제할까요? 삭제 후 복구할 수 없습니다. 연결된 개별 이미지 원본은 유지됩니다.`))return;setBusy(true);try{await api({method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'delete-package',id:pkg.id,expectedRevision:pkg.revision})});packages=packages.filter(p=>p.id!==pkg.id);renderList();packageEditor.refresh();feedback('패키지를 삭제했습니다. 연결된 개별 이미지 원본은 유지됩니다.')}catch(error){feedback(error.message)}finally{setBusy(false)}});
  dialog.addEventListener('click',async event=>{const button=event.target.closest('[data-gl-action]');if(!button||busy)return;const g=records.find(g=>g.id===button.dataset.id);if(!g)return;setBusy(true);try{if(button.dataset.glAction==='vector')await hydrateGraphic(g);if(button.dataset.glAction==='preview'){await previewGraphic(g);return}if(button.dataset.glAction==='delete'){
