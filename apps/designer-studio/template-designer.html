@@ -955,6 +955,7 @@
             renderPresetGallery();
             requestDesignerStorage('load');
             loadThemeProfiles();
+            loadNewThemeAssets();
         });
 
         document.getElementById('importJsonFile').addEventListener('change', async event => {
@@ -1066,6 +1067,23 @@
             if (Array.from(select.options).some(option=>option.value===selected)) select.value = selected;
         }
 
+        async function loadNewThemeAssets(){
+            if(window.parent===window)return;
+            try{
+                const {graphics}=await requestThemeProfiles('load-new-theme-assets');
+                window.DesignerPreviewAssets.registerThemeAssets(graphics);
+                for(let i=0;i<builtInCount;i++){
+                    const set=CALENDAR_SETS_REGISTRY[i],key=set.theme_brief?.sourceAssetBundle;
+                    if(!key)continue;
+                    const bundle=window.ThemeCreatorAssetBundles2027[key];
+                    const required=[...(bundle.cover||[]),...(bundle.monthly||[]).flat()];
+                    const count=required.filter(path=>window.DesignerPreviewAssets.sourceThemeAsset(bundle,path,'slot')).length;
+                    const next=designer.prepareDraft({...set,image_plan:undefined,theme_brief:{...set.theme_brief,sourceAssetStatus:count===required.length?'connected':'source-zip-pending-upload'}});
+                    CALENDAR_SETS_REGISTRY[i]=next;
+                }
+                loadActiveSet(currentSetIndex);renderPresetGallery();
+            }catch(error){showToast('신규 테마 원본 이미지 조회 실패: '+error.message);}
+        }
         async function loadThemeProfiles() {
             if (window.parent===window) return;
             try {
