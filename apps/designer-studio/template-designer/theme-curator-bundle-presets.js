@@ -12,7 +12,7 @@
             coverType:'full', coverCount:1, archetype:'full_bleed_overlay',
             insideFront:'scheduler', insideBack:'scheduler', front:'2', back:'10', imageCount:1,
             style:'editorial', paper:'#F4F0E8', accent:'#58736B',
-            requiredSubjects:['청춘','친구','일상'],
+            requiredSubjects:['친구','가족','연인'],
             monthly:[
                 ['겨울 창가의 새해 다이어리','올해 함께 해보고 싶은 일을 한 가지 적어요.'],
                 ['눈길을 걷는 오후','함께 걸었던 길과 대화를 남겨요.'],
@@ -36,7 +36,7 @@
             coverType:'full', coverCount:1, archetype:'full_bleed_overlay',
             insideFront:'annual', insideBack:'scheduler', front:'4', back:'2', imageCount:1,
             style:'editorial', paper:'#F3F0E8', accent:'#4D655F',
-            requiredSubjects:['소도시','도시','여행'],
+            requiredSubjects:['풍경','도시','여행'],
             monthly:[
                 ['강릉 · 겨울 동해와 커피','안목해변과 경포호에서 남기고 싶은 장면을 적어요.'],
                 ['전주 · 눈 내린 한옥 골목','한옥마을에서 맛보고 싶은 음식을 골라요.'],
