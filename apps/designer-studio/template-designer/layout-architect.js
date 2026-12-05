@@ -497,7 +497,9 @@
     }
 
     function matchImagePage(draft,pageNumber,item,slots,used,previous) {
-        const query = {...imageQuery(draft,item), primarySubjectOnly:pageNumber===1, ...(pageNumber===1 ? {coverRules:3,strictPrimarySubject:item.cover_design?.artDirection?.photoAlbum===true} : {})};
+        const baseQuery = imageQuery(draft,item);
+        const query = {...baseQuery, primarySubjectOnly:pageNumber===1 || baseQuery.primarySubjectOnly===true,
+            ...(pageNumber===1 ? {coverRules:3,strictPrimarySubject:item.cover_design?.artDirection?.photoAlbum===true} : {})};
         const signature = JSON.stringify([query,slots]);
         const old = Array.isArray(previous) && previous.find(entry=>entry?.pageNumber===pageNumber && entry.signature===signature && Array.isArray(entry.slots));
         const assets = window.DesignerPreviewAssets;
