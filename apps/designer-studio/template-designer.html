@@ -859,6 +859,7 @@
             document.getElementById('templateSetSelect').value = currentSetIndex;
             loadActiveSet(currentSetIndex);
             renderPresetGallery();
+            renderAllThemesGallery();
             deleteDialog.close();
             showToast('시안을 삭제했습니다.');
         }
@@ -1705,7 +1706,7 @@
                     const cover = {...draft.cover, cover_design:candidate};
                     return `<button type="button" data-cover-candidate="${index}" aria-pressed="${selected}"
                         class="rounded border p-2 ${selected ? 'border-amber-400' : 'border-zinc-600'}">
-                        <div class="mx-auto aspect-[16/10] w-full max-w-[210px] overflow-hidden rounded" aria-hidden="true">${renderDraftFace(cover,false,draft,draft.draft_layout.pages[0])}</div>
+                        <div class="mx-auto aspect-[16/10] w-full max-w-[190px] overflow-hidden rounded" aria-hidden="true">${renderDraftFace(cover,false,draft,draft.draft_layout.pages[0])}</div>
                         <span>${escapeHtml((coverTypes[candidate.type] ?? '표지')+' · '+(candidate.wireframe?.label ?? '후보 '+(index+1))+' · 사진 '+candidate.photos+'장')}${selected ? ' · 선택됨' : ''}</span>
                     </button>`;
                 }).join('')}</div>
@@ -1720,7 +1721,7 @@
                 <legend>제목·연도 스타일 비교</legend>
                 <div class="mx-auto grid max-w-2xl gap-2 sm:grid-cols-2">${candidates.map(({id,label,design:candidate})=>`
                     <button type="button" data-cover-typography="${id}" aria-pressed="${design.typographyPreset===id}" class="rounded border border-zinc-600 p-2">
-                        <div class="mx-auto aspect-[16/10] w-full max-w-[220px] overflow-hidden rounded" aria-hidden="true">${renderDraftFace({...cover,cover_design:candidate},false,draft,draft.draft_layout.pages[0])}</div>
+                        <div class="mx-auto aspect-[16/10] w-full max-w-[190px] overflow-hidden rounded" aria-hidden="true">${renderDraftFace({...cover,cover_design:candidate},false,draft,draft.draft_layout.pages[0])}</div>
                         <span>${label}</span>
                     </button>`).join('')}</div>
                 <p data-typography-fit-status role="status" class="mt-2 text-sm text-amber-200"></p>
@@ -1733,7 +1734,7 @@
             const hasTitle = !design.wireframe || design.wireframe.slots.some(slot => ['title','bubble'].includes(slot.role));
             const hasYear = design.wireframe?.slots.some(slot => slot.role === 'year');
             const actions = [...(design.wireframe ? [['layout','다른 구성'], ...(hasYear || hasTitle ? [['expression','다른 연도 및 주제 표현']] : []), ...(design.type==='full' && design.archetype==='full_bleed_overlay' ? [] : [['background','다른 배경']])] : []), ['new','새로운 추천']];
-            return `<div class="mt-2 mx-auto aspect-[16/9] w-full max-w-md overflow-hidden rounded">${renderDraftFace(cover,false,draft,draft.draft_layout.pages[0])}</div>
+            return `<div class="mt-2 mx-auto aspect-[16/9] w-full max-w-sm overflow-hidden rounded">${renderDraftFace(cover,false,draft,draft.draft_layout.pages[0])}</div>
                 <p class="mt-2 font-semibold">${escapeHtml(design.wireframe?.label ?? coverTypes[design.type] + " · " + coverLayouts[design.layout][0])} · ${design.type === 'type' && design.yearFill === 'photo' ? (usesDigitTiles(design.yearLayout) && design.yearPhotoMode === 'digits' ? '숫자 프레임 4개' : '연도 사진 프레임 1개') : '사진 '+design.photos+'컷'}</p>
                 ${design.wireframe ? "" : `<p>${coverBackgrounds[design.background]}${design.type === 'numeric' ? (yearAsset ? ' · 연도 벡터 ' + yearAsset.label : '') : ` · ${coverTitleStyles[design.titleStyle] || coverTitleStyles.editorial} · ${design.serif ? '명조 계열' : '고딕 계열'} · ${design.reason}`}</p>`}
                 ${design.conceptNote ? `<details class="mt-2"><summary>연출 의도와 에셋 설명</summary>
@@ -2134,7 +2135,7 @@
                         <div><dt class="inline font-semibold">월별 이미지</dt> <dd class="inline">테마의 계절 변화와 월별 장면을 반영합니다.</dd></div>
                         <div><dt class="inline font-semibold">비주얼 스타일리스트</dt> <dd class="inline">표지 배경 ${escapeHtml(draft.cover.cover_design?.coverStyleTokens?.paper ?? draft.cover.cover_design?.paper ?? draft.global_style_lock.paper_bg)} · 월별 강조색 ${escapeHtml([...new Set(draft.months.map(month => month.accent))].join(' / '))}</dd></div>
                     </dl>
-                    ${curatorProfile ? `<div class="mt-3 grid gap-2"><div><h4 class="font-semibold text-amber-100">핵심 키워드</h4><p class="mt-1 text-xs text-gray-300">${curatorProfile.coreKeywords.map(escapeHtml).join(' · ')}</p></div><details><summary class="cursor-pointer text-sm font-semibold">확장 키워드 보기 (${curatorProfile.expandedKeywords.length})</summary><p class="mt-2 text-xs leading-6 text-gray-300">${curatorProfile.expandedKeywords.map(escapeHtml).join(' · ')}</p></details><details open><summary class="cursor-pointer text-sm font-semibold">페이지별 디자인 방향</summary><dl class="mt-2 grid gap-2">${Object.entries(curatorIntents).map(([key,value])=>`<div><dt class="font-semibold text-amber-100">${profilePageLabels[key] ?? key}</dt><dd class="mt-0.5 text-xs text-gray-300">${escapeHtml(value)}</dd></div>`).join('')}</dl></details><details><summary class="cursor-pointer text-sm font-semibold">후속 역할 전달사항</summary><dl class="mt-2 grid gap-2">${Object.entries(curatorProfile.roleGuidance ?? {}).map(([key,value])=>`<div><dt class="font-semibold text-amber-100">${profileRoleLabels[key] ?? key}</dt><dd class="mt-0.5 text-xs text-gray-300">${escapeHtml(value)}</dd></div>`).join('')}</dl></details></div>` : ''}
+                    ${curatorProfile ? `<div class="mt-3 grid gap-2"><div><h4 class="font-semibold text-amber-100">핵심 키워드</h4><p class="mt-1 text-xs text-gray-300">${curatorProfile.coreKeywords.map(escapeHtml).join(' · ')}</p></div>${draft.theme_brief?.additionalKeywords?.length ? `<p class="mt-1 text-xs text-emerald-200">추가 요청 키워드 · ${draft.theme_brief.additionalKeywords.map(escapeHtml).join(' · ')}</p>` : ''}<details><summary class="cursor-pointer text-sm font-semibold">확장 키워드 보기 (${curatorProfile.expandedKeywords.length})</summary><p class="mt-2 text-xs leading-6 text-gray-300">${curatorProfile.expandedKeywords.map(escapeHtml).join(' · ')}</p></details><details open><summary class="cursor-pointer text-sm font-semibold">페이지별 디자인 방향</summary><dl class="mt-2 grid gap-2">${Object.entries(curatorIntents).map(([key,value])=>`<div><dt class="font-semibold text-amber-100">${profilePageLabels[key] ?? key}</dt><dd class="mt-0.5 text-xs text-gray-300">${escapeHtml(value)}</dd></div>`).join('')}</dl></details><details><summary class="cursor-pointer text-sm font-semibold">후속 역할 전달사항</summary><dl class="mt-2 grid gap-2">${Object.entries(curatorProfile.roleGuidance ?? {}).map(([key,value])=>`<div><dt class="font-semibold text-amber-100">${profileRoleLabels[key] ?? key}</dt><dd class="mt-0.5 text-xs text-gray-300">${escapeHtml(value)}</dd></div>`).join('')}</dl></details></div>` : ''}
                     ${draft.theme_brief?.curatorFeedback ? `<p class="mt-3 rounded bg-emerald-950/40 p-2 text-xs text-emerald-100">추가 요청 반영 · ${escapeHtml(draft.theme_brief.curatorFeedback)}</p>` : ''}
                     <div class="mt-4 grid gap-2 border-t border-zinc-700 pt-3"><label for="curatorAdditionalRequest" class="font-semibold">테마 큐레이터에게 추가 요청</label><textarea id="curatorAdditionalRequest" rows="3" maxlength="600" class="w-full rounded border border-zinc-600 bg-zinc-900 p-2 text-sm" placeholder="예: 실제 사진 중심으로 구성하고, 월별로 계절 변화가 잘 드러나게 해줘."></textarea><div class="flex flex-wrap items-center gap-2"><button type="button" data-refine-theme class="rounded bg-amber-800 px-3 py-2 text-xs font-semibold">추가 요청 반영하기</button><span id="curatorRefineStatus" role="status" class="text-xs text-amber-200"></span></div></div>
                 </section>`;
