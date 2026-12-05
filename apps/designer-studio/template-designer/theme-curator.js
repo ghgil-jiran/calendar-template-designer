@@ -166,9 +166,12 @@
         return {status:'classified',key,label,group:themes.includes(theme) && themes.indexOf(theme)<9 ? 'main' : 'expansion',
             origin:retained ? values.referenceThemeMode : 'inferred', evidence:inferred.find(row=>row.theme===theme).evidence,
             requiredSubjects, profile:{id:profile.id,version:profile.version},
-            requests:{cover:{coverType,guidance:roleGuidance.cover,pageIntent:pageIntents.cover},
+            requests:{cover:{coverType,guidance:roleGuidance.cover,pageIntent:pageIntents.cover,
+                    assetBundle:window.ThemeCreatorAssetBundles2027?.[key]?.id ?? null},
                 layout:{front,back,requiredSubjects,insideFront,insideBack,
-                    guidance:roleGuidance.layout,pageIntents,assetHints:profile.expandedKeywords},
+                    guidance:roleGuidance.layout,pageIntents,assetHints:profile.expandedKeywords,
+                    assetBundle:window.ThemeCreatorAssetBundles2027?.[key]?.id ?? null,
+                    assetBundleStatus:window.ThemeCreatorAssetBundles2027?.[key]?.status ?? null},
                 copy:{themeLabel:label,direction:description,guidance:roleGuidance.copy,pageIntents},
                 style:{themeLabel:label,guidance:roleGuidance.style,palette,monthBackStyle:['4','12'].includes(back) ? 'planner' : back==='5' ? 'motifs' : back==='11' ? 'blocks' : 'editorial'}}};
     }
