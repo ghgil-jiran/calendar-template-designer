@@ -283,6 +283,8 @@
         const scores = [];
         for (const asset of contextualCatalog) {
             const {axes, file} = asset;
+            const excluded = (Array.isArray(query.excludeTags) ? query.excludeTags : []).map(normalize).filter(Boolean);
+            if (excluded.some(tag=>[...axes.subject,...axes.object,...axes.activity].some(value=>normalize(value).includes(tag)))) continue;
             const neededPlaces = Array.isArray(query.requiredPlaceAliases) ? query.requiredPlaceAliases : [];
             const taggedPlaces = Array.isArray(asset.places) ? asset.places.map(normalize) : [];
             if (neededPlaces.length && !neededPlaces.some(place=>taggedPlaces.includes(normalize(place)))) continue;
