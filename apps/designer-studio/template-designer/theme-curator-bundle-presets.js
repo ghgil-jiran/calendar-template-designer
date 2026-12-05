@@ -104,7 +104,8 @@
                     sourceAssetBundle:entry.key,
                     sourceAssetManifest:bundle.manifestFile ?? null,
                     sourceAssetStatus:bundle.status ?? 'asset-bundle-not-found',
-                    sourceAssetCoverage:bundle.coverage ?? null
+                    sourceAssetCoverage:bundle.coverage ?? null,
+                    assetReuseAllowed:entry.key==='indoor-plants'
                 },
                 cover:{...draft.cover,prompt_subject:entry.description,sourceAssetFiles:bundle.cover ?? []},
                 month_back_design:{...draft.month_back_design,style:entry.style},
