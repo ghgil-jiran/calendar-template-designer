@@ -202,7 +202,9 @@
         const profile = window.ThemeProfiles.get(brief.classification?.key);
         const pageIntents = {...(profile?.pageIntents ?? {})};
         const roleGuidance = {...(profile?.roleGuidance ?? {})};
-        const additionalKeywords = [...new Set(request.split(/[\\s,，、·/]+/).map(word=>word.trim()).filter(word=>word.length>1 && word.length<20))].slice(0,12);
+        const stopWords = new Set(['실제','보다','중심으로','정보는','월별로','짧게','표시해줘','해줘','해주세요','하고','으로','에서','및','더','좀','매우','또한']);
+        const knownWords = new Set([...(profile?.coreKeywords ?? []),...(profile?.expandedKeywords ?? [])]);
+        const additionalKeywords = [...new Set(request.split(/[\\s,，、·/]+/).map(word=>word.trim()).filter(word=>word.length>1 && word.length<20 && !stopWords.has(word) && !knownWords.has(word)))].slice(0,12);
         const classification = brief.classification ? {
             ...brief.classification,
             requests:{
