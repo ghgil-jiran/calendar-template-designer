@@ -32,6 +32,16 @@
     </script>
     <style>
 .scheduler-thumbnail{display:block;aspect-ratio:2;background:url('./template-designer/scheduler-layout-thumbnails.webp') no-repeat;background-size:300% 600%}
+/* Theme Creator preview: keep mini-calendar dates legible in narrow side panels. */
+.cell-mini-calendar{padding:5px!important}
+.cell-mini-calendar strong{font-size:10px!important;line-height:1.1!important;margin-bottom:4px!important}
+.cell-mini-grid{font-size:clamp(6.5px,1cqw,8.5px)!important;line-height:1.12!important;gap:1px}
+.cell-mini-week{min-height:0}
+.cell-mini-week span{overflow:hidden}
+.cell-mini-week .merged{font-size:clamp(5px,.78cqw,6.5px)!important;letter-spacing:-.04em}
+.shared-screen-mini-calendar .mini-grid{font-size:clamp(7px,1.05cqw,10px)!important;line-height:1.05}
+.shared-screen-mini-calendar .mini-grid span{min-height:0;overflow:hidden;white-space:nowrap}
+
 [data-scheduler-choice][aria-pressed="true"]{border-color:#fbbf24}
 .scheduler-sheet{position:relative;width:100%;height:100%;overflow:hidden;container-type:inline-size;background:var(--scheduler-paper);color:var(--scheduler-ink)}
 .scheduler-slot{position:absolute;overflow:hidden;padding:.55cqw;border:.12cqw solid color-mix(in srgb,var(--scheduler-accent) 38%,transparent);font-size:2cqw;line-height:1.1}
