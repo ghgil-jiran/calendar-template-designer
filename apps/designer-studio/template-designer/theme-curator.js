@@ -200,8 +200,21 @@
         };
         const brief = createBrief(values);
         const profile = window.ThemeProfiles.get(brief.classification?.key);
-        const pageIntents = profile?.pageIntents ?? {};
-        const roleGuidance = profile?.roleGuidance ?? {};
+        const pageIntents = {...(profile?.pageIntents ?? {})};
+        const roleGuidance = {...(profile?.roleGuidance ?? {})};
+        const additionalKeywords = [...new Set(request.split(/[\\s,，、·/]+/).map(word=>word.trim()).filter(word=>word.length>1 && word.length<20))].slice(0,12);
+        const classification = brief.classification ? {
+            ...brief.classification,
+            requests:{
+                ...brief.classification.requests,
+                cover:{...brief.classification.requests.cover,guidance:[brief.classification.requests.cover.guidance,request].filter(Boolean).join(' · '),userRequest:request},
+                layout:{...brief.classification.requests.layout,guidance:[brief.classification.requests.layout.guidance,request].filter(Boolean).join(' · '),
+                    pageIntents:Object.fromEntries(Object.entries(brief.classification.requests.layout.pageIntents??{}).map(([key,value])=>[key,[value,request].filter(Boolean).join(' · ')])),
+                    userRequest:request},
+                copy:{...brief.classification.requests.copy,guidance:[brief.classification.requests.copy.guidance,request].filter(Boolean).join(' · '),userRequest:request},
+                style:{...brief.classification.requests.style,guidance:[brief.classification.requests.style.guidance,request].filter(Boolean).join(' · '),userRequest:request}
+            }
+        } : brief.classification;
         const months = (draft.months ?? []).map((month,index) => ({
             ...month,
             prompt_subject:[month.prompt_subject,brief.monthlyDirections[index],request].filter(Boolean).join(' · ')
@@ -214,10 +227,11 @@
                 options:{...values,description:originalDescription},
                 originalDescription,
                 curatorFeedback:request,
+                additionalKeywords,
                 pageIntents,
                 roleGuidance
             },
-            theme_classification:brief.classification,
+            theme_classification:classification,
             cover:{
                 ...draft.cover,
                 prompt_subject:[draft.cover?.prompt_subject,roleGuidance.cover,request].filter(Boolean).join(' · ')
