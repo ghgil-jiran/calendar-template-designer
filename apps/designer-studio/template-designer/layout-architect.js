@@ -459,7 +459,8 @@
             requiredSubjects:subjects, preferredCategory:draft.preset_category,
             requiredPlaceAliases:draft.theme_brief?.intent?.requirements?.placeAliases,
             requiredMedia:draft.theme_brief?.intent?.requirements?.place ? draft.theme_brief.intent.requirements.media : undefined,
-            month:item?.month >= 1 && item.month <= 12 ? item.month : undefined};
+            month:item?.month >= 1 && item.month <= 12 ? item.month : undefined,
+            ...(draft.theme_classification?.requests?.layout?.assetRules ?? {})};
     }
 
     function imageRatio(composition,count,index) {
