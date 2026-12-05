@@ -67,3 +67,7 @@ for (const directory of ['design-system', 'templates']) {
 }
 
 console.log('VERCEL_STATIC_OUTPUT_OK');
+
+
+const {buildTemplateSchedule}=await import('./build-template-schedule.mjs');
+await buildTemplateSchedule(studioOutput);

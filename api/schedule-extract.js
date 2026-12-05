@@ -4,7 +4,9 @@ export const config = { api: { bodyParser: false } };
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024 + 1024 * 1024;
 
-function userServiceOrigin() {
+function userServiceOrigin(workspace = false) {
+  // The legacy preview service and the current customer workspace have different routes.
+  if (workspace) return 'https://calendar-customer-workspace.vercel.app';
   const origin = process.env.VERCEL_ENV === 'preview'
     ? (process.env.USER_SERVICE_PREVIEW_ORIGIN || 'https://school-calendar-editor-servic-git-8cf1b7-gil-gighyun-s-projects.vercel.app')
     : process.env.USER_SERVICE_ORIGIN;
@@ -49,11 +51,13 @@ export default async function handler(request, response) {
       return;
     }
 
-    const upstream = await fetch(`${userServiceOrigin()}/api/ai/schedule-extract`, {
+    const workspace = new URL(request.url, 'https://localhost').searchParams.get('format') === 'workspace';
+    const route = workspace ? '/api/workspace/schedule' : '/api/ai/schedule-extract';
+    const upstream = await fetch(`${userServiceOrigin(workspace)}${route}`, {
       method: 'POST',
       headers: { 'content-type': contentType },
       body: await readBody(request),
-      signal: AbortSignal.timeout(58_000)
+      signal: workspace ? AbortSignal.timeout(145_000) : AbortSignal.timeout(58_000)
     });
     const body = await upstream.text();
     response.statusCode = upstream.status;

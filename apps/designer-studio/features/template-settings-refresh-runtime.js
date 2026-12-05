@@ -9,7 +9,6 @@
  function persistAfter(id,label,delay=0){$(id)?.addEventListener('click',()=>setTimeout(()=>persistCurrentTemplateSettings(label),delay))}
  persistAfter('saveBasicResourceBtn','기본 설정');persistAfter('saveSchoolInfoBtn','학교 정보 및 에셋');persistAfter('saveColorThemeBtn','색상 테마');persistAfter('saveFontThemeBtn','폰트 테마');persistAfter('saveMasterSettingsBtn','Master 기본값');persistAfter('saveExportSettingsBtn','출력 설정');persistAfter('resetResourceAssetsBtn','학교 이미지 에셋',50);
  $('resourceAssetInput')?.addEventListener('sample-asset-registered',()=>{void persistCurrentTemplateSettings('샘플 이미지 에셋')});
- $('resourceScheduleInput')?.addEventListener('change',()=>{[300,1000,2200].forEach(delay=>setTimeout(()=>persistCurrentTemplateSettings('샘플 일정 파일'),delay))});
  $('setupType')?.addEventListener('change',applySetupTypeRules);
  document.addEventListener('click',event=>{if(event.target.closest('[data-calendar-type],[data-user-template],[data-library-edit],[data-library-use]'))setTimeout(()=>{applyUserTypeRules();applySetupTypeRules()},0)});
  const priorStep=window.setUserWizardStep||setUserWizardStep;window.setUserWizardStep=setUserWizardStep=function(step){const result=priorStep(step);applyUserTypeRules();return result};
@@ -129,9 +128,56 @@
  const school=document.querySelector('[data-resource-content="school"]'),colors=document.querySelector('[data-resource-content="colors"]'),fonts=document.querySelector('[data-resource-content="fonts"]'),events=document.querySelector('[data-resource-content="events"]');
  if(colors&&fonts){colors.querySelector('h3').textContent='색상·폰트 테마';colors.querySelector(':scope>.resource-description').textContent='템플릿 전체에서 공유하는 색상과 글꼴을 한 화면에서 설정합니다.';const fontCard=fonts.querySelector('.settings-card');if(fontCard){fontCard.classList.add('theme-combined-card');colors.appendChild(fontCard)}fonts.remove()}
  if(school){school.querySelector(':scope>h3').textContent='학교 정보 및 에셋';school.querySelector(':scope>.resource-description').textContent='편집 가능한 학교 텍스트 정보와 역할별 샘플 이미지를 구분해 관리합니다.';const cards=[...school.querySelectorAll(':scope>.settings-card')],infoCard=cards.find(card=>card.querySelector('h4')?.textContent.includes('학교 기본 정보')),assetCard=cards.find(card=>card.querySelector('h4')?.textContent.includes('학교 이미지')),scheduleCard=cards.find(card=>card.querySelector('h4')?.textContent.includes('학사일정'));if(infoCard){infoCard.querySelector('h4').textContent='학교 기본 정보 및 샘플값';infoCard.querySelector('.settings-grid')?.classList.add('school-text-grid');const song=infoCard.querySelector('#resourceSchoolSong')?.closest('label');if(song)song.classList.add('hidden');const contact=infoCard.querySelector('#resourceContactEditor')?.parentElement;if(contact){const title=contact.querySelector('strong'),add=contact.querySelector('#addResourceContactBtn'),head=document.createElement('div');head.className='settings-section-head';if(title)head.appendChild(title);if(add)head.appendChild(add);contact.prepend(head)}}if(assetCard){assetCard.classList.add('asset-controls-source');assetCard.querySelector('h4').textContent='이미지 자산 등록';const building=assetCard.querySelector('option[value="school-building"]');if(building)building.textContent='학교전경/표지';const custom=assetCard.querySelector('option[value="school-custom-image"]');if(custom)custom.textContent='추가 이미지 등록'}if(scheduleCard)scheduleCard.remove();const assetManager=$('resourceAssetManagerGrid');if(assetManager)assetManager.classList.add('hidden');const groups=document.createElement('div');groups.id='settingsAssetGroups';groups.className='settings-card asset-groups';groups.innerHTML='<div class="asset-group"><div class="asset-group-head"><div><strong>기본 샘플 이미지</strong><small>페이지 역할에 연결되는 대표 이미지를 항목별로 등록합니다.</small></div></div><div id="primaryAssetRoleGrid" class="asset-role-grid"></div></div><div class="asset-group"><div class="asset-group-head"><div><strong>추가 이미지</strong><small>템플릿 편집자가 보관해 두고 편집 화면에서 자유롭게 사용할 이미지입니다.</small></div><button type="button" class="primary" data-open-asset-role="school-custom-image">추가 이미지 등록</button></div><div id="additionalAssetGrid" class="asset-role-grid"></div></div>';school.appendChild(groups)}
- const schedule=document.createElement('section');schedule.className='resource-page';schedule.dataset.resourceContent='schedule';schedule.innerHTML='<h3>일정 등록</h3><p class="resource-description">템플릿에서 사용할 샘플 일정을 등록하고 변환 결과를 확인합니다.</p><div class="settings-card"><div class="settings-section-head"><div><h4>등록 일정</h4><p class="resource-description">XLSX·CSV·TXT 파일의 일정이 달력 데이터로 변환됩니다.</p></div></div><div id="settingsScheduleOverview" class="schedule-overview"></div><div id="settingsScheduleMount"></div></div><details class="settings-disclosure"><summary>일정 분류 설정</summary><div id="settingsEventCategoryMount" class="settings-disclosure-body"></div></details>';if(colors)main.insertBefore(schedule,colors);else main.appendChild(schedule);
- const sourceSchedule=school?.querySelector('.settings-card h4')?.textContent.includes('학사일정')?school.querySelector('.settings-card'):null,legacySchedule=[...document.querySelectorAll('.settings-card')].find(card=>card.querySelector('h4')?.textContent.includes('학사일정 데이터'));if(legacySchedule)$('settingsScheduleMount').appendChild(legacySchedule);if(events){const mount=$('settingsEventCategoryMount');[...events.children].filter(node=>!node.matches('h3,.resource-description')).forEach(node=>mount.appendChild(node));events.remove()}
- if(!$('resourceScheduleInput')){$('settingsScheduleMount').innerHTML='<div class="schedule-schema-grid"><span>단일 일정 <code>월/일 일정명</code></span><span>구간 일정 <code>월/일 - 월/일 일정명</code></span><span>하루 일정 <strong>5개 이상 허용</strong></span></div><div class="schedule-upload-card"><div><strong id="resourceScheduleFileName">샘플 일정 파일 없음</strong><small id="resourceScheduleFileStatus">XLSX·CSV·TXT 등록 가능</small></div><button id="resourceScheduleUploadBtn" class="save" type="button">일정 파일 등록</button><input id="resourceScheduleInput" class="hidden" type="file" accept=".xlsx,.csv,.txt"></div><div id="resourceSchedulePreview" class="schedule-preview hidden"></div>';$('resourceScheduleUploadBtn').onclick=()=>$('resourceScheduleInput').click();$('resourceScheduleInput').onchange=async event=>{const file=event.target.files?.[0];if(file)await registerScheduleFile(file,'resource');renderScheduleOverview();window.ACDLTemplateTypeRules?.persistCurrentTemplateSettings?.('일정 등록')}}
+ const schedule=document.createElement('section');schedule.className='resource-page';schedule.dataset.resourceContent='schedule';schedule.innerHTML='<h3>일정 등록</h3><p class="resource-description">템플릿에서 사용할 샘플 일정을 등록하고 변환 결과를 확인합니다.</p><div class="settings-card"><div class="settings-section-head"><div><h4>등록 일정</h4><p class="resource-description">파일에서 읽은 일정을 확인하고 수정한 뒤 저장합니다.</p></div></div><div id="settingsScheduleOverview" class="schedule-overview"></div><div id="settingsScheduleMount"></div></div><details class="settings-disclosure"><summary>일정 분류 설정</summary><div id="settingsEventCategoryMount" class="settings-disclosure-body"></div></details>';if(colors)main.insertBefore(schedule,colors);else main.appendChild(schedule);
+ if(events){const mount=$('settingsEventCategoryMount');[...events.children].filter(node=>!node.matches('h3,.resource-description')).forEach(node=>mount.appendChild(node));events.remove()}
+ let scheduleProject, scheduleBundle;
+ async function mountTemplateSchedule(){
+  const target=project,host=$('settingsScheduleMount');
+  if(!target||scheduleProject===target)return;
+  scheduleProject=target;
+  host.textContent='일정 편집 화면을 준비하고 있습니다.';
+  try{
+   scheduleBundle ||= import('/apps/designer-studio/template-schedule.bundle.js').catch(error=>{scheduleBundle=null;throw error});
+   await scheduleBundle;
+   if(project!==target||scheduleProject!==target)return;
+   const pages=(target.book.pageInstances||[]).filter(page=>page.role==='monthly-front');
+   const months=[...new Set(pages.filter(page=>Number(page.calendarYear)&&Number(page.calendarMonth)).map(page=>Number(page.calendarYear)*12+Number(page.calendarMonth)-1))].sort((a,b)=>a-b);
+   const settings=target.settings||{},first=months[0];
+   const year=first==null?Number(settings.year)||2027:Math.floor(first/12);
+   const startMonth=first==null?Number(settings.startMonth)||1:first%12+1;
+   const monthCount=first==null?12:months.at(-1)-first+1;
+   ensureTemplateResources();
+   const existing=target.book.events||[];
+   const protectedEvents=existing.filter(event=>event.reference||event.source==='KASI');
+   const rows=existing.filter(event=>!protectedEvents.includes(event)).map(event=>({...event,endDate:event.endDate||event.startDate}));
+   window.ACDLTemplateScheduleEditor.mount(host,{
+    year,startMonth,monthCount,events:rows,categories:target.template.resources.eventCategories,
+    async extract(form){
+     const token=window.ACDLTemplateRemotePersistence?.accessToken?.();
+     if(!token)throw Error('Master Admin 로그인이 필요합니다.');
+     const response=await fetch('/api/schedule-extract?format=workspace',{method:'POST',headers:{Authorization:`Bearer ${token}`},body:form,signal:AbortSignal.timeout(155000)});
+     const result=await response.json().catch(()=>null);
+     if(!response.ok||!Array.isArray(result?.events))throw Error(result?.error?.message||result?.error||'일정을 읽지 못했습니다.');
+     return result;
+    },
+    async save(next,extraction){
+     if(project!==target)throw Error('편집 중인 템플릿이 변경되었습니다.');
+     snapshot();
+     const previousById=new Map((target.book.events||[]).map(event=>[event.id,event]));
+     const saved=next.map(event=>({...previousById.get(event.id),...event,source:event.source||'user-import'}));
+     target.book.events=[...protectedEvents,...saved];
+     const imported=saved.filter(event=>event.source==='user-import');
+     if(extraction)target.book.scheduleImport={fileName:extraction.sourceName,engineVersion:extraction.engineVersion,registeredAt:new Date().toISOString(),status:'parsed',events:imported};
+     else if(target.book.scheduleImport)target.book.scheduleImport={...target.book.scheduleImport,events:imported};
+     markDirty();render();renderScheduleOverview();
+     return window.ACDLTemplateTypeRules.persistCurrentTemplateSettings('일정 등록');
+    }
+   });
+  }catch(error){
+   if(scheduleProject===target){scheduleProject=null;host.textContent='일정 편집 화면을 불러오지 못했습니다. 일정 등록 메뉴를 다시 열어 주세요.'}
+   console.error('Template schedule editor could not start',error);
+  }
+ }
  function assets(){return typeof projectSampleAssets==='function'?projectSampleAssets():project?.template?.resources?.sampleAssets||[]}
  const roles=[['school-building','학교전경/표지'],['school-logo','교표'],['school-flower','교화'],['school-tree','교목'],['school-song','교가']];
  function assetFor(role){const found=assets().filter(item=>item.role===role);return role==='school-custom-image'?found:found.slice(-1)}
@@ -161,7 +207,7 @@
  $('resourceAssetInput')?.addEventListener('sample-asset-registered',()=>{renderAssetCards();closeAssetModal()});
  $('resourceAssetInput')?.addEventListener('cancel',event=>{delete event.target.dataset.symbolDescription;});
  function renderScheduleOverview(){const all=project?.book?.events||[],ranges=all.filter(item=>item.endDate&&item.endDate!==item.startDate).length,source=project?.book?.scheduleImport;$('settingsScheduleOverview').innerHTML=`<div><strong>${all.length}</strong><small>등록 일정</small></div><div><strong>${ranges}</strong><small>기간 일정</small></div><div><strong>${source?.fileName?'1':'0'}</strong><small>등록 파일</small></div>`}
- const baseSwitch=switchResourcePage;switchResourcePage=function(page){baseSwitch(page);if(page==='school')renderAssetCards();if(page==='schedule')renderScheduleOverview();if(page==='design-types'){restoreDesignSpec();window.ACDLDeskStyleEditor?.render?.()}};
+ const baseSwitch=switchResourcePage;switchResourcePage=function(page){if(baseSwitch(page)===false)return false;if(page==='school')renderAssetCards();if(page==='schedule'){renderScheduleOverview();void mountTemplateSchedule()}if(page==='design-types'){restoreDesignSpec();window.ACDLDeskStyleEditor?.render?.()}};
  const baseEnsure=ensureAIDesignDynamicControls;ensureAIDesignDynamicControls=function(){baseEnsure();const box=document.querySelector('.ai-secret-settings');if(!box||box.dataset.refreshed)return;box.dataset.refreshed='true';box.innerHTML='<div class="ai-secret-status-row"><div class="ai-secret-status-copy"><strong>OpenAI API 연결</strong><p id="aiDesignOpenAIKeyStatus">연결 상태를 확인합니다…</p></div><button id="changeAIDesignOpenAIKeyBtn" type="button">키 변경</button></div><div id="aiDesignOpenAIKeyChangeForm" class="ai-secret-change-form hidden"><label>새 OpenAI API 키<input id="aiDesignOpenAIKey" type="password" autocomplete="new-password" placeholder="새 키를 입력하세요"></label><div class="ai-secret-change-actions"><button id="cancelAIDesignOpenAIKeyBtn" type="button">취소</button><button id="saveAIDesignOpenAIKeyBtn" type="button" class="primary">변경 저장</button></div></div>';refreshAIDesignOpenAIKeyStatus()};
  document.addEventListener('click',event=>{if(event.target.closest('#changeAIDesignOpenAIKeyBtn')){$('aiDesignOpenAIKeyChangeForm').classList.remove('hidden');$('aiDesignOpenAIKey').focus()}if(event.target.closest('#cancelAIDesignOpenAIKeyBtn')){$('aiDesignOpenAIKey').value='';$('aiDesignOpenAIKeyChangeForm').classList.add('hidden')}if(event.target.closest('#saveAIDesignOpenAIKeyBtn'))setTimeout(()=>{if($('aiDesignOpenAIKeyStatus')?.classList.contains('connected'))$('aiDesignOpenAIKeyChangeForm')?.classList.add('hidden')},1200)});
  renderAssetCards();renderScheduleOverview();

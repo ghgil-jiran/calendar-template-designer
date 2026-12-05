@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "node scripts/build-vercel-static.mjs",
+  "buildCommand": "npm ci --prefix apps/customer-workspace && node scripts/build-vercel-static.mjs",
   "outputDirectory": "public",
   "headers": [
     {
@@ -81,7 +81,7 @@
       "maxDuration": 300
     },
     "api/schedule-extract.js": {
-      "maxDuration": 60
+      "maxDuration": 150
     },
     "api/calendar-reference.js": {
       "maxDuration": 60

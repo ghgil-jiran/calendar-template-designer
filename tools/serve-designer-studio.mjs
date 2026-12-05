@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, mkdtemp } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -63,9 +64,22 @@ const legacyEntryPaths = new Set([
   '/apps/preview-workspace',
   '/apps/preview-workspace/'
 ]);
+let scheduleBundle;
 const server = createServer(async (req,res)=>{
   try {
     const url = new URL(req.url || '/', `http://${req.headers.host}`);
+    if (url.pathname === '/apps/designer-studio/template-schedule.bundle.js') {
+      scheduleBundle ||= (async()=>{
+        const output=await mkdtemp(join(tmpdir(),'acdl-schedule-'));
+        const {buildTemplateSchedule}=await import('../scripts/build-template-schedule.mjs');
+        await buildTemplateSchedule(output);
+        return readFile(join(output,'template-schedule.bundle.js'));
+      })();
+      const bundle=await scheduleBundle;
+      res.writeHead(200,{'content-type':mime['.js'],'cache-control':'no-store'});
+      res.end(bundle);
+      return;
+    }
     if (url.pathname === '/favicon.ico') {
       res.writeHead(204, {'cache-control':'public, max-age=86400'});res.end();return;
     }
