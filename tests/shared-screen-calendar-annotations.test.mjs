@@ -79,3 +79,11 @@ test('poster date labels use the shared category color policy',async()=>{
  const html=globalThis.ACDLSharedMiniCalendar.renderPosterCalendarMarkup(annual,{style:{dateColor:'#222222'},posterShowList:false},p);
  assert.match(html,/color:#d92d20">공휴일/);assert.match(html,/color:#222222">기념일/);assert.match(html,/color:#123456">절기/);
 });
+
+test('lunar annotations use lunar day intervals and fill gaps in old solar-day caches',()=>{
+ const annotations=globalThis.ACDLSharedCalendarAnnotations;
+ assert.deepEqual(annotations.lunarItemsForDate('2027-02-12'),[{date:'2027-02-12',name:'음1.6'}]);
+ assert.deepEqual(annotations.lunarItemsForDate('2027-02-11',[{date:'2027-02-11',name:'음1.5'}]),[]);
+ assert.deepEqual(annotations.lunarItemsForDate('2025-07-25'),[{date:'2025-07-25',name:'음윤6.1'}]);
+ assert.deepEqual(annotations.lunarItemsForDate('2027-02-31'),[]);
+});
