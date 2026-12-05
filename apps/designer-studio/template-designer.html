@@ -278,13 +278,10 @@
                 <!-- View Mode Buttons -->
                 <div class="bg-studio border border-studioBorder rounded-lg p-1 flex items-center text-xs">
                     <button id="btnViewPresets" type="button" onclick="switchViewMode('presets')" class="px-3 py-1.5 rounded-md font-medium text-gray-400 hover:text-white">프리셋 갤러리</button>
+                    <button id="btnViewAllThemes" type="button" onclick="switchViewMode('allThemes')" class="px-3 py-1.5 rounded-md font-medium text-gray-400 hover:text-white">전체 테마 보기</button>
                     <button id="btnViewGrid" onclick="switchViewMode('grid')" class="px-3 py-1.5 rounded-md font-medium transition-all flex items-center gap-1.5 bg-amber-900/40 text-amber-200 border border-amber-700/50">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
                         전체 한눈에 보기
-                    </button>
-                    <button id="btnViewDesk" onclick="switchViewMode('desk')" class="px-3 py-1.5 rounded-md font-medium text-gray-400 hover:text-white transition-all flex items-center gap-1.5">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
-                        탁상 거치 뷰
                     </button>
                     <button id="btnViewSpread" onclick="switchViewMode('spread')" class="px-3 py-1.5 rounded-md font-medium text-gray-400 hover:text-white transition-all flex items-center gap-1.5">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
@@ -449,6 +446,15 @@
             <div id="presetGalleryCards" class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"></div>
         </section>
 
+        <section id="viewAllThemes" class="hidden space-y-5" aria-labelledby="allThemesHeading">
+            <div class="flex flex-wrap items-end justify-between gap-2">
+                <div><h2 id="allThemesHeading" class="text-xl font-serif text-amber-100">전체 테마 보기</h2>
+                    <p class="text-sm text-gray-400">프리셋 등록 여부와 관계없이 현재 저장된 모든 테마 시안을 보여줍니다.</p></div>
+                <p id="allThemesCount" class="text-xs text-gray-400"></p>
+            </div>
+            <div id="allThemesCards" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"></div>
+        </section>
+
         <!-- 1. GALLERY GRID VIEW -->
         <section id="viewGrid" class="hidden space-y-6">
             <div class="flex items-center justify-between">
@@ -465,70 +471,6 @@
             <!-- CARD GRID CONTAINER -->
             <div id="cardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
                 <!-- Dynamically populated by JS -->
-            </div>
-        </section>
-
-        <!-- 2. DESK MOCKUP VIEW -->
-        <section id="viewDesk" class="hidden space-y-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-zinc-900/80 border border-zinc-800 p-4 rounded-xl">
-                <div>
-                    <h2 class="text-lg font-serif text-amber-100 flex items-center gap-2">
-                        실제 탁상 거치 3D 모의 시뮬레이션
-                    </h2>
-                    <p class="text-xs text-gray-400">책상 위 실물 달력의 질감과 넘김 효과를 미리 경험해보세요.</p>
-                </div>
-                <div class="flex items-center gap-3">
-                    <button onclick="prevDeskMonth()" class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-xs rounded border border-zinc-700 flex items-center gap-1">
-                        ← 이전 달
-                    </button>
-                    <select id="deskMonthSelect" onchange="changeDeskMonth(this.value)" class="bg-zinc-950 border border-zinc-700 text-amber-200 text-xs rounded px-3 py-1.5 font-serif focus:outline-none">
-                        <!-- Populated by JS -->
-                    </select>
-                    <button onclick="nextDeskMonth()" class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-xs rounded border border-zinc-700 flex items-center gap-1">
-                        다음 달 →
-                    </button>
-                    <button onclick="flipDeskCard()" class="px-3 py-1.5 bg-amber-900/60 hover:bg-amber-800 text-amber-200 text-xs rounded border border-amber-700 flex items-center gap-1 font-medium ml-2">
-                        🔄 앞/뒷면 뒤집기
-                    </button>
-                </div>
-            </div>
-
-            <!-- DESK ENVIRONMENT CANVAS -->
-            <div class="relative w-full min-h-[550px] bg-gradient-to-b from-zinc-950 via-stone-950 to-zinc-900 border border-zinc-800/80 rounded-2xl p-6 sm:p-12 flex flex-col items-center justify-center overflow-hidden">
-                <!-- Desk Surface Background Light Glow -->
-                <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-amber-950/20 via-transparent to-transparent pointer-events-none"></div>
-
-                <!-- 3D STAND & CARD CONTAINER -->
-                <div class="relative z-10 w-full max-w-xl perspective-1000">
-                    
-                    <!-- TRIANGLE STAND BASE SHADOW -->
-                    <div class="absolute -bottom-8 left-1/2 -translate-x-1/2 w-[92%] h-12 bg-black/80 blur-xl rounded-full desk-shadow pointer-events-none"></div>
-
-                    <!-- FLIP CARD OBJECT -->
-                    <div id="deskFlipCard" class="relative w-full aspect-[4/3] transform-style-3d cursor-pointer calendar-shadow rounded-t-xl" onclick="flipDeskCard()">
-                        
-                        <!-- FRONT CARD FACE -->
-                        <div id="deskCardFront" class="absolute inset-0 w-full h-full backface-hidden rounded-xl overflow-hidden border border-stone-300">
-                            <!-- Filled dynamically -->
-                        </div>
-
-                        <!-- BACK CARD FACE -->
-                        <div id="deskCardBack" class="absolute inset-0 w-full h-full backface-hidden rotate-y-180 rounded-xl overflow-hidden border border-stone-300">
-                            <!-- Filled dynamically -->
-                        </div>
-                    </div>
-
-                    <!-- STAND BASE VISUAL -->
-                    <div class="w-[104%] -ml-[2%] h-7 bg-gradient-to-r from-stone-800 via-stone-700 to-stone-800 rounded-b-md shadow-2xl flex items-center justify-between px-4 text-[9px] text-stone-400 font-mono">
-                        <span>SERIES: ART_SEASON_OBJECT_01</span>
-                        <span>FINISH: MATTE COATING 250GSM</span>
-                    </div>
-                </div>
-
-                <p class="mt-8 text-xs text-stone-400 font-light flex items-center gap-2">
-                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping"></span>
-                    달력을 클릭하면 180도 뒤집어 뒷면 달력 표를 확인할 수 있습니다.
-                </p>
             </div>
         </section>
 
@@ -793,6 +735,38 @@
             activeDesignIndex(index) === index && isDesignPreset(set));
         const presetCards = document.getElementById('presetGalleryCards');
         const presetStatus = document.getElementById('presetGalleryStatus');
+        const allThemesCards = document.getElementById('allThemesCards');
+        const allThemesCount = document.getElementById('allThemesCount');
+        function renderAllThemesGallery() {
+            const entries = CALENDAR_SETS_REGISTRY.map((set,index)=>({set,index}))
+                .filter(({set})=>set && set.cover && Array.isArray(set.months));
+            allThemesCount.textContent = `총 ${entries.length}개 테마 · 프리셋 ${entries.filter(({set})=>isDesignPreset(set)).length}개`;
+            allThemesCards.innerHTML = entries.map(({set,index})=>{
+                const cover=createFrontCardHTML({...set.cover,month:0},set);
+                const preset=isDesignPreset(set);
+                const builtIn=index<11;
+                return `<article class="min-w-0 rounded-xl border ${index===currentSetIndex?'border-amber-500':'border-zinc-800'} bg-zinc-900 p-3">
+                    <button type="button" data-open-theme="${index}" class="block w-full text-left">
+                        <div class="aspect-[4/3] overflow-hidden rounded-lg bg-zinc-950">${cover}</div>
+                        <div class="mt-2 flex flex-wrap items-center gap-1">
+                            <span class="rounded bg-zinc-800 px-2 py-0.5 text-[10px]">${builtIn?'기본 테마':'사용자 시안'}</span>
+                            <span class="rounded ${preset?'bg-amber-950 text-amber-200':'bg-zinc-800 text-zinc-400'} px-2 py-0.5 text-[10px]">${preset?'프리셋':'프리셋 미등록'}</span>
+                        </div>
+                        <h3 class="mt-2 break-words font-semibold">${escapeHtml(set.title)}</h3>
+                        <p class="mt-1 line-clamp-2 text-xs text-gray-400">${escapeHtml(set.description||set.subtitle||'')}</p>
+                    </button>
+                    <button type="button" data-open-theme="${index}" class="mt-3 w-full rounded border border-zinc-700 px-3 py-2 text-xs hover:border-amber-600">이 테마 열기</button>
+                </article>`;
+            }).join('');
+        }
+        allThemesCards.addEventListener('click',event=>{
+            const button=event.target.closest('[data-open-theme]');
+            if(!button)return;
+            const index=Number(button.dataset.openTheme);
+            if(!Number.isInteger(index)||!CALENDAR_SETS_REGISTRY[index])return;
+            switchTemplateSet(index);
+            switchViewMode('grid');
+        });
         function renderPresetGallery() {
             const presets = savedPresets();
             presetStatus.textContent = presets.length ? '' : '등록된 프리셋이 없습니다. 템플릿 세트에서 시안을 열고 프리셋으로 등록할 수 있습니다.';
@@ -935,6 +909,7 @@
                 if (calendarDataset !== CALENDAR_SETS_REGISTRY[currentSetIndex]) loadActiveSet(currentSetIndex);
                 updatePresetButton();
                 renderPresetGallery();
+                renderAllThemesGallery();
                 if (data.migrationFailed) showToast('기존 시안은 브라우저에 남아 있습니다.');
             } else if (data.action === 'deleted') {
                 finishDesignDelete(data);
@@ -953,6 +928,7 @@
             loadActiveSet(0);
             switchViewMode('presets');
             renderPresetGallery();
+            renderAllThemesGallery();
             requestDesignerStorage('load');
             loadThemeProfiles();
             loadNewThemeAssets();
@@ -3118,40 +3094,27 @@
         function switchViewMode(mode) {
             currentViewMode = mode;
             const presetSec = document.getElementById('viewPresets');
+            const allThemesSec = document.getElementById('viewAllThemes');
             const btnPresets = document.getElementById('btnViewPresets');
+            const btnAllThemes = document.getElementById('btnViewAllThemes');
             const gridSec = document.getElementById('viewGrid');
-            const deskSec = document.getElementById('viewDesk');
             const spreadSec = document.getElementById('viewSpread');
-
             const btnGrid = document.getElementById('btnViewGrid');
-            const btnDesk = document.getElementById('btnViewDesk');
             const btnSpread = document.getElementById('btnViewSpread');
-
             presetSec.classList.toggle('hidden',mode !== 'presets');
+            allThemesSec.classList.toggle('hidden',mode !== 'allThemes');
             btnPresets.setAttribute('aria-pressed',String(mode === 'presets'));
-            gridSec.classList.add('hidden');
-            deskSec.classList.add('hidden');
-            spreadSec.classList.add('hidden');
-
+            btnAllThemes.setAttribute('aria-pressed',String(mode === 'allThemes'));
+            gridSec.classList.toggle('hidden',mode !== 'grid');
+            spreadSec.classList.toggle('hidden',mode !== 'spread');
             const activeBtnClass = "px-3 py-1.5 rounded-md font-medium transition-all flex items-center gap-1.5 bg-amber-900/40 text-amber-200 border border-amber-700/50";
             const inactiveBtnClass = "px-3 py-1.5 rounded-md font-medium text-gray-400 hover:text-white transition-all flex items-center gap-1.5";
-
             btnGrid.className = inactiveBtnClass;
-            btnDesk.className = inactiveBtnClass;
             btnSpread.className = inactiveBtnClass;
-
-            if (mode === 'grid') {
-                gridSec.classList.remove('hidden');
-                btnGrid.className = activeBtnClass;
-            } else if (mode === 'desk') {
-                deskSec.classList.remove('hidden');
-                btnDesk.className = activeBtnClass;
-                renderDeskCard();
-            } else if (mode === 'spread') {
-                spreadSec.classList.remove('hidden');
-                btnSpread.className = activeBtnClass;
-                renderSpreadView(1);
-            }
+            if(mode==='allThemes'){renderAllThemesGallery();btnAllThemes.className=activeBtnClass;}
+            else btnAllThemes.className=inactiveBtnClass;
+            if(mode==='grid'){btnGrid.className=activeBtnClass;}
+            if(mode==='spread'){btnSpread.className=activeBtnClass;renderSpreadView(1);}
         }
 
         function filterCards(type) {
@@ -3457,6 +3420,7 @@
             const newIdx = savedIndex === -1 ? CALENDAR_SETS_REGISTRY.length : savedIndex;
             CALENDAR_SETS_REGISTRY[newIdx] = parsed;
             renderPresetGallery();
+            renderAllThemesGallery();
             populateTemplateSetSelector();
             document.getElementById('templateSetSelect').value = newIdx;
             switchTemplateSet(newIdx);
