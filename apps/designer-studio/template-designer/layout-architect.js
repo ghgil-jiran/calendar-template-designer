@@ -456,7 +456,7 @@
                 .flatMap(group=>[group.keyword,...group.candidates]) : draft.theme_brief?.requiredSubjects;
         return {title:draft.title, description:[draft.description,draft.preset_category].filter(Boolean).join(' '),
             detail:[item?.copy_keyword,item?.prompt_subject,item?.theme_text,...matchedHints].filter(Boolean).join(' '),
-            requiredSubjects:subjects, preferredCategory:draft.preset_category,
+            requiredSubjects:subjects, preferredCategory:draft.theme_classification?.requests?.layout?.assetRules?.preferredCategory ?? draft.preset_category,
             requiredPlaceAliases:draft.theme_brief?.intent?.requirements?.placeAliases,
             requiredMedia:draft.theme_brief?.intent?.requirements?.place ? draft.theme_brief.intent.requirements.media : undefined,
             month:item?.month >= 1 && item.month <= 12 ? item.month : undefined,
