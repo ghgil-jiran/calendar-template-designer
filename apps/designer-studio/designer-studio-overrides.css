@@ -581,21 +581,139 @@ body:has(.page.poster[data-wall-sample="a"]) #inspector label:has(>input[type="c
 .template-color-palette summary {cursor:pointer}
 .template-custom-color {display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:5px;margin-top:8px}
 .template-custom-color input {width:100%;min-width:0}
-#settingsScheduleMount .form-section { margin: 12px 0; padding: 16px; border: 1px solid #dce3eb; border-radius: 12px; }
-#settingsScheduleMount .schedule-input-actions { display: flex; flex-wrap: wrap; gap: 16px; }
-#settingsScheduleMount .schedule-method { flex: 1 1 230px; }
-#settingsScheduleMount .schedule-view-switch,
-#settingsScheduleMount .schedule-months,
-#settingsScheduleMount .section-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-#settingsScheduleMount .button { cursor: pointer; border: 1px solid #cbd5e1; border-radius: 8px; background: white; padding: 8px 12px; color: inherit; }
-#settingsScheduleMount .button-primary,
-#settingsScheduleMount .button[aria-pressed="true"] { background: #244eaa; color: white; }
+/* Embedded ScheduleInput uses the same layout and busy indicator as the customer editor. */
+#settingsScheduleMount {
+  --schedule-ink: #20334a;
+  --schedule-help: #596e89;
+  --schedule-line: #d6dfec;
+  --schedule-blue: #245fee;
+  --schedule-soft: #eaf0ff;
+  color: var(--schedule-ink);
+}
+#settingsScheduleMount .form-section {
+  margin: 12px 0;
+  padding: 18px;
+  border: 1px solid var(--schedule-line);
+  border-radius: 16px;
+  background: #fff;
+}
+#settingsScheduleMount :is(h2, .schedule-review > summary) {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+#settingsScheduleMount .schedule-review > summary { cursor: pointer; }
+#settingsScheduleMount :is(.muted, .field-hint) { color: var(--schedule-help); line-height: 1.65; }
+#settingsScheduleMount .schedule-input-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+#settingsScheduleMount .schedule-method {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--schedule-line);
+  border-radius: 14px;
+  background: #ebeff5;
+}
+#settingsScheduleMount .schedule-method .field-hint { margin: 7px 0 0; }
+#settingsScheduleMount :is(.schedule-view-switch, .section-tools) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+#settingsScheduleMount .schedule-months {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+#settingsScheduleMount .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid var(--schedule-line);
+  border-radius: 10px;
+  background: white;
+  color: var(--schedule-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+#settingsScheduleMount .schedule-method-button {
+  width: 100%;
+  border-color: #bfd1ff;
+  background: var(--schedule-soft);
+  color: var(--schedule-blue);
+}
+#settingsScheduleMount :is(.button-primary, .button[aria-pressed="true"]) {
+  border-color: var(--schedule-blue);
+  background: var(--schedule-blue);
+  color: white;
+}
 #settingsScheduleMount .button:disabled { opacity: .55; cursor: default; }
-#settingsScheduleMount .upload-button { display: inline-block; position: relative; overflow: hidden; }
-#settingsScheduleMount .upload-button input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+#settingsScheduleMount .schedule-months .button { justify-content: space-between; gap: 5px; min-width: 0; }
+#settingsScheduleMount .schedule-months small { font-weight: 400; }
+#settingsScheduleMount .badge {
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--schedule-soft);
+  color: var(--schedule-blue);
+  font-size: 12px;
+}
+#settingsScheduleMount .schedule-loading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 6px;
+  padding: 10px 12px 14px;
+  overflow: hidden;
+  border: 1px solid #bfd1ff;
+  border-radius: 12px;
+  background: var(--schedule-soft);
+}
+#settingsScheduleMount .schedule-loading strong { color: var(--schedule-blue); }
+#settingsScheduleMount .schedule-loading p { margin: 5px 0 0; color: var(--schedule-help); }
+#settingsScheduleMount .schedule-loading-spinner {
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: 3px solid #c6d6ff;
+  border-top-color: var(--schedule-blue);
+  border-radius: 50%;
+  animation: acdl-schedule-spin 1s linear infinite;
+}
+#settingsScheduleMount .schedule-loading-track {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  height: 4px;
+  background: var(--schedule-blue);
+  animation: acdl-schedule-progress 1.8s ease-in-out infinite;
+}
+@keyframes acdl-schedule-spin { to { transform: rotate(360deg); } }
+@keyframes acdl-schedule-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(350%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #settingsScheduleMount :is(.schedule-loading-spinner, .schedule-loading-track) { animation: none; }
+}
+@media (max-width: 850px) {
+  #settingsScheduleMount .schedule-months { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 630px) {
+  #settingsScheduleMount .schedule-input-actions { grid-template-columns: minmax(0, 1fr); }
+}
 #settingsScheduleMount .schedule-table-wrap { overflow-x: auto; }
 #settingsScheduleMount .schedule-table { width: 100%; border-collapse: collapse; text-align: left; }
-#settingsScheduleMount .schedule-table :is(th, td) { padding: 8px; border-bottom: 1px solid #dce3eb; }
+#settingsScheduleMount .schedule-table :is(th, td) { padding: 8px; border-bottom: 1px solid var(--schedule-line); }
 #settingsScheduleMount .schedule-table :is(input, select) { width: 100%; min-width: 105px; }
 #settingsScheduleMount .schedule-table td:nth-child(3) input { min-width: 150px; }
 #settingsScheduleMount .schedule-table td:last-child { white-space: nowrap; }
