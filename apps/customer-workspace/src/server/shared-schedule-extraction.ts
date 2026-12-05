@@ -1,6 +1,6 @@
 import type {ScheduleEvent,ScheduleExtraction} from '../lib/api/contracts';
 import {isScheduleDate} from '../lib/materials/schedule-review.ts';
-import {extractSchedule,parseScheduleText} from './schedule-extraction.ts';
+import {extractSchedule,parseScheduleText,readExplicitHwpxSchedule} from './schedule-extraction.ts';
 const DEFAULT_ORIGIN='https://school-calendar-editor-service.vercel.app';
 export function normalizeSharedSchedules(data:unknown,year:number,startMonth:number,monthCount=12):ScheduleExtraction{
  const source=data as {schedules?:unknown;holidayExcluded?:unknown};if(!Array.isArray(source?.schedules))throw Error('공통 일정 분석 결과를 확인하지 못했습니다.');
@@ -32,6 +32,10 @@ export async function extractWithSharedService(file:File,year:number,startMonth=
    const basic=await extractSchedule(file,year,startMonth);
    if(basic.events.length&&!basic.warnings.length)return {...basic,method:'basic'};
   }
+ }
+ if((options.monthCount??12)>12&&ext==='hwpx'){
+  const explicit=await readExplicitHwpxSchedule(file,year,startMonth).catch(()=>null);
+  if(explicit)return explicit;
  }
  const origin=(options.origin||process.env.SCHEDULE_EXTRACTION_ORIGIN||DEFAULT_ORIGIN).trim().replace(/\/$/,'');
  if(!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin))throw Error('일정 분석 연결 설정을 확인해 주세요.');

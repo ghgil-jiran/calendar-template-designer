@@ -9,7 +9,7 @@ export function zipXml(buffer:Buffer):Map<string,string>{
  for(let i=0;i<count;i++){
   if(pos+46>buffer.length||buffer.readUInt32LE(pos)!==0x02014b50)throw Error('파일 목록이 손상되었습니다.');
   const flags=buffer.readUInt16LE(pos+8),method=buffer.readUInt16LE(pos+10),size=buffer.readUInt32LE(pos+20),rawSize=buffer.readUInt32LE(pos+24),n=buffer.readUInt16LE(pos+28),extra=buffer.readUInt16LE(pos+30),comment=buffer.readUInt16LE(pos+32),offset=buffer.readUInt32LE(pos+42),name=buffer.subarray(pos+46,pos+46+n).toString('utf8');pos+=46+n+extra+comment;
-  if(!/^(word\/document\.xml|xl\/(sharedStrings\.xml|worksheets\/sheet\d+\.xml))$/.test(name))continue;
+  if(!/^(word\/document\.xml|xl\/(sharedStrings\.xml|worksheets\/sheet\d+\.xml)|Contents\/section\d+\.xml)$/.test(name))continue;
   if(flags&1||rawSize>EXPANDED||offset+30>buffer.length||buffer.readUInt32LE(offset)!==0x04034b50)throw Error('지원하지 않거나 너무 큰 압축 파일입니다.');
   const start=offset+30+buffer.readUInt16LE(offset+26)+buffer.readUInt16LE(offset+28);if(start+size>buffer.length)throw Error('파일 내용이 손상되었습니다.');
   const bytes=buffer.subarray(start,start+size),expanded=method===0?bytes:method===8?inflateRawSync(bytes,{maxOutputLength:EXPANDED-total}):null;if(!expanded)throw Error('지원하지 않는 압축 방식입니다.');total+=expanded.length;if(total>EXPANDED)throw Error('압축 해제된 파일이 너무 큽니다.');result.set(name,expanded.toString('utf8'));
@@ -48,6 +48,18 @@ export function csvRows(text:string):string[][]{
   else if(!quoted&&(c===','||c==='\t')){row.push(cell);cell='';}
   else if(!quoted&&(c==='\n'||c==='\r')){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);rows.push([...row]);row.length=0;cell='';}else cell+=c;}
  if(quoted)throw Error('CSV 파일의 따옴표가 닫히지 않았습니다.');if(cell||row.length){row.push(cell);rows.push([...row]);}return rows;
+}
+export async function readExplicitHwpxSchedule(file:File,year:number,startMonth:number):Promise<ScheduleExtraction|null>{
+ const sections=[...zipXml(Buffer.from(await file.arrayBuffer()))]
+  .filter(([name])=>/^Contents\/section\d+\.xml$/.test(name))
+  .sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true}));
+ if(!sections.length||sections.some(([,xml])=>/<hp:tbl\b/.test(xml)))return null;
+ const lines=sections.flatMap(([,xml])=>[...xml.matchAll(/<hp:p\b[^>]*>([\s\S]*?)<\/hp:p>/g)]
+  .map(paragraph=>[...paragraph[1].matchAll(/<hp:t(?:\s[^>]*)?>([\s\S]*?)<\/hp:t>/g)].map(text=>decode(text[1])).join('').trim()))
+  .filter(Boolean);
+ if(!lines.length||!lines.every(line=>/^\d{4}[-./]\d{1,2}[-./]\d{1,2}\b/.test(line)))return null;
+ const parsed=parseScheduleText(lines.join('\n'),year,startMonth);
+ return parsed.events.length&&!parsed.warnings.length?{...parsed,sourceName:file.name,method:'basic'}:null;
 }
 export async function extractSchedule(file:File,year:number,startMonth=3):Promise<ScheduleExtraction>{
  if(!file.size||file.size>LIMIT)throw Error('일정 파일은 3MB 이하로 선택해 주세요.');
