@@ -503,7 +503,9 @@
             split:`linear-gradient(135deg,${paper} 62%,color-mix(in srgb,${paper} 85%,${accent}) 62%)`,
             band:`linear-gradient(0deg,${accent}33 15%,transparent 15%),${paper}`,
             ruled:`repeating-linear-gradient(0deg,transparent 0 10px,${ink}19 10px 11px),${paper}`,
-            grid:`repeating-linear-gradient(0deg,transparent 0 9px,${ink}19 9px 10px),repeating-linear-gradient(90deg,transparent 0 9px,${ink}19 9px 10px),${paper}`
+            grid:`repeating-linear-gradient(0deg,transparent 0 9px,${ink}19 9px 10px),repeating-linear-gradient(90deg,transparent 0 9px,${ink}19 9px 10px),${paper}`,
+            solid:paper,
+            none:'transparent'
         };
         const backgroundDesign = style.backgroundDesign;
         const layer = backgroundDesign && Object.hasOwn(backgroundLabels,backgroundType) ? (() => {
