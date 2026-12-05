@@ -350,7 +350,20 @@
         return asset ? {id, category:asset.category, subject:asset.axes.subject[0] ?? ''} : null;
     }
 
+    const importedThemeAssets=new Map();
+    function registerThemeAssets(records){
+        importedThemeAssets.clear();
+        for(const g of records||[]) if(/^[a-f0-9-]{36}$/i.test(g.id)&&/^data:image\/(png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(g.thumbnailDataUrl||'')) importedThemeAssets.set('theme-graphic:'+g.id,g);
+    }
+    function sourceThemeAsset(bundle,path,usage){
+        const filename=String(path||'').split('/').pop();
+        if(!filename)return null;
+        const matches=[...importedThemeAssets].filter(([,g])=>g.source.startsWith('theme-bundle:'+bundle.sourceFile+'/')&&g.fileName===filename);
+        return matches.length===1?restoreAsset(matches[0][0],1,usage):null;
+    }
     function restoreAsset(id, ratio, usage) {
+        const imported=importedThemeAssets.get(id);
+        if(imported)return {assetId:id,assetKey:id,matched:imported.thumbnailDataUrl,fallback:null,fit:usage==='full_bleed'?'cover':'contain'};
         const asset = contextualCatalog.find(entry=>entry.id === id);
         if (!asset || (usage==='full_bleed') !== (asset.usage==='full_bleed')) return null;
         return {assetId:id, assetKey:asset.file, matched:asset.url,
@@ -389,5 +402,5 @@
         },true);
     }
 
-    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,describeAsset,restoreAsset,selectCoverAsset,render,renderSelection});
+    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,describeAsset,restoreAsset,selectCoverAsset,render,renderSelection,registerThemeAssets,sourceThemeAsset});
 })();
