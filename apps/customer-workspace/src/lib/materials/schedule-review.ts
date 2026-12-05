@@ -9,3 +9,33 @@ export function applyScheduleDraft(events:ScheduleEvent[],draft:ScheduleEvent){i
 
 
 export function sortSchedules(events:ScheduleEvent[]){return [...events].sort((a,b)=>a.startDate.localeCompare(b.startDate)||a.endDate.localeCompare(b.endDate));}
+
+export function partitionImportedSchedules(events:ScheduleEvent[],year:number,startMonth:number,monthCount=12){
+ const months=academicMonths(year,startMonth,monthCount);
+ const period={start:months[0].start,end:months[months.length-1].end};
+ const inPeriod=events.filter(event=>eventInMonth(event,period));
+ const outside=events.filter(event=>!eventInMonth(event,period));
+ return {inPeriod,outside};
+}
+
+export type SchedulePublicHoliday={date:string;name:string;isHoliday?:boolean};
+
+export function excludeImportedScheduleHolidays<T extends ScheduleEvent>(events:T[],holidays:SchedulePublicHoliday[]){
+ const normalize=(value:string)=>value.normalize('NFKC').replace(/[\s()·ㆍ.,-]/g,'').replace(/대체휴일/g,'대체공휴일').replace(/기독탄신일|크리스마스/g,'성탄절');
+ const namesByDate=new Map<string,Set<string>>();
+ for(const holiday of holidays){
+  if(!holiday.date||!holiday.name||holiday.isHoliday===false)continue;
+  const names=namesByDate.get(holiday.date)||new Set<string>();
+  const name=normalize(holiday.name);
+  names.add(name);
+  if(name.includes('대체공휴일'))names.add('대체공휴일');
+  namesByDate.set(holiday.date,names);
+ }
+ return events.filter(event=>{
+  if((event.endDate||event.startDate)!==event.startDate)return true;
+  const names=namesByDate.get(event.startDate);
+  if(!names)return true;
+  const title=normalize(event.title);
+  return !names.has(title)&&!(title.includes('대체공휴일')&&[...names].some(name=>name.includes('대체공휴일')&&name.replace('대체공휴일','')===title.replace('대체공휴일','')));
+ });
+}

@@ -2,21 +2,26 @@ import type {ScheduleEvent,ScheduleExtraction} from '../lib/api/contracts';
 import {isScheduleDate} from '../lib/materials/schedule-review.ts';
 import {extractSchedule,parseScheduleText,readExplicitHwpxSchedule} from './schedule-extraction.ts';
 const DEFAULT_ORIGIN='https://school-calendar-editor-service.vercel.app';
-export function normalizeSharedSchedules(data:unknown,year:number,startMonth:number,monthCount=12):ScheduleExtraction{
+export function normalizeSharedSchedules(data:unknown,year:number,startMonth:number):ScheduleExtraction{
  const source=data as {schedules?:unknown;holidayExcluded?:unknown};if(!Array.isArray(source?.schedules))throw Error('공통 일정 분석 결과를 확인하지 못했습니다.');
  const warnings:string[]=[],events:ScheduleEvent[]=[],seen=new Set<string>();let invalid=0;
- // The existing service maps to 2027/2028. Rebase month/day to the selected academic period.
- const rebase=(value:unknown)=>{if(typeof value!=='string'||!isScheduleDate(value))return '';if(monthCount>12)return value;const month=Number(value.slice(5,7));return `${year+(month<startMonth?1:0)}-${value.slice(5)}`;};
+ const resolveDate=(value:unknown)=>{
+  if(typeof value!=='string')return '';
+  if(isScheduleDate(value))return value;
+  const short=value.match(/^(\d{1,2})[-./](\d{1,2})$/);
+  if(!short)return '';
+  const month=Number(short[1]);
+  return `${year+(month<startMonth?1:0)}-${short[1].padStart(2,'0')}-${short[2].padStart(2,'0')}`;
+ };
  if(source.schedules.length>2000)throw Error('일정은 한 번에 2,000건까지 읽을 수 있습니다.');
  for(const [i,raw] of source.schedules.entries()){
-  const row=raw as {date?:unknown;endDate?:unknown;label?:unknown};const start=rebase(row?.date),end=row?.endDate?rebase(row.endDate):start,title=typeof row?.label==='string'?row.label.trim():'';
+  const row=raw as {date?:unknown;endDate?:unknown;label?:unknown};const start=resolveDate(row?.date),end=row?.endDate?resolveDate(row.endDate):start,title=typeof row?.label==='string'?row.label.trim():'';
   if(!isScheduleDate(start)||!isScheduleDate(end)||end<start||!title||title.length>200){invalid++;warnings.push(`${i+1}번 분석 항목: 날짜 또는 일정명을 확인하지 못해 추가하지 않았어요. ${title.slice(0,80)}`);continue;}
   const key=JSON.stringify([start,end,title.replace(/\s+/g,' ')]);if(seen.has(key))continue;seen.add(key);events.push({id:`shared-${i+1}`,startDate:start,endDate:end,title});
  }
  if(!events.length&&(source.schedules.length>0||!(Number(source.holidayExcluded)>0)))throw Error('파일에서 유효한 일정을 찾지 못했어요. 날짜가 포함된 원본을 확인해 주세요.');
  warnings.push('여러 행의 같은 일정이 기간으로 합쳐지거나 ‘주간’의 종료일이 추정될 수 있어요. 특히 방학·시험·상담주간의 시작일과 종료일을 원본과 비교해 주세요.');
- if(monthCount>12)warnings.unshift('분석 결과의 연도를 유지했어요. 같은 달이 두 번 나오는 경우 원본에서 각 일정의 연도를 확인해 주세요.');
- else warnings.unshift(`원본의 월·일을 ${year}년 ${startMonth}월부터 시작하는 학사연도에 맞췄어요. 원본과 날짜·기간·일정명·누락 여부를 최종 확인해 주세요.`);
+ warnings.unshift(`분석 결과에 있는 연도는 그대로 유지했어요. 월·일만 확인된 항목은 ${year}년 ${startMonth}월에 시작하는 달력에 맞춰 연도를 정했어요. 원본과 날짜를 비교해 주세요.`);
  if(Number(source.holidayExcluded)>0)warnings.push(`공통 분석에서 법정 공휴일 ${Number(source.holidayExcluded)}건을 제외했어요. ‘달력에 표시할 정보’의 공휴일 설정과 원본을 함께 확인해 주세요.`);
  if(invalid)warnings.push(`날짜가 잘못되었거나 달력 연도에 없는 날짜 등 ${invalid}건을 추가하지 않았어요. 필요한 일정은 직접 입력해 주세요.`);
  events.sort((a,b)=>a.startDate.localeCompare(b.startDate)||a.title.localeCompare(b.title,'ko'));
@@ -25,15 +30,11 @@ export function normalizeSharedSchedules(data:unknown,year:number,startMonth:num
 export async function extractWithSharedService(file:File,year:number,startMonth=3,options:{fetcher?:typeof fetch;origin?:string;monthCount?:number}={}):Promise<ScheduleExtraction>{
  if(!file.size||file.size>3*1024*1024)throw Error('일정 파일은 3MB 이하로 선택해 주세요.');
  const ext=file.name.split('.').pop()?.toLowerCase();if(!['docx','xlsx','xls','hwpx','pdf','csv','txt'].includes(ext||''))throw Error('DOCX·XLSX·XLS·HWPX·PDF·CSV·TXT 파일을 선택해 주세요. 구형 HWP·DOC는 HWPX·DOCX 또는 PDF로 저장해 주세요.');
- if((options.monthCount??12)>12&&['txt','csv'].includes(ext||'')){
-  const text=await file.text();
-  const datedLines=text.match(/^\s*\d{4}[-./]\d{1,2}[-./]\d{1,2}/gm)||[];
-  if(datedLines.length){
-   const basic=await extractSchedule(file,year,startMonth);
-   if(basic.events.length&&!basic.warnings.length)return {...basic,method:'basic'};
-  }
+ if(['txt','csv','xlsx','docx'].includes(ext||'')){
+  const explicit=await extractSchedule(file,year,startMonth,true).catch(()=>null);
+  if(explicit?.events.length&&!explicit.warnings.length)return {...explicit,method:'basic'};
  }
- if((options.monthCount??12)>12&&ext==='hwpx'){
+ if(ext==='hwpx'){
   const explicit=await readExplicitHwpxSchedule(file,year,startMonth).catch(()=>null);
   if(explicit)return explicit;
  }
@@ -44,7 +45,7 @@ export async function extractWithSharedService(file:File,year:number,startMonth=
   const response=await (options.fetcher||fetch)(origin+'/api/ai/schedule-extract',{method:'POST',body:form,signal:AbortSignal.timeout(130000)});
   if(response.status===504)throw new DOMException('공통 일정 분석 시간이 초과됐어요.','TimeoutError');
   if(!response.ok)throw Error('공통 일정 분석 서버에서 파일을 처리하지 못했어요.');
-  const result=normalizeSharedSchedules(await response.json(),year,startMonth,options.monthCount);
+  const result=normalizeSharedSchedules(await response.json(),year,startMonth);
   return {...result,sourceName:file.name};
  }catch(error){
   const reason=error instanceof Error&&error.name==='TimeoutError'

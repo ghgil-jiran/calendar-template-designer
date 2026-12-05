@@ -22,7 +22,7 @@ import {ScheduleInput} from '@/features/materials/schedule-input';
 import {PhotoInput,type PhotoFile} from '@/features/materials/photo-input';
 import {fetchTemplateSource} from '@/lib/materials/template-source';
 import {NativePreview} from '@/features/materials/native-preview';
-import {applyMaterials,assertNativeProject,photoSlotsForProject,photoPageLabel,fieldsForProject,schoolSamples,type NativeProject} from '@/lib/materials/native-project';
+import {applyMaterials,assertNativeProject,photoSlotsForProject,photoPageLabel,fieldsForProject,schoolSamples,schedulePublicHolidays,type NativeProject} from '@/lib/materials/native-project';
 
 import {ProjectLibrary} from '@/features/projects/project-library';
 import {SavePanel} from '@/features/projects/save-panel';
@@ -312,7 +312,7 @@ export function Onboarding() {
 
       {!appLoading && !appFailure && selected && step==='schedule'&&<>
         <Progress/><MaterialStage active={2}/>{heading('학교 학사일정','학사일정을 한 번에 넣어 주세요','파일을 선택하거나 일정 내용을 복사해서 붙여 넣어 주세요.')}
-        <ScheduleInput calendarDefaults={templateCalendarDisplay(nativeSource)} calendarDisplay={school.calendarDisplay} onCalendarDisplay={value=>setSchool(current=>({...current,calendarDisplay:value}))} year={Number(nativeSource?.settings.year||2027)} startMonth={Number(nativeSource?.settings.startMonth||3)} events={events} onChange={setEvents} required={Boolean(nativeSource?.template.publishing?.dataRequirements?.some((r:NativeProject)=>r.path==='calendar.events'&&['project-create-required','final-submit-required'].includes(r.stage)))} onBack={()=>setStep('school')} onNext={()=>{setPhotoMode('collect');setStep('photos');}}/>
+        <ScheduleInput monthCount={Number(nativeSource?.settings.monthCount)||12} publicHolidays={schedulePublicHolidays(nativeSource)} calendarDefaults={templateCalendarDisplay(nativeSource)} calendarDisplay={school.calendarDisplay} onCalendarDisplay={value=>setSchool(current=>({...current,calendarDisplay:value}))} year={Number(nativeSource?.settings.year||2027)} startMonth={Number(nativeSource?.settings.startMonth||3)} events={events} onChange={setEvents} required={Boolean(nativeSource?.template.publishing?.dataRequirements?.some((r:NativeProject)=>r.path==='calendar.events'&&['project-create-required','final-submit-required'].includes(r.stage)))} onBack={()=>setStep('school')} onNext={()=>{setPhotoMode('collect');setStep('photos');}}/>
       </>}
       {!appLoading && !appFailure && selected && step==='photos'&&<>
         <Progress/><MaterialStage active={3}/>

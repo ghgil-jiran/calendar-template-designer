@@ -19,14 +19,14 @@ export function zipXml(buffer:Buffer):Map<string,string>{
 const decode=(text:string)=>text.replace(/<[^>]*>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
 function validDate(value:string){return /^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;}
 function iso(y:number,m:number,d:number){return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;}
-export function parseScheduleText(text:string,year:number,startMonth=3):Omit<ScheduleExtraction,'sourceName'>{
+export function parseScheduleText(text:string,year:number,startMonth=3,explicitYearsOnly=false):Omit<ScheduleExtraction,'sourceName'>{
  const events:ScheduleEvent[]=[],warnings:string[]=[];let contextYear=year,month=0;const lines=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(lines.length>2000)throw Error('일정은 한 번에 2,000행까지 읽을 수 있습니다.');
  for(const [index,line] of lines.entries()){
   const header=line.match(/^(?:(\d{4})\s*년\s*)?(\d{1,2})\s*월\s*$/);if(header){month=Number(header[2]);contextYear=header[1]?Number(header[1]):year+(month<startMonth?1:0);continue;}
   let start='',end='',title='';
   const full=line.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?:\s*[~～–]\s*(?:(\d{4})[-./])?(\d{1,2})[-./](\d{1,2}))?\s*(?:[,;\t:|]|\s)\s*(.+)$/);
-  if(full){start=iso(+full[1],+full[2],+full[3]);end=full[5]?iso(+(full[4]||full[1]),+full[5],+full[6]):start;title=full[7];}
-  else{
+  if(full){start=iso(+full[1],+full[2],+full[3]);end=full[5]?iso((full[4]?+full[4]:+full[1]+(+full[5]<+full[2]?1:0)),+full[5],+full[6]):start;title=full[7];}
+  else if(!explicitYearsOnly){
    const short=line.match(/^(?:(\d{1,2})\s*월\s*|(\d{1,2})[./])?(\d{1,2})(?:\s*일)?(?:\s*[-~～–]\s*(?:(\d{1,2})\s*월\s*|(\d{1,2})[./])?(\d{1,2})(?:\s*일)?)?\s*(?:[,;\t:|]|\s)\s*(.+)$/);
    if(short){const m=+(short[1]||short[2]||month),em=+(short[4]||short[5]||m),y=short[1]||short[2]?year+(m<startMonth?1:0):contextYear;if(m){start=iso(y,m,+short[3]);end=short[6]?iso(y+(em<m?1:0),em,+short[6]):start;title=short[7];}}
   }
@@ -61,7 +61,7 @@ export async function readExplicitHwpxSchedule(file:File,year:number,startMonth:
  const parsed=parseScheduleText(lines.join('\n'),year,startMonth);
  return parsed.events.length&&!parsed.warnings.length?{...parsed,sourceName:file.name,method:'basic'}:null;
 }
-export async function extractSchedule(file:File,year:number,startMonth=3):Promise<ScheduleExtraction>{
+export async function extractSchedule(file:File,year:number,startMonth=3,explicitYearsOnly=false):Promise<ScheduleExtraction>{
  if(!file.size||file.size>LIMIT)throw Error('일정 파일은 3MB 이하로 선택해 주세요.');
  const extension=file.name.split('.').pop()?.toLowerCase();let text='';const bytes=Buffer.from(await file.arrayBuffer());
  if(['txt','csv'].includes(extension||'')){text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);if(extension==='csv')text=tableScheduleText(csvRows(text));}
@@ -76,5 +76,5 @@ export async function extractSchedule(file:File,year:number,startMonth=3):Promis
    text=tableScheduleText(rows);
   }
  }else throw Error('DOCX·XLSX·CSV·TXT 파일을 선택해 주세요. DOC·XLS 파일은 새 형식으로 저장해 주세요.');
- return {...parseScheduleText(text,year,startMonth),sourceName:file.name};
+ return {...parseScheduleText(text,year,startMonth,explicitYearsOnly),sourceName:file.name};
 }
