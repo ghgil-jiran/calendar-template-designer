@@ -69,7 +69,6 @@
             ['식물의 잎 모양과 수형이 정확히 식별되는 표지','월별 2~3종을 서로 다른 실루엣과 잎 형태로 조합','식물 본연의 녹색과 밝은 중성 배경, 정보 가독성 확보','이름·빛·물주기·난이도를 간결하고 정확하게 표기'], 'scheduler','scheduler','soft']
     ];
     const profiles = Object.freeze([...entries,...bundleEntries].map(([id,description,core,expanded,pageIntents,guidance,insideFront,insideBack,palette]) =>
-const profiles = Object.freeze([...entries,...bundleEntries].map(([id,description,core,expanded,pageIntents,guidance,insideFront,insideBack,palette]) =>
         Object.freeze({id,version:1,status:'active',description,coreKeywords:Object.freeze(core.split(',')),
             expandedKeywords:Object.freeze(expanded.split(',')),pageIntents:fields(pages,pageIntents),
             roleGuidance:fields(roles,guidance),insideFront,insideBack,palette})));
