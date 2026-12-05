@@ -133,7 +133,8 @@
  let scheduleProject, scheduleBundle;
  async function mountTemplateSchedule(){
   const target=project,host=$('settingsScheduleMount');
-  if(!target||scheduleProject===target)return;
+  if(!target){host.textContent='템플릿을 편집 화면에 연 뒤 일정을 등록할 수 있습니다.';return}
+  if(scheduleProject===target)return;
   scheduleProject=target;
   host.textContent='일정 편집 화면을 준비하고 있습니다.';
   try{
@@ -178,6 +179,14 @@
    console.error('Template schedule editor could not start',error);
   }
  }
+ // Mount from the schedule tab itself so another settings initializer cannot leave it empty.
+ nav.addEventListener('click',event=>{
+  if(!event.target.closest('[data-resource-page="schedule"]'))return;
+  queueMicrotask(()=>{
+   if(!schedule.classList.contains('active'))return;
+   void mountTemplateSchedule();
+  });
+ });
  function assets(){return typeof projectSampleAssets==='function'?projectSampleAssets():project?.template?.resources?.sampleAssets||[]}
  const roles=[['school-building','학교전경/표지'],['school-logo','교표'],['school-flower','교화'],['school-tree','교목'],['school-song','교가']];
  function assetFor(role){const found=assets().filter(item=>item.role===role);return role==='school-custom-image'?found:found.slice(-1)}
