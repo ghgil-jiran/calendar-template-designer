@@ -535,6 +535,13 @@
                     ...(!assetId ? {reason:draft.theme_brief?.intent?.requirements?.place ? draft.theme_brief.intent.requirements.place+(draft.theme_brief.intent.requirements.media==='photo' ? ' 사진 필요' : ' 이미지 필요') : '조건에 맞는 미리보기 자산 없음'} : {})});
             }
         }
+        const key=draft.theme_brief?.sourceAssetBundle || draft.theme_classification?.key;
+        const bundle=window.ThemeCreatorAssetBundles2027?.[key];
+        const paths=pageNumber===1?bundle?.cover: item?.month && pageNumber===item.month*2+2?bundle?.monthly?.[item.month-1]:null;
+        if(paths?.length) matched.forEach((slot,index)=>{
+            const selection=assets.sourceThemeAsset(bundle,paths[index],slot.usage);
+            if(selection){slot.assetId=selection.assetId;delete slot.reason;delete slot.assetUsage;}
+        });
         return {pageNumber,signature,slots:matched};
     }
 
