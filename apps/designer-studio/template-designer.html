@@ -752,12 +752,14 @@
                 .filter(({set,index})=>activeDesignIndex(index)===index && set && set.cover && Array.isArray(set.months));
             allThemesCount.textContent = `총 ${entries.length}개 테마 · 프리셋 ${entries.filter(({set})=>isDesignPreset(set)).length}개`;
             allThemesCards.innerHTML = entries.map(({set,index})=>{
-                const cover=createFrontCardHTML({...set.cover,month:0},set);
+                let cover = '';
+                try { cover=createFrontCardHTML({...set.cover,month:0},set); }
+                catch (error) { console.warn('테마 표지 미리보기 생성 실패:',set.set_id,error); }
                 const preset=isDesignPreset(set);
                 const builtIn=index<builtInCount;
                 return `<article class="min-w-0 rounded-xl border ${index===currentSetIndex?'border-amber-500':'border-zinc-800'} bg-zinc-900 p-3">
-                    <button type="button" data-open-theme="${index}" class="block w-full text-left">
-                        <div class="aspect-[4/3] overflow-hidden rounded-lg bg-zinc-950">${cover}</div>
+                    <button type="button" data-open-theme="${escapeHtml(set.set_id)}" class="block w-full text-left">
+                        <div class="aspect-[4/3] overflow-hidden rounded-lg bg-zinc-950">${cover || '<div class="grid h-full place-items-center text-sm text-gray-500">표지 미리보기를 준비할 수 없습니다.</div>'}</div>
                         <div class="mt-2 flex flex-wrap items-center gap-1">
                             <span class="rounded bg-zinc-800 px-2 py-0.5 text-[10px]">${builtIn?'기본 테마':'사용자 시안'}</span>
                             <span class="rounded ${preset?'bg-amber-950 text-amber-200':'bg-zinc-800 text-zinc-400'} px-2 py-0.5 text-[10px]">${preset?'프리셋':'프리셋 미등록'}</span>
@@ -765,30 +767,34 @@
                         <h3 class="mt-2 break-words font-semibold">${escapeHtml(set.title)}</h3>
                         <p class="mt-1 line-clamp-2 text-xs text-gray-400">${escapeHtml(set.description||set.subtitle||'')}</p>
                     </button>
-                    <button type="button" data-open-theme="${index}" class="mt-3 w-full rounded border border-zinc-700 px-3 py-2 text-xs hover:border-amber-600">이 테마 열기</button>
+                    <button type="button" data-open-theme="${escapeHtml(set.set_id)}" class="mt-3 w-full rounded border border-zinc-700 px-3 py-2 text-xs hover:border-amber-600">이 테마 열기</button>
                 </article>`;
             }).join('');
         }
         allThemesCards.addEventListener('click',event=>{
             const button=event.target.closest('[data-open-theme]');
             if(!button)return;
-            const index=Number(button.dataset.openTheme);
-            if(!Number.isInteger(index)||!CALENDAR_SETS_REGISTRY[index])return;
+            const setId=button.dataset.openTheme;
+            const index=CALENDAR_SETS_REGISTRY.findIndex((set,candidate)=>activeDesignIndex(candidate)===candidate && set?.set_id===setId);
+            if(index<0)return;
             switchTemplateSet(index);
             switchViewMode('grid');
         });
         function renderPresetGallery() {
-            const presets = savedPresets();
-            presetStatus.textContent = presets.length ? '' : '등록된 프리셋이 없습니다. 템플릿 세트에서 시안을 열고 프리셋으로 등록할 수 있습니다.';
+            const presets = savedPresets().filter(set=>set && set.cover && Array.isArray(set.months));
+            presetStatus.textContent = presets.length ? '' : '등록된 프리셋이 없습니다. 전체 테마 보기에서 프리셋 상태를 확인해 주세요.';
             presetCards.innerHTML = presets.map(set => {
                 const index = CALENDAR_SETS_REGISTRY.indexOf(set);
-                const cover = createFrontCardHTML({...set.cover, month:0},set);
+                let cover = '';
+                try { cover = createFrontCardHTML({...set.cover, month:0},set); }
+                catch (error) { console.warn('프리셋 표지 미리보기 생성 실패:',set.set_id,error); }
                 return `<article class="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900 p-3">
-                    <div class="aspect-[4/3] overflow-hidden rounded-lg" aria-label="${escapeHtml(set.title)} 표지">${cover}</div>
+                    <div class="aspect-[4/3] overflow-hidden rounded-lg" aria-label="${escapeHtml(set.title)} 표지">${cover || '<div class="grid h-full place-items-center text-sm text-gray-500">표지 미리보기를 준비할 수 없습니다.</div>'}</div>
                     <h3 class="mt-3 break-words font-semibold text-gray-100">${escapeHtml(set.title)}</h3>
                     ${set.preset_category ? `<p class="mt-1 text-sm text-gray-400">${escapeHtml(set.preset_category)}</p>` : ''}
                     ${set.theme_brief?.sourceAssetStatus === 'source-zip-pending-upload' ? '<p class="mt-1 text-xs text-amber-200">원본 이미지 패키지 연결 전 · 기존 라이브러리 에셋으로 미리보기</p>' : ''}
                     <div class="mt-3 flex flex-wrap gap-2">
+                        <button type="button" data-preset-open="${index}" class="rounded-md border border-zinc-600 px-3 py-2 text-sm text-gray-200">테마 열기</button>
                         <button type="button" data-preset-create="${index}" class="rounded-md bg-amber-900 px-3 py-2 text-sm font-medium text-amber-100">이 시안으로 만들기</button>
                         <button type="button" data-preset-edit="${index}" class="rounded-md border border-zinc-600 px-3 py-2 text-sm text-gray-200">이 시안 변경하기</button>
                         <button type="button" data-preset-evaluate="${index}" aria-haspopup="dialog" class="rounded-md border border-amber-800 px-3 py-2 text-sm text-amber-100">시안 평가하기</button>
@@ -798,11 +804,15 @@
             }).join('');
         }
         presetCards.addEventListener('click', event => {
-            const action = event.target.closest('[data-preset-create],[data-preset-edit],[data-preset-evaluate],[data-preset-rebuild]');
+            const action = event.target.closest('[data-preset-open],[data-preset-create],[data-preset-edit],[data-preset-evaluate],[data-preset-rebuild]');
             if (!action) return;
-            const set = CALENDAR_SETS_REGISTRY[Number(action.dataset.presetCreate ?? action.dataset.presetEdit ?? action.dataset.presetEvaluate ?? action.dataset.presetRebuild)];
+            const index = Number(action.dataset.presetOpen ?? action.dataset.presetCreate ?? action.dataset.presetEdit ?? action.dataset.presetEvaluate ?? action.dataset.presetRebuild);
+            const set = CALENDAR_SETS_REGISTRY[index];
             if (!set || !isDesignPreset(set)) return;
-            if (action.hasAttribute('data-preset-evaluate')) {
+            if (action.hasAttribute('data-preset-open')) {
+                switchTemplateSet(index);
+                switchViewMode('grid');
+            } else if (action.hasAttribute('data-preset-evaluate')) {
                 openPresetEvaluation(set);
             } else if (action.hasAttribute('data-preset-rebuild')) {
                 openDraftForm(set,true);
