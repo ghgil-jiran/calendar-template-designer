@@ -3,7 +3,7 @@ import {SchoolCalendarBrandMark, SchoolCalendarCaption} from '@/components/schoo
 import {memo,useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Button} from '@/components/ui/button';
 import {NativePreview} from '@/features/materials/native-preview';
-import {photoPageLabel,photoSlotsForProject,type NativeProject} from '@/lib/materials/native-project';
+import {photoPageLabel,photoSlotsForProject,schedulePublicHolidays,type NativeProject} from '@/lib/materials/native-project';
 import {canvasKeyboardCommand,createEditorSession,type EditorState,type EditorTarget,type PhotoFit,type ElementLayout,type TextStyle,type PublishedIllustration} from '@/lib/editor/session';
 import {academicMonths} from '@/lib/materials/schedule-review';
 import {addPhotoFiles} from '@/lib/materials/photo-files';
@@ -270,7 +270,7 @@ export function PhotoEditor({onOrder,calendarDefaults,onTemplateChange,paperOpti
   onClose={()=>setLeaveOpen(null)}>
   {leaveOpen==='order'&&<p>현재 편집본과 사진 원본을 제작 검수에 접수합니다. 접수번호는 내 프로젝트에서 확인할 수 있어요.</p>}
  </LeaveEditorDialog>}
- {materials&&<MaterialsDialog calendarDefaults={calendarDefaults} photos={photos} commonPhotoIds={commonPhotoIds} slots={photoSlotsForProject(project)} kind={materials} school={school} events={events} fields={fields} year={Number(project.settings.year)} startMonth={Number(project.settings.startMonth||3)} onSave={async(nextSchool,nextEvents,images=[])=>{if(!await onMaterialsSave(nextSchool,nextEvents,images))return false;for(const image of images)session.resetBoundPhotos(image.binding);if(images.length){setSelection(null);changed();}return true;}} onClose={()=>setMaterials(null)}/>}
+ {materials&&<MaterialsDialog monthCount={Number(project.settings.monthCount)||12} publicHolidays={schedulePublicHolidays(project)} calendarDefaults={calendarDefaults} photos={photos} commonPhotoIds={commonPhotoIds} slots={photoSlotsForProject(project)} kind={materials} school={school} events={events} fields={fields} year={Number(project.settings.year)} startMonth={Number(project.settings.startMonth||3)} onSave={async(nextSchool,nextEvents,images=[])=>{if(!await onMaterialsSave(nextSchool,nextEvents,images))return false;for(const image of images)session.resetBoundPhotos(image.binding);if(images.length){setSelection(null);changed();}return true;}} onClose={()=>setMaterials(null)}/>}
  {preview!==null&&<EditorPreview single={previewSingle} project={document} index={preview} onIndex={setPreview} onClose={()=>setPreview(null)}/>}
 
  </div>;

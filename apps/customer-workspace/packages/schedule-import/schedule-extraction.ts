@@ -116,7 +116,7 @@ export function parseScheduleText(text:string,year:number,startMonth=3):Omit<Sch
   const header=line.match(/^(?:(\d{4})\s*년\s*)?(\d{1,2})\s*월\s*$/);if(header){month=Number(header[2]);contextYear=header[1]?Number(header[1]):year+(month<startMonth?1:0);continue;}
   let start='',end='',title='';
   const full=line.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?:\s*[~～–]\s*(?:(\d{4})[-./])?(\d{1,2})[-./](\d{1,2}))?\s*(?:[,;\t:|]|\s)\s*(.+)$/);
-  if(full){start=iso(+full[1],+full[2],+full[3]);end=full[5]?iso(+(full[4]||full[1]),+full[5],+full[6]):start;title=full[7];}
+  if(full){start=iso(+full[1],+full[2],+full[3]);end=full[5]?iso((full[4]?+full[4]:+full[1]+(+full[5]<+full[2]?1:0)),+full[5],+full[6]):start;title=full[7];}
   else{
    const short=line.match(/^(?:(\d{1,2})\s*월\s*|(\d{1,2})[./])?(\d{1,2})(?:\s*일)?(?:\s*[-~～–]\s*(?:(\d{1,2})\s*월\s*|(\d{1,2})[./])?(\d{1,2})(?:\s*일)?)?\s*(?:[,;\t:|]|\s)\s*(.+)$/);
    if(short){const m=+(short[1]||short[2]||month),em=+(short[4]||short[5]||m),y=short[1]||short[2]?year+(m<startMonth?1:0):contextYear;if(m){start=iso(y,m,+short[3]);end=short[6]?iso(y+(em<m?1:0),em,+short[6]):start;title=short[7];}}

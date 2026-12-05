@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {academicMonths,eventInMonth,validSchedule,sortSchedules} from '../src/lib/materials/schedule-review.ts';
+import {academicMonths,eventInMonth,validSchedule,sortSchedules,partitionImportedSchedules} from '../src/lib/materials/schedule-review.ts';
 import {normalizeSharedSchedules,extractWithSharedService} from '../src/server/shared-schedule-extraction.ts';
 const event=(startDate,endDate=startDate,title='행사')=>({id:'test',startDate,endDate,title});
 test('academic months roll into next year and spanning events appear in both without cloning',()=>{const months=academicMonths(2027,3);assert.equal(months[0].key,'2027-03');assert.equal(months[11].end,'2028-02-29');const e=event('2027-03-30','2027-04-02');assert.ok(eventInMonth(e,months[0]));assert.ok(eventInMonth(e,months[1]));assert.ok(!eventInMonth(e,months[2]));assert.equal(e.id,'test');assert.ok(!validSchedule([event('2027-02-30')]));assert.ok(!eventInMonth(event('',''),months[0]));});
-test('shared AI dates follow selected academic year; invalid dates and duplicates are visible in diagnostics',()=>{const r=normalizeSharedSchedules({holidayExcluded:2,schedules:[{date:'2027-12-30',endDate:'2028-01-05',label:'겨울방학'},{date:'2027-12-30',endDate:'2028-01-05',label:'겨울방학'},{date:'2028-02-29',label:'윤일 일정'},{date:'2027-03-01',label:''}]},2028,3);assert.equal(r.events.length,1);assert.equal(r.events[0].startDate,'2028-12-30');assert.equal(r.events[0].endDate,'2029-01-05');assert.ok(r.warnings.some(w=>w.includes('공휴일 2건')));assert.ok(r.warnings.some(w=>w.includes('2건을 추가하지')));});
+test('shared AI dates preserve original years; invalid dates and duplicates are visible in diagnostics',()=>{const r=normalizeSharedSchedules({holidayExcluded:2,schedules:[{date:'2027-12-30',endDate:'2028-01-05',label:'겨울방학'},{date:'2027-12-30',endDate:'2028-01-05',label:'겨울방학'},{date:'2028-02-29',label:'윤일 일정'},{date:'2027-03-01',label:''}]},2028,3);assert.equal(r.events.length,2);assert.equal(r.events[0].startDate,'2027-12-30');assert.equal(r.events[0].endDate,'2028-01-05');assert.ok(r.warnings.some(w=>w.includes('공휴일 2건')));assert.ok(r.warnings.some(w=>w.includes('1건을 추가하지')));});
 function pdfFixture(stream){
  const objects=[
   '<< /Type /Catalog /Pages 2 0 R >>',
@@ -105,4 +105,10 @@ test('vacation duration includes the start date and deduplicates equivalent spel
   ['2027-12-29','2028-01-02','겨울방학'],['2027-07-20','2027-07-20','여름방학식 18일'],
   ['2027-07-20','2027-07-22','방학 18일']
  ]);
+});
+
+test('import separates outside dates in both calendar periods while preserving a crossing range',()=>{
+ const events=[event('2027-01-05'),event('2027-02-28','2027-03-02'),event('2028-03-01')];
+ assert.deepEqual(partitionImportedSchedules(events,2027,3),{inPeriod:[events[1]],outside:[events[0],events[2]]});
+ assert.deepEqual(partitionImportedSchedules(events,2027,1),{inPeriod:events.slice(0,2),outside:events.slice(2)});
 });

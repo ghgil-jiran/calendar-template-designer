@@ -7,6 +7,11 @@ import type {SchoolField, SchoolInput, ScheduleEvent, PhotoSlot, PhotoAssignment
 // Unknown object properties are always preserved by structuredClone.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type NativeProject = Record<string, any>;
+export function schedulePublicHolidays(project?:NativeProject|null){
+ const years=Object.values(project?.book?.calendarReference?.years||{}) as {public_holiday?:{items?:{date:string;name:string;isHoliday?:boolean}[]}}[];
+ return years.flatMap(year=>year.public_holiday?.items||[]);
+}
+
 const textFields = [
  ['school.name','name','학교명','basic'],['school.englishName','englishName','학교 영문명','basic'],
  ['school.slogan','slogan','학교 슬로건','basic'],['school.address','address','학교 주소','contact'],

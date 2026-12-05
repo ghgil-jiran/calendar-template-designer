@@ -8,6 +8,29 @@
  const color=(s,f)=>/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(s||'')?s:f;
  function normalize(value){if(!modes.includes(value?.layout))return null;return {layout:value.layout,fontSize:clamp(value.fontSize,4,18,6),colorMode:value.colorMode==='custom'?'custom':'inherit',color:color(value.color,'#344054'),saturdayColor:color(value.saturdayColor,'#2463a6'),holidayColor:color(value.holidayColor,'#d92d20'),rightInsetMm:1.2,minScale:.8};}
  const categoryDefaults={anniversaries:'#344054',solarTerms:'#667085',lunars:'#98a2b3'};
+ const lunarDisplayDays=new Set([1,6,11,16,21,26]);
+ const lunarItemsByDate=new Map();
+ let lunarFormatter;
+ try {
+  const formatter=new Intl.DateTimeFormat('ko-KR-u-ca-dangi',{timeZone:'UTC',month:'numeric',day:'numeric'});
+  if(formatter.resolvedOptions().calendar==='dangi')lunarFormatter=formatter;
+ } catch {}
+ function lunarItemsForDate(date,cachedItems=[]){
+  const selected=cachedItems.filter(item=>{
+   const match=String(item?.name||'').match(/^(?:음\s*)?(?:윤\s*)?\d{1,2}\s*\.\s*(\d{1,2})\.?$/);
+   return match&&lunarDisplayDays.has(Number(match[1]));
+  });
+  if(selected.length||!lunarFormatter||!/^\d{4}-\d{2}-\d{2}$/.test(date))return selected;
+  if(!lunarItemsByDate.has(date)){
+   const solarDate=new Date(date+'T12:00:00Z');
+   if(!Number.isFinite(solarDate.getTime())||solarDate.toISOString().slice(0,10)!==date)return [];
+   const parts=lunarFormatter.formatToParts(solarDate);
+   const month=parts.find(part=>part.type==='month')?.value;
+   const day=Number(parts.find(part=>part.type==='day')?.value);
+   lunarItemsByDate.set(date,month&&lunarDisplayDays.has(day)?[{date,name:`음${month}.${day}`}]:[]);
+  }
+  return lunarItemsByDate.get(date);
+ }
  function normalizeColors(value={}){
   const result={schemaVersion:'calendar-reference-colors.v1'};
   for(const [kind,fallback] of Object.entries(categoryDefaults)){const entry=value?.[kind]||{};result[kind]={mode:entry.mode==='custom'?'custom':'inherit',color:color(entry.color,fallback)};}
@@ -67,5 +90,5 @@
  }
  function install(){if(!root.document||root.document.getElementById('shared-calendar-annotations-css'))return;const style=root.document.createElement('style');style.id='shared-calendar-annotations-css';style.textContent=css;root.document.head.appendChild(style);}
  install();
- root.ACDLSharedCalendarAnnotations=Object.freeze({version:'1.1.0',labels,normalize,normalizeColors,normalizeProject,items,entries,context,renderLegacy,render,fit,css});
+ root.ACDLSharedCalendarAnnotations=Object.freeze({version:'1.1.0',labels,normalize,normalizeColors,normalizeProject,lunarItemsForDate,items,entries,context,renderLegacy,render,fit,css});
 })(globalThis);

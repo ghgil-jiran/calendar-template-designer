@@ -92,7 +92,7 @@ function extractionSystemPrompt(academicYear: number, startMonth: number, prompt
     : `${month}~12월은 ${year}년, 1~${endMonth}월은 ${endYear}년`;
   return prompt.replace(
     "학사연도 2027-03-01 ~ 2028-02-29 틀로 추출합니다. 파일에 적힌 연도와 무관하게 3~12월은 2027년, 1~2월은 2028년으로 매핑하세요(월·일은 문서 그대로).",
-    `학사연도 ${startDate} ~ ${endDate} 틀로 추출합니다. 파일에 적힌 연도와 무관하게 ${mapping}으로 매핑하세요(월·일은 문서 그대로).`,
+    `달력의 기본 기간은 ${startDate} ~ ${endDate}입니다. 원본에 명시된 연도가 있으면 기간 밖이라도 그대로 추출하세요. 연도가 없는 날짜에만 ${mapping} 규칙을 적용하세요(월·일은 문서 그대로).`,
   );
 }
 

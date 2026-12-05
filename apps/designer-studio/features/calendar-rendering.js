@@ -9,7 +9,7 @@ function calendarReferenceForDate(date){
  const holidays=options.includeHolidays===false?[]:calendarReferenceItems(date,"public_holiday");
  const anniversaries=options.includeAnniversaries===false?[]:calendarReferenceItems(date,"anniversary");
  const solarTerms=options.includeSolarTerms===false?[]:calendarReferenceItems(date,"solar_term");
- const lunars=options.includeLunar===false?[]:calendarReferenceItems(date,"lunar");
+ const lunars=options.includeLunar===false?[]:window.ACDLSharedCalendarAnnotations.lunarItemsForDate(date,calendarReferenceItems(date,"lunar"));
  return {holidays,anniversaries,solarTerms,lunars}
 }
 function normalizeReferenceTitle(value){
