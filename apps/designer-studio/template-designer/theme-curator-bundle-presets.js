@@ -1,6 +1,7 @@
 (() => {
     'use strict';
     const original = window.DesignerThemePresets2027;
+    const bundles = window.ThemeCreatorAssetBundles2027 ?? {};
     if (!original?.create || !window.ACDLDesignerOrchestrator) return;
     const collection = [
         {
@@ -89,6 +90,7 @@
                 language:'ko', direction:entry.description
             };
             const draft = engine.generateDraft(engine.createContext(options),entry.id,referenceMonths,normalizeHabitRows);
+            const bundle = bundles[entry.key] ?? {};
             const prepared = engine.prepareDraft({
                 ...draft,
                 preset_registered:true,
@@ -99,14 +101,19 @@
                     ...draft.theme_brief,
                     requiredSubjects:entry.requiredSubjects,
                     direction:entry.description,
-                    sourceAssetBundle:entry.key
+                    sourceAssetBundle:entry.key,
+                    sourceAssetManifest:bundle.manifestFile ?? null,
+                    sourceAssetStatus:bundle.status ?? 'asset-bundle-not-found',
+                    sourceAssetCoverage:bundle.coverage ?? null
                 },
-                cover:{...draft.cover,prompt_subject:entry.description},
+                cover:{...draft.cover,prompt_subject:entry.description,sourceAssetFiles:bundle.cover ?? []},
                 month_back_design:{...draft.month_back_design,style:entry.style},
                 months:draft.months.map((month,index)=>{
                     const [heading,record]=entry.monthly[index];
+                    const sourceAssetFiles = bundle.monthly?.[index] ?? [];
                     return {...month,theme_text:heading,front_text:heading,back_text:record,
-                        copy_keyword:heading,prompt_subject:heading+' · '+entry.description};
+                        copy_keyword:heading,prompt_subject:heading+' · '+entry.description,
+                        sourceAssetBundle:entry.key,sourceAssetFiles};
                 })
             });
             return prepared;
