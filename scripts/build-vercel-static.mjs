@@ -34,9 +34,11 @@ async function embedPreviewImages(directory, prefix = []) {
     const path = resolve(directory, entry.name);
     const segments = [...prefix, entry.name];
     if (entry.isDirectory()) return embedPreviewImages(path, segments);
-    if (!entry.isFile() || !/\.webp$/i.test(entry.name)) return [];
+    const format = /\.webp$/i.test(entry.name) ? 'webp'
+      : prefix[0] === 'cover-backgrounds' && /\.png$/i.test(entry.name) ? 'png' : null;
+    if (!entry.isFile() || !format) return [];
     const key = segments.map(encodeURIComponent).join('/');
-    return [[key, 'data:image/webp;base64,' + (await readFile(path)).toString('base64')]];
+    return [[key, 'data:image/'+format+';base64,' + (await readFile(path)).toString('base64')]];
   }));
   return images.flat();
 }

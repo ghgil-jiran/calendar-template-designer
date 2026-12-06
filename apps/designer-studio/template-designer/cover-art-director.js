@@ -280,6 +280,12 @@
             const query = [values.title,values.description,values.direction].filter(Boolean).join(' ');
             return window.VisualStylist.recommendCoverExpressions(selected,query,variation,count,values.recentExpressions,values.direction);
         }
+        if (mode==='background' && !/그라데이션|배경 없이|단색/.test(direction)) {
+            const registered=window.CoverBackgroundCatalog?.recommend(values,selected.coverStyleTokens.backgroundAssetId,variation,count);
+            if(registered?.length)return registered.map(asset=>({...selected,
+                coverStyleTokens:{...selected.coverStyleTokens,backgroundAssetId:asset.id,ink:asset.recommendedTextContrast==='light' ? '#FFFFFF' : '#242424'},
+                wireframe:{...wireframe,label:asset.title}}));
+        }
         const style = selected.coverStyleTokens;
         return Array.from({length:count}, (_, offset) => {
             const step = variation + offset;
@@ -312,7 +318,7 @@
                 const beat = Math.floor(step / types.length);
                 const anchor = photo ? Math.round(photo.yPct + photo.hPct/2) : 53;
                 const boundary = Math.min(76,Math.max(28,anchor + [0,-9,9][beat % 3]));
-                return {...selected,coverStyleTokens:{...style,backgroundType,backgroundDesign:{motif,boundary,
+                return {...selected,coverStyleTokens:{...style,backgroundAssetId:undefined,backgroundType,backgroundDesign:{motif,boundary,
                     angle:20+(beat*29)%150, density:8+(beat*3)%17, intensity:15+(beat*7)%18}},
                     wireframe:{...wireframe,label:'다른 배경 · '+backgroundLabels[backgroundType]}};
             }
@@ -531,8 +537,12 @@
             solid:paper,
             none:'transparent'
         };
+        const catalog=window.CoverBackgroundCatalog;
+        const backgroundAsset=catalog?.get(style.backgroundAssetId);
         const backgroundDesign = style.backgroundDesign;
-        const layer = backgroundDesign && Object.hasOwn(backgroundLabels,backgroundType) ? (() => {
+        const layer = backgroundAsset
+            ? `<img data-cover-background-asset="${escapeHtml(backgroundAsset.id)}" src="${escapeHtml(catalog.source(backgroundAsset))}" alt="" class="pointer-events-none absolute inset-0 h-full w-full object-cover">`
+            : backgroundDesign && Object.hasOwn(backgroundLabels,backgroundType) ? (() => {
             const bound = (value,min,max,defaultValue) => Number.isFinite(value) ? Math.min(max,Math.max(min,value)) : defaultValue;
             const boundary = bound(backgroundDesign.boundary,28,76,53);
             const angle = bound(backgroundDesign.angle,0,180,45);

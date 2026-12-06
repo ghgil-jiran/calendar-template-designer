@@ -600,7 +600,8 @@
     <script src="./template-designer/preview-asset-catalog.js?v=408"></script>
     <script src="./template-designer/preview-assets.js?v=cover-review-actions1"></script>
     <script src="./template-designer/year-assets.js?v=visual-typography1"></script>
-    <script src="./template-designer/cover-art-director.js?v=cover-expression-variants1"></script>
+    <script src="./template-designer/cover-background-catalog.js?v=2027-assets1"></script>
+    <script src="./template-designer/cover-art-director.js?v=cover-background-assets1"></script>
     <script src="./template-designer/theme-profiles.js?v=theme-registration1"></script>
     <script src="./template-designer/theme-curator.js?v=cover-year-calendar1"></script>
     <script src="./template-designer/scheduler-layouts.js?v=1"></script>
@@ -1828,6 +1829,7 @@
             const yearImage = window.DesignerYearAssets.forPage(draft,{role:'cover'});
             const actions=[['layout','다른 구성'],['expression','다른 연도 및 주제 표현'],['background','다른 배경'],
                 ['title','표지 제목만 다시 추천'],['new','새로운 추천']];
+            const backgroundAsset=window.CoverBackgroundCatalog.get(design.coverStyleTokens?.backgroundAssetId);
             const hasCustomAsset=cover.illustration_image && !design.useRecommendedCoverAsset;
             const assetIds=window.LayoutArchitect.imageSelections(draft,1,cover)
                 .filter(binding=>binding.assetId).map(binding=>binding.assetId);
@@ -1845,6 +1847,9 @@
                         <p>${escapeHtml(slot.assetSpec.intent)}</p>
                         ${slot.uploadGuideText ? `<p class="text-gray-400">${escapeHtml(slot.uploadGuideText)}</p>` : ''}</li>`).join('')}
                 </ul>` : ''}
+                ${backgroundAsset ? `<p class="mt-2 text-sm"><strong>배경 에셋 · ${escapeHtml(backgroundAsset.title)}</strong>
+                    <span class="block">${escapeHtml(backgroundAsset.categoryLabel)} · ${escapeHtml(backgroundAsset.activePalette.paletteName)}</span>
+                    <span class="block">${escapeHtml(backgroundAsset.description)}</span></p>` : ''}
                 ${hasCustomAsset ? '<p class="mt-2 text-sm">연결된 이미지 · 직접 등록한 표지 이미지</p>' : ''}
                 ${assetIds.length ? `<p class="mt-2 text-sm">연결된 이미지 · ${assetIds.map(id=>escapeHtml(
                     window.DesignerPreviewAssets.describeAsset(id)?.subject || id.split('/').pop())).join(' · ')}</p>` : ''}
