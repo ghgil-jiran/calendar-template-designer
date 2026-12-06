@@ -362,12 +362,18 @@
         }
     }
     function sourceThemeAsset(bundle,path,usage){
+        const catalogFile=bundle.catalogFiles?.[path];
+        if(catalogFile)return restoreAsset('theme-catalog:'+catalogFile,1,usage);
         const filename=String(path||'').split('/').pop();
         if(!filename)return null;
         const matches=[...importedThemeAssets].filter(([,g])=>g.source.startsWith('theme-bundle:'+bundle.sourceFile+'/')&&g.fileName===filename);
         return matches.length===1?restoreAsset(matches[0][0],1,usage):null;
     }
     function restoreAsset(id, ratio, usage) {
+        if(/^theme-catalog:theme-catalog\/[a-z-]+\/\d+\.webp$/.test(id ?? '')){
+            const file=id.slice('theme-catalog:'.length);
+            return {assetId:id,assetKey:file,matched:directory+file,fallback:null,fit:usage==='full_bleed'?'cover':'contain'};
+        }
         const imported=importedThemeAssets.get(id);
         if(imported){
             const fit=usage==='full_bleed'?'cover':'contain';

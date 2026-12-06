@@ -585,7 +585,7 @@
     <script src="./template-designer/sample-catalog.js?v=20261129.sample-reference6"></script>
     <script src="./template-designer/year-style.js?v=cover-year-calendar1"></script>
     <script src="./template-designer/preview-asset-catalog.js?v=408"></script>
-    <script src="./template-designer/preview-assets.js?v=theme-originals1"></script>
+    <script src="./template-designer/preview-assets.js?v=theme-catalog1"></script>
     <script src="./template-designer/year-assets.js?v=visual-typography1"></script>
     <script src="./template-designer/cover-art-director.js?v=role-refinements1"></script>
     <script src="./template-designer/theme-profiles.js?v=theme-registration1"></script>
@@ -596,7 +596,7 @@
     <script src="./template-designer/visual-stylist.js?v=role-refinements1"></script>
     <script src="./template-designer/template-orchestrator.js?v=copy41-integrated"></script>
     <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
-    <script src="./template-designer/theme-curator-asset-bundles-2027.js?v=20261206.asset-bundles1"></script>
+    <script src="./template-designer/theme-curator-asset-bundles-2027.js?v=theme-catalog1"></script>
     <script src="./template-designer/theme-curator-bundle-presets.js?v=20261206.bundle-presets1"></script>
     <script src="./template-designer/theme-curator-review.js?v=layout-handoff1"></script>
     <script>
@@ -1065,7 +1065,7 @@
         }
 
         async function loadNewThemeAssets(){
-            if(window.parent===window)return;
+            if(window.parent===window||Object.values(window.ThemeCreatorAssetBundles2027).every(bundle=>bundle.catalogFiles))return;
             try{
                 const {graphics}=await requestThemeProfiles('load-new-theme-assets');
                 window.DesignerPreviewAssets.registerThemeAssets(graphics);
@@ -2432,7 +2432,7 @@
                 const date = new Date(Date.UTC(year, m - 1, 1));
                 const offset = date.getUTCDay();
                 const count = new Date(Date.UTC(year, m, 0)).getUTCDate();
-                return `<div class="${box} h-full min-h-0 grid content-stretch" style="font-size:${tiny ? '2.05' : '2.65'}cqw;grid-template-rows:${tiny ? 'auto minmax(0,1fr)' : 'auto minmax(0,1fr)'}">${tiny ? '<b style="font-size:2.25cqw;line-height:1.1;color:var(--page-accent)">' + (date.getUTCMonth()+1) + '월</b>' : ''}<div class="grid min-h-0 grid-cols-7 text-center items-center tabular-nums" style="grid-template-rows:repeat(7,minmax(0,1fr));line-height:1.05">${[...'일월화수목금토'].map((d,i) => '<b class="min-w-0 overflow-hidden" style="color:'+(i===0?'#a63d39':i===6?'#355e80':'inherit')+'">' + d + '</b>').join('')}${Array.from({length: 42}, (_, i) => '<span class="min-w-0 overflow-hidden border-t border-current/10" style="color:'+(i%7===0?'#a63d39':i%7===6?'#355e80':'inherit')+'">' + (i < offset || i >= offset+count ? '&nbsp;' : i - offset + 1) + '</span>').join('')}</div></div>`;
+                return `<div class="${box} h-full min-h-0 grid content-stretch" style="font-size:${tiny ? '2.05' : '2.65'}cqw;grid-template-rows:${tiny ? 'auto minmax(0,1fr)' : 'minmax(0,1fr)'}">${tiny ? '<b style="font-size:2.25cqw;line-height:1.1;color:var(--page-accent)">' + (date.getUTCMonth()+1) + '월</b>' : ''}<div class="grid min-h-0 grid-cols-7 text-center items-center tabular-nums" style="grid-template-rows:repeat(7,minmax(0,1fr));line-height:1.05">${[...'일월화수목금토'].map((d,i) => '<b class="min-w-0 overflow-hidden" style="color:'+(i===0?'#a63d39':i===6?'#355e80':'inherit')+'">' + d + '</b>').join('')}${Array.from({length: 42}, (_, i) => '<span class="min-w-0 overflow-hidden border-t border-current/10" style="color:'+(i%7===0?'#a63d39':i%7===6?'#355e80':'inherit')+'">' + (i < offset || i >= offset+count ? '&nbsp;' : i - offset + 1) + '</span>').join('')}</div></div>`;
             };
             const framePosition = frame => `position:absolute;left:calc(${frame.xPct}% + 1px);top:calc(${frame.yPct}% + 1px);width:calc(${frame.wPct}% - 2px);height:calc(${frame.hPct}% - 2px);`;
             const imageFrames = n => {
