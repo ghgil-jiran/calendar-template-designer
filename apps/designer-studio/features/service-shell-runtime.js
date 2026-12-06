@@ -114,7 +114,9 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
     const response=await auth.authorizedFetch('/api/template-assets?graphicLibrary=1');
     const result=await response.json();
     if(!response.ok) throw Error('테마 이미지 조회 실패');
-    const graphics=(result.graphics||[]).filter(g=>g.status==='active'&&String(g.source||'').startsWith('theme-bundle:')).map(g=>({id:g.id,source:g.source,fileName:g.fileName,thumbnailDataUrl:g.thumbnailDataUrl,width:g.width,height:g.height}));
+    const registered=(result.graphics||[]).filter(g=>g.status==='active'&&String(g.source||'').startsWith('theme-bundle:'));
+    const originalUrls=await window.ACDLTemplateRemotePersistence.resolveAssetUrls(registered.map(g=>g.originalAssetId)).catch(()=>({}));
+    const graphics=registered.map(g=>({id:g.id,source:g.source,fileName:g.fileName,thumbnailDataUrl:g.thumbnailDataUrl,originalUrl:originalUrls[g.originalAssetId],width:g.width,height:g.height}));
     reply({action:'theme-profiles-result',requestId:data.requestId,graphics});
    } catch(error){reply({action:'theme-profiles-result',requestId:data.requestId,error:error.message});}
   } else if (['load-theme-profiles','register-theme-profile'].includes(data.action)) {

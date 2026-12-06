@@ -353,7 +353,13 @@
     const importedThemeAssets=new Map();
     function registerThemeAssets(records){
         importedThemeAssets.clear();
-        for(const g of records||[]) if(/^[a-f0-9-]{36}$/i.test(g.id)&&/^data:image\/(png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(g.thumbnailDataUrl||'')) importedThemeAssets.set('theme-graphic:'+g.id,g);
+        for(const graphic of records||[]){
+            if(!/^[a-f0-9-]{36}$/i.test(graphic.id))continue;
+            const thumbnail=/^data:image\/(png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(graphic.thumbnailDataUrl||'') ? graphic.thumbnailDataUrl : null;
+            const original=URL.canParse(graphic.originalUrl) ? new URL(graphic.originalUrl) : null;
+            const source=original?.protocol==='https:' ? original.href : null;
+            if(source||thumbnail)importedThemeAssets.set('theme-graphic:'+graphic.id,{...graphic,originalUrl:source,thumbnailDataUrl:thumbnail});
+        }
     }
     function sourceThemeAsset(bundle,path,usage){
         const filename=String(path||'').split('/').pop();
@@ -363,7 +369,11 @@
     }
     function restoreAsset(id, ratio, usage) {
         const imported=importedThemeAssets.get(id);
-        if(imported)return {assetId:id,assetKey:id,matched:imported.thumbnailDataUrl,fallback:null,fit:usage==='full_bleed'?'cover':'contain'};
+        if(imported){
+            const fit=usage==='full_bleed'?'cover':'contain';
+            return {assetId:id,assetKey:id,matched:imported.originalUrl||imported.thumbnailDataUrl,
+                fallback:imported.originalUrl ? imported.thumbnailDataUrl : null,fallbackFit:fit,fit};
+        }
         const asset = contextualCatalog.find(entry=>entry.id === id);
         if (!asset || (usage==='full_bleed') !== (asset.usage==='full_bleed')) return null;
         return {assetId:id, assetKey:asset.file, matched:asset.url,
@@ -382,13 +392,13 @@
         return renderSelection(select(query,ratio,index));
     }
 
-    function renderSelection({fallback,matched,fit}) {
+    function renderSelection({fallback,matched,fit,fallbackFit}) {
         const embedded = window.DesignerPreviewImageFiles;
         const source = path => path && (embedded?.[path.slice(directory.length)] ?? path);
-        const image = (src, extra='', sizing='cover') => `<img class="pointer-events-none absolute inset-0 h-full w-full object-${sizing}" loading="lazy" decoding="async" alt="" src="${src}" ${extra}>`;
+        const image = (src, extra='', sizing='cover') => `<img class="pointer-events-none absolute inset-0 h-full w-full object-${sizing}" loading="lazy" decoding="async" alt="" src="${src.replaceAll('&','&amp;').replaceAll('"','&quot;')}" ${extra}>`;
         const common = source(fallback);
         const themed = matched && source(matched);
-        return (common ? image(common,'data-preview-fallback') : '') + (themed ? image(themed,'data-preview-match',fit) : '');
+        return (common ? image(common,'data-preview-fallback',fallbackFit) : '') + (themed ? image(themed,'data-preview-match',fit) : '');
     }
     if (typeof document !== 'undefined') {
         document.addEventListener('load', event => {
