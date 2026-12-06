@@ -33,8 +33,8 @@
     }
 
     function recommendNewCoverDesigns(values,selected,variation,history,count) {
-        if (values.preset || values.coverPresetType==='typo_design_element' || selected.yearFocus==='only' ||
-            /(?:연도|숫자)\s*(?:만|로만)/.test(values.direction ?? '')) {
+        if (!values.forceNewConcept && (values.preset || values.coverPresetType==='typo_design_element' || selected.yearFocus==='only' ||
+            /(?:연도|숫자)\s*(?:만|로만)/.test(values.direction ?? ''))) {
             return recommendCoverAlternatives(values,selected,variation,history);
         }
         const brief = [values.title,values.description,values.direction].filter(Boolean).join(' ');
@@ -45,7 +45,7 @@
         const types = (values.coverType ? [values.coverType] : [...new Set(intentTypes)])
             .filter(type=>coverTypesAssets[type]?.counts.some(photos=>requestedCount===null||photos===requestedCount));
         const selectedType = types.includes(selected.type) && types.length>1
-            ? [...types.filter(type=>type!==selected.type),selected.type] : types;
+            ? [...types.filter(type=>type!==selected.type),...(values.forceNewConcept ? [] : [selected.type])] : types;
         if (!selectedType.length) return [];
         return Array.from({length:count},(_,index)=>{
             const type = selectedType[(Math.floor(variation/count)*count+index)%selectedType.length];
@@ -239,6 +239,9 @@
     }
 
     function reviseCover(values, selected, mode, variation, history, count = 2) {
+        const direction = values.direction ?? '';
+        const placementOffset = /왼쪽|좌측/.test(direction) ? 2 : /오른쪽|우측/.test(direction) ? 3
+            : /가운데|중앙/.test(direction) ? 4 : /아래|하단/.test(direction) ? 1 : 0;
         values = {...values,coverYearFormat:values.coverYearFormat ?? selected.yearFormat};
         const wireframe = selected.wireframe;
         if (mode==='new' || (!mode && photoAlbumIntent(values))) {
@@ -246,14 +249,32 @@
         }
         if (mode==='background' && selected.type==='full' && selected.archetype==='full_bleed_overlay') return [];
         if (mode==='layout' && selected.type==='full' && selected.archetype==='full_bleed_overlay') {
-            return Array.from({length:count},(_,offset)=>placeFullCoverCopy(selected,variation+offset));
+            return Array.from({length:count},(_,offset)=>placeFullCoverCopy(selected,variation+offset+placementOffset));
+        }
+        if (mode==='background' && !wireframe) {
+            const colors=['#F8F1E4','#E9F1EB','#EDF0F6','#F5EBE6'];
+            const options=colors.filter(color=>color!==selected.paper);
+            const offset=/따뜻|아이보리/.test(direction) ? 0 : /차갑|푸른/.test(direction) ? 2 : variation;
+            return Array.from({length:count},(_,index)=>({...selected,
+                paper:options[(offset+index)%options.length]}));
+        }
+        if (mode==='layout' && !wireframe) {
+            const templates=['center','split','graphic'];
+            return Array.from({length:count},(_,index)=>{
+                const step=variation+index;
+                const type=templates[(step+placementOffset)%templates.length];
+                const archetype=window.LayoutArchitect.recommendCoverArchetypes(direction,selected.photos,type)[0];
+                return composeCover({...values,coverArchetype:archetype},selected,step);
+            });
         }
         if (!mode || !wireframe) {
             return recommendCoverAlternatives(values,selected,variation,history);
         }
         if (mode === 'layout' && selected.copyPreset === 'typo_design_element') {
-            return Array.from({length:count},(_,offset) =>
-                composeCover({...values,coverPresetType:selected.copyPreset},selected,variation+offset));
+            return Array.from({length:count},(_,offset) => {
+                const variant=composeCover({...values,coverPresetType:selected.copyPreset},selected,variation+offset);
+                return {...selected,wireframe:variant.wireframe};
+            });
         }
         if (mode === 'expression') {
             const query = [values.title,values.description,values.direction].filter(Boolean).join(' ');
@@ -280,9 +301,12 @@
             }
             if (mode === 'background') {
                 const types = Object.keys(backgroundLabels);
-                const proposed = types[step % types.length];
-                const backgroundType = proposed === style.backgroundType ? types[(step+1)%types.length] : proposed;
-                const brief = [values.title,values.description].join(' ');
+                const preferred = /그라데이션/.test(direction) ? 'gradient' : /패턴|무늬/.test(direction) ? 'motifs'
+                    : /가로 띠/.test(direction) ? 'ribbon' : /곡선/.test(direction) ? 'arc' : null;
+                const choices = types.filter(type=>type!==style.backgroundType);
+                if(preferred && choices.includes(preferred))choices.unshift(...choices.splice(choices.indexOf(preferred),1));
+                const backgroundType = choices[step % choices.length];
+                const brief = [values.title,values.description,direction].join(' ');
                 const motif = /기업|회사|company/i.test(brief) ? 'city' : /생일|축하|birthday/i.test(brief) ? 'confetti' : 'leaves';
                 const photo = wireframe.slots.find(slot => ['photo','art'].includes(slot.role));
                 const beat = Math.floor(step / types.length);
@@ -302,7 +326,7 @@
                 [[17,23,66,57],[10,5,80,15]],
                 [[9,14,48,74],[62,14,29,74]]
             ];
-            const variant = step % placements.length;
+            const variant = (step + placementOffset) % placements.length;
             const [mediaBox,copyBox] = placements[variant];
             const names = ['상단 이미지','하단 이미지','왼쪽 이미지','오른쪽 이미지','중앙 이미지','비대칭 분할'];
             const inset = 1 + Math.floor(step / placements.length)%6;

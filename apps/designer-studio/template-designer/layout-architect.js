@@ -455,7 +455,7 @@
             ? intent.expansions.filter(group=>monthlySubject ? group.keyword===monthlySubject : intent.requirements.subjects.includes(group.keyword))
                 .flatMap(group=>[group.keyword,...group.candidates]) : draft.theme_brief?.requiredSubjects;
         return {title:draft.title, description:[draft.description,draft.preset_category].filter(Boolean).join(' '),
-            detail:[item?.copy_keyword,item?.prompt_subject,item?.theme_text,...matchedHints].filter(Boolean).join(' '),
+            detail:[item?.copy_keyword,item?.prompt_subject,item?.theme_text,item?.cover_design?.recommendationDirection,...matchedHints].filter(Boolean).join(' '),
             requiredSubjects:subjects, preferredCategory:draft.theme_classification?.requests?.layout?.assetRules?.preferredCategory ?? draft.preset_category,
             requiredPlaceAliases:draft.theme_brief?.intent?.requirements?.placeAliases,
             requiredMedia:draft.theme_brief?.intent?.requirements?.place ? draft.theme_brief.intent.requirements.media : undefined,
@@ -475,7 +475,7 @@
     }
 
     function hasAuthoredImage(item,draft) {
-        return Boolean(item?.illustration_image || (item?.svgType && !draft.cover?.cover_design?.wireframe));
+        return Boolean(item?.illustration_image && !item.cover_design?.useRecommendedCoverAsset || (item?.svgType && !draft.cover?.cover_design?.wireframe));
     }
 
     function coverImageSlots(draft,design) {
@@ -542,6 +542,14 @@
             const selection=assets.sourceThemeAsset(bundle,paths[index],slot.usage);
             if(selection){slot.assetId=selection.assetId;delete slot.reason;delete slot.assetUsage;}
         });
+        if (pageNumber===1) item.cover_design?.coverAssetBindings?.forEach((binding,index)=>{
+            const slot=matched[index];
+            if(!slot || !assets.restoreAsset(binding.assetId,slot.ratio,binding.assetUsage ?? slot.usage))return;
+            slot.assetId=binding.assetId;
+            if(binding.assetUsage)slot.assetUsage=binding.assetUsage;
+            else delete slot.assetUsage;
+            delete slot.reason;
+        });
         return {pageNumber,signature,slots:matched};
     }
 
@@ -564,11 +572,11 @@
 
     function imageSelections(draft,pageNumber,item) {
         const assets = window.DesignerPreviewAssets;
-        const page = pageNumber===1 && item?.cover_design !== draft.cover?.cover_design
+        const page = pageNumber===1 && item && item.cover_design !== draft.cover?.cover_design
             ? matchImagePage(draft,1,item,coverImageSlots(draft,item.cover_design).slice(Number(hasAuthoredImage(item,draft))),new Map())
             : draft.image_plan?.find(entry=>entry.pageNumber===pageNumber);
         return page?.slots.map(slot=>({...slot, selection:assets.restoreAsset(slot.assetId,slot.ratio,slot.assetUsage ?? slot.usage) ?? {}})) ?? [];
     }
 
-    window.LayoutArchitect = Object.freeze({version,contractVersion,schedulerSlots,describeHandoff,planImages,imageSelections,imageRatio,copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, canRecommendFaceType, recommendFaceType, refineFace, monthBackVariants, monthBackComposition, familyTimelineSlots, monthGrid, coverLayoutFor,planCoverYear, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
+    window.LayoutArchitect = Object.freeze({version,contractVersion,schedulerSlots,describeHandoff,planImages,imageSelections,imageQuery,imageRatio,copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, canRecommendFaceType, recommendFaceType, refineFace, monthBackVariants, monthBackComposition, familyTimelineSlots, monthGrid, coverLayoutFor,planCoverYear, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
 })();

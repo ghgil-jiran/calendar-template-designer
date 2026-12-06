@@ -140,6 +140,9 @@
         const pool = coverExpressions.map((expression,index)=>({expression,index}))
             .filter(({expression})=>expression.yearMode==='type' || artwork);
         const available = pool.filter(({index})=>index!==design.coverExpression);
+        const preferred=/일러스트|그림/.test(query) ? 'artwork' : /명조/.test(query) ? 'serif' : /고딕/.test(query) ? 'sans' : null;
+        const preference=available.findIndex(({expression})=>expression.yearMode===preferred || expression.font===preferred);
+        if(preference>0)available.unshift(...available.splice(preference,1));
         return Array.from({length:Math.min(count,available.length)},(_,offset)=>{
             const {expression,index} = available[(step+offset)%available.length];
             return {...design,coverExpression:index,yearImageId:expression.yearMode==='artwork' ? artwork.id : null,

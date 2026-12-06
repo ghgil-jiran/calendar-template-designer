@@ -313,6 +313,12 @@
         return scores;
     }
 
+    function alternativeCoverAssets(query, usage) {
+        return contextualCandidates({...query,primarySubjectOnly:true},usage)
+            .sort((a,b)=>b.tier-a.tier || b.sceneHits-a.sceneHits || b.moodHit-a.moodHit)
+            .map(({asset})=>asset.id);
+    }
+
     function selectContextualGroup(query, slotRatios, used = new Map(), usage = 'slot') {
         const pageUsed = new Set();
         const scores = contextualCandidates(query,usage);
@@ -346,6 +352,13 @@
     }
 
     function describeAsset(id) {
+        if (id?.startsWith('theme-catalog:')) {
+            const file=id.slice('theme-catalog:'.length);
+            for (const bundle of Object.values(window.ThemeCreatorAssetBundles2027 ?? {})) {
+                const source=Object.entries(bundle.catalogFiles ?? {}).find(([,path])=>path===file)?.[0];
+                if (source)return {id,subject:source.split('/').at(-1)};
+            }
+        }
         const asset = contextualCatalog.find(entry=>entry.id === id);
         return asset ? {id, category:asset.category, subject:asset.axes.subject[0] ?? ''} : null;
     }
@@ -418,5 +431,5 @@
         },true);
     }
 
-    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,describeAsset,restoreAsset,selectCoverAsset,render,renderSelection,registerThemeAssets,sourceThemeAsset});
+    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,alternativeCoverAssets,describeAsset,restoreAsset,selectCoverAsset,render,renderSelection,registerThemeAssets,sourceThemeAsset});
 })();
