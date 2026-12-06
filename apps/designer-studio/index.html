@@ -12,7 +12,7 @@
 <script src="./features/object-editing.js?v=20261204.poster-drafts"></script>
 <script src="./features/preview-pdf.js?v=20260906.1"></script>
 <script src="./features/template-settings-library.js?v=20261124.annual-type"></script>
-<link rel="stylesheet" href="./designer-studio-core.css?v=theme-draft-entry2"><link rel="stylesheet" href="./designer-studio-overrides.css?v=20261206.schedule-ui"><link rel="stylesheet" href="./shared-screen-calendar-presentation.css?v=20261120.desk-mini"><link rel="stylesheet" href="./shared-screen-memo.css?v=20261005.2"><link rel="stylesheet" href="./shared-screen-schedule.css?v=20261012.2"><link rel="stylesheet" href="./shared-screen-mini-calendar.css?v=20261120.desk-mini"><link rel="stylesheet" href="./calendar-type-platform.css?v=20261002.4"><link rel="stylesheet" href="./calendar-type-platform-basic.css?v=20260907.2"><link rel="stylesheet" href="./graphic-library.css?v=20261122.template-designer"><style>@media screen{svg[data-wall-grid-bottom]{min-height:1px}}</style></head><body>
+<link rel="stylesheet" href="./designer-studio-core.css?v=20261117.customer-ui2"><link rel="stylesheet" href="./designer-studio-overrides.css?v=20261206.schedule-ui"><link rel="stylesheet" href="./shared-screen-calendar-presentation.css?v=20261120.desk-mini"><link rel="stylesheet" href="./shared-screen-memo.css?v=20261005.2"><link rel="stylesheet" href="./shared-screen-schedule.css?v=20261012.2"><link rel="stylesheet" href="./shared-screen-mini-calendar.css?v=20261120.desk-mini"><link rel="stylesheet" href="./calendar-type-platform.css?v=theme-card-entry1"><link rel="stylesheet" href="./calendar-type-platform-basic.css?v=20260907.2"><link rel="stylesheet" href="./graphic-library.css?v=20261122.template-designer"><style>@media screen{svg[data-wall-grid-bottom]{min-height:1px}}</style></head><body>
 <div id="entryScreen" class="entry-shell admin-landing">
  <div class="landing-shell">
   <header class="landing-header"><div class="landing-brand"><div class="landing-brand-mark">AC</div><div><strong>우리학교인쇄 CALENDAR EDITOR</strong></div></div><div class="landing-auth"><a href="./production-review.html" class="landing-sign-in production-review-nav" hidden>제작 검수</a><span id="landingAdminUser" class="landing-user" hidden></span><button id="landingSignInBtn" class="landing-sign-in" type="button">Sign In</button></div></header>
@@ -30,20 +30,6 @@
 <label class="setup-field" data-types="desk wall poster postcard">달력 유형<select id="setupType"><option value="desk">탁상형</option><option value="wall">벽걸이형</option><option value="poster">벽보형 · 연간 한 면</option><option value="postcard">엽서형 · 표지 + 월력 12장</option></select></label>
 <label class="setup-field" data-types="desk wall poster postcard">샘플 연도<input id="setupYear" type="number" value="2027" min="2025" max="2100"><span class="size-note">디자인 검증에 사용할 샘플 값입니다.</span></label>
 <div id="setupTypeNote" class="setup-type-note"></div>
-<details id="themeDraftImport" class="setup-field full" data-types="desk">
- <summary class="secondary theme-draft-entry">테마 시안으로 시작</summary>
- <div class="setup-grid">
-  <label class="setup-field full">시안 검색<input id="themeDraftSearch" type="search" placeholder="Family Story"></label>
-  <label class="setup-field full">가져올 시안<select id="themeDraftChoice"></select></label>
- </div>
- <div id="themeDraftReview" hidden>
-  <img id="themeDraftCover" width="240" alt="선택한 시안의 표지 이미지" hidden>
-  <p id="themeDraftMapping"></p>
-  <label id="themeDraftMissing" hidden><input id="themeDraftAllowMissing" type="checkbox"> 원본이 없는 사진은 빈 프레임으로 생성</label>
-  <div class="setup-actions"><button id="themeDraftCreate" type="button" class="primary" disabled>초안 만들기</button></div>
- </div>
- <p id="themeDraftStatus" role="status" aria-live="polite"></p>
-</details>
 <label class="setup-field" data-types="desk wall poster postcard">기본 시작월<select id="setupMonth"></select></label>
 <label class="setup-field" data-types="desk wall poster postcard">지원 월력 구성<select id="setupCalendarRows"><option value="6">6×7 기본형</option><option value="5">5×7 압축형</option></select><span class="size-note">배포 후 사용자 선택 가능 여부는 템플릿 설정에서 지정합니다.</span></label>
 <label class="setup-field" data-types="desk wall poster postcard">기본 주 시작<select id="setupWeekStart"><option value="sunday">일요일 시작</option><option value="monday">월요일 시작</option></select></label>
@@ -333,7 +319,7 @@
  </header>
  <iframe title="테마 크리에이터" sandbox="allow-scripts allow-downloads" allow="clipboard-write *" data-src="./template-designer.html?v=cover-background-assets2"></iframe>
 </dialog>
-<script src="./features/service-shell-runtime.js?v=theme-draft-entry3" data-runtime-source="service-shell-runtime admin-landing-runtime"></script>
+<script src="./features/service-shell-runtime.js?v=theme-card-entry1" data-runtime-source="service-shell-runtime admin-landing-runtime"></script>
 <script src="./features/template-settings-refresh-runtime.js?v=20261206.schedule-period" data-runtime-source="template-rules-persistence-runtime template-settings-refresh-runtime"></script>
 <script src="./page-structure-policy-runtime.js?v=20260921.1"></script>
 <script src="./ai-design/divider-composition-runtime.js?v=20260911.2"></script>
@@ -351,7 +337,7 @@
 <script src="./features/preview-pdf-lossless.js?v=20261202.1"></script>
 <script src="./features/preview-pdf-review-export.js?v=20261203.feather-composite" data-runtime-source="review-pdf-export-runtime editor-worker-print-runtime"></script><script src="./features/ai-image-review-export.js?v=20260922.1" data-runtime-source="ai-image-review-pdf-runtime"></script>
 <script src="./schedule-api-client.js"></script>
-<script src="./calendar-type-platform-runtime.js?v=20261002.4"></script>
+<script src="./calendar-type-platform-runtime.js?v=theme-card-entry1"></script>
 <script src="./features/no-ai-design-runtime.js?v=20261115.packages1"></script>
 <script src="./graphic-illustration-model.js?v=20261013-layout-2"></script><script src="./graphic-library-illustrations.js?v=20261013-layout-2"></script><script src="./graphic-pdf-package-ui.js?v=20261205.layout-entry"></script><script src="./graphic-library-packages.js?v=20261205.layout-save"></script><script src="./graphic-library-generator.js?v=20261121.asset-tabs"></script><script src="./graphic-library-runtime.js?v=20261121.illustration-archive"></script><script src="./features/graphic-template-settings.js?v=20261126.inline-background-apply2"></script><script src="./print-image-layout.js?v=20261004.1"></script><script src="./features/production-editor-workspace.js?v=20261005.1"></script><script src="./features/page-widget-styles.js?v=20261128.annual"></script><script src="./monthly-style-settings-model.js?v=20261115.packages1"></script><script src="./features/monthly-style-settings.js?v=20261115.packages1"></script><script src="./poster-template-settings.js?v=20261115.packages1"></script><script src="./wall-calendar-editor.js?v=20261204.poster-overrides"></script><script src="./wall-sample-a-install-ui.js?v=20261114.1"></script><script src="./wall-sample-b-install-ui.js?v=20261114.1"></script><script src="./editor-layout-aids.js?v=20261115.1"></script><script src="./features/editor-inspector-controls.js"></script>
 </body></html>
