@@ -72,10 +72,10 @@
 #reviewJsonDetails { margin-inline-end:auto; }
 .review-json { position:absolute; z-index:1; left:clamp(.65rem,2vw,2rem); bottom:100%; width:min(36rem,calc(100% - 1.3rem)); max-height:55vh; overflow:auto; }
 .cover-review-current { display:grid; grid-template-areas:"preview" "options" "intent"; gap:1rem; align-items:start; }
-.cover-review-preview { grid-area:preview; }
+.cover-review-preview { grid-area:preview; width:80%; }
 .cover-review-options { grid-area:options; }
 .cover-review-intent { grid-area:intent; min-width:0; overflow-wrap:anywhere; }
-.cover-review-card-image { max-width:12rem; margin-inline:auto; }
+.cover-review-card-image { max-width:14.4rem; margin-inline:auto; }
 .cover-review-candidates { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; }
 @media (min-width:600px) {
     .cover-review-current { grid-template-columns:minmax(0,3fr) minmax(0,2fr); grid-template-areas:"preview intent" "options intent"; }
@@ -1830,7 +1830,7 @@
             return `<section aria-labelledby="currentCoverHeading" class="rounded border border-zinc-600 bg-zinc-900 p-3">
                 <h3 id="currentCoverHeading" class="font-semibold text-amber-100">현재 표지</h3>
                 <div class="mt-3 cover-review-current">
-                <div class="cover-review-preview aspect-[4/3] w-full overflow-hidden rounded">${renderDraftFace(cover,false,draft,draft.draft_layout.pages[0])}</div>
+                <div class="cover-review-preview aspect-[4/3] overflow-hidden rounded">${renderDraftFace(cover,false,draft,draft.draft_layout.pages[0])}</div>
                 <section class="cover-review-intent rounded border border-zinc-700 p-3" aria-labelledby="coverIntentHeading">
                 <h4 id="coverIntentHeading" class="font-semibold text-amber-100">연출 의도와 에셋 설명</h4>
                 <p class="mt-2 font-semibold">${escapeHtml(design.wireframe?.label ?? coverTypes[design.type] + " · " + coverLayouts[design.layout][0])} · ${design.type === 'type' && design.yearFill === 'photo' ? (usesDigitTiles(design.yearLayout) && design.yearPhotoMode === 'digits' ? '숫자 프레임 4개' : '연도 사진 프레임 1개') : '사진 '+design.photos+'컷'}</p>
