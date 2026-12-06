@@ -278,7 +278,7 @@
         }
         if (mode === 'expression') {
             const query = [values.title,values.description,values.direction].filter(Boolean).join(' ');
-            return window.VisualStylist.recommendCoverExpressions(selected,query,variation,count);
+            return window.VisualStylist.recommendCoverExpressions(selected,query,variation,count,values.recentExpressions,values.direction);
         }
         const style = selected.coverStyleTokens;
         return Array.from({length:count}, (_, offset) => {
@@ -610,7 +610,8 @@
             const typography = expression ?? window.VisualStylist.typographyFor(design);
             if (typography) {
                 const family = typography.font==='serif' ? 'Georgia, serif' : 'system-ui, sans-serif';
-                return `<svg viewBox="0 0 160 58" width="100%" height="100%" role="img" aria-label="2027" data-cover-year-type><text x="80" y="44" text-anchor="middle" font-family="${family}" font-size="${typography.yearSize ?? 49}" font-weight="${typography.yearWeight ?? typography.titleWeight}" fill="${yearInk}">2027</text></svg>`;
+                const [x,anchor]=typography.yearAlign==='left' ? [7,'start'] : typography.yearAlign==='right' ? [153,'end'] : [80,'middle'];
+                return `<svg viewBox="0 0 160 58" width="100%" height="100%" role="img" aria-label="2027" data-cover-year-type><text x="${x}" y="44" text-anchor="${anchor}" font-family="${family}" font-size="${typography.yearSize ?? 49}" font-weight="${typography.yearWeight ?? typography.titleWeight}" fill="${yearInk}">2027</text></svg>`;
             }
             const treatment = style.yearTreatment;
             if (!design.yearFocus && !treatment && (layout.archetype==='full_bleed_overlay' || slot.yearGroup && !graphic)) {

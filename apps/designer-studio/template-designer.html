@@ -600,13 +600,13 @@
     <script src="./template-designer/preview-asset-catalog.js?v=408"></script>
     <script src="./template-designer/preview-assets.js?v=cover-review-actions1"></script>
     <script src="./template-designer/year-assets.js?v=visual-typography1"></script>
-    <script src="./template-designer/cover-art-director.js?v=cover-review-actions1"></script>
+    <script src="./template-designer/cover-art-director.js?v=cover-expression-variants1"></script>
     <script src="./template-designer/theme-profiles.js?v=theme-registration1"></script>
     <script src="./template-designer/theme-curator.js?v=cover-year-calendar1"></script>
     <script src="./template-designer/scheduler-layouts.js?v=1"></script>
     <script src="./template-designer/layout-architect.js?v=cover-review-actions1"></script>
     <script src="./template-designer/theme-copywriter.js?v=cover-review-actions1"></script>
-    <script src="./template-designer/visual-stylist.js?v=cover-review-actions1"></script>
+    <script src="./template-designer/visual-stylist.js?v=cover-expression-variants1"></script>
     <script src="./template-designer/template-orchestrator.js?v=copy41-integrated"></script>
     <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
     <script src="./template-designer/theme-curator-asset-bundles-2027.js?v=theme-catalog1"></script>
@@ -1037,6 +1037,7 @@
         let layoutVariation = -1;
         let coverCandidates = [];
         let coverStyleCandidates = null;
+        let recentCoverExpressions = [];
         let selectedCoverStyleId = null;
         const refinementSteps = {layout:0,expression:0,background:0};
         let selectedCoverIndex = 0;
@@ -1724,20 +1725,23 @@
             const withDirection = design=>direction ? {...design,recommendationDirection:direction,conceptNote:
                 [design.conceptNote, '추가 요청 · '+direction].filter(Boolean).join(' · ')} : design;
             if (!mode) {
+                recentCoverExpressions=[];
                 coverStyleCandidates=null;
                 selectedCoverStyleId=null;
             }
             if (mode==='expression') {
                 const step=refinementSteps.expression++;
                 const query=[input.title,input.description,direction].filter(Boolean).join(' ');
+                const expressionKey=design=>design.coverExpression ?? JSON.stringify([design.titleStyle,design.serif,design.yearLayout,design.yearFill,design.yearArt?.assetId,design.yearArt?.font]);
                 const expressions=selected.wireframe
-                    ? director.reviseCover(input,selected,mode,step,numericCoverHistory,3)
+                    ? director.reviseCover({...input,recentExpressions:recentCoverExpressions},selected,mode,step,numericCoverHistory,3)
                     : ['editorial','year','stacked'].map((titleStyle,index)=>({
                         ...designer.recommendCoverYear(generatedDraft,query,step+index).cover.cover_design,
                         titleStyle,serif:index===1
-                    }));
+                    })).filter(design=>expressionKey(design)!==expressionKey(selected) && !recentCoverExpressions.includes(expressionKey(design)));
                 coverStyleCandidates=expressions.map((design,index)=>({id:'expression-'+index,
                     label:design.wireframe?.label ?? '연도 스타일 '+(index+1),design:withDirection(preserveImages(design))}));
+                recentCoverExpressions=[...recentCoverExpressions,...expressions.map(expressionKey)].slice(-6);
                 selectedCoverStyleId=null;
                 return coverStyleCandidates.length;
             }
@@ -2006,7 +2010,9 @@
                     expression:'제목·연도 스타일 비교에 표현 후보 '+count+'개를 표시했습니다.',
                     background:'표지 후보와 제목·연도 스타일 비교에 배경 후보를 표시했습니다.',
                     new:'새로운 표지 콘셉트 후보 '+count+'개를 표시했습니다.'
-                })[mode] : '이 표지에 적용할 다른 후보를 찾지 못했습니다.';
+                })[mode] : mode==='expression'
+                    ? '최근 미리보기와 다른 표현 후보가 없습니다. 추천 방향을 바꿔 보세요.'
+                    : '이 표지에 적용할 다른 후보를 찾지 못했습니다.';
             }
             showDraftReview(generatedDraft);
             document.getElementById('coverChange').textContent=message;
