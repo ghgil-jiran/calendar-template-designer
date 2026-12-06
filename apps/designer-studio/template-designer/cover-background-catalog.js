@@ -4,7 +4,7 @@
     "libraryMeta": {
         "title": "2027 탁상달력 표지 순수 배경 라이브러리",
         "filterApplied": "all",
-        "totalItems": 25,
+        "totalItems": 35,
         "resolutionPx": {
             "width": 650,
             "height": 450
@@ -766,6 +766,326 @@
                 "topSpiralMarginPx": 30,
                 "bleedMarginPx": 8
             }
+        },
+        {
+            "id": "bg_21_illus_seasons",
+            "fileName": "21_illus_theme_seasons_650x450.png",
+            "categoryCode": "illustration",
+            "categoryName": "5. 테마 일러스트형 (10테마)",
+            "title": "[계절] 사계절 잎사귀와 꽃 보태니컬 프레임",
+            "description": "봄의 벚꽃과 여름·가을·겨울의 잎사귀·열매가 코너를 감싸 사계절의 흐름을 표현한 일러스트 배경",
+            "tags": [
+                "계절",
+                "사계절",
+                "보태니컬",
+                "꽃과잎",
+                "코너장식",
+                "감성일러스트"
+            ],
+            "activePalette": {
+                "paletteName": "봄·가을 조화"
+            },
+            "availablePalettes": [
+                "봄·가을 조화",
+                "싱그러운 초여름",
+                "따뜻한 만추"
+            ],
+            "recommendedTextContrast": "dark",
+            "safeZones": {
+                "topSpiralGuardPx": 30,
+                "centerPhotoFocus": "center"
+            },
+            "zipImagePath": "images/21_illus_theme_seasons_650x450.png",
+            "category": "illustration",
+            "categoryLabel": "5. 테마 일러스트형 (10테마)"
+        },
+        {
+            "id": "bg_22_illus_travel",
+            "fileName": "22_illus_theme_travel_650x450.png",
+            "categoryCode": "illustration",
+            "categoryName": "5. 테마 일러스트형 (10테마)",
+            "title": "[여행] 열기구와 종이비행기·나침반 일러스트",
+            "description": "하늘을 떠다니는 열기구, 점선 비행 궤적, 나침반 심볼로 설레는 여행 기록을 담는 일러스트 배경",
+            "tags": [
+                "여행",
+                "열기구",
+                "종이비행기",
+                "휴가",
+                "추억여행",
+                "일러스트"
+            ],
+            "activePalette": {
+                "paletteName": "하늘 & 코랄 열기구"
+            },
+            "availablePalettes": [
+                "하늘 & 코랄 열기구",
+                "선셋 트래블",
+                "노르딕 블루"
+            ],
+            "recommendedTextContrast": "dark",
+            "safeZones": {
+                "topSpiralGuardPx": 30,
+                "centerPhotoFocus": "center"
+            },
+            "zipImagePath": "images/22_illus_theme_travel_650x450.png",
+            "category": "illustration",
+            "categoryLabel": "5. 테마 일러스트형 (10테마)"
+        },
+        {
+            "id": "bg_23_illus_nature",
+            "fileName": "23_illus_theme_nature_650x450.png",
+            "categoryCode": "illustration",
+            "categoryName": "5. 테마 일러스트형 (10테마)",
+            "title": "[자연] 겹산맥과 맑은 시냇물·야생화 풍경",
+            "description": "하단에 겹겹이 펼쳐진 완만한 산맥과 시냇물, 들꽃이 어우러져 평온한 자연을 담은 일러스트 배경",
+            "tags": [
+                "자연",
+                "산맥",
+                "시냇물",
+                "풍경일러스트",
+                "힐링",
+                "아웃도어"
+            ],
+            "activePalette": {
+                "paletteName": "맑은 아침 산맥"
+            },
+            "availablePalettes": [
+                "맑은 아침 산맥",
+                "노을빛 능선",
+                "안개 낀 숲산"
+            ],
+            "recommendedTextContrast": "dark",
+            "safeZones": {
+                "topSpiralGuardPx": 30,
+                "centerPhotoFocus": "upper_center"
+            },
+            "zipImagePath": "images/23_illus_theme_nature_650x450.png",
+            "category": "illustration",
+            "categoryLabel": "5. 테마 일러스트형 (10테마)"
+        },
+        {
+            "id": "bg_24_illus_family",
+            "fileName": "24_illus_theme_family_650x450.png",
+            "categoryCode": "illustration",
+            "categoryName": "5. 테마 일러스트형 (10테마)",
+            "title": "[가족] 따뜻한 지붕 집과 하트 가랜드 일러스트",
+            "description": "아늑한 가족의 집과 피어오르는 하트 굴뚝 연기, 식물 화분이 어우러진 온기 가득한 가족 테마 배경",
+            "tags": [
+                "가족",
+                "우리집",
+                "하트",
+                "따뜻함",
+                "가족달력",
+                "홈스위트홈"
+            ],
+            "activePalette": {
+                "paletteName": "웜 테라코타 & 세이지"
+            },
+            "availablePalettes": [
+                "웜 테라코타 & 세이지",
+                "머스타드 & 올리브",
+                "더스티블루 & 크림"
+            ],
+            "recommendedTextContrast": "dark",
+            "safeZones": {
+                "topSpiralGuardPx": 30,
+                "centerPhotoFocus": "center"
+            },
+            "zipImagePath": "images/24_illus_theme_family_650x450.png",
+            "category": "illustration",
+            "categoryLabel": "5. 테마 일러스트형 (10테마)"
+        },
+        {
+            "id": "bg_25_illus_kids",
+            "fileName": "25_illus_theme_kids_650x450.png",
+            "categoryCode": "illustration",
+            "categoryName": "5. 테마 일러스트형 (10테마)",
+            "title": "[아이들] 파스텔 무지개와 풍선·별빛 일러스트",
+            "description": "부드러운 파스텔 무지개, 두둥실 떠 있는 풍선과 반짝이는 별이 아이들의 성장을 축하하는 밝은 배경",
+            "tags": [
+                "아이들",
+                "무지개",
+                "풍선",
+                "육아",
+                "성장앨범",
+                "생일"
+            ],
+            "activePalette": {
+                "paletteName": "파스텔 레인보우"
+            },
+            "availablePalettes": [
+                "파스텔 레인보우",
+                "캔디 팝",
+                "소프트 파스텔"
+            ],
+            "recommendedTextContrast": "dark",
+            "safeZones": {
+                "topSpiralGuardPx": 30,
+                "centerPhotoFocus": "center"
+            },
+            "zipImagePath": "images/25_illus_theme_kids_650x450.png",
+            "category": "illustration",
+            "categoryLabel": "5. 테마 일러스트형 (10테마)"
+        },
+        {
+            "id": "bg_26_illus_puppies",
+            "fileName": "26_illus_theme_puppies_650x450.png",
+            "categoryCode": "illustration",
+            "categoryName": "5. 테마 일러스트형 (10테마)",
+            "title": "[강아지들] 귀여운 강아지와 발자국·뼈다귀 일러스트",
+            "description": "모서리에서 빼꼼 고개를 내민 강아지 캐릭터들과 아기자기한 발자국이 반려견 달력에 잘 어울리는 배경",
+            "tags": [
+                "강아지들",
+                "반려견",
+                "발자국",
+                "펫달력",
+                "귀여움",
+                "일러스트"
+            ],
+            "activePalette": {
+                "paletteName": "크림푸들 & 코기"
+            },
+            "availablePalettes": [
+                "크림푸들 & 코기",
+                "초코 & 시바",
+                "그레이 & 화이트"
+            ],
+            "recommendedTextContrast": "dark",
+            "safeZones": {
+                "topSpiralGuardPx": 30,
+                "centerPhotoFocus": "center"
+            },
+            "zipImagePath": "images/26_illus_theme_puppies_650x450.png",
+            "category": "illustration",
+            "categoryLabel": "5. 테마 일러스트형 (10테마)"
+        },
+        {
+            "id": "bg_27_illus_city",
+            "fileName": "27_illus_theme_city_650x450.png",
+            "categoryCode": "illustration",
+            "categoryName": "5. 테마 일러스트형 (10테마)",
+            "title": "[도시] 파스텔 시티 스카이라인과 가로등 일러스트",
+            "description": "아기자기한 유럽풍 건물 실루엣과 불 켜진 창문, 가로등이 하단 스카이라인을 이루는 도시 감성 배경",
+            "tags": [
+                "도시",
+                "스카이라인",
+                "건물",
+                "가로등",
+                "일상",
+                "시티라이프"
+            ],
+            "activePalette": {
+                "paletteName": "파스텔 유러피안 시티"
+            },
+            "availablePalettes": [
+                "파스텔 유러피안 시티",
+                "모던 웜그레이 시티",
+                "트와일라잇 블루"
+            ],
+            "recommendedTextContrast": "dark",
+            "safeZones": {
+                "topSpiralGuardPx": 30,
+                "centerPhotoFocus": "upper_center"
+            },
+            "zipImagePath": "images/27_illus_theme_city_650x450.png",
+            "category": "illustration",
+            "categoryLabel": "5. 테마 일러스트형 (10테마)"
+        },
+        {
+            "id": "bg_28_illus_countryside",
+            "fileName": "28_illus_theme_countryside_650x450.png",
+            "categoryCode": "illustration",
+            "categoryName": "5. 테마 일러스트형 (10테마)",
+            "title": "[전원] 초원 언덕과 풍차·나무 울타리 일러스트",
+            "description": "완만한 초록 들판과 정겨운 풍차, 나무 울타리가 어우러져 평화로운 전원 생활을 담은 일러스트 배경",
+            "tags": [
+                "전원",
+                "시골풍경",
+                "풍차",
+                "초원",
+                "귀촌",
+                "평화로움"
+            ],
+            "activePalette": {
+                "paletteName": "봄의 목초지"
+            },
+            "availablePalettes": [
+                "봄의 목초지",
+                "황금빛 들녘",
+                "청량한 초원"
+            ],
+            "recommendedTextContrast": "dark",
+            "safeZones": {
+                "topSpiralGuardPx": 30,
+                "centerPhotoFocus": "upper_center"
+            },
+            "zipImagePath": "images/28_illus_theme_countryside_650x450.png",
+            "category": "illustration",
+            "categoryLabel": "5. 테마 일러스트형 (10테마)"
+        },
+        {
+            "id": "bg_29_illus_sea",
+            "fileName": "29_illus_theme_sea_650x450.png",
+            "categoryCode": "illustration",
+            "categoryName": "5. 테마 일러스트형 (10테마)",
+            "title": "[바다] 등대와 돛단배·잔잔한 파도 일러스트",
+            "description": "하단 푸른 파도 위로 떠 있는 작은 돛단배와 모서리 등대·갈매기가 시원한 바다 감성을 전하는 배경",
+            "tags": [
+                "바다",
+                "등대",
+                "돛단배",
+                "파도",
+                "여름휴가",
+                "마린"
+            ],
+            "activePalette": {
+                "paletteName": "청량한 여름 바다"
+            },
+            "availablePalettes": [
+                "청량한 여름 바다",
+                "노르딕 마린",
+                "에메랄드 라군"
+            ],
+            "recommendedTextContrast": "dark",
+            "safeZones": {
+                "topSpiralGuardPx": 30,
+                "centerPhotoFocus": "upper_center"
+            },
+            "zipImagePath": "images/29_illus_theme_sea_650x450.png",
+            "category": "illustration",
+            "categoryLabel": "5. 테마 일러스트형 (10테마)"
+        },
+        {
+            "id": "bg_30_illus_forest",
+            "fileName": "30_illus_theme_forest_650x450.png",
+            "categoryCode": "illustration",
+            "categoryName": "5. 테마 일러스트형 (10테마)",
+            "title": "[숲] 깊은 침엽수림과 솔방울·버섯 일러스트",
+            "description": "좌우 모서리에 겹쳐 서 있는 침엽수 나무들과 숲속 작은 버섯·도토리가 아늑한 숲속 분위기를 자아내는 배경",
+            "tags": [
+                "숲",
+                "침엽수",
+                "나무",
+                "캠핑",
+                "숲속",
+                "자연감성"
+            ],
+            "activePalette": {
+                "paletteName": "딥 포레스트 그린"
+            },
+            "availablePalettes": [
+                "딥 포레스트 그린",
+                "미스티 파인",
+                "가을 침엽수림"
+            ],
+            "recommendedTextContrast": "dark",
+            "safeZones": {
+                "topSpiralGuardPx": 30,
+                "centerPhotoFocus": "center"
+            },
+            "zipImagePath": "images/30_illus_theme_forest_650x450.png",
+            "category": "illustration",
+            "categoryLabel": "5. 테마 일러스트형 (10테마)"
         }
     ]
 };
@@ -777,8 +1097,9 @@
         const groups = Map.groupBy(records.backgrounds,asset=>asset.category);
         const ranked = [...groups.values()].map(group=>group.toSorted((a,b)=>score(b)-score(a)))
             .sort((a,b)=>score(b[0])-score(a[0]));
-        const options = Array.from({length:5},(_,index)=>ranked.map(group=>group[index])).flat()
-            .filter(asset=>asset.id!==currentId);
+        const depth = Math.max(...ranked.map(group=>group.length));
+        const options = Array.from({length:depth},(_,index)=>ranked.map(group=>group[index])).flat()
+            .filter(asset=>asset && asset.id!==currentId);
         return Array.from({length:Math.min(count,options.length)},(_,index)=>options[(offset+index)%options.length]);
     }
 
