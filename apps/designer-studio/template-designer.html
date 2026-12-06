@@ -2218,7 +2218,7 @@
         };
 
         function designPairs() {
-            return [calendarDataset.cover, ...calendarDataset.months, ...(calendarDataset.draft_layout ? [{ ...calendarDataset.cover, id: 'ending', month: 13, label: '뒷표지', title: calendarDataset.title }] : [])];
+            return [{...calendarDataset.cover, id:'cover', month:0}, ...calendarDataset.months, ...(calendarDataset.draft_layout ? [{ ...calendarDataset.cover, id: 'ending', month: 13, label: '뒷표지', title: calendarDataset.title }] : [])];
         }
 
         function normalizeHabitRows(rows) {
@@ -2627,7 +2627,6 @@
         }
 
         function populateSelectOptions() {
-            const deskSelect = document.getElementById('deskMonthSelect');
             const spreadSelect = document.getElementById('spreadMonthSelect');
             
             let optionsHTML = `<option value="0">표지 (COVER)</option>`;
@@ -2636,7 +2635,6 @@
             });
 
             if (calendarDataset.draft_layout) optionsHTML += '<option value="13">뒷표지</option>';
-            deskSelect.innerHTML = optionsHTML;
             spreadSelect.innerHTML = calendarDataset.draft_layout ? optionsHTML : optionsHTML.replace('<option value="0">표지 (COVER)</option>', '');
         }
 
