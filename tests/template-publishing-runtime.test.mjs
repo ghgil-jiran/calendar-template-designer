@@ -138,6 +138,10 @@ test('preview print requests reach the v6 service with the template editor origi
   process.env.VERCEL_ENV='preview';
   delete process.env.USER_SERVICE_REVIEW_API_URL;
   delete process.env.USER_SERVICE_PRINT_PREFLIGHT_API_URL;
+  await forwardReviewPackage({authorization:'Bearer test',body:{mode:'next-version'},fetcher:async url=>{
+   assert.equal(url,'https://school-calendar-editor-service-f06mk1xe6-gil-gighyun-s-projects.vercel.app/api/template-packages/review');
+   return {ok:true,json:async()=>({version:'1.0.1'})};
+  }});
   const body={mode:'ensure-print-preflight', editorPrintOrigin:'https://editor-preview.example', force:true};
   await forwardReviewPackage({authorization:'Bearer test',body,fetcher:async(url,options)=>{
    assert.equal(url,'https://school-calendar-editor-service-f06mk1xe6-gil-gighyun-s-projects.vercel.app/api/template-print-preflight');
