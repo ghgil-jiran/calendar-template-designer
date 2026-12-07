@@ -24,7 +24,8 @@ for (const entry of await readdir(studioSource, { withFileTypes: true })) {
 // the preview's deployment authentication only applies to the document load.
 const designerFile = 'template-designer.html';
 const designerHtml = await readFile(resolve(studioSource, designerFile), 'utf8');
-const designerScripts = /<script src="\.\/(template-designer\/[\w-]+\.js)\?[^"]+"><\/script>/g;
+const designerScripts = /<script src="\.\/((?:template-designer\/[\w-]+|calendar-domain-bridge|desk-academic-shadow-renderer|theme-import-preview)\.js)(?:\?[^"]+)?"><\/script>/g;
+const rendererCssTag = '<link rel="stylesheet" href="./desk-academic-shadow-renderer.css">';
 const scripts = Array.from(designerHtml.matchAll(designerScripts));
 if (!scripts.length) throw new Error('Template designer modules are missing');
 const previewImagesDirectory = resolve(studioSource, 'template-designer/preview-assets');
@@ -59,7 +60,14 @@ const embeddedScripts = new Map(await Promise.all(scripts.map(async ([tag, path]
       ? `window.DesignerYearImageFiles = ${JSON.stringify(yearImages)};\n` : '';
   return [tag, `<script data-designer-module="${path}">${imageData}${source.replace(/<\/script/gi, '<\\/script')}</script>`];
 })));
-const bundledDesigner = designerHtml.replace(designerScripts, tag => embeddedScripts.get(tag));
+const embeddedPaths = new Set(scripts.map(([, path]) => path));
+for (const path of ['calendar-domain-bridge.js', 'desk-academic-shadow-renderer.js', 'theme-import-preview.js']) {
+  if (!embeddedPaths.has(path)) throw new Error(`Theme import review module was not bundled: ${path}`);
+}
+if (!designerHtml.includes(rendererCssTag)) throw new Error('Theme import review stylesheet is missing');
+const rendererCss = await readFile(resolve(studioSource, 'desk-academic-shadow-renderer.css'), 'utf8');
+const bundledDesigner = designerHtml.replace(designerScripts, tag => embeddedScripts.get(tag))
+  .replace(rendererCssTag, () => `<style data-designer-module="desk-academic-shadow-renderer.css">${rendererCss}</style>`);
 await Promise.all([output, studioOutput].map(directory =>
   writeFile(resolve(directory, designerFile), bundledDesigner)
 ));

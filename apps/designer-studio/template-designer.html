@@ -931,8 +931,15 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 const pages=[...(importDraft.draft_layout?.pages??[])].sort((a,b)=>a.number-b.number);
                 if(!pages.length){importEl('themeImportStatus').textContent='저장된 페이지 구성 정보가 없습니다.';return;}
                 const specs=importDraft.design_spec.pages;
-                importResults=new Map(specs.map(spec=>[spec.pageIndex,ACDLThemeImportPreview.build(
-                    spec, Number(importDraft.year ?? 2027), window.DesignerPreviewAssets.importOriginalUrl)]));
+                importResults=new Map(specs.map(spec=>{
+                    try {
+                        return [spec.pageIndex,window.ACDLThemeImportPreview.build(
+                            spec, Number(importDraft.year ?? 2027), window.DesignerPreviewAssets.importOriginalUrl)];
+                    } catch(error) {
+                        console.warn('가져온 면 재구성 실패',spec.pageIndex,error);
+                        return [spec.pageIndex,{objects:[],issues:[{source:'editor',message:'가져온 면을 재구성할 수 없습니다.'}]}];
+                    }
+                }));
                 const reviewCount=[...importResults.values()].filter(result=>result.issues.length).length;
                 const counts=pages.reduce((total,page)=>(total[page.role]=(total[page.role]??0)+1,total),{});
                 const summary=Object.entries(importRoleNames).filter(([role])=>counts[role])
