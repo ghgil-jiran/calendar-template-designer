@@ -998,17 +998,20 @@ function shapePath(id){
 function shapeSVG(id,fill="#4777bd",stroke="#172033",strokeWidth=1.5,dash="solid",physical){
  const open=`<svg viewBox="0 0 100 100" preserveAspectRatio="none">`;
  const dashAttr=dash==="dashed"?' stroke-dasharray="6 4"':dash==="dotted"?' stroke-dasharray="1 4" stroke-linecap="round"':'';
- if(id==="line")return `${open}<path d="M0 50 H100" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}"${dashAttr} vector-effect="non-scaling-stroke"/></svg>`;
  const savedRadius=physical?.borderRadius;
  const hasPhysicalRadius=Number(physical?.radiusMm)>0;
  const radius=savedRadius!=null&&Number.isFinite(Number(savedRadius))?Math.max(0,Math.min(50,Number(savedRadius))):null;
  const width=Number(physical?.widthMm)||60,height=Number(physical?.heightMm)||40;
  if(id==="line"){
   const requested=Number(physical?.lineWidthMm);
+  const color=/^#[0-9a-f]{3,8}$/i.test(stroke)?stroke:"#172033";
+  if(physical&&physical.lineWidthMm==null){
+   const legacyDash=dash==="dotted"?' stroke-dasharray="1 4" stroke-linecap="round"':dashAttr;
+   return `${open}<line x1="0" y1="50" x2="100" y2="50" stroke="${color}" stroke-width="${strokeWidth}"${legacyDash} vector-effect="non-scaling-stroke"/></svg>`;
+  }
   const thickness=physical?Math.max(.01,Math.min(20,requested||.2)):strokeWidth;
   const svgWidth=physical?width:100,svgHeight=physical?height:100,center=svgHeight/2;
   const pattern=dash==="dashed"?` stroke-dasharray="${thickness*4} ${thickness*3}"`:"";
-  const color=/^#[0-9a-f]{3,8}$/i.test(stroke)?stroke:"#172033";
   return `<svg viewBox="0 0 ${svgWidth} ${svgHeight}" preserveAspectRatio="none" overflow="visible" aria-hidden="true"><line x1="0" y1="${center}" x2="${svgWidth}" y2="${center}" stroke="${color}" stroke-width="${thickness}"${pattern}/></svg>`;
  }
  let geometry;
