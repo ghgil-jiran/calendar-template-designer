@@ -283,6 +283,8 @@
         const scores = [];
         for (const asset of contextualCatalog) {
             const {axes, file} = asset;
+            const excluded = (Array.isArray(query.excludeTags) ? query.excludeTags : []).map(normalize).filter(Boolean);
+            if (excluded.some(tag=>[...axes.subject,...axes.object,...axes.activity].some(value=>normalize(value).includes(tag)))) continue;
             const neededPlaces = Array.isArray(query.requiredPlaceAliases) ? query.requiredPlaceAliases : [];
             const taggedPlaces = Array.isArray(asset.places) ? asset.places.map(normalize) : [];
             if (neededPlaces.length && !neededPlaces.some(place=>taggedPlaces.includes(normalize(place)))) continue;
@@ -309,6 +311,12 @@
                 styleHit:Number(Boolean(asset.style && (asset.style === query.style || theme.includes(normalize(asset.style)))))});
         }
         return scores;
+    }
+
+    function alternativeCoverAssets(query, usage) {
+        return contextualCandidates({...query,primarySubjectOnly:true},usage)
+            .sort((a,b)=>b.tier-a.tier || b.sceneHits-a.sceneHits || b.moodHit-a.moodHit)
+            .map(({asset})=>asset.id);
     }
 
     function selectContextualGroup(query, slotRatios, used = new Map(), usage = 'slot') {
@@ -344,11 +352,47 @@
     }
 
     function describeAsset(id) {
+        if (id?.startsWith('theme-catalog:')) {
+            const file=id.slice('theme-catalog:'.length);
+            for (const bundle of Object.values(window.ThemeCreatorAssetBundles2027 ?? {})) {
+                const source=Object.entries(bundle.catalogFiles ?? {}).find(([,path])=>path===file)?.[0];
+                if (source)return {id,subject:source.split('/').at(-1)};
+            }
+        }
         const asset = contextualCatalog.find(entry=>entry.id === id);
         return asset ? {id, category:asset.category, subject:asset.axes.subject[0] ?? ''} : null;
     }
 
+    const importedThemeAssets=new Map();
+    function registerThemeAssets(records){
+        importedThemeAssets.clear();
+        for(const graphic of records||[]){
+            if(!/^[a-f0-9-]{36}$/i.test(graphic.id))continue;
+            const thumbnail=/^data:image\/(png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(graphic.thumbnailDataUrl||'') ? graphic.thumbnailDataUrl : null;
+            const original=URL.canParse(graphic.originalUrl) ? new URL(graphic.originalUrl) : null;
+            const source=original?.protocol==='https:' ? original.href : null;
+            if(source||thumbnail)importedThemeAssets.set('theme-graphic:'+graphic.id,{...graphic,originalUrl:source,thumbnailDataUrl:thumbnail});
+        }
+    }
+    function sourceThemeAsset(bundle,path,usage){
+        const catalogFile=bundle.catalogFiles?.[path];
+        if(catalogFile)return restoreAsset('theme-catalog:'+catalogFile,1,usage);
+        const filename=String(path||'').split('/').pop();
+        if(!filename)return null;
+        const matches=[...importedThemeAssets].filter(([,g])=>g.source.startsWith('theme-bundle:'+bundle.sourceFile+'/')&&g.fileName===filename);
+        return matches.length===1?restoreAsset(matches[0][0],1,usage):null;
+    }
     function restoreAsset(id, ratio, usage) {
+        if(/^theme-catalog:theme-catalog\/[a-z-]+\/\d+\.webp$/.test(id ?? '')){
+            const file=id.slice('theme-catalog:'.length);
+            return {assetId:id,assetKey:file,matched:directory+file,fallback:null,fit:usage==='full_bleed'?'cover':'contain'};
+        }
+        const imported=importedThemeAssets.get(id);
+        if(imported){
+            const fit=usage==='full_bleed'?'cover':'contain';
+            return {assetId:id,assetKey:id,matched:imported.originalUrl||imported.thumbnailDataUrl,
+                fallback:imported.originalUrl ? imported.thumbnailDataUrl : null,fallbackFit:fit,fit};
+        }
         const asset = contextualCatalog.find(entry=>entry.id === id);
         if (!asset || (usage==='full_bleed') !== (asset.usage==='full_bleed')) return null;
         return {assetId:id, assetKey:asset.file, matched:asset.url,
@@ -367,13 +411,13 @@
         return renderSelection(select(query,ratio,index));
     }
 
-    function renderSelection({fallback,matched,fit}) {
+    function renderSelection({fallback,matched,fit,fallbackFit}) {
         const embedded = window.DesignerPreviewImageFiles;
         const source = path => path && (embedded?.[path.slice(directory.length)] ?? path);
-        const image = (src, extra='', sizing='cover') => `<img class="pointer-events-none absolute inset-0 h-full w-full object-${sizing}" loading="lazy" decoding="async" alt="" src="${src}" ${extra}>`;
+        const image = (src, extra='', sizing='cover') => `<img class="pointer-events-none absolute inset-0 h-full w-full object-${sizing}" loading="lazy" decoding="async" alt="" src="${src.replaceAll('&','&amp;').replaceAll('"','&quot;')}" ${extra}>`;
         const common = source(fallback);
         const themed = matched && source(matched);
-        return (common ? image(common,'data-preview-fallback') : '') + (themed ? image(themed,'data-preview-match',fit) : '');
+        return (common ? image(common,'data-preview-fallback',fallbackFit) : '') + (themed ? image(themed,'data-preview-match',fit) : '');
     }
     if (typeof document !== 'undefined') {
         document.addEventListener('load', event => {
@@ -387,5 +431,5 @@
         },true);
     }
 
-    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,describeAsset,restoreAsset,selectCoverAsset,render,renderSelection});
+    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,alternativeCoverAssets,describeAsset,restoreAsset,selectCoverAsset,render,renderSelection,registerThemeAssets,sourceThemeAsset});
 })();

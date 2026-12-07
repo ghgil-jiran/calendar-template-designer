@@ -43,7 +43,9 @@
         const sample = window.DesignerSampleCatalog.findLayout('cover',archetype);
         if (sample) {
             const index = variation % sample.style.variation.paper.length;
-            return {backgroundType:'solid',styleSampleId:sample.style.id,yearTreatment:sample.style.observed.yearTreatment,paper:sample.style.variation.paper[index],
+            const pool = backgrounds[archetype] ?? ['solid','paper','band'];
+            const backgroundType = pool.length > 1 ? pool[(variation + Math.floor(variation / sample.style.variation.paper.length)) % pool.length] : pool[0] ?? 'solid';
+            return {backgroundType,styleSampleId:sample.style.id,yearTreatment:sample.style.observed.yearTreatment,paper:sample.style.variation.paper[index],
                 ink:sample.style.variation.ink[index],accent:sample.style.observed.accent ?? '#79746D',
                 frameEffects:{radius:sample.style.observed.radius ?? 0,borderStyle:'none'},photoTone:sample.style.observed.photoTone};
         }
@@ -124,23 +126,53 @@
         {label:'일러스트 연도 · 굵은 제목',font:'sans',yearMode:'artwork',yearWeight:800,yearSize:47,titleWeight:850,titleScale:1.12,copyScale:1,calendarWeight:700,calendarScale:1}
     ];
 
+    const expressionEmphases = [
+        {id:'year',label:'연도 중심',yearSize:53,yearWeight:850,titleScale:.93,titleWeight:700},
+        {id:'title',label:'제목 중심',yearSize:34,yearWeight:650,titleScale:1.27,titleWeight:850},
+        {id:'image',label:'이미지 중심',yearSize:28,yearWeight:600,titleScale:.9,titleWeight:650}
+    ];
+    const expressionTreatments = [
+        {id:'sans-start',label:'왼쪽 고딕',font:'sans',yearAlign:'left',calendarPlacement:'inline'},
+        {id:'serif-center',label:'중앙 명조',font:'serif',yearAlign:'center',calendarPlacement:'stacked'},
+        {id:'sans-end',label:'오른쪽 고딕',font:'sans',yearAlign:'right',calendarPlacement:'stacked'},
+        {id:'serif-start',label:'왼쪽 명조',font:'serif',yearAlign:'left',calendarPlacement:'inline'},
+        {id:'artwork',label:'일러스트 연도',font:'sans',yearMode:'artwork',calendarPlacement:'stacked'}
+    ];
+    const expressionVariants = new Map(expressionEmphases.flatMap(emphasis=>expressionTreatments
+        .filter(treatment=>emphasis.id==='year' || treatment.id!=='artwork').map(treatment=>{
+            const id=emphasis.id+'.'+treatment.id;
+            return [id,{...emphasis,...treatment,id,emphasis:emphasis.id,label:emphasis.label+' · '+treatment.label}];
+        })));
+
     function coverExpressionFor(design) {
-        const index = design?.coverExpression;
-        return Number.isInteger(index) ? coverExpressions[index] ?? null : null;
+        const key = design?.coverExpression;
+        return Number.isInteger(key) ? coverExpressions[key] ?? null : expressionVariants.get(key) ?? null;
     }
 
-    function recommendCoverExpressions(design, query, step, count) {
+    function recommendCoverExpressions(design, query, step, count, recent = [], direction = '') {
         const slot = design.wireframe.slots.find(entry=>entry.role==='year');
-        const library = window.DesignerYearAssets;
-        const artwork = slot?.wPct >= 15 && slot.hPct >= 8
-            ? library.rank({pageRole:'cover',query,width:slot.wPct,height:slot.hPct,photos:design.photos,frame:false})
+        const hasTitle=design.wireframe.slots.some(entry=>['title','bubble'].includes(entry.role));
+        if(!slot && !hasTitle)return [];
+        const artwork = slot?.wPct >= 20 && slot.hPct >= 14
+            ? window.DesignerYearAssets.rank({pageRole:'cover',query,width:slot.wPct,height:slot.hPct,photos:design.photos,frame:false})
                 .find(asset=>!asset.maskFile) : null;
-        const pool = coverExpressions.map((expression,index)=>({expression,index}))
-            .filter(({expression})=>expression.yearMode==='type' || artwork);
-        const available = pool.filter(({index})=>index!==design.coverExpression);
-        return Array.from({length:Math.min(count,available.length)},(_,offset)=>{
-            const {expression,index} = available[(step+offset)%available.length];
-            return {...design,coverExpression:index,yearImageId:expression.yearMode==='artwork' ? artwork.id : null,
+        const preferred=/제목.{0,12}(강조|크게)|연도.{0,8}(작게|작은|작은 크기)/.test(direction) ? 'title'
+            : /이미지.{0,8}(중심|강조)|사진.{0,8}(중심|강조|가리지)|인물.{0,8}가리지/.test(direction) ? 'image'
+            : /연도.{0,8}(크게|강조|중심)/.test(direction) ? 'year' : null;
+        const font=/명조/.test(direction) ? 'serif' : /고딕/.test(direction) ? 'sans' : null;
+        const wantsArt=/일러스트|그림/.test(direction);
+        const pool=[...expressionVariants.values()].filter(entry=>entry.id!==design.coverExpression && !recent.includes(entry.id)
+            && (slot || entry.emphasis==='title') && (hasTitle || entry.emphasis!=='title')
+            && (entry.yearMode!=='artwork' || artwork)
+            && (!preferred || entry.emphasis===preferred));
+        if (!pool.length)return [];
+        const score=entry=>Number(wantsArt && entry.yearMode==='artwork')*2+Number(font===entry.font);
+        const rotated=pool.map((_,index)=>pool[(step+index)%pool.length]).sort((a,b)=>score(b)-score(a));
+        const chosen=preferred ? [] : expressionEmphases.map(({id})=>rotated.find(entry=>entry.emphasis===id)).filter(Boolean);
+        for(const entry of rotated)if(chosen.length<count && !chosen.includes(entry))chosen.push(entry);
+        return chosen.slice(0,count).map(expression=>{
+            const yearImageId=expression.yearMode==='artwork' ? artwork.id : null;
+            return {...design,coverExpression:expression.id,typographyPreset:undefined,yearImageId,
                 wireframe:{...design.wireframe,label:expression.label}};
         });
     }
@@ -151,7 +183,8 @@
 
     function renderCoverYearGroup(slot, yearMarkup, onPhoto, expression) {
         if (!slot.yearGroup) return yearMarkup;
-        const inline = slot.wPct >= 2.8 * slot.hPct;
+        const inline = expression?.calendarPlacement === 'inline' ? slot.wPct >= 2.2 * slot.hPct
+            : slot.wPct >= 2.8 * slot.hPct && !(expression?.calendarPlacement === 'stacked' && slot.hPct >= 8);
         const labelSize = Math.min(3 * (expression?.calendarScale ?? 1), slot.wPct * (inline ? .075 : .19), slot.hPct * (inline ? .42 : .21));
         const grid = inline ? 'grid-template-columns:minmax(0,57%) minmax(0,43%)' : 'grid-template-rows:minmax(0,76%) minmax(0,24%)';
         return `<div data-cover-year-group class="grid h-full w-full items-center text-center" style="${grid}">

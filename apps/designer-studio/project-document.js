@@ -780,6 +780,226 @@
     return applyDeskRepresentativePreset(project, options);
   }
 
+  function mapDeskThemePages(project, spec) {
+    const targetPages = project.book?.pageInstances;
+    if (project.productType?.category !== 'desk' || !Array.isArray(targetPages) || targetPages.length !== 28 ||
+        spec?.schemaVersion !== 'designer-slots.v1' || !Array.isArray(spec.pages) || spec.pages.length !== 28) {
+      throw new RangeError('테마 시안과 탁상형 초안 모두 28면이어야 합니다.');
+    }
+    const roles = new Map([
+      ['cover', 'cover-front'], ['inside-front', 'cover-back'], ['month-front', 'monthly-front'],
+      ['month-back', 'monthly-back'], ['inside-back', 'back-cover-front'], ['back-cover', 'back-cover-back']
+    ]);
+    const mappedTargets = new Set();
+    return spec.pages.map(source => {
+      const role = roles.get(source.pageRole);
+      const isMonthly = role === 'monthly-front' || role === 'monthly-back';
+      const target = targetPages.find(page => page.role === role &&
+        (!isMonthly || page.calendarMonth === source.month));
+      if (!target || mappedTargets.has(target.id)) {
+        throw new RangeError(`연결할 수 없는 시안 페이지: ${source.pageIndex}`);
+      }
+      mappedTargets.add(target.id);
+      return { source, target };
+    });
+  }
+
+  // Convert the editable source slots, including intentionally empty photo frames.
+  function prepareFamilyTimeline(spec, resolvedPhotos = {}) {
+    if (spec?.schemaVersion !== 'designer-slots.v1' || !Array.isArray(spec.pages)) {
+      throw new TypeError('지원하지 않는 테마 시안 형식입니다.');
+    }
+    const source = spec.pages.find(page => page.pageRole === 'inside-front');
+    if (source?.arrangement !== 'family-timeline' || !Array.isArray(source.slots) || !source.slots.length) {
+      throw new TypeError('표지 뒷면의 가족 연대기 구성이 필요합니다.');
+    }
+    const inset = source.composition?.reviewInset ?? 0;
+    if (!Number.isFinite(inset) || inset < 0 || inset >= 50) {
+      throw new RangeError('가족 연대기 여백을 확인해 주세요.');
+    }
+    const pendingPhotos = [];
+    const slotIds = new Set();
+    const elements = source.slots.map(slot => {
+      const { slotId, xPct, yPct, wPct, hPct, role } = slot;
+      if (typeof slotId !== 'string' || !slotId || slotIds.has(slotId) ||
+          ![xPct, yPct, wPct, hPct].every(Number.isFinite) || xPct < 0 || yPct < 0 ||
+          wPct <= 0 || hPct <= 0 || xPct + wPct > 100.001 || yPct + hPct > 100.001) {
+        throw new RangeError('가족 연대기의 개체 ID 또는 배치를 확인해 주세요.');
+      }
+      slotIds.add(slotId);
+      const element = {
+        id: `theme.family-timeline.${slotId}`, role, x: xPct + inset, y: yPct,
+        width: wPct * (1 - inset / 50), height: hPct, zIndex: 1
+      };
+      if (role === 'photo') {
+        // The caller supplies a resolved original from the editor asset pipeline.
+        const original = Object.hasOwn(resolvedPhotos, slotId) ? resolvedPhotos[slotId] : null;
+        const src = typeof original?.src === 'string' ? original.src : '';
+        if (!src && slot.previewBindings?.length) {
+          pendingPhotos.push({ slotId, assetIds: slot.previewBindings.map(binding => binding.assetId).filter(Boolean) });
+        }
+        return { ...element, type: 'image-frame', fit: 'cover',
+          image: { ...(src ? { src } : {}), fit: 'cover', focalPoint: { x: 0.5, y: 0.5 } },
+          style: { background: '#e8e4de', stroke: '#a8a29e', strokeWidth: 1, borderRadius: 3 }
+        };
+      }
+      if (slot.type !== 'text') throw new TypeError(`지원하지 않는 가족 연대기 개체: ${slotId}`);
+      const text = slot.textStyle ?? {};
+      const heading = role === 'title' || role === 'subtitle';
+      const year = role === 'event-year';
+      return { ...element, type: 'text', content: String(slot.defaultText ?? slot.previewText ?? ''),
+        style: {
+          fontSize: (text.sizeCqw > 0 ? text.sizeCqw : role === 'title' ? 4 : 1.5) * 10,
+          fontReferenceWidthPx: 1000, fontWeight: text.weight ?? (role === 'title' ? 700 : 400),
+          ...(text.family ? { fontFamily: text.family } : {}),
+          lineHeight: text.lineHeight ?? 1.22, padding: 0, verticalAlign: 'middle',
+          textAlign: heading ? text.align ?? 'left' : 'center',
+          color: year ? '#ffffff' : text.color ?? source.style?.ink ?? '#292524',
+          ...(year ? { background: true, backgroundColor: '#57534e' } : {})
+        }
+      };
+    });
+    return {
+      elements, pendingPhotos,
+      backgroundColor: source.style?.background?.color ?? '#fafaf9'
+    };
+  }
+
+  function applyFamilyTimeline(project, spec, resolvedPhotos, { allowMissingOriginals = false } = {}) {
+    const target = project.book?.pageInstances?.find(page => page.role === 'cover-back');
+    if (project.productType?.category !== 'desk' || target?.number !== 2) {
+      throw new RangeError('탁상형 초안의 2면(표지 뒷면)이 필요합니다.');
+    }
+    const plan = prepareFamilyTimeline(spec, resolvedPhotos);
+    if (plan.pendingPhotos.length && !allowMissingOriginals) {
+      throw new Error('가족 연대기에 연결할 사진 원본을 먼저 확인해 주세요.');
+    }
+    target.overrides = { ...target.overrides, pageBackgroundColor: plan.backgroundColor };
+    project.book.elementsByPage[target.id] = plan.elements;
+    return target;
+  }
+
+  function createThemeDeskDraft(design, options, dependencies, resolvedPhotos = {}, { allowMissingOriginals = false } = {}) {
+    const spec = design?.design_spec;
+    const year = Number(design?.year ?? spec?.canvas?.year);
+    const startMonth = Number(design?.start_month ?? spec?.canvas?.startMonth ?? 1);
+    if (!Number.isInteger(year) || year < 1900 || year > 2100 ||
+        !Number.isInteger(startMonth) || startMonth < 1 || startMonth > 12) {
+      throw new RangeError('시안의 연도와 시작월을 확인해 주세요.');
+    }
+    const draft = createProject({ ...options, year, startMonth, type: 'desk',
+      template: 'minimal', frontInsertCount: 0, rearInsertCount: 0 }, dependencies);
+    const mapping = mapDeskThemePages(draft, spec);
+    applyFamilyTimeline(draft, spec, resolvedPhotos, { allowMissingOriginals });
+    draft.template.metadata = { name: design.title, description: design.description ?? '',
+      edition: year, isStandard: false, state: 'draft' };
+    draft.template.themeSource = { setId: design.set_id, schemaVersion: spec.schemaVersion };
+    const months = draft.book.pageInstances.filter(page => page.role === 'monthly-front');
+    draft.template.masters.calendar.calendarRegion = mapping.some(({ source }) =>
+      source.pageRole === 'month-front' && source.slots.some(slot => slot.role === 'memo'))
+      ? { x: 4, y: 13, width: 60, height: 82 } : { x: 4, y: 13, width: 92, height: 82 };
+
+    const warnings = [];
+    for (const { source, target } of mapping) {
+      if (target.role === 'cover-back') continue;
+      const elements = [];
+      const add = (type, role, bounds, values = {}) => elements.push({
+        id: `theme.${target.id}.${elements.length + 1}`, type, role, zIndex: elements.length + 1,
+        x: bounds[0], y: bounds[1], width: bounds[2], height: bounds[3], ...values
+      });
+      const text = (role, content, bounds, style = {}) => add('text', role, bounds, {
+        content: String(content), style: { padding: 0, fontSize: 22, fontReferenceWidthPx: 1000,
+          color: source.style?.ink ?? '#292524', verticalAlign: 'middle', ...style }
+      });
+      const slots = source.slots;
+      const columns = Math.min(6, Math.max(2, Number(source.composition?.columns) || 4));
+      const cardWidth = 92 / columns;
+      const cardHeight = 79 / Math.ceil(12 / columns);
+      const cardX = index => 4 + index % columns * cardWidth;
+      const cardY = index => 15 + Math.floor(index / columns) * cardHeight;
+      const positioned = slot => [slot.xPct, slot.yPct, slot.wPct ?? slot.widthPct, slot.hPct];
+      const boundsFor = (slot, fallback) => positioned(slot).every(Number.isFinite) ? positioned(slot) : fallback;
+      const images = slots.filter(slot => slot.type === 'image' || slot.role === 'art');
+      const imageSide = source.composition?.imageSide === 'right';
+      const stacked = source.arrangement === 'rows';
+      images.forEach((slot, index) => {
+        const original = Object.hasOwn(resolvedPhotos, slot.slotId) ? resolvedPhotos[slot.slotId]?.src : null;
+        if (!original && slot.previewBindings?.some(binding => binding.assetId)) {
+          warnings.push({ pageIndex: source.pageIndex, slotId: slot.slotId });
+        }
+        const fallback = target.role === 'monthly-front' ? [68, 54, 28, 38]
+          : stacked ? [4 + index * 92 / images.length, 7, 88 / images.length, 68]
+          : [imageSide ? 46 : 4, 8 + index * 80 / images.length, 50, 76 / images.length];
+        const fit = slot.fit === 'contain' ? 'contain' : 'cover';
+        add('image-frame', slot.role, boundsFor(slot, fallback), {
+          fit, image: { ...(original ? { src: original } : {}), fit, focalPoint: { x: 0.5, y: 0.5 } }
+        });
+      });
+      if (target.role === 'monthly-back' && source.arrangement === 'monthly-planner') {
+        text('planner-month', `${target.calendarMonth}월`, [4, 4, 92, 9], { fontSize: 30, fontWeight: 700 });
+        add('monthly-schedule', 'monthly-schedule', [4, 17, 45, 68], { title: '이달의 일정', maxItems: 10 });
+      }
+      if (source.arrangement === 'annual') {
+        add('year-calendar', 'year-calendar', [4, 8, 92, 87], { columns: source.composition?.columns ?? 4,
+          startMonth, monthCount: 12, rowsMode: 'inherit', showWeekdayHeader: true });
+      }
+      if (['scheduler', 'scheduler-layout'].includes(source.arrangement)) {
+        months.forEach((page, index) => {
+          const x = cardX(index);
+          const y = cardY(index);
+          text('scheduler-month', `${page.calendarMonth}월`, [x, y, cardWidth - 1, cardHeight * 0.22], { fontWeight: 700 });
+          add('memo', 'scheduler-memo', [x, y + cardHeight * 0.48, cardWidth - 1, cardHeight * 0.48],
+            { memoLayout: 'lines', title: '', lineCount: 3 });
+        });
+      }
+      if (slots.some(slot => slot.role === 'memo')) {
+        const bounds = target.role === 'monthly-front'
+          ? [68, 28, 28, images.length ? 24 : 64] : [imageSide ? 4 : 54, 27, 42, 65];
+        add('memo', 'memo', bounds, { memoLayout: 'lines', title: '', lineCount: 6 });
+      }
+      if (slots.some(slot => slot.role === 'date-strip')) {
+        add('month-date-strip', 'month-date-strip', [4, 82, 92, 12], { monthSource: 'page', showDate: true, showWeekday: true });
+      }
+      if (target.role === 'monthly-front' && slots.some(slot => slot.role === 'adjacent-months')) {
+        add('mini-calendar-prev', 'mini-calendar-prev', [68, 57, 28, 17]);
+        add('mini-calendar-next', 'mini-calendar-next', [68, 76, 28, 17]);
+      }
+      slots.filter(slot => slot.type === 'text' || slot.role === 'year').forEach(slot => {
+        if (slot.role === 'scheduler-card') {
+          const index = months.findIndex(page => page.calendarMonth === slot.month);
+          if (index < 0) return;
+          text(slot.role, slot.defaultText ?? '', [cardX(index), cardY(index) + cardHeight * 0.23,
+            cardWidth - 1, cardHeight * 0.24], { fontSize: 13 });
+          return;
+        }
+        const content = slot.role === 'year' ? year : slot.defaultText ?? slot.previewText;
+        if (!content) return;
+        const fallback = slot.role === 'year' ? [5, 8, 90, 15]
+          : target.role === 'monthly-front' ? [68, 13, 28, 12]
+          : target.role === 'monthly-back' ? [imageSide ? 4 : 54, 16, 42, 10]
+          : [5, slot.role === 'page-heading' ? 4 : 73, 90, 10];
+        const bounds = boundsFor(slot, fallback);
+        const fontSize = (slot.textStyle?.sizeCqw ?? (slot.role === 'year' ? 5 : 2.2)) * 10;
+        if (target.role === 'cover-front' && slot.role === 'year' && source.coverYearFormat === 'year-calendar') {
+          const [x, y, width, height] = bounds;
+          text('year', content, [x, y, width, height * 0.72], { fontSize, fontWeight: 700 });
+          text('year-calendar-label', 'CALENDAR', [x, y + height * 0.72, width, height * 0.28],
+            { fontSize: fontSize * 0.32, fontWeight: 600 });
+          return;
+        }
+        text(slot.role, content, bounds, {
+          fontSize,
+          fontWeight: slot.textStyle?.weight ?? 500, textAlign: slot.textStyle?.align ?? 'left',
+          ...(slot.textStyle?.family ? { fontFamily: slot.textStyle.family } : {})
+        });
+      });
+      if (source.style?.background?.color) target.overrides.pageBackgroundColor = source.style.background.color;
+      draft.book.elementsByPage[target.id] = elements;
+    }
+    if (warnings.length && !allowMissingOriginals) throw new Error('시안 사진 원본을 먼저 확인해 주세요.');
+    return draft;
+  }
+
   function createPrintReadyProject(options,dependencies){const project=createProject(options,dependencies);return root.ACDLNativePrintAuthoring?.initializeProject(project)??project}
-  root.ACDLProjectDocument = Object.freeze({ createProject, createPrintReadyProject, migrateProject, isDeskPlannerStandardDocument, isDeskSampleThreeDocument });
+  root.ACDLProjectDocument = Object.freeze({ createProject, createPrintReadyProject, mapDeskThemePages, prepareFamilyTimeline, applyFamilyTimeline, createThemeDeskDraft, migrateProject, isDeskPlannerStandardDocument, isDeskSampleThreeDocument });
 })(typeof window !== 'undefined' ? window : globalThis);

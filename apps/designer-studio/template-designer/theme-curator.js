@@ -89,7 +89,11 @@
         ['lucky-characters','귀여운 캐릭터·응원행운',/캐릭터|마스코트|응원행운|소원|칭찬 기록/gi,['캐릭터'],'illustration','3','5'],
         ['school-class','학교·학급·유치원',/학교|학급|유치원|우리 반|학사|등교/gi,['학교','학생','유치원'],'split','1','3'],
         ['color-grid','디자인 달력',/숫자 중심|연도 단독|기하학|색면|타이포그래피|포스터형|조형/gi,['도형','기하','색면'],'numeric','5','11'],
-        ['plant-observation','스페셜 테마 달력',/식물 관찰|식물도감|식물 도감|도판|관찰 일지|관찰 기록|도감|탐조|별자리|제철 식재료/gi,[],'illustration','2','10']
+        ['plant-observation','스페셜 테마 달력',/식물 관찰|식물도감|식물 도감|도판|관찰 일지|관찰 기록|도감|탐조|별자리|제철 식재료/gi,[],'illustration','2','10'],
+        ['youth-daily','청춘·일상 기록',/청춘|청소년|일상 기록|이솔|해준|구름|보리|청춘 일상/gi,['친구','가족','연인'],'full','2','10'],
+        ['korea-small-cities','한국 소도시 여행',/한국 소도시|소도시 여행|국내 소도시|강릉|전주|광양|경주|담양|서귀포|속초|통영|순천|단양|공주|양평/gi,['소도시','도시','여행'],'full','4','2'],
+        ['city-illustration','도시 골목·카페 일러스트',/도시 일러스트|도시 스케치|카페 거리|도시 골목|건축 일러스트|도시 풍경/gi,['도시','건축','카페'],'full','4','2'],
+        ['indoor-plants','실내 관엽식물',/실내 식물|실내식물|관엽식물|플랜테리어|식물 관찰|몬스테라|알로카시아|스킨답서스|극락조|테이블야자|아레카야자|고무나무|산세베리아|스투키|필레아|호야|아이비|금전수|아글라오네마|필로덴드론|싱고니움|드라세나|칼라테아|알로에 베라|켄챠야자/gi,['식물','잎','화분'],'illustration','2','10']
     ];
 
     const placeVocabulary = [
@@ -162,9 +166,16 @@
         return {status:'classified',key,label,group:themes.includes(theme) && themes.indexOf(theme)<9 ? 'main' : 'expansion',
             origin:retained ? values.referenceThemeMode : 'inferred', evidence:inferred.find(row=>row.theme===theme).evidence,
             requiredSubjects, profile:{id:profile.id,version:profile.version},
-            requests:{cover:{coverType,guidance:roleGuidance.cover,pageIntent:pageIntents.cover},
+            requests:{cover:{coverType,guidance:roleGuidance.cover,pageIntent:pageIntents.cover,
+                    assetBundle:window.ThemeCreatorAssetBundles2027?.[key]?.id ?? null},
                 layout:{front,back,requiredSubjects,insideFront,insideBack,
-                    guidance:roleGuidance.layout,pageIntents,assetHints:profile.expandedKeywords},
+                    guidance:roleGuidance.layout,pageIntents,assetHints:profile.expandedKeywords,
+                    assetBundle:window.ThemeCreatorAssetBundles2027?.[key]?.id ?? null,
+                    assetBundleStatus:window.ThemeCreatorAssetBundles2027?.[key]?.status ?? null,
+                    assetRules:key==='indoor-plants' ? {primarySubjectOnly:true,excludeTags:['튤립','데이지','부케','꽃다발','꽃집','들꽃']} :
+                        key==='youth-daily' ? {preferredCategory:'사람 1'} :
+                        key==='korea-small-cities' ? {preferredCategory:'05_감성풍경_사계절여행'} :
+                        key==='city-illustration' ? {preferredCategory:'환경'} : {}},
                 copy:{themeLabel:label,direction:description,guidance:roleGuidance.copy,pageIntents},
                 style:{themeLabel:label,guidance:roleGuidance.style,palette,monthBackStyle:['4','12'].includes(back) ? 'planner' : back==='5' ? 'motifs' : back==='11' ? 'blocks' : 'editorial'}}};
     }
@@ -174,6 +185,61 @@
         const instruction = [values.title,values.description,values.direction].filter(Boolean).join(' ');
         return /(?:연도|숫자)\s*(?:만|로만|외에는\s*없이)|calendar\s*(?:없이|생략|빼)/i.test(instruction)
             ? 'year-only' : 'year-calendar';
+    }
+
+    function refineDraft(draft, feedback) {
+        const request = String(feedback ?? '').trim().slice(0,600);
+        if (!request) throw new Error('큐레이터에게 전달할 추가 요청을 입력해 주세요.');
+        const previous = draft.theme_brief?.options ?? {};
+        const originalDescription = String(previous.description ?? draft.description ?? '');
+        const description = [originalDescription, request].filter(Boolean).join(' · ');
+        const values = {
+            ...previous, title:draft.title, description, userPreference:request,
+            referenceThemeKey:draft.theme_classification?.key ?? '',
+            referenceThemeMode:'selected'
+        };
+        const brief = createBrief(values);
+        const profile = window.ThemeProfiles.get(brief.classification?.key);
+        const pageIntents = {...(profile?.pageIntents ?? {})};
+        const roleGuidance = {...(profile?.roleGuidance ?? {})};
+        const stopWords = new Set(['실제','보다','사진보다','중심으로','정보는','월별로','짧게','표시해줘','해줘','해주세요','하고','으로','에서','및','더','좀','매우','또한']);
+        const knownWords = new Set([...(profile?.coreKeywords ?? []),...(profile?.expandedKeywords ?? [])]);
+        const additionalKeywords = [...new Set(request.replace(/[.!?~]/g,'').split(/[\s,，、·/]+/).map(word=>word.trim()).filter(word=>word.length>1 && word.length<20 && !stopWords.has(word) && ![...knownWords].some(known=>known.includes(word)||word.includes(known))))].slice(0,12);
+        const classification = brief.classification ? {
+            ...brief.classification,
+            requests:{
+                ...brief.classification.requests,
+                cover:{...brief.classification.requests.cover,guidance:[brief.classification.requests.cover.guidance,request].filter(Boolean).join(' · '),userRequest:request},
+                layout:{...brief.classification.requests.layout,guidance:[brief.classification.requests.layout.guidance,request].filter(Boolean).join(' · '),
+                    pageIntents:Object.fromEntries(Object.entries(brief.classification.requests.layout.pageIntents??{}).map(([key,value])=>[key,[value,request].filter(Boolean).join(' · ')])),
+                    userRequest:request},
+                copy:{...brief.classification.requests.copy,guidance:[brief.classification.requests.copy.guidance,request].filter(Boolean).join(' · '),userRequest:request},
+                style:{...brief.classification.requests.style,guidance:[brief.classification.requests.style.guidance,request].filter(Boolean).join(' · '),userRequest:request}
+            }
+        } : brief.classification;
+        const months = (draft.months ?? []).map((month,index) => ({
+            ...month,
+            prompt_subject:[month.prompt_subject,brief.monthlyDirections[index],request].filter(Boolean).join(' · ')
+        }));
+        return {
+            ...draft,
+            description:originalDescription,
+            theme_brief:{
+                ...brief,
+                options:{...values,description:originalDescription},
+                originalDescription,
+                curatorFeedback:request,
+                additionalKeywords,
+                pageIntents,
+                roleGuidance
+            },
+            theme_classification:classification,
+            cover:{
+                ...draft.cover,
+                prompt_subject:[draft.cover?.prompt_subject,roleGuidance.cover,request].filter(Boolean).join(' · ')
+            },
+            months
+        };
     }
 
     function createBrief(values) {
@@ -249,5 +315,5 @@
     const profileOptions = () => [...themes.map(([id,label])=>({id,label})),
         ...window.ThemeProfiles.registered.map(({id,label})=>({id,label}))];
 
-    window.ThemeCurator = Object.freeze({profileOptions, createBrief,coverYearFormat, classifyTheme, proposeProfile, describeCoverDirection, describeParticipation, planPages, monthBackOptions, monthBackUsesImages, designerPresets, monthlyDirections:Object.freeze(monthlyDirections)});
+    window.ThemeCurator = Object.freeze({refineDraft,profileOptions, createBrief,coverYearFormat, classifyTheme, proposeProfile, describeCoverDirection, describeParticipation, planPages, monthBackOptions, monthBackUsesImages, designerPresets, monthlyDirections:Object.freeze(monthlyDirections)});
 })();

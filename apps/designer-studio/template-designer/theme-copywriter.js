@@ -40,12 +40,17 @@
         });
     }
 
-    function recommendCoverTitle(draft, language) {
+    function recommendCoverTitle(draft, language, direction = '') {
         const theme = draft.title.replace(/\b2027\b/g, '').trim().slice(0, 32);
         const english = language === 'en' || (language !== 'ko' && !/[가-힣]/.test(theme));
         const titles = english ? [theme, 'A Year of ' + theme, theme + ' in Twelve Months']
             : [theme, theme + '의 열두 달', '한 해의 ' + theme];
-        const alternatives = [...new Set(titles.filter(title => title && title.length <= 48))];
+        const named = direction.match(/[“「"']([^”」"']{1,48})[”」"']/)?.[1];
+        const keywords = draft.theme_brief?.additionalKeywords ?? [];
+        const subject = keywords[0];
+        const preferred = named || (subject ? (english ? theme+' · '+subject : subject+'을 담은 '+theme) : '');
+        if (preferred && preferred.length<=48 && draft.cover.title!==preferred) return preferred;
+        const alternatives = [...new Set([preferred,...titles].filter(title => title && title.length <= 48))];
         return alternatives[(alternatives.indexOf(draft.cover.title) + 1) % alternatives.length] ?? draft.cover.title;
     }
 

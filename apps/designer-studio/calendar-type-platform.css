@@ -18,3 +18,5 @@
 
 /* Extra sample actions wrap without shrinking labels into vertical text. */
 .type-card-actions{flex-wrap:wrap;align-items:stretch}.type-card-actions button{flex:1 1 130px!important;min-width:110px;width:auto!important;white-space:normal;word-break:keep-all;line-height:1.4}.type-card-actions button:first-child{flex:0 0 64px!important;min-width:64px}
+
+.type-card-actions .type-card-theme-start{flex-basis:100%!important}

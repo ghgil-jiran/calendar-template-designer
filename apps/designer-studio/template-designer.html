@@ -32,6 +32,16 @@
     </script>
     <style>
 .scheduler-thumbnail{display:block;aspect-ratio:2;background:url('./template-designer/scheduler-layout-thumbnails.webp') no-repeat;background-size:300% 600%}
+/* Theme Creator preview: keep mini-calendar dates legible in narrow side panels. */
+.cell-mini-calendar{padding:5px!important}
+.cell-mini-calendar strong{font-size:10px!important;line-height:1.1!important;margin-bottom:4px!important}
+.cell-mini-grid{font-size:clamp(6.5px,1cqw,8.5px)!important;line-height:1.12!important;gap:1px}
+.cell-mini-week{min-height:0}
+.cell-mini-week span{overflow:hidden}
+.cell-mini-week .merged{font-size:clamp(5px,.78cqw,6.5px)!important;letter-spacing:-.04em}
+.shared-screen-mini-calendar .mini-grid{font-size:clamp(7px,1.05cqw,10px)!important;line-height:1.05}
+.shared-screen-mini-calendar .mini-grid span{min-height:0;overflow:hidden;white-space:nowrap}
+
 [data-scheduler-choice][aria-pressed="true"]{border-color:#fbbf24}
 .scheduler-sheet{position:relative;width:100%;height:100%;overflow:hidden;container-type:inline-size;background:var(--scheduler-paper);color:var(--scheduler-ink)}
 .scheduler-slot{position:absolute;overflow:hidden;padding:.55cqw;border:.12cqw solid color-mix(in srgb,var(--scheduler-accent) 38%,transparent);font-size:2cqw;line-height:1.1}
@@ -61,6 +71,19 @@
 .review-footer { position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.5rem; border-top:1px solid #3f3f46; }
 #reviewJsonDetails { margin-inline-end:auto; }
 .review-json { position:absolute; z-index:1; left:clamp(.65rem,2vw,2rem); bottom:100%; width:min(36rem,calc(100% - 1.3rem)); max-height:55vh; overflow:auto; }
+.cover-review-current { display:grid; grid-template-areas:"preview" "options" "intent"; gap:1rem; align-items:start; }
+.cover-review-preview { grid-area:preview; width:80%; }
+.cover-review-options { grid-area:options; }
+.cover-review-intent { grid-area:intent; min-width:0; overflow-wrap:anywhere; }
+.cover-review-card-image { max-width:14.4rem; margin-inline:auto; }
+.cover-review-candidates { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; }
+@media (min-width:600px) {
+    .cover-review-current { grid-template-columns:minmax(0,3fr) minmax(0,2fr); grid-template-areas:"preview intent" "options intent"; }
+    .cover-review-candidates { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (min-width:900px) {
+    .cover-review-candidates { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
 .review-face-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; }
 @media (min-width:600px) { .review-face-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (min-width:1120px) { .review-face-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
@@ -278,13 +301,10 @@
                 <!-- View Mode Buttons -->
                 <div class="bg-studio border border-studioBorder rounded-lg p-1 flex items-center text-xs">
                     <button id="btnViewPresets" type="button" onclick="switchViewMode('presets')" class="px-3 py-1.5 rounded-md font-medium text-gray-400 hover:text-white">프리셋 갤러리</button>
+                    <button id="btnViewAllThemes" type="button" onclick="switchViewMode('allThemes')" class="px-3 py-1.5 rounded-md font-medium text-gray-400 hover:text-white">전체 테마 보기</button>
                     <button id="btnViewGrid" onclick="switchViewMode('grid')" class="px-3 py-1.5 rounded-md font-medium transition-all flex items-center gap-1.5 bg-amber-900/40 text-amber-200 border border-amber-700/50">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
                         전체 한눈에 보기
-                    </button>
-                    <button id="btnViewDesk" onclick="switchViewMode('desk')" class="px-3 py-1.5 rounded-md font-medium text-gray-400 hover:text-white transition-all flex items-center gap-1.5">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
-                        탁상 거치 뷰
                     </button>
                     <button id="btnViewSpread" onclick="switchViewMode('spread')" class="px-3 py-1.5 rounded-md font-medium text-gray-400 hover:text-white transition-all flex items-center gap-1.5">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
@@ -449,6 +469,15 @@
             <div id="presetGalleryCards" class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"></div>
         </section>
 
+        <section id="viewAllThemes" class="hidden space-y-5" aria-labelledby="allThemesHeading">
+            <div class="flex flex-wrap items-end justify-between gap-2">
+                <div><h2 id="allThemesHeading" class="text-xl font-serif text-amber-100">전체 테마 보기</h2>
+                    <p class="text-sm text-gray-400">프리셋 등록 여부와 관계없이 현재 저장된 모든 테마 시안을 보여줍니다.</p></div>
+                <p id="allThemesCount" class="text-xs text-gray-400"></p>
+            </div>
+            <div id="allThemesCards" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"></div>
+        </section>
+
         <!-- 1. GALLERY GRID VIEW -->
         <section id="viewGrid" class="hidden space-y-6">
             <div class="flex items-center justify-between">
@@ -465,70 +494,6 @@
             <!-- CARD GRID CONTAINER -->
             <div id="cardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
                 <!-- Dynamically populated by JS -->
-            </div>
-        </section>
-
-        <!-- 2. DESK MOCKUP VIEW -->
-        <section id="viewDesk" class="hidden space-y-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-zinc-900/80 border border-zinc-800 p-4 rounded-xl">
-                <div>
-                    <h2 class="text-lg font-serif text-amber-100 flex items-center gap-2">
-                        실제 탁상 거치 3D 모의 시뮬레이션
-                    </h2>
-                    <p class="text-xs text-gray-400">책상 위 실물 달력의 질감과 넘김 효과를 미리 경험해보세요.</p>
-                </div>
-                <div class="flex items-center gap-3">
-                    <button onclick="prevDeskMonth()" class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-xs rounded border border-zinc-700 flex items-center gap-1">
-                        ← 이전 달
-                    </button>
-                    <select id="deskMonthSelect" onchange="changeDeskMonth(this.value)" class="bg-zinc-950 border border-zinc-700 text-amber-200 text-xs rounded px-3 py-1.5 font-serif focus:outline-none">
-                        <!-- Populated by JS -->
-                    </select>
-                    <button onclick="nextDeskMonth()" class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-xs rounded border border-zinc-700 flex items-center gap-1">
-                        다음 달 →
-                    </button>
-                    <button onclick="flipDeskCard()" class="px-3 py-1.5 bg-amber-900/60 hover:bg-amber-800 text-amber-200 text-xs rounded border border-amber-700 flex items-center gap-1 font-medium ml-2">
-                        🔄 앞/뒷면 뒤집기
-                    </button>
-                </div>
-            </div>
-
-            <!-- DESK ENVIRONMENT CANVAS -->
-            <div class="relative w-full min-h-[550px] bg-gradient-to-b from-zinc-950 via-stone-950 to-zinc-900 border border-zinc-800/80 rounded-2xl p-6 sm:p-12 flex flex-col items-center justify-center overflow-hidden">
-                <!-- Desk Surface Background Light Glow -->
-                <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-amber-950/20 via-transparent to-transparent pointer-events-none"></div>
-
-                <!-- 3D STAND & CARD CONTAINER -->
-                <div class="relative z-10 w-full max-w-xl perspective-1000">
-                    
-                    <!-- TRIANGLE STAND BASE SHADOW -->
-                    <div class="absolute -bottom-8 left-1/2 -translate-x-1/2 w-[92%] h-12 bg-black/80 blur-xl rounded-full desk-shadow pointer-events-none"></div>
-
-                    <!-- FLIP CARD OBJECT -->
-                    <div id="deskFlipCard" class="relative w-full aspect-[4/3] transform-style-3d cursor-pointer calendar-shadow rounded-t-xl" onclick="flipDeskCard()">
-                        
-                        <!-- FRONT CARD FACE -->
-                        <div id="deskCardFront" class="absolute inset-0 w-full h-full backface-hidden rounded-xl overflow-hidden border border-stone-300">
-                            <!-- Filled dynamically -->
-                        </div>
-
-                        <!-- BACK CARD FACE -->
-                        <div id="deskCardBack" class="absolute inset-0 w-full h-full backface-hidden rotate-y-180 rounded-xl overflow-hidden border border-stone-300">
-                            <!-- Filled dynamically -->
-                        </div>
-                    </div>
-
-                    <!-- STAND BASE VISUAL -->
-                    <div class="w-[104%] -ml-[2%] h-7 bg-gradient-to-r from-stone-800 via-stone-700 to-stone-800 rounded-b-md shadow-2xl flex items-center justify-between px-4 text-[9px] text-stone-400 font-mono">
-                        <span>SERIES: ART_SEASON_OBJECT_01</span>
-                        <span>FINISH: MATTE COATING 250GSM</span>
-                    </div>
-                </div>
-
-                <p class="mt-8 text-xs text-stone-400 font-light flex items-center gap-2">
-                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping"></span>
-                    달력을 클릭하면 180도 뒤집어 뒷면 달력 표를 확인할 수 있습니다.
-                </p>
             </div>
         </section>
 
@@ -633,17 +598,20 @@
     <script src="./template-designer/sample-catalog.js?v=20261129.sample-reference6"></script>
     <script src="./template-designer/year-style.js?v=cover-year-calendar1"></script>
     <script src="./template-designer/preview-asset-catalog.js?v=408"></script>
-    <script src="./template-designer/preview-assets.js?v=cover-direction1"></script>
+    <script src="./template-designer/preview-assets.js?v=cover-review-actions1"></script>
     <script src="./template-designer/year-assets.js?v=visual-typography1"></script>
-    <script src="./template-designer/cover-art-director.js?v=role-refinements1"></script>
+    <script src="./template-designer/cover-background-catalog.js?v=2027-assets2"></script>
+    <script src="./template-designer/cover-art-director.js?v=cover-background-assets1"></script>
     <script src="./template-designer/theme-profiles.js?v=theme-registration1"></script>
     <script src="./template-designer/theme-curator.js?v=cover-year-calendar1"></script>
     <script src="./template-designer/scheduler-layouts.js?v=1"></script>
-    <script src="./template-designer/layout-architect.js?v=scheduler-layouts1"></script>
-    <script src="./template-designer/theme-copywriter.js?v=copy41-integrated"></script>
-    <script src="./template-designer/visual-stylist.js?v=role-refinements1"></script>
+    <script src="./template-designer/layout-architect.js?v=cover-review-actions1"></script>
+    <script src="./template-designer/theme-copywriter.js?v=cover-review-actions1"></script>
+    <script src="./template-designer/visual-stylist.js?v=cover-expression-variants1"></script>
     <script src="./template-designer/template-orchestrator.js?v=copy41-integrated"></script>
     <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
+    <script src="./template-designer/theme-curator-asset-bundles-2027.js?v=theme-catalog1"></script>
+    <script src="./template-designer/theme-curator-bundle-presets.js?v=20261206.bundle-presets1"></script>
     <script src="./template-designer/theme-curator-review.js?v=layout-handoff1"></script>
     <script>
         // --- 1. MULTI-TEMPLATE SETS REGISTRY ---
@@ -791,17 +759,56 @@
             activeDesignIndex(index) === index && isDesignPreset(set));
         const presetCards = document.getElementById('presetGalleryCards');
         const presetStatus = document.getElementById('presetGalleryStatus');
+        const allThemesCards = document.getElementById('allThemesCards');
+        const allThemesCount = document.getElementById('allThemesCount');
+        function renderAllThemesGallery() {
+            const entries = CALENDAR_SETS_REGISTRY.map((set,index)=>({set,index}))
+                .filter(({set,index})=>activeDesignIndex(index)===index && set && set.cover && Array.isArray(set.months));
+            allThemesCount.textContent = `총 ${entries.length}개 테마 · 프리셋 ${entries.filter(({set})=>isDesignPreset(set)).length}개`;
+            allThemesCards.innerHTML = entries.map(({set,index})=>{
+                let cover = '';
+                try { cover=createFrontCardHTML({...set.cover,month:0},set); }
+                catch (error) { console.warn('테마 표지 미리보기 생성 실패:',set.set_id,error); }
+                const preset=isDesignPreset(set);
+                const builtIn=index<builtInCount;
+                return `<article class="min-w-0 rounded-xl border ${index===currentSetIndex?'border-amber-500':'border-zinc-800'} bg-zinc-900 p-3">
+                    <button type="button" data-open-theme="${escapeHtml(set.set_id)}" class="block w-full text-left">
+                        <div class="aspect-[4/3] overflow-hidden rounded-lg bg-zinc-950">${cover || '<div class="grid h-full place-items-center text-sm text-gray-500">표지 미리보기를 준비할 수 없습니다.</div>'}</div>
+                        <div class="mt-2 flex flex-wrap items-center gap-1">
+                            <span class="rounded bg-zinc-800 px-2 py-0.5 text-[10px]">${builtIn?'기본 테마':'사용자 시안'}</span>
+                            <span class="rounded ${preset?'bg-amber-950 text-amber-200':'bg-zinc-800 text-zinc-400'} px-2 py-0.5 text-[10px]">${preset?'프리셋':'프리셋 미등록'}</span>
+                        </div>
+                        <h3 class="mt-2 break-words font-semibold">${escapeHtml(set.title)}</h3>
+                        <p class="mt-1 line-clamp-2 text-xs text-gray-400">${escapeHtml(set.description||set.subtitle||'')}</p>
+                    </button>
+                    <button type="button" data-open-theme="${escapeHtml(set.set_id)}" class="mt-3 w-full rounded border border-zinc-700 px-3 py-2 text-xs hover:border-amber-600">이 테마 열기</button>
+                </article>`;
+            }).join('');
+        }
+        allThemesCards.addEventListener('click',event=>{
+            const button=event.target.closest('[data-open-theme]');
+            if(!button)return;
+            const setId=button.dataset.openTheme;
+            const index=CALENDAR_SETS_REGISTRY.findIndex((set,candidate)=>activeDesignIndex(candidate)===candidate && set?.set_id===setId);
+            if(index<0)return;
+            switchTemplateSet(index);
+            switchViewMode('grid');
+        });
         function renderPresetGallery() {
-            const presets = savedPresets();
-            presetStatus.textContent = presets.length ? '' : '등록된 프리셋이 없습니다. 템플릿 세트에서 시안을 열고 프리셋으로 등록할 수 있습니다.';
+            const presets = savedPresets().filter(set=>set && set.cover && Array.isArray(set.months));
+            presetStatus.textContent = presets.length ? '' : '등록된 프리셋이 없습니다. 전체 테마 보기에서 프리셋 상태를 확인해 주세요.';
             presetCards.innerHTML = presets.map(set => {
                 const index = CALENDAR_SETS_REGISTRY.indexOf(set);
-                const cover = createFrontCardHTML({...set.cover, month:0},set);
+                let cover = '';
+                try { cover = createFrontCardHTML({...set.cover, month:0},set); }
+                catch (error) { console.warn('프리셋 표지 미리보기 생성 실패:',set.set_id,error); }
                 return `<article class="min-w-0 rounded-xl border border-zinc-800 bg-zinc-900 p-3">
-                    <div class="aspect-[4/3] overflow-hidden rounded-lg" aria-label="${escapeHtml(set.title)} 표지">${cover}</div>
+                    <div class="aspect-[4/3] overflow-hidden rounded-lg" aria-label="${escapeHtml(set.title)} 표지">${cover || '<div class="grid h-full place-items-center text-sm text-gray-500">표지 미리보기를 준비할 수 없습니다.</div>'}</div>
                     <h3 class="mt-3 break-words font-semibold text-gray-100">${escapeHtml(set.title)}</h3>
                     ${set.preset_category ? `<p class="mt-1 text-sm text-gray-400">${escapeHtml(set.preset_category)}</p>` : ''}
+                    ${set.theme_brief?.sourceAssetStatus === 'source-zip-pending-upload' ? '<p class="mt-1 text-xs text-amber-200">원본 이미지 패키지 연결 전 · 기존 라이브러리 에셋으로 미리보기</p>' : ''}
                     <div class="mt-3 flex flex-wrap gap-2">
+                        <button type="button" data-preset-open="${index}" class="rounded-md border border-zinc-600 px-3 py-2 text-sm text-gray-200">테마 열기</button>
                         <button type="button" data-preset-create="${index}" class="rounded-md bg-amber-900 px-3 py-2 text-sm font-medium text-amber-100">이 시안으로 만들기</button>
                         <button type="button" data-preset-edit="${index}" class="rounded-md border border-zinc-600 px-3 py-2 text-sm text-gray-200">이 시안 변경하기</button>
                         <button type="button" data-preset-evaluate="${index}" aria-haspopup="dialog" class="rounded-md border border-amber-800 px-3 py-2 text-sm text-amber-100">시안 평가하기</button>
@@ -811,11 +818,15 @@
             }).join('');
         }
         presetCards.addEventListener('click', event => {
-            const action = event.target.closest('[data-preset-create],[data-preset-edit],[data-preset-evaluate],[data-preset-rebuild]');
+            const action = event.target.closest('[data-preset-open],[data-preset-create],[data-preset-edit],[data-preset-evaluate],[data-preset-rebuild]');
             if (!action) return;
-            const set = CALENDAR_SETS_REGISTRY[Number(action.dataset.presetCreate ?? action.dataset.presetEdit ?? action.dataset.presetEvaluate ?? action.dataset.presetRebuild)];
+            const index = Number(action.dataset.presetOpen ?? action.dataset.presetCreate ?? action.dataset.presetEdit ?? action.dataset.presetEvaluate ?? action.dataset.presetRebuild);
+            const set = CALENDAR_SETS_REGISTRY[index];
             if (!set || !isDesignPreset(set)) return;
-            if (action.hasAttribute('data-preset-evaluate')) {
+            if (action.hasAttribute('data-preset-open')) {
+                switchTemplateSet(index);
+                switchViewMode('grid');
+            } else if (action.hasAttribute('data-preset-evaluate')) {
                 openPresetEvaluation(set);
             } else if (action.hasAttribute('data-preset-rebuild')) {
                 openDraftForm(set,true);
@@ -872,6 +883,7 @@
             document.getElementById('templateSetSelect').value = currentSetIndex;
             loadActiveSet(currentSetIndex);
             renderPresetGallery();
+            renderAllThemesGallery();
             deleteDialog.close();
             showToast('시안을 삭제했습니다.');
         }
@@ -932,6 +944,7 @@
                 if (calendarDataset !== CALENDAR_SETS_REGISTRY[currentSetIndex]) loadActiveSet(currentSetIndex);
                 updatePresetButton();
                 renderPresetGallery();
+                renderAllThemesGallery();
                 if (data.migrationFailed) showToast('기존 시안은 브라우저에 남아 있습니다.');
             } else if (data.action === 'deleted') {
                 finishDesignDelete(data);
@@ -950,8 +963,10 @@
             loadActiveSet(0);
             switchViewMode('presets');
             renderPresetGallery();
+            renderAllThemesGallery();
             requestDesignerStorage('load');
             loadThemeProfiles();
+            loadNewThemeAssets();
         });
 
         document.getElementById('importJsonFile').addEventListener('change', async event => {
@@ -1022,9 +1037,11 @@
         let coverVariation = 0;
         let layoutVariation = -1;
         let coverCandidates = [];
+        let coverStyleCandidates = null;
+        let recentCoverExpressions = [];
+        let selectedCoverStyleId = null;
         const refinementSteps = {layout:0,expression:0,background:0};
         let selectedCoverIndex = 0;
-        let yearVariation = 0;
         let numericCoverHistory = [];
         let draftRevision = 0;
         let evaluationSummary = null;
@@ -1056,10 +1073,30 @@
             const select = draftForm.elements.themeProfile;
             const selected = select.value;
             select.replaceChildren(new Option('자동 추천',''));
-            for (const profile of window.ThemeCurator.profileOptions()) select.add(new Option(profile.label,profile.id));
+            for (const profile of window.ThemeCurator.profileOptions()) {
+                const pending = window.ThemeCreatorAssetBundles2027?.[profile.id]?.status === 'source-zip-pending-upload';
+                select.add(new Option(profile.label+(pending ? ' · 원본 에셋 연결 대기' : ''),profile.id));
+            }
             if (Array.from(select.options).some(option=>option.value===selected)) select.value = selected;
         }
 
+        async function loadNewThemeAssets(){
+            if(window.parent===window||Object.values(window.ThemeCreatorAssetBundles2027).every(bundle=>bundle.catalogFiles))return;
+            try{
+                const {graphics}=await requestThemeProfiles('load-new-theme-assets');
+                window.DesignerPreviewAssets.registerThemeAssets(graphics);
+                for(let i=0;i<builtInCount;i++){
+                    const set=CALENDAR_SETS_REGISTRY[i],key=set.theme_brief?.sourceAssetBundle;
+                    if(!key)continue;
+                    const bundle=window.ThemeCreatorAssetBundles2027[key];
+                    const required=[...(bundle.cover||[]),...(bundle.monthly||[]).flat()];
+                    const count=required.filter(path=>window.DesignerPreviewAssets.sourceThemeAsset(bundle,path,'slot')).length;
+                    const next=designer.prepareDraft({...set,image_plan:undefined,theme_brief:{...set.theme_brief,sourceAssetStatus:count===required.length?'connected':'source-zip-pending-upload'}});
+                    CALENDAR_SETS_REGISTRY[i]=next;
+                }
+                loadActiveSet(currentSetIndex);renderPresetGallery();renderAllThemesGallery();
+            }catch(error){showToast('신규 테마 원본 이미지 조회 실패: '+error.message);}
+        }
         async function loadThemeProfiles() {
             if (window.parent===window) return;
             try {
@@ -1233,7 +1270,6 @@
                 for (const key of ['insideFront','insideBack','front','back']) coverInput[key] = 'auto';
                 coverVariation = 0;
                 layoutVariation = -1;
-                yearVariation = 0;
                 numericCoverHistory = [];
                 for (const key of Object.keys(refinementSteps)) refinementSteps[key] = 0;
                 generatedDraft = normalizeImportedSet(draft);
@@ -1565,7 +1601,6 @@
                 coverInput = values;
                 coverVariation = 0;
                 for (const key of Object.keys(refinementSteps)) refinementSteps[key] = 0;
-                yearVariation = 0;
                 layoutVariation = -1;
                 const json = JSON.stringify(designer.withDesignSpec(draft), null, 2);
                 generatedDraft = normalizeImportedSet(JSON.parse(json));
@@ -1666,79 +1701,190 @@
             </div><p class="mt-1 text-sm">선택한 설정은 다음 추천에 반영됩니다.</p>`;
         }
 
+        function coverStyleOptions(draft, designs) {
+            return designs.flatMap((design,index)=>{
+                const options=window.VisualStylist.coverTypographyCandidates(designer.selectCoverCandidate(draft,design));
+                return options.length ? options.map(option=>({...option,id:index+'-'+option.id,
+                    label:[design.wireframe?.label,option.label].filter(Boolean).join(' · ')}))
+                    : [{id:String(index),label:design.wireframe?.label ?? coverTypes[design.type],design}];
+            });
+        }
+
         function refreshCoverCandidates(overrides = {}) {
             const selected = generatedDraft.cover.cover_design;
             const mode = overrides.mode;
-            const input = {...coverInput,...overrides,themeKey:generatedDraft.theme_classification?.key,
-                coverGuidance:generatedDraft.theme_classification?.requests?.cover};
+            const direction = overrides.direction ?? '';
+            const reviewed = direction ? window.ThemeCurator.refineDraft(generatedDraft,direction) : generatedDraft;
+            const input = {...coverInput,...overrides,themeKey:reviewed.theme_classification?.key,
+                coverGuidance:reviewed.theme_classification?.requests?.cover};
             const director = window.CoverArtDirector;
-            if (Object.hasOwn(refinementSteps, mode)) {
-                const step = refinementSteps[mode];
-                coverCandidates = director.reviseCover(input,selected,mode,step,numericCoverHistory,3);
-                selectedCoverIndex = -1;
-                refinementSteps[mode] += 3;
-                return;
+            const architect = window.LayoutArchitect;
+            const assets = window.DesignerPreviewAssets;
+            const bindings = generatedDraft.image_plan?.find(page=>page.pageNumber===1)?.slots
+                .map(({assetId,assetUsage})=>({assetId,assetUsage})) ?? [];
+            const preserveImages = design=>({...design,coverAssetBindings:bindings});
+            const withDirection = design=>direction ? {...design,recommendationDirection:direction,conceptNote:
+                [design.conceptNote, '추가 요청 · '+direction].filter(Boolean).join(' · ')} : design;
+            if (!mode) {
+                recentCoverExpressions=[];
+                coverStyleCandidates=null;
+                selectedCoverStyleId=null;
             }
-            const alternatives = director.reviseCover(
-                input, selected, mode, coverVariation, numericCoverHistory, mode==='new' ? 3 : 2);
-            coverCandidates = mode==='new' ? alternatives : [selected, ...alternatives];
-            selectedCoverIndex = mode==='new' ? -1 : 0;
-            coverVariation += alternatives.length;
-            numericCoverHistory = [...numericCoverHistory, ...coverCandidates.map(candidate => candidate.yearArt?.digits).filter(Boolean)].slice(-24);
+            if (mode==='expression') {
+                const step=refinementSteps.expression++;
+                const query=[input.title,input.description,direction].filter(Boolean).join(' ');
+                const expressionKey=design=>design.coverExpression ?? JSON.stringify([design.titleStyle,design.serif,design.yearLayout,design.yearFill,design.yearArt?.assetId,design.yearArt?.font]);
+                const expressions=selected.wireframe
+                    ? director.reviseCover({...input,recentExpressions:recentCoverExpressions},selected,mode,step,numericCoverHistory,3)
+                    : ['editorial','year','stacked'].map((titleStyle,index)=>({
+                        ...designer.recommendCoverYear(generatedDraft,query,step+index).cover.cover_design,
+                        titleStyle,serif:index===1
+                    })).filter(design=>expressionKey(design)!==expressionKey(selected) && !recentCoverExpressions.includes(expressionKey(design)));
+                coverStyleCandidates=expressions.map((design,index)=>({id:'expression-'+index,
+                    label:design.wireframe?.label ?? '연도 스타일 '+(index+1),design:withDirection(preserveImages(design))}));
+                recentCoverExpressions=[...recentCoverExpressions,...expressions.map(expressionKey)].slice(-6);
+                selectedCoverStyleId=null;
+                return coverStyleCandidates.length;
+            }
+            let alternatives;
+            const step=refinementSteps[mode] ?? coverVariation;
+            const fullMedia=selected.archetype==='full_bleed_overlay' ||
+                selected.wireframe?.slots.some(slot=>['art','photo'].includes(slot.role)&&slot.wPct>=85&&slot.hPct>=80);
+            if (mode==='background' && fullMedia) {
+                const bundle=window.ThemeCreatorAssetBundles2027?.[generatedDraft.theme_brief?.sourceAssetBundle ?? input.themeKey];
+                const bundleCovers=(bundle?.cover ?? []).map(path=>assets.sourceThemeAsset(bundle,path,'full_bleed')?.assetId).filter(Boolean);
+                const illustration=selected.type==='illustration';
+                const query={...architect.imageQuery(reviewed,reviewed.cover),
+                    ...(illustration ? {requiredMedia:'illustration'} : {})};
+                const ranked=[...bundleCovers,...assets.alternativeCoverAssets(query,'full_bleed')];
+                const available=[...new Set(ranked)].filter(id=>id!==bindings[0]?.assetId);
+                alternatives=Array.from({length:Math.min(3,available.length)},(_,index)=>({
+                    ...selected,coverAssetBindings:[{assetId:available[(step+index)%available.length],assetUsage:'full_bleed'},...bindings.slice(1)],
+                    useRecommendedCoverAsset:true,
+                    wireframe:{...selected.wireframe,label:'전면 이미지 변경 '+(index+1)}
+                }));
+            } else if (mode==='new') {
+                const {coverType,coverCount,coverArchetype,coverPresetType,preset,...flexible}=input;
+                alternatives=director.reviseCover({...flexible,forceNewConcept:true},selected,mode,step,numericCoverHistory,3)
+                    .map(design=>({...design,useRecommendedCoverAsset:true}));
+            } else {
+                alternatives=director.reviseCover(input,selected,mode,step,numericCoverHistory,mode==='layout' ? 4 : mode ? 3 : 2);
+                if (mode==='layout') {
+                    const geometry=design=>JSON.stringify(design.wireframe?.slots.map(({role,xPct,yPct,wPct,hPct,frameColumns})=>
+                        [role,xPct,yPct,wPct,hPct,frameColumns]));
+                    const seen=new Set([geometry(selected)]);
+                    alternatives=alternatives.filter(design=>{
+                        const key=geometry(design);
+                        if(seen.has(key))return false;
+                        seen.add(key);
+                        return true;
+                    }).slice(0,3);
+                }
+                if (mode==='layout' || mode==='background') alternatives=alternatives.map(preserveImages);
+            }
+            if (Object.hasOwn(refinementSteps,mode)) refinementSteps[mode]+=Math.max(1,alternatives.length);
+            else coverVariation+=Math.max(1,alternatives.length);
+            coverCandidates=mode ? alternatives.map(withDirection) : [selected,...alternatives];
+            selectedCoverIndex=mode ? -1 : 0;
+            if (mode) {
+                coverStyleCandidates=mode==='background' || mode==='new' ? coverStyleOptions(generatedDraft,coverCandidates) : null;
+                selectedCoverStyleId=null;
+            }
+            numericCoverHistory=[...numericCoverHistory,...coverCandidates.map(candidate=>candidate.yearArt?.digits).filter(Boolean)].slice(-24);
+            return alternatives.length;
         }
 
         function renderCoverCandidates(draft) {
             return `<fieldset class="mt-3 rounded border border-zinc-600 p-2">
                 <legend>커버 아트 디렉터 · 표지 후보</legend>
-                <div class="grid gap-2 sm:grid-cols-3">${coverCandidates.map((candidate, index) => {
+                <div class="cover-review-candidates">${coverCandidates.map((candidate, index) => {
                     const selected = index === selectedCoverIndex;
                     const cover = {...draft.cover, cover_design:candidate};
                     return `<button type="button" data-cover-candidate="${index}" aria-pressed="${selected}"
                         class="rounded border p-2 ${selected ? 'border-amber-400' : 'border-zinc-600'}">
-                        <div class="aspect-[4/3] overflow-hidden rounded" aria-hidden="true">${renderDraftFace(cover,false,draft,draft.draft_layout.pages[0])}</div>
+                        <div class="cover-review-card-image aspect-[4/3] w-full overflow-hidden rounded" aria-hidden="true">${renderDraftFace(cover,false,draft,draft.draft_layout.pages[0])}</div>
                         <span>${escapeHtml((coverTypes[candidate.type] ?? '표지')+' · '+(candidate.wireframe?.label ?? '후보 '+(index+1))+' · 사진 '+candidate.photos+'장')}${selected ? ' · 선택됨' : ''}</span>
                     </button>`;
                 }).join('')}</div>
             </fieldset>`;
         }
 
+        function renderCoverTypographyComparison(cover,draft){
+            const design=cover.cover_design;
+            const candidates=coverStyleCandidates ?? window.VisualStylist.coverTypographyCandidates(draft);
+            if(!candidates.length)return '';
+            return `<fieldset class="mt-3 rounded border border-zinc-600 p-2">
+                <legend>제목·연도 스타일 비교</legend>
+                <div class="cover-review-candidates">${candidates.map(({id,label,design:candidate})=>`
+                    <button type="button" data-cover-typography="${id}" aria-pressed="${coverStyleCandidates ? selectedCoverStyleId===id : design.typographyPreset===id}" class="rounded border border-zinc-600 p-2">
+                        <div class="cover-review-card-image aspect-[4/3] w-full overflow-hidden rounded" aria-hidden="true">${renderDraftFace({...cover,cover_design:candidate},false,draft,draft.draft_layout.pages[0])}</div>
+                        <span>${escapeHtml(label)}</span>
+                    </button>`).join('')}</div>
+                <p data-typography-fit-status role="status" class="mt-2 text-sm text-amber-200"></p>
+            </fieldset>`;
+        }
         function renderCoverReview(cover,draft) {
             const design = cover.cover_design;
             const yearAsset = window.ACDLDesignerYearStyle.vectorYearLibrary.find(asset => asset.id === design.yearArt?.assetId);
             const yearImage = window.DesignerYearAssets.forPage(draft,{role:'cover'});
-            const typeCandidates = window.VisualStylist.coverTypographyCandidates(draft);
-            const typographyCompare = typeCandidates.length ? `<fieldset class="mt-3 rounded border border-zinc-600 p-2">
-                <legend>제목·연도 스타일 비교</legend>
-                <div class="grid gap-2 sm:grid-cols-2">${typeCandidates.map(({id,label,design:candidate})=>`
-                    <button type="button" data-cover-typography="${id}" aria-pressed="${design.typographyPreset===id}" class="rounded border border-zinc-600 p-2">
-                        <div class="aspect-[4/3] overflow-hidden rounded" aria-hidden="true">${renderDraftFace({...cover,cover_design:candidate},false,draft,draft.draft_layout.pages[0])}</div>
-                        <span>${label}</span>
-                    </button>`).join('')}</div>
-                <p data-typography-fit-status role="status" class="mt-2 text-sm text-amber-200"></p>
-            </fieldset>` : '';
-            const hasTitle = !design.wireframe || design.wireframe.slots.some(slot => ['title','bubble'].includes(slot.role));
-            const hasYear = design.wireframe?.slots.some(slot => slot.role === 'year');
-            const actions = [...(design.wireframe ? [['layout','다른 구성'], ...(hasYear || hasTitle ? [['expression','다른 연도 및 주제 표현']] : []), ...(design.type==='full' && design.archetype==='full_bleed_overlay' ? [] : [['background','다른 배경']])] : []), ['new','새로운 추천']];
-            return `<div class="mt-3 mx-auto aspect-[4/3] max-w-lg overflow-hidden rounded">${renderDraftFace(cover,false,draft,draft.draft_layout.pages[0])}</div>
+            const actions=[['layout','다른 구성'],['expression','다른 연도 및 주제 표현'],['background','다른 배경'],
+                ['title','표지 제목만 다시 추천'],['new','새로운 추천']];
+            const backgroundAsset=window.CoverBackgroundCatalog.get(design.coverStyleTokens?.backgroundAssetId);
+            const hasCustomAsset=cover.illustration_image && !design.useRecommendedCoverAsset;
+            const assetIds=window.LayoutArchitect.imageSelections(draft,1,cover)
+                .filter(binding=>binding.assetId).map(binding=>binding.assetId);
+            return `<section aria-labelledby="currentCoverHeading" class="rounded border border-zinc-600 bg-zinc-900 p-3">
+                <h3 id="currentCoverHeading" class="font-semibold text-amber-100">현재 표지</h3>
+                <div class="mt-3 cover-review-current">
+                <div class="cover-review-preview aspect-[4/3] overflow-hidden rounded">${renderDraftFace(cover,false,draft,draft.draft_layout.pages[0])}</div>
+                <section class="cover-review-intent rounded border border-zinc-700 p-3" aria-labelledby="coverIntentHeading">
+                <h4 id="coverIntentHeading" class="font-semibold text-amber-100">연출 의도와 에셋 설명</h4>
                 <p class="mt-2 font-semibold">${escapeHtml(design.wireframe?.label ?? coverTypes[design.type] + " · " + coverLayouts[design.layout][0])} · ${design.type === 'type' && design.yearFill === 'photo' ? (usesDigitTiles(design.yearLayout) && design.yearPhotoMode === 'digits' ? '숫자 프레임 4개' : '연도 사진 프레임 1개') : '사진 '+design.photos+'컷'}</p>
                 ${design.wireframe ? "" : `<p>${coverBackgrounds[design.background]}${design.type === 'numeric' ? (yearAsset ? ' · 연도 벡터 ' + yearAsset.label : '') : ` · ${coverTitleStyles[design.titleStyle] || coverTitleStyles.editorial} · ${design.serif ? '명조 계열' : '고딕 계열'} · ${design.reason}`}</p>`}
-                ${design.conceptNote ? `<details class="mt-2"><summary>연출 의도와 에셋 설명</summary>
-                    <p>${escapeHtml(design.conceptNote)}</p>
-                    ${design.wireframe.slots.filter(slot => slot.assetSpec).map(slot => `<p>${escapeHtml(slot.displayLabel ?? '연도 그래픽')} · ${escapeHtml(slot.assetSpec.intent)}${slot.uploadGuideText ? ' · ' + escapeHtml(slot.uploadGuideText) : ''}</p>`).join('')}
-                </details>` : ''}
+                ${design.conceptNote ? `<p class="mt-2">${escapeHtml(design.conceptNote)}</p>` : ''}
+                ${design.wireframe?.slots.some(slot => slot.assetSpec) ? `<ul class="mt-3 grid gap-2">
+                    ${design.wireframe.slots.filter(slot => slot.assetSpec).map(slot => `<li><strong>${escapeHtml(slot.displayLabel ?? '연도 그래픽')}</strong>
+                        <p>${escapeHtml(slot.assetSpec.intent)}</p>
+                        ${slot.uploadGuideText ? `<p class="text-gray-400">${escapeHtml(slot.uploadGuideText)}</p>` : ''}</li>`).join('')}
+                </ul>` : ''}
+                ${backgroundAsset ? `<p class="mt-2 text-sm"><strong>배경 에셋 · ${escapeHtml(backgroundAsset.title)}</strong>
+                    <span class="block">${escapeHtml(backgroundAsset.categoryLabel)} · ${escapeHtml(backgroundAsset.activePalette.paletteName)}</span>
+                    <span class="block">${escapeHtml(backgroundAsset.description)}</span></p>` : ''}
+                ${hasCustomAsset ? '<p class="mt-2 text-sm">연결된 이미지 · 직접 등록한 표지 이미지</p>' : ''}
+                ${assetIds.length ? `<p class="mt-2 text-sm">연결된 이미지 · ${assetIds.map(id=>escapeHtml(
+                    window.DesignerPreviewAssets.describeAsset(id)?.subject || id.split('/').pop())).join(' · ')}</p>` : ''}
                 ${yearImage ? `<p class="mt-1 text-sm">연도 이미지 · ${escapeHtml(yearImage.description)}</p>` : ''}
+                </section>
+                <div class="cover-review-options">
+                <label class="mt-2 grid gap-1">새로운 추천에 반영할 방향 (선택)<input id="coverDirection" maxlength="120" class="rounded border border-zinc-600 bg-zinc-900 p-2" placeholder="${design.type === 'numeric' ? '예: 따뜻하게, 배경 없이' : '예: 더 따뜻하게, 명조 서체'}"></label>
+                <div class="mt-2 flex flex-wrap gap-2">
+                    ${actions.map(([mode,label]) => `<button type="button" data-next-cover="${mode}" class="rounded border border-zinc-600 px-3 py-1">${label}</button>`).join('')}
+                </div>
+                <p id="coverChange" role="status" class="mt-2 text-sm text-amber-200"></p>
                 ${coverYearControls(cover,yearImage)}
                 ${numericCoverControls(design)}
-                ${typographyCompare}
-                <div class="mt-2 flex flex-wrap gap-2">
-                    ${hasTitle ? '<button type="button" data-refresh-cover-title class="rounded border border-zinc-600 px-3 py-1">표지 제목만 다시 추천</button>' : ''}
-                    ${!design.wireframe && (design.yearArt || design.type === 'type') ? '<button type="button" data-refresh-cover-year class="rounded border border-zinc-600 px-3 py-1">연도 표현만 다시 추천</button>' : ''}
                 </div>
-                <p id="coverChange" class="mt-1 text-gray-300" role="status"></p>
-                <label class="mt-2 grid gap-1">새로운 추천에 반영할 방향 (선택)<input id="coverDirection" maxlength="120" class="rounded border border-zinc-600 bg-zinc-900 p-2" placeholder="${design.type === 'numeric' ? '예: 따뜻하게, 배경 없이' : '예: 더 따뜻하게, 명조 서체'}"></label>
-                <div class="mt-2 flex flex-wrap gap-2">${actions.map(([mode,label]) => `<button type="button" data-next-cover="${mode}" class="rounded border border-zinc-600 px-3 py-1">${label}</button>`).join('')}</div>`;
+                </div>
+                </section>`;
         }
         document.getElementById('draftReviewSummary').addEventListener('click', async event => {
+            const refineButton = event.target.closest('[data-refine-theme]');
+            if(refineButton && generatedDraft){
+                const feedback=document.getElementById('curatorAdditionalRequest')?.value.trim();
+                const status=document.getElementById('curatorRefineStatus');
+                if(!feedback){status.textContent='추가 요청을 입력해 주세요.';return;}
+                const source=generatedDraft;refineButton.disabled=true;status.textContent='테마와 페이지 방향을 다시 해석하고 있습니다.';
+                try{
+                    generatedDraft=designer.prepareDraft(window.ThemeCurator.refineDraft(source,feedback));
+                    if(generatedDraft.theme_brief?.options) coverInput={...coverInput,...generatedDraft.theme_brief.options,direction:feedback};
+                    coverVariation=0;selectedCoverIndex=-1;refreshCoverCandidates({mode:'new',direction:feedback});
+                    draftOutput.value=JSON.stringify(designer.withDesignSpec(generatedDraft),null,2);
+                    showDraftReview(generatedDraft);
+                    document.getElementById('reviewTab-curator').click();
+                    const nextStatus=document.getElementById('curatorRefineStatus');if(nextStatus)nextStatus.textContent='추가 요청을 반영했습니다. 변경된 해석과 추천안을 확인해 주세요.';
+                }catch(error){status.textContent=error.message||'추가 요청을 반영하지 못했습니다.';refineButton.disabled=false;}
+                return;
+            }
             const schedulerButton = event.target.closest('[data-scheduler-role]');
             if (schedulerButton && generatedDraft) {
                 const {schedulerRole:role,schedulerChoice:id} = schedulerButton.dataset;
@@ -1755,10 +1901,11 @@
             const typographyButton = event.target.closest('[data-cover-typography]');
             if (typographyButton && generatedDraft) {
                 const id = typographyButton.dataset.coverTypography;
-                const candidate = window.VisualStylist.coverTypographyCandidates(generatedDraft).find(entry=>entry.id===id);
+                const candidate = (coverStyleCandidates ?? window.VisualStylist.coverTypographyCandidates(generatedDraft)).find(entry=>entry.id===id);
                 if (!candidate) return;
-                generatedDraft = designer.selectCoverCandidate(generatedDraft,candidate.design);
-                if (selectedCoverIndex>=0) coverCandidates[selectedCoverIndex] = candidate.design;
+                generatedDraft = designer.prepareDraft(designer.selectCoverCandidate(generatedDraft,candidate.design));
+                selectedCoverStyleId=id;
+                selectedCoverIndex=-1;
                 draftOutput.value = JSON.stringify(designer.withDesignSpec(generatedDraft),null,2);
                 showDraftReview(generatedDraft);
                 document.querySelector(`[data-cover-typography="${id}"]`)?.focus();
@@ -1834,29 +1981,11 @@
                 document.querySelector('[data-next-layout]').focus();
                 return;
             }
-            const titleButton = event.target.closest('[data-refresh-cover-title]');
-            const yearButton = event.target.closest('[data-refresh-cover-year]');
-            if (generatedDraft && coverInput && (titleButton || yearButton)) {
-                if (titleButton) {
-                    const previousTitle = generatedDraft.cover.title;
-                    generatedDraft.cover.title = window.ThemeCopywriter.recommendCoverTitle(generatedDraft, coverInput.language);
-                    if (pendingReviewCopy?.cover === previousTitle) pendingReviewCopy.cover = generatedDraft.cover.title;
-                    generatedDraft.cover.show_numeric_title = true;
-                } else {
-                    generatedDraft = designer.recommendCoverYear(generatedDraft,
-                        [coverInput.title, coverInput.description].filter(Boolean).join(' '), yearVariation++);
-                    coverCandidates[selectedCoverIndex] = generatedDraft.cover.cover_design;
-                }
-                draftOutput.value = JSON.stringify(designer.withDesignSpec(generatedDraft), null, 2);
-                showDraftReview(generatedDraft);
-                document.getElementById('coverChange').textContent = titleButton ? '표지 제목을 갱신했습니다.' : '연도 표현을 갱신했습니다.';
-                document.querySelector(titleButton ? '[data-refresh-cover-title]' : '[data-refresh-cover-year]').focus();
-                return;
-            }
             const candidate = event.target.closest('[data-cover-candidate]');
             if (candidate && generatedDraft) {
                 selectedCoverIndex = Number(candidate.dataset.coverCandidate);
-                generatedDraft = designer.selectCoverCandidate(generatedDraft, coverCandidates[selectedCoverIndex]);
+                selectedCoverStyleId=null;
+                generatedDraft = designer.prepareDraft(designer.selectCoverCandidate(generatedDraft, coverCandidates[selectedCoverIndex]));
                 draftOutput.value = JSON.stringify(designer.withDesignSpec(generatedDraft), null, 2);
                 showDraftReview(generatedDraft);
                 document.querySelector(`[data-cover-candidate="${selectedCoverIndex}"]`).focus();
@@ -1869,11 +1998,31 @@
                 form: document.getElementById('numericCoverForm')?.value,
                 color: document.getElementById('numericCoverColor')?.value
             };
-            refreshCoverCandidates({direction, numericOptions, mode:recommendation.dataset.nextCover});
+            const mode=recommendation.dataset.nextCover;
+            let message;
+            if (mode==='title') {
+                const reviewed=direction ? window.ThemeCurator.refineDraft(generatedDraft,direction) : generatedDraft;
+                const previous=generatedDraft.cover.title;
+                const title=window.ThemeCopywriter.recommendCoverTitle(reviewed,coverInput.language,direction);
+                generatedDraft={...generatedDraft,cover:{...generatedDraft.cover,title,show_numeric_title:true}};
+                if(pendingReviewCopy?.cover===previous)pendingReviewCopy.cover=title;
+                draftOutput.value=JSON.stringify(designer.withDesignSpec(generatedDraft),null,2);
+                message='모든 표지 미리보기의 제목을 갱신했습니다.';
+            } else {
+                const count=refreshCoverCandidates({direction,numericOptions,mode});
+                message=count ? ({
+                    layout:'현재 콘셉트를 유지한 구성 후보 '+count+'개를 표시했습니다.',
+                    expression:'제목·연도 스타일 비교에 표현 후보 '+count+'개를 표시했습니다.',
+                    background:'표지 후보와 제목·연도 스타일 비교에 배경 후보를 표시했습니다.',
+                    new:'새로운 표지 콘셉트 후보 '+count+'개를 표시했습니다.'
+                })[mode] : mode==='expression'
+                    ? '최근 미리보기와 다른 표현 후보가 없습니다. 추천 방향을 바꿔 보세요.'
+                    : '이 표지에 적용할 다른 후보를 찾지 못했습니다.';
+            }
             showDraftReview(generatedDraft);
-            document.getElementById('coverChange').textContent = ({layout:'새 구성 3개를 제안했습니다. 기존 선택은 아래 미리보기에 유지됩니다.',expression:'연도 및 주제 표현 후보를 제안했습니다.',background:'배경 후보를 제안했습니다.'})[recommendation.dataset.nextCover] ?? '선택한 표지와 비교할 새 후보를 추가했습니다.';
-            document.getElementById('coverDirection').value = direction;
-            document.querySelector(`[data-next-cover="${recommendation.dataset.nextCover}"]`)?.focus();
+            document.getElementById('coverChange').textContent=message;
+            document.getElementById('coverDirection').value=direction;
+            document.querySelector(`[data-next-cover="${mode}"]`)?.focus();
         });
         function requestReviewCopy(draft, values, iteration) {
             const layout = draft.draft_layout;
@@ -2058,6 +2207,7 @@
             const activeTab = opening ? (rebuildingPreset ? 'cover' : 'curator')
                 : draftReviewTabs.querySelector('[aria-selected="true"]').id.replace('reviewTab-','');
             const panel = (id,content) => `<section id="reviewPanel-${id}" role="tabpanel" aria-labelledby="reviewTab-${id}" tabindex="0"${id===activeTab ? '' : ' hidden'}>${content}</section>`;
+            const coverDirection = opening ? '' : document.getElementById('coverDirection')?.value ?? '';
             const scrollTop = reviewScroll.scrollTop;
             const expandedScheduler = [...(reviewScroll.querySelectorAll?.('details[open] [data-scheduler-role]') ?? [])].map(node=>node.dataset.schedulerRole);
             const values = draft.face_preferences ?? {};
@@ -2069,6 +2219,14 @@
                 draftOutput.value = JSON.stringify(designer.withDesignSpec(draft),null,2);
             }
             const layout = draft.draft_layout;
+            const curatorProfile = window.ThemeProfiles.get(draft.theme_classification?.key);
+            const curatorIntents = draft.theme_classification?.requests?.layout?.pageIntents ?? curatorProfile?.pageIntents ?? {};
+            const curatorRoleGuidance = draft.theme_classification?.requests ? {
+                cover:draft.theme_classification.requests.cover?.guidance ?? curatorProfile?.roleGuidance?.cover,
+                layout:draft.theme_classification.requests.layout?.guidance ?? curatorProfile?.roleGuidance?.layout,
+                style:draft.theme_classification.requests.style?.guidance ?? curatorProfile?.roleGuidance?.style,
+                copy:draft.theme_classification.requests.copy?.guidance ?? curatorProfile?.roleGuidance?.copy
+            } : curatorProfile?.roleGuidance ?? {};
             const inside = kind => ({annual:'연력', scheduler:'스케줄러', photo:'사진 중심','family-timeline':'가족 연대기'})[kind];
             const front = ['월력', '왼쪽 월력 · 오른쪽 메모', '왼쪽 월력 · 오른쪽 메모와 하단 이미지', '왼쪽 월력 · 오른쪽 메모와 전달·다음 달 미니 월력', '숫자 중심'][Number(layout.month_front) - 1];
             const imageSummary = layout.image_count_mode === 'random-plus' ? layout.image_count + '~' + (layout.image_count_max ?? 4) : layout.image_count;
@@ -2096,17 +2254,18 @@
                     <h3 class="font-semibold text-amber-200">테마 큐레이터 · 콘셉트와 디자인 방향</h3>
                     <p class="mt-1 text-lg font-semibold">${escapeHtml(draft.title)}</p>
                     ${draft.theme_classification ? `<p class="mt-1 text-sm text-amber-100">기준 테마 · ${escapeHtml(draft.theme_classification.label ?? '판단 보류')}${draft.theme_classification.group === 'expansion' ? ' · 확장 영역' : ''}</p>` : ''}
-                    ${draft.theme_brief?.intent?.requirements?.place ? `<p class="mt-1 text-sm">${escapeHtml(draft.theme_brief.intent.direction)}</p>` : ''}
+                    <p class="mt-2 whitespace-pre-wrap">${escapeHtml(draft.theme_brief?.intent?.direction || draft.description || '테마의 중심 소재와 사용 목적을 해석하고 있습니다.')}</p>
                     ${[...new Set((draft.image_plan ?? []).flatMap(page=>page.slots.map(slot=>slot.reason)).filter(reason=>/ (사진|이미지) 필요$/.test(reason ?? '')))].map(reason=>`<p class="mt-1 text-sm text-amber-200">${escapeHtml(reason)}</p>`).join('')}
-                    ${draft.description ? '<p class="mt-1 whitespace-pre-wrap">' + escapeHtml(draft.description) + '</p>' : ''}
-                    <dl class="mt-2 grid gap-1">
+                    <dl class="mt-3 grid gap-1">
                         <div><dt class="inline font-semibold">표지</dt> <dd class="inline">‘${escapeHtml(draft.cover.title)}’</dd></div>
-                        <div><dt class="inline font-semibold">월별 이미지</dt> <dd class="inline">‘${escapeHtml(draft.title)}’를 전체 주제로 유지하고, 아래 월별 장면을 이미지 제작 지시에 추가합니다.</dd></div>
+                        <div><dt class="inline font-semibold">월별 이미지</dt> <dd class="inline">테마의 계절 변화와 월별 장면을 반영합니다.</dd></div>
                         <div><dt class="inline font-semibold">비주얼 스타일리스트</dt> <dd class="inline">표지 배경 ${escapeHtml(draft.cover.cover_design?.coverStyleTokens?.paper ?? draft.cover.cover_design?.paper ?? draft.global_style_lock.paper_bg)} · 월별 강조색 ${escapeHtml([...new Set(draft.months.map(month => month.accent))].join(' / '))}</dd></div>
                     </dl>
-
+                    ${curatorProfile ? `<div class="mt-3 grid gap-2"><div><h4 class="font-semibold text-amber-100">핵심 키워드</h4><p class="mt-1 text-xs text-gray-300">${curatorProfile.coreKeywords.map(escapeHtml).join(' · ')}</p></div>${draft.theme_brief?.additionalKeywords?.length ? `<p class="mt-1 text-xs text-emerald-200">추가 요청 키워드 · ${draft.theme_brief.additionalKeywords.map(escapeHtml).join(' · ')}</p>` : ''}<details><summary class="cursor-pointer text-sm font-semibold">확장 키워드 보기 (${curatorProfile.expandedKeywords.length})</summary><p class="mt-2 text-xs leading-6 text-gray-300">${curatorProfile.expandedKeywords.map(escapeHtml).join(' · ')}</p></details><details open><summary class="cursor-pointer text-sm font-semibold">페이지별 디자인 방향</summary><dl class="mt-2 grid gap-2">${Object.entries(curatorIntents).map(([key,value])=>`<div><dt class="font-semibold text-amber-100">${profilePageLabels[key] ?? key}</dt><dd class="mt-0.5 text-xs text-gray-300">${escapeHtml(value)}</dd></div>`).join('')}</dl></details><details><summary class="cursor-pointer text-sm font-semibold">후속 역할 전달사항</summary><dl class="mt-2 grid gap-2">${Object.entries(curatorRoleGuidance ?? {}).map(([key,value])=>`<div><dt class="font-semibold text-amber-100">${profileRoleLabels[key] ?? key}</dt><dd class="mt-0.5 text-xs text-gray-300">${escapeHtml(value)}</dd></div>`).join('')}</dl></details></div>` : ''}
+                    ${draft.theme_brief?.curatorFeedback ? `<p class="mt-3 rounded bg-emerald-950/40 p-2 text-xs text-emerald-100">추가 요청 반영 · ${escapeHtml(draft.theme_brief.curatorFeedback)}</p>` : ''}
+                    <div class="mt-4 grid gap-2 border-t border-zinc-700 pt-3"><label for="curatorAdditionalRequest" class="font-semibold">테마 큐레이터에게 추가 요청</label><textarea id="curatorAdditionalRequest" rows="3" maxlength="600" class="w-full rounded border border-zinc-600 bg-zinc-900 p-2 text-sm" placeholder="예: 실제 사진 중심으로 구성하고, 월별로 계절 변화가 잘 드러나게 해줘."></textarea><div class="flex flex-wrap items-center gap-2"><button type="button" data-refine-theme class="rounded bg-amber-800 px-3 py-2 text-xs font-semibold">추가 요청 반영하기</button><span id="curatorRefineStatus" role="status" class="text-xs text-amber-200"></span></div></div>
                 </section>`;
-            const coverPanel = coverComparison + (draft.cover.cover_design ? renderCoverCandidates(draft) + renderCoverReview(draft.cover,draft) : '');
+            const coverPanel = coverComparison + (draft.cover.cover_design ? renderCoverReview(draft.cover,draft) + renderCoverCandidates(draft) + renderCoverTypographyComparison(draft.cover,draft) : '');
             const layoutPanel = `
                 <section class="rounded border border-zinc-600 p-3">
                     <h3 class="font-semibold text-amber-200">레이아웃 아키텍트 · 28면 구성</h3>
@@ -2141,6 +2300,8 @@
                 }
                 reviewScroll.scrollTop = scrollTop;
             }
+            const directionInput = document.getElementById('coverDirection');
+            if (directionInput) directionInput.value = coverDirection;
             inspectReviewTypography();
         }
 
@@ -2169,7 +2330,7 @@
         };
 
         function designPairs() {
-            return [calendarDataset.cover, ...calendarDataset.months, ...(calendarDataset.draft_layout ? [{ ...calendarDataset.cover, id: 'ending', month: 13, label: '뒷표지', title: calendarDataset.title }] : [])];
+            return [{...calendarDataset.cover, id:'cover', month:0}, ...calendarDataset.months, ...(calendarDataset.draft_layout ? [{ ...calendarDataset.cover, id: 'ending', month: 13, label: '뒷표지', title: calendarDataset.title }] : [])];
         }
 
         function normalizeHabitRows(rows) {
@@ -2340,7 +2501,8 @@
                 if (cover) return cover;
             }
             if (page.role === 'cover' && item.cover_design) {
-                const cover = renderRecommendedCover(item, item.cover_design, coverOptions());
+                const previewItem = item.cover_design.useRecommendedCoverAsset ? {...item,illustration_image:null} : item;
+                const cover = renderRecommendedCover(previewItem, item.cover_design, coverOptions());
                 if (cover) return cover;
             }
             const year = 2027;
@@ -2383,7 +2545,7 @@
                 const date = new Date(Date.UTC(year, m - 1, 1));
                 const offset = date.getUTCDay();
                 const count = new Date(Date.UTC(year, m, 0)).getUTCDate();
-                return `<div class="${box} h-full grid content-stretch" style="font-size:${tiny ? '1.5' : '2.65'}cqw">${tiny ? '<b style="color:var(--page-accent)">' + (date.getUTCMonth()+1) + '월</b>' : ''}<div class="grid grid-cols-7 text-center items-center tabular-nums">${[...'일월화수목금토'].map((d,i) => '<b style="color:'+(i===0?'#a63d39':i===6?'#355e80':'inherit')+'">' + d + '</b>').join('')}${Array.from({length: 42}, (_, i) => '<span class="border-t border-current/10" style="color:'+(i%7===0?'#a63d39':i%7===6?'#355e80':'inherit')+'">' + (i < offset || i >= offset+count ? '&nbsp;' : i - offset + 1) + '</span>').join('')}</div></div>`;
+                return `<div class="${box} h-full min-h-0 grid content-stretch" style="font-size:${tiny ? '2.05' : '2.65'}cqw;grid-template-rows:${tiny ? 'auto minmax(0,1fr)' : 'minmax(0,1fr)'}">${tiny ? '<b style="font-size:2.25cqw;line-height:1.1;color:var(--page-accent)">' + (date.getUTCMonth()+1) + '월</b>' : ''}<div class="grid min-h-0 grid-cols-7 text-center items-center tabular-nums" style="grid-template-rows:repeat(7,minmax(0,1fr));line-height:1.05">${[...'일월화수목금토'].map((d,i) => '<b class="min-w-0 overflow-hidden" style="color:'+(i===0?'#a63d39':i===6?'#355e80':'inherit')+'">' + d + '</b>').join('')}${Array.from({length: 42}, (_, i) => '<span class="min-w-0 overflow-hidden border-t border-current/10" style="color:'+(i%7===0?'#a63d39':i%7===6?'#355e80':'inherit')+'">' + (i < offset || i >= offset+count ? '&nbsp;' : i - offset + 1) + '</span>').join('')}</div></div>`;
             };
             const framePosition = frame => `position:absolute;left:calc(${frame.xPct}% + 1px);top:calc(${frame.yPct}% + 1px);width:calc(${frame.wPct}% - 2px);height:calc(${frame.hPct}% - 2px);`;
             const imageFrames = n => {
@@ -2569,7 +2731,7 @@
             initCardStates();
             populateSelectOptions();
             renderGridCards();
-            renderDeskCard();
+
             renderSpreadView(calendarDataset.draft_layout ? 0 : 1);
         }
 
@@ -2578,7 +2740,6 @@
         }
 
         function populateSelectOptions() {
-            const deskSelect = document.getElementById('deskMonthSelect');
             const spreadSelect = document.getElementById('spreadMonthSelect');
             
             let optionsHTML = `<option value="0">표지 (COVER)</option>`;
@@ -2587,7 +2748,6 @@
             });
 
             if (calendarDataset.draft_layout) optionsHTML += '<option value="13">뒷표지</option>';
-            deskSelect.innerHTML = optionsHTML;
             spreadSelect.innerHTML = calendarDataset.draft_layout ? optionsHTML : optionsHTML.replace('<option value="0">표지 (COVER)</option>', '');
         }
 
@@ -3046,17 +3206,17 @@
 
         function changeDeskMonth(val) {
             currentDeskIndex = parseInt(val, 10);
-            renderDeskCard();
+
         }
 
         function prevDeskMonth() {
             currentDeskIndex = (currentDeskIndex - 1 + designPairs().length) % designPairs().length;
-            renderDeskCard();
+
         }
 
         function nextDeskMonth() {
             currentDeskIndex = (currentDeskIndex + 1) % designPairs().length;
-            renderDeskCard();
+
         }
 
         // --- 8. SPREAD VIEW LOGIC ---
@@ -3094,40 +3254,27 @@
         function switchViewMode(mode) {
             currentViewMode = mode;
             const presetSec = document.getElementById('viewPresets');
+            const allThemesSec = document.getElementById('viewAllThemes');
             const btnPresets = document.getElementById('btnViewPresets');
+            const btnAllThemes = document.getElementById('btnViewAllThemes');
             const gridSec = document.getElementById('viewGrid');
-            const deskSec = document.getElementById('viewDesk');
             const spreadSec = document.getElementById('viewSpread');
-
             const btnGrid = document.getElementById('btnViewGrid');
-            const btnDesk = document.getElementById('btnViewDesk');
             const btnSpread = document.getElementById('btnViewSpread');
-
             presetSec.classList.toggle('hidden',mode !== 'presets');
+            allThemesSec.classList.toggle('hidden',mode !== 'allThemes');
             btnPresets.setAttribute('aria-pressed',String(mode === 'presets'));
-            gridSec.classList.add('hidden');
-            deskSec.classList.add('hidden');
-            spreadSec.classList.add('hidden');
-
+            btnAllThemes.setAttribute('aria-pressed',String(mode === 'allThemes'));
+            gridSec.classList.toggle('hidden',mode !== 'grid');
+            spreadSec.classList.toggle('hidden',mode !== 'spread');
             const activeBtnClass = "px-3 py-1.5 rounded-md font-medium transition-all flex items-center gap-1.5 bg-amber-900/40 text-amber-200 border border-amber-700/50";
             const inactiveBtnClass = "px-3 py-1.5 rounded-md font-medium text-gray-400 hover:text-white transition-all flex items-center gap-1.5";
-
             btnGrid.className = inactiveBtnClass;
-            btnDesk.className = inactiveBtnClass;
             btnSpread.className = inactiveBtnClass;
-
-            if (mode === 'grid') {
-                gridSec.classList.remove('hidden');
-                btnGrid.className = activeBtnClass;
-            } else if (mode === 'desk') {
-                deskSec.classList.remove('hidden');
-                btnDesk.className = activeBtnClass;
-                renderDeskCard();
-            } else if (mode === 'spread') {
-                spreadSec.classList.remove('hidden');
-                btnSpread.className = activeBtnClass;
-                renderSpreadView(1);
-            }
+            if(mode==='allThemes'){renderAllThemesGallery();btnAllThemes.className=activeBtnClass;}
+            else btnAllThemes.className=inactiveBtnClass;
+            if(mode==='grid'){btnGrid.className=activeBtnClass;}
+            if(mode==='spread'){btnSpread.className=activeBtnClass;renderSpreadView(1);}
         }
 
         function filterCards(type) {
@@ -3220,7 +3367,7 @@
                 const updated = {...calendarDataset,back_cover:{...calendarDataset.back_cover,title}};
                 CALENDAR_SETS_REGISTRY[currentSetIndex] = calendarDataset = updated;
                 renderGridCards();
-                renderDeskCard();
+
                 renderSpreadView(document.getElementById('spreadMonthSelect').value);
                 openSpecModal(item.id);
                 requestDesignerStorage('save',updated);
@@ -3234,7 +3381,7 @@
                     const updated = {...current,cover};
                     CALENDAR_SETS_REGISTRY[currentSetIndex] = calendarDataset = updated;
                     renderGridCards();
-                    renderDeskCard();
+
                     renderSpreadView(document.getElementById('spreadMonthSelect').value);
                     openSpecModal(item.id);
                     requestDesignerStorage('save',updated);
@@ -3258,7 +3405,7 @@
                         : { ...design, cover: updatedItem };
                     CALENDAR_SETS_REGISTRY[currentSetIndex] = calendarDataset = updated;
                     renderGridCards();
-                    renderDeskCard();
+
                     renderSpreadView(document.getElementById('spreadMonthSelect').value);
                     openSpecModal(item.id);
                     if (!requestDesignerStorage('save', updated)) showToast('미리보기를 갱신했습니다. 서버 저장은 템플릿 에디터에서 사용할 수 있습니다.');
@@ -3433,6 +3580,7 @@
             const newIdx = savedIndex === -1 ? CALENDAR_SETS_REGISTRY.length : savedIndex;
             CALENDAR_SETS_REGISTRY[newIdx] = parsed;
             renderPresetGallery();
+            renderAllThemesGallery();
             populateTemplateSetSelector();
             document.getElementById('templateSetSelect').value = newIdx;
             switchTemplateSet(newIdx);

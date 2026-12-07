@@ -6,11 +6,11 @@ import vm from 'node:vm';
 const studio = new URL('../apps/designer-studio/', import.meta.url);
 const html = readFileSync(new URL('template-designer.html', studio), 'utf8');
 
-function engines() {
+function engines(expectedScriptCount = 18) {
     const window = {};
     const context = vm.createContext({window});
     const scripts = [...html.matchAll(/<script src="(\.\/template-designer\/[^?]+)\?[^"]+"><\/script>/g)];
-    assert.equal(scripts.length, 15);
+    if (expectedScriptCount !== null) assert.equal(scripts.length, expectedScriptCount);
     for (const [,path] of scripts) {
         vm.runInContext(readFileSync(new URL(path, studio), 'utf8'), context);
     }
@@ -1255,4 +1255,83 @@ test('theme creator entry and integrated copy output preserve the configured sch
     assert.equal(output.inside.scheduler,'월별 계획');
     assert.equal(output.months[0].backContent,longText);
     assert.equal(output.months[0].frontKeyword,'바다');
+});
+
+test('family theme cover reverse becomes editable objects in a standard 28-face desk draft', async () => {
+    await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/calendar-domain-bridge.js');
+    const {DesignerThemePresets2027: gallery, ACDLDesignerOrchestrator: engine} = engines(null);
+    const family = gallery.create([], rows => rows ?? [])
+        .find(draft => draft.set_id === 'theme-preset-2027-family-home');
+    assert.ok(family);
+    const spec = structuredClone(engine.withDesignSpec(family).design_spec);
+    const source = spec.pages.find(page => page.pageRole === 'inside-front');
+    assert.equal(source.pageIndex, 2);
+    const {createProject, mapDeskThemePages, prepareFamilyTimeline, applyFamilyTimeline} = globalThis.ACDLProjectDocument;
+    const draft = createProject({
+        type: 'desk', template: 'school-basic', sizePresetId: 'desk-standard',
+        year: 2027, startMonth: 3, frontInsertCount: 0, rearInsertCount: 0
+    }, {
+        sizePresets: {desk: [{id: 'desk-standard', width: 260, height: 180}]},
+        buildMonths: globalThis.ACDLCalendarDomain.buildTwelveMonths
+    });
+    const [cover, reverse, firstMonth] = draft.book.pageInstances;
+    assert.equal(draft.book.pageInstances.length, 28);
+    assert.equal(reverse.role, 'cover-back');
+    assert.equal(firstMonth.calendarMonth, 3);
+
+    const mapped = mapDeskThemePages(draft, spec);
+    assert.equal(mapped.length, 28);
+    assert.equal(mapped.find(item => item.source === source).target, reverse);
+    const january = mapped.find(item => item.source.pageRole === 'month-front' && item.source.month === 1);
+    assert.equal(january.target.calendarYear, 2028);
+    assert.notEqual(january.target.number, january.source.pageIndex);
+    assert.throws(() => mapDeskThemePages(draft, {...spec, pages: [...spec.pages.slice(0, 27), source]}),
+        /연결할 수 없는/);
+
+    // Use a selected photo binding to distinguish an intentional empty frame from a missing original.
+    source.slots.filter(slot => slot.role === 'photo').forEach(slot => { delete slot.previewBindings; });
+    const photo = source.slots.find(slot => slot.role === 'photo');
+    photo.previewBindings = [{assetId: 'test-asset'}];
+    const {createThemeDeskDraft} = globalThis.ACDLProjectDocument;
+    const options = {sizePresetId: 'desk-standard'};
+    const dependencies = {
+        sizePresets: {desk: [{id: 'desk-standard', width: 260, height: 180}]},
+        buildMonths: globalThis.ACDLCalendarDomain.buildTwelveMonths
+    };
+    const design = {...family, design_spec: spec, year: 2027, start_month: 3};
+    assert.throws(() => createThemeDeskDraft(design, options, dependencies), /사진 원본/);
+    const imported = createThemeDeskDraft(design, options, dependencies,
+        {[photo.slotId]: {src: '/test/family-original.webp'}}, {allowMissingOriginals: true});
+    assert.equal(imported.template.metadata.name, family.title);
+    assert.equal(imported.template.metadata.state, 'draft');
+    assert.equal(Object.keys(imported.book.elementsByPage).length, 28);
+    assert.equal(imported.book.pageInstances[2].calendarMonth, 3);
+    assert.ok(imported.book.elementsByPage['surface.1.front'].some(item => item.type === 'image-frame'));
+    assert.ok(imported.book.elementsByPage['surface.1.back'].some(item => item.image?.src === '/test/family-original.webp'));
+    assert.ok(imported.book.elementsByPage['surface.2.back'].some(item => item.type === 'monthly-schedule'));
+    assert.equal(imported.book.elementsByPage['surface.14.front'].filter(item => item.role === 'scheduler-month').length, 12);
+
+    const before = JSON.stringify(draft);
+    assert.deepEqual(prepareFamilyTimeline(spec).pendingPhotos, [{slotId: photo.slotId, assetIds: ['test-asset']}]);
+    assert.throws(() => applyFamilyTimeline(draft, spec), /사진 원본/);
+    assert.equal(JSON.stringify(draft), before);
+
+    const original = {src: '/test/family-original.webp'};
+    assert.equal(applyFamilyTimeline(draft, spec, {[photo.slotId]: original}), reverse);
+    const elements = draft.book.elementsByPage[reverse.id];
+    assert.equal(elements.length, source.slots.length);
+    const frame = elements.find(item => item.type === 'image-frame');
+    assert.equal(frame.image.src, original.src);
+    const sampleYear = elements.find(item => item.role === 'event-year');
+    assert.equal(sampleYear.content, source.slots.find(slot => slot.role === 'event-year').previewText);
+    assert.equal(sampleYear.binding, undefined);
+    assert.equal(draft.book.elementsByPage[cover.id], undefined);
+    const title = elements.find(item => item.role === 'title');
+    title.content = '수정한 가족 연대기';
+    frame.image.src = '/test/updated-family.webp';
+    const {project: reopened} = globalThis.ACDLProjectDocument.migrateProject(JSON.parse(JSON.stringify(draft)));
+    const saved = reopened.book.elementsByPage[reverse.id];
+    assert.equal(saved.find(item => item.id === title.id).content, title.content);
+    assert.equal(saved.find(item => item.id === frame.id).image.src, frame.image.src);
 });

@@ -66,9 +66,9 @@
                     : missingCover ? coverAssetNote
                     : cover.yearOnly ? '연도 중심 표지입니다.' : `${cover.wireframe.label ?? '표지'}의 슬롯 배치가 면 안에 있습니다. ${coverAssetNote}`,
                 !coverValid ? 'composeCover' : missingCover ? 'coverAlternative' : undefined),
-            criterion('layout','레이아웃 아키텍트 · 28면과 이미지 배치',!complete ? 'revise' : empty || repeats || missingCover ? 'review' : 'pass',
+            criterion('layout','레이아웃 아키텍트 · 28면과 이미지 배치',!complete ? 'revise' : empty || (repeats && !draft.theme_brief?.assetReuseAllowed) || missingCover ? 'review' : 'pass',
                 !complete ? '표지·내지·월력의 28면 순서나 12개월 데이터가 맞지 않습니다.'
-                    : `28면 순서와 월 연결 확인. 내지 자산 ${selected.length}개 연결 · 미연결 ${empty}개 · 재사용 ${repeats}개. 연결 수는 실제 장면 적합도 점수와 별개입니다. ${capacityNotes.join(' ')}`,empty || repeats ? 'compareImageLayout' : undefined),
+                    : `28면 순서와 월 연결 확인. 내지 자산 ${selected.length}개 연결 · 미연결 ${empty}개 · 재사용 ${repeats}개. 연결 수는 실제 장면 적합도 점수와 별개입니다. ${capacityNotes.join(' ')}`,empty || (repeats && !draft.theme_brief?.assetReuseAllowed) ? 'compareImageLayout' : undefined),
             criterion('style','비주얼 스타일리스트 · 가독성',lowContrast || needsUsageStyle ? 'revise' : 'review',
                 lowContrast ? '확인한 기본 글자색과 배경색의 대비가 낮습니다. 읽기 쉬운 글자색을 제안합니다.'
                     : needsUsageStyle ? '날짜별 기록 면에 맞는 기록 중심 스타일을 제안합니다.'
