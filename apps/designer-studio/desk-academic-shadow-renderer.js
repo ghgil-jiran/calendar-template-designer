@@ -96,7 +96,20 @@
     return `<section class="shadow-contact-card"><h3>CONTACT INFORMATION</h3>${address}<div class="shadow-contact-fields" style="--contact-columns:${fields.length || 1}">${cells}</div></section>`;
   }
 
+  function renderDateStrip(object) {
+    const {year, month, dateRows} = object.payload;
+    const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const dates = Array.from({length:count}, (_, index) => {
+      const day = index + 1;
+      const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+      return `<span class="day-${weekday}">${day}</span>`;
+    });
+    const rows = dateRows === 2 ? [dates.slice(0,16), dates.slice(16)] : [dates];
+    return `<div class="shadow-date-strip">${rows.map(row => `<div>${row.join('')}</div>`).join('')}</div>`;
+  }
+
   function renderObject(object) {
+    if (object.type === 'month-date-strip') return renderDateStrip(object);
     if (object.type === 'calendar') return renderCalendar(object);
     if (object.type === 'year-calendar') return renderYearCalendar(object);
     if (object.type === 'composite-master') return renderPhotoMemo(object);

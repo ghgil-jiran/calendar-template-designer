@@ -374,6 +374,11 @@
             if(source||thumbnail)importedThemeAssets.set('theme-graphic:'+graphic.id,{...graphic,originalUrl:source,thumbnailDataUrl:thumbnail});
         }
     }
+    function importOriginalUrl(ref) {
+        const graphic=importedThemeAssets.get(ref.assetId);
+        return graphic && graphic.originalAssetId === ref.originalAssetId ? graphic.originalUrl : null;
+    }
+
     function importAssetStatus(id,usage) {
         const graphic=importedThemeAssets.get(id);
         if (graphic) return {
@@ -442,5 +447,5 @@
         },true);
     }
 
-    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,alternativeCoverAssets,describeAsset,restoreAsset,selectCoverAsset,render,renderSelection,registerThemeAssets,sourceThemeAsset,importAssetStatus});
+    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,alternativeCoverAssets,describeAsset,restoreAsset,selectCoverAsset,render,renderSelection,registerThemeAssets,sourceThemeAsset,importAssetStatus,importOriginalUrl});
 })();

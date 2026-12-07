@@ -1373,3 +1373,27 @@ test('import review leaves the strip unplaced until preview geometry is availabl
     assert.equal(stored.settings.monthSource,'page');
     assert.equal(stored.sourceDisplay.dateRows,1);
 });
+
+test('theme import rebuild uses only transferred objects and reports source and editor failures', async () => {
+    await import('../apps/designer-studio/theme-import-preview.js');
+    const bounds = {x:5,y:70,width:90,height:12};
+    const result = globalThis.ACDLThemeImportPreview.build({
+        month:2,
+        unmappedPreviewObjects:['unexported'],
+        editorObjects:[
+            {slotId:'caption', type:'text', bounds, text:'Family Story'},
+            {slotId:'strip', type:'month-date-strip', bounds, sourceDisplay:{dateRows:2}},
+            {slotId:'photo', type:'image-frame', bounds, assetRefs:[{status:'catalog-preview'}]},
+            {slotId:'original', type:'image-frame', bounds, assetRefs:[{status:'original-reference',originalAssetId:'a'}]},
+            {slotId:'missing', type:'text', text:'Missing bounds'},
+            {slotId:'memo', type:'memo', bounds}
+        ]
+    }, 2028, ref => ref.originalAssetId === 'a' ? 'https://assets.example/a.png' : null);
+    assert.deepEqual(result.objects.map(object=>object.id), ['caption','strip','photo','original']);
+    assert.deepEqual(result.objects[0].frame,bounds);
+    assert.deepEqual(result.objects[1].payload,{year:2028,month:2,gridRows:6,dateRows:2});
+    assert.equal(result.objects[2].payload,'');
+    assert.equal(result.objects[3].payload,'https://assets.example/a.png');
+    assert.deepEqual(result.issues.map(({slotId,source})=>[slotId,source]),
+        [['unexported','source'],['photo','source'],['missing','source'],['memo','editor']]);
+});

@@ -217,6 +217,7 @@
             return {assetId,usage,...info};
         });
         return {slotId,role,type,bounds:placed?bounds:null,assetRefs,
+            ...(Number.isInteger(slot.month)?{month:slot.month}:{}),
             assetMode:assetRefs.length?'linked':(slot.previewBindings?.length?'unresolved':
                 type==='image-frame'&&composition.arrangement==='family-timeline'?'empty-frame':null),
             ...(Number.isFinite(slot.zIndex)?{zIndex:slot.zIndex}:{}),
@@ -264,10 +265,16 @@
             }
             const originalObjects=originalPages?.find(face=>face.pageIndex===page.number&&face.pageRole===page.role)?.editorObjects??[];
             const positions={...measured[page.number]};
+            const monthLabelId=`p${page.number}.month-label`;
+            if (positions[monthLabelId] && page.month) {
+                slots.push({slotId:monthLabelId,type:'text',role:'month-label',
+                    defaultText:`${String(page.month).padStart(2,'0')} ${new Intl.DateTimeFormat('en',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2027,page.month-1,1))).toUpperCase()}`});
+            }
+            const unmappedPreviewObjects=Object.keys(positions).filter(id=>!slots.some(slot=>slot.slotId===id));
             for(const object of Array.isArray(originalObjects)?originalObjects:[]){
                 if(object.bounds&&typeof object.slotId==='string'&&
                   [object.bounds.x,object.bounds.y,object.bounds.width,object.bounds.height].every(Number.isFinite)&&
-                  object.bounds.width>0&&object.bounds.height>0)positions[object.slotId]=object.bounds;
+                  object.bounds.width>0&&object.bounds.height>0 && !positions[object.slotId])positions[object.slotId]=object.bounds;
             }
             return {
                 pageIndex:page.number, pageRole:page.role, ...(page.month ? {month:page.month} : {}),
@@ -285,7 +292,7 @@
                 ...(['number-month','number-memo','monthly-planner'].includes(composition.arrangement)
                     ? {calendarSpec:layout.monthGrid(2027, page.month)} : {}),
                 ...(page.role === 'cover' ? {coverYearFormat:draft.cover?.cover_design?.yearFormat ?? curator.coverYearFormat(draft)} : {}),
-                slots, style:style.describePageStyle(draft, page),
+                slots, unmappedPreviewObjects, style:style.describePageStyle(draft, page),
                 editorObjects:slots.map(slot=>describeEditorObject(slot,page,composition,positions)),
                 ...(page.role==='cover' && draft.cover?.cover_design?.coverStyleTokens?.backgroundAssetId
                     ? {coverBackgroundAssetId:draft.cover.cover_design.coverStyleTokens.backgroundAssetId} : {})
