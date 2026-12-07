@@ -199,9 +199,43 @@
         return selectCoverCandidate(draft, {...design, ...next});
     }
 
-    function withDesignSpec(draft) {
+    const editorTypes=Object.freeze({
+        'date-strip':'month-date-strip','monthly-calendar':'calendar-grid','annual-calendar':'year-calendar',
+        image:'image-frame',illustration:'image',text:'text',shape:'shape',memo:'memo'
+    });
+    function describeEditorObject(slot,page,composition,measured={}){
+        const {slotId,role}=slot;
+        const type=Object.hasOwn(editorTypes,slot.type)?editorTypes[slot.type]:
+            role==='mini-current'?'mini-calendar':role==='events'?'monthly-schedule':null;
+        const inset=composition.arrangement==='family-timeline'?(composition.reviewInset??0):0;
+        const bounds=measured[slotId]??{x:slot.xPct+inset,y:slot.yPct,
+            width:(slot.wPct??slot.widthPct)*(1-inset/50),height:slot.hPct};
+        const placed=[bounds.x,bounds.y,bounds.width,bounds.height].every(Number.isFinite)&&bounds.width>0&&bounds.height>0;
+        const assetRefs=(slot.previewBindings??[]).filter(binding=>binding.assetId).map(binding=>{
+            const {assetId,usage}=binding;
+            const info=window.DesignerPreviewAssets.importAssetStatus(assetId,usage);
+            return {assetId,usage,...info};
+        });
+        return {slotId,role,type,bounds:placed?bounds:null,assetRefs,
+            assetMode:assetRefs.length?'linked':(slot.previewBindings?.length?'unresolved':
+                type==='image-frame'&&composition.arrangement==='family-timeline'?'empty-frame':null),
+            ...(Number.isFinite(slot.zIndex)?{zIndex:slot.zIndex}:{}),
+            ...(slot.defaultText!=null||slot.previewText!=null?{text:slot.defaultText??slot.previewText}:{}),
+            ...(slot.textStyle?{textStyle:slot.textStyle}:{}),
+            ...(slot.shapeType?{shapeType:slot.shapeType}:{}),
+            ...(slot.style?{style:slot.style}:{}),
+            ...(slot.fit?{fit:slot.fit}:{}),
+            ...(slot.binding?{sourceBinding:slot.binding}:{}),
+            ...(slot.previewAsset?{previewAsset:slot.previewAsset}:{}),
+            ...(type==='month-date-strip'?{settings:{monthSource:'page',showDate:true,showWeekday:false},sourceDisplay:{dateRows:composition.stripRows??1}}:{}),
+            issues:[...(!type?['type']:[]),...(!placed?['bounds']:[]),...(slot.previewAsset?['artwork']:[])]};
+    }
+
+    function withDesignSpec(draft,{keepImagePlan=false,measured={}}={}) {
         if (!draft.draft_layout?.pages) return draft;
-        draft = prepareDraft(draft);
+        if (!keepImagePlan || !Array.isArray(draft.image_plan)) draft = prepareDraft(draft);
+        const originalPages=keepImagePlan&&draft.design_spec?.editorObjectsVersion===1&&Array.isArray(draft.design_spec.pages)
+            ? draft.design_spec.pages : [];
         const pages = draft.draft_layout.pages.map(page=>{
             const composition = layout.reviewComposition(page, draft);
             const yearLibrary = window.DesignerYearAssets;
@@ -228,6 +262,13 @@
                 if (yearSlot) Object.assign(yearSlot,yearSpec);
                 else slots.push({slotId:`p${page.number}.year`,role:'year',zone:'heading',type:'text',...yearSpec});
             }
+            const originalObjects=originalPages?.find(face=>face.pageIndex===page.number&&face.pageRole===page.role)?.editorObjects??[];
+            const positions={...measured[page.number]};
+            for(const object of Array.isArray(originalObjects)?originalObjects:[]){
+                if(object.bounds&&typeof object.slotId==='string'&&
+                  [object.bounds.x,object.bounds.y,object.bounds.width,object.bounds.height].every(Number.isFinite)&&
+                  object.bounds.width>0&&object.bounds.height>0)positions[object.slotId]=object.bounds;
+            }
             return {
                 pageIndex:page.number, pageRole:page.role, ...(page.month ? {month:page.month} : {}),
                 arrangement:composition.arrangement, composition, layoutHandoff:layout.describeHandoff(page,draft,composition),
@@ -244,7 +285,11 @@
                 ...(['number-month','number-memo','monthly-planner'].includes(composition.arrangement)
                     ? {calendarSpec:layout.monthGrid(2027, page.month)} : {}),
                 ...(page.role === 'cover' ? {coverYearFormat:draft.cover?.cover_design?.yearFormat ?? curator.coverYearFormat(draft)} : {}),
-                slots, style:style.describePageStyle(draft, page)
+                slots, style:style.describePageStyle(draft, page),
+                editorObjects:slots.map(slot=>describeEditorObject(slot,page,composition,positions)),
+                ...(page.role==='cover' && draft.cover?.cover_design?.coverStyleTokens?.backgroundAssetId
+                    ? {coverBackgroundAssetId:draft.cover.cover_design.coverStyleTokens.backgroundAssetId} : {})
+
             };
         });
         const brief = curator.createBrief({
@@ -252,6 +297,8 @@
         });
         return {...draft, design_spec:{
             schemaVersion:'designer-slots.v1',
+            editorObjectsVersion:1,
+            editorCoordinateSpace:{unit:'percent',origin:'top-left',reference:'full-page'},
             theme:{title:draft.title, preset:draft.design_preset ?? null},
             canvas:{...brief.canvas, totalPages:pages.length},
             ...style.describeBookStyle(draft),

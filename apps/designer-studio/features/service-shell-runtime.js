@@ -41,6 +41,14 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
  if (!button || !dialog) return;
 
  const viewer = dialog.querySelector('iframe');
+ const reviewFrame = document.getElementById('themePagePreviewFrame');
+ const resourceModal = document.getElementById('resourceModal');
+ let confirmedTheme = null;
+ window.ACDLThemeImportReview = Object.freeze({
+  open(){if(reviewFrame&&!reviewFrame.hasAttribute('src'))reviewFrame.src=reviewFrame.dataset.src;},
+  reset(){confirmedTheme=null;reviewFrame?.removeAttribute('src');if(reviewFrame)reviewFrame.style.height='';},
+  selection(){return confirmedTheme?structuredClone(confirmedTheme):null;}
+ });
  const legacyKey = 'acdl.template-designer.designs.v1';
  const endpoint = '/api/template-designs';
  const auth = window.ACDLAdminAuth;
@@ -93,11 +101,25 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
  }
 
  window.addEventListener('message', async ({ source, origin, data }) => {
-  if (source !== viewer.contentWindow || origin !== 'null' || !dialog.open ||
-      !auth?.isSignedIn() || data?.channel !== 'template-designer-storage') return;
+  if (origin !== 'null' || !auth?.isSignedIn() || data?.channel !== 'template-designer-storage') return;
+  const review = source === reviewFrame?.contentWindow && reviewFrame.hasAttribute('src') &&
+   resourceModal?.hasAttribute('data-theme-creation');
+  if (!review && (source !== viewer.contentWindow || !dialog.open)) return;
+  if (review && !['load','load-new-theme-assets','review-height','review-selection'].includes(data.action)) return;
 
   const reply = payload => source.postMessage({ channel: data.channel, ...payload }, '*');
-  if (data.action === 'generate-copy') {
+  if (data.action === 'review-height') {
+   if (review && Number.isFinite(data.height)) reviewFrame.style.height=`${Math.max(160,Math.min(6000,Math.ceil(data.height)))}px`;
+  } else if (data.action === 'review-selection') {
+   if (!review) return;
+   const candidate=data.design;
+   if (candidate===null) confirmedTheme=null;
+   else if (typeof candidate?.setId==='string' && typeof candidate.title==='string' &&
+            Array.isArray(candidate.pages) && candidate.pages.length>0 && candidate.pages.length<=100) {
+    confirmedTheme=structuredClone(candidate);
+    reply({action:"review-accepted",ok:true});
+   } else reply({action:"review-accepted",ok:false});
+  } else if (data.action === 'generate-copy') {
    const {requestId} = data;
    try {
     const response = await auth.authorizedFetch('/api/template-design-copy',{
@@ -116,7 +138,7 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
     if(!response.ok) throw Error('테마 이미지 조회 실패');
     const registered=(result.graphics||[]).filter(g=>g.status==='active'&&String(g.source||'').startsWith('theme-bundle:'));
     const originalUrls=await window.ACDLTemplateRemotePersistence.resolveAssetUrls(registered.map(g=>g.originalAssetId)).catch(()=>({}));
-    const graphics=registered.map(g=>({id:g.id,source:g.source,fileName:g.fileName,thumbnailDataUrl:g.thumbnailDataUrl,originalUrl:originalUrls[g.originalAssetId],width:g.width,height:g.height}));
+    const graphics=registered.map(g=>({id:g.id,source:g.source,fileName:g.fileName,originalAssetId:g.originalAssetId,thumbnailDataUrl:g.thumbnailDataUrl,originalUrl:originalUrls[g.originalAssetId],width:g.width,height:g.height}));
     reply({action:'theme-profiles-result',requestId:data.requestId,graphics});
    } catch(error){reply({action:'theme-profiles-result',requestId:data.requestId,error:error.message});}
   } else if (['load-theme-profiles','register-theme-profile'].includes(data.action)) {
@@ -135,7 +157,7 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
    try {
     const result = await queueStorage(async () => {
      let migrationFailed = false;
-     try { await migrateBrowserDesigns(); } catch { migrationFailed = true; }
+     if (!review) { try { await migrateBrowserDesigns(); } catch { migrationFailed = true; } }
      const { designs } = await request();
      return { designs, migrationFailed };
     });

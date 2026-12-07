@@ -159,6 +159,23 @@
         @container object-frame (max-height: 32px) or (max-width: 48px) {
             .design-object-hint > span { display:none; }
         }
+body[data-import-review]{display:block;min-height:0;margin:0;background:transparent;color:#263449}
+body[data-import-review]>:not(#themeImportPanel){display:none!important}
+#themeImportPanel{padding:4px 4px 16px}
+#themeImportPanel label{display:block;font-weight:700;margin-bottom:6px}
+#themeImportPanel select{width:100%;min-height:40px;border:1px solid #c9d4e2;border-radius:7px;background:#fff;color:#263449;padding:6px 10px}
+#themeImportPreset{max-width:440px}
+#themeImportStatus,#themeImportConfirmStatus{color:#53647c;margin:8px 0;font-size:13px}
+.theme-import-layout{display:grid;grid-template-columns:minmax(146px,1fr) minmax(0,4fr);gap:16px}
+#themeImportPages{align-self:start;max-height:480px;overflow:auto;display:grid;gap:4px}
+#themeImportPages button,#themeImportConfirm{border:1px solid #c9d4e2;border-radius:7px;background:#fff;color:#263449;padding:8px 10px;text-align:left}
+#themeImportPages button[aria-pressed="true"],#themeImportConfirm{background:#315e9e;color:#fff;border-color:#315e9e}
+#themeImportConfirm:disabled{opacity:.55}
+.theme-import-preview{aspect-ratio:4/3;overflow:hidden;border:1px solid #dce4ef;border-radius:8px;margin:8px 0;max-width:640px}
+.theme-import-table{overflow:auto}
+.theme-import-table table{width:100%;border-collapse:collapse;font-size:13px;overflow-wrap:anywhere}
+.theme-import-table td,.theme-import-table th{border-bottom:1px solid #dce4ef;padding:7px;text-align:left}
+@media(max-width:540px){.theme-import-layout{grid-template-columns:1fr}#themeImportPages{max-height:160px;grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <style>
 .draft-form {display:grid;gap:14px;padding:18px 20px;font-size:14px}
@@ -273,6 +290,18 @@
 </style>
 </head>
 <body class="bg-studio text-gray-200 font-sans min-h-screen flex flex-col antialiased selection:bg-amber-800 selection:text-white">
+    <section id="themeImportPanel" hidden>
+        <label for="themeImportPreset">테마 큐레이터 프리셋</label>
+        <select id="themeImportPreset"><option value="">프리셋 선택</option></select>
+        <p id="themeImportStatus" role="status"></p>
+        <div class="theme-import-layout">
+            <nav id="themeImportPages" aria-label="시안 페이지"></nav>
+            <section id="themeImportDetail" aria-live="polite"></section>
+        </div>
+        <button type="button" id="themeImportConfirm" disabled>이 시안 확정</button>
+        <p id="themeImportConfirmStatus" role="status"></p>
+    </section>
+
 
     <!-- TOP HEADER / STUDIO CONTROL BAR -->
     <header class="border-b border-studioBorder bg-studioCard/90 backdrop-blur-md sticky top-0 z-40 px-4 lg:px-8 py-3 transition-all">
@@ -598,7 +627,7 @@
     <script src="./template-designer/sample-catalog.js?v=20261129.sample-reference6"></script>
     <script src="./template-designer/year-style.js?v=cover-year-calendar1"></script>
     <script src="./template-designer/preview-asset-catalog.js?v=408"></script>
-    <script src="./template-designer/preview-assets.js?v=cover-review-actions1"></script>
+    <script src="./template-designer/preview-assets.js?v=import-review1"></script>
     <script src="./template-designer/year-assets.js?v=visual-typography1"></script>
     <script src="./template-designer/cover-background-catalog.js?v=2027-assets2"></script>
     <script src="./template-designer/cover-art-director.js?v=cover-background-assets1"></script>
@@ -608,7 +637,7 @@
     <script src="./template-designer/layout-architect.js?v=cover-review-actions1"></script>
     <script src="./template-designer/theme-copywriter.js?v=cover-review-actions1"></script>
     <script src="./template-designer/visual-stylist.js?v=cover-expression-variants1"></script>
-    <script src="./template-designer/template-orchestrator.js?v=copy41-integrated"></script>
+    <script src="./template-designer/template-orchestrator.js?v=import-review1"></script>
     <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
     <script src="./template-designer/theme-curator-asset-bundles-2027.js?v=theme-catalog1"></script>
     <script src="./template-designer/theme-curator-bundle-presets.js?v=20261206.bundle-presets1"></script>
@@ -744,11 +773,12 @@
         CALENDAR_SETS_REGISTRY.push(...window.DesignerThemePresets2027.create(CALENDAR_SETS_REGISTRY[0].months,normalizeHabitRows));
         const builtInCount = CALENDAR_SETS_REGISTRY.length;
         const storageChannel = 'template-designer-storage';
+        const importReviewMode = new URLSearchParams(location.search).get('view') === 'import-review';
         const editorOrigin = document.referrer ? new URL(document.referrer).origin : '*';
 
         function requestDesignerStorage(action, design) {
             if (window.parent === window) return false;
-            window.parent.postMessage({ channel: storageChannel, action, design: action === 'save' ? designer.withDesignSpec(design) : design }, editorOrigin);
+            window.parent.postMessage({ channel: storageChannel, action, design: action === 'save' ? collectImportSpec(design) : design }, editorOrigin);
             return true;
         }
 
@@ -757,6 +787,140 @@
         const isDesignPreset = set => set.preset_registered ?? Boolean(set.design_preset);
         const savedPresets = () => CALENDAR_SETS_REGISTRY.filter((set,index) =>
             activeDesignIndex(index) === index && isDesignPreset(set));
+        const importRoleNames = {cover:'표지','inside-front':'표지 뒷면','month-front':'월력 앞면',
+            'month-back':'월력 뒷면','inside-back':'뒷표지 앞면','back-cover':'뒷표지'};
+        const importObjectNames = {text:'텍스트','image-frame':'사진 프레임',image:'이미지',shape:'도형',memo:'메모',
+            'month-date-strip':'월력 띠력','calendar-grid':'월력 격자','year-calendar':'연력',
+            'mini-calendar':'미니 월력','monthly-schedule':'월별 일정'};
+        const importAssetNames = {'original-reference':'원본 참조 있음','thumbnail-only':'미리보기만 있음',
+            'catalog-preview':'카탈로그 이미지 · 제작 원본 확인 필요',unavailable:'에셋을 찾을 수 없음'};
+        const importEl = id => document.getElementById(id);
+        const importPageTitle = page => `${page.number}면 · ${page.month ? page.month+'월 ' : ''}${importRoleNames[page.role]??page.role}`;
+        let importDraft=null, importPageIndex=null, importAssetsReady=false;
+
+        function importPost(action,design) {
+            window.parent.postMessage({channel:storageChannel,action,design},editorOrigin);
+        }
+
+        function importPageItem(draft,page) {
+            return page.month ? draft.months?.find(month=>month.month===page.month)
+                : {...draft.cover,month:page.number>=27?13:0};
+        }
+
+        function collectImportSpec(set,{keepImagePlan=false}={}) {
+            if (!set.draft_layout?.pages) return designer.withDesignSpec(set);
+            const draft=keepImagePlan&&Array.isArray(set.image_plan)?set:designer.prepareDraft(set);
+            const stripPages=draft.draft_layout.pages.filter(page=>page.role==='month-back'&&
+                window.LayoutArchitect.reviewComposition(page,draft).main?.includes('date-strip'));
+            const measured={};
+            if (stripPages.length) {
+                const stage=document.createElement('div');
+                stage.setAttribute('aria-hidden','true');
+                stage.style.cssText='position:fixed;left:-10000px;top:0;width:600px;height:450px;visibility:hidden;';
+                (importReviewMode?importEl('themeImportPanel'):document.body).append(stage);
+                try{
+                    for(const page of stripPages){
+                        const item=importPageItem(draft,page);
+                        if(!item)continue;
+                        stage.innerHTML=renderDraftFace(item,true,draft,page);
+                        const strip=stage.querySelector('[data-import-date-strip]');
+                        if(!strip)continue;
+                        const outer=stage.getBoundingClientRect(),inner=strip.getBoundingClientRect();
+                        if(inner.width<=0||inner.height<=0||outer.width<=0||outer.height<=0)continue;
+                        const pct=(value,size)=>Number((100*value/size).toFixed(4));
+                        measured[page.number]={[`p${page.number}.date-strip`]:{
+                            x:pct(inner.left-outer.left,outer.width),y:pct(inner.top-outer.top,outer.height),
+                            width:pct(inner.width,outer.width),height:pct(inner.height,outer.height)
+                        }};
+                    }
+                }finally{stage.remove();}
+            }
+            return designer.withDesignSpec(draft,{keepImagePlan:true,measured});
+        }
+
+        function populateImportPresets(failed=false) {
+            const select=importEl('themeImportPreset'),selected=select.value;
+            select.replaceChildren(new Option('프리셋 선택',''),...savedPresets().map(set=>new Option(set.title,set.set_id)));
+            select.value=selected;
+            if(!selected)importEl('themeImportStatus').textContent=failed
+                ?'저장된 프리셋을 불러오지 못했습니다. 기본 프리셋은 선택할 수 있습니다.'
+                :'시안에서 가져올 면과 개체를 확인하세요.';
+        }
+
+        function describeImportObject(object) {
+            const asset=object.assetRefs.map(ref=>`${ref.name||ref.assetId} · ${importAssetNames[ref.status]??'확인 필요'}`);
+            if(object.assetMode==='empty-frame')asset.push('빈 사진 프레임');
+            if(object.assetMode==='unresolved')asset.push('이미지 연결 없음');
+            if(object.previewAsset)asset.push('미리보기용 연도 이미지 · 개체 매핑 확인 필요');
+            return asset.join(' / ')||'—';
+        }
+
+        function renderImportPage() {
+            const target=importEl('themeImportDetail');
+            target.replaceChildren();
+            const pages=importDraft?.draft_layout?.pages??[];
+            const page=pages.find(face=>face.number===importPageIndex);
+            if(!page)return;
+            importEl('themeImportPages').querySelectorAll('button').forEach(button=>
+                button.setAttribute('aria-pressed',String(Number(button.dataset.face)===page.number)));
+            const spec=importDraft.design_spec.pages.find(face=>face.pageIndex===page.number);
+            const item=importPageItem(importDraft,page);
+            let preview='';
+            try{if(item)preview=renderDraftFace(item,page.role==='month-back',importDraft,page);}
+            catch(error){console.warn('테마 시안 미리보기 실패',error);}
+            const objects=spec?.editorObjects??[];
+            const rows=objects.map(object=>{
+                const location=object.bounds?[object.bounds.x,object.bounds.y,object.bounds.width,object.bounds.height].map(value=>Number(value.toFixed(2))).join(' / '):'좌표 없음';
+                const kind=importObjectNames[object.type]??'에디터 개체 유형 확인 필요';
+                return `<tr><td>${escapeHtml(kind)}<br><small>${escapeHtml(object.role)}</small></td>
+                    <td>${escapeHtml(location)}</td><td>${escapeHtml(describeImportObject(object))}</td></tr>`;
+            }).join('');
+            target.innerHTML=`<h4><strong>${escapeHtml(importPageTitle(page))}</strong>${spec?.arrangement==='family-timeline'?' · 가족 연대기':''}</h4>
+                <div class="theme-import-preview">${preview||'<p>시안 미리보기를 표시할 수 없습니다.</p>'}</div>
+                ${(page.role==='cover'||page.month)&&item?.illustration_image?'<p>이 면에 직접 등록한 이미지가 있습니다.</p>':''}
+                ${spec?.coverBackgroundAssetId?'<p>표지 배경: '+escapeHtml(spec.coverBackgroundAssetId)+'</p>':''}
+                <div class="theme-import-table"><table><thead><tr><th>가져올 개체</th><th>X / Y / 폭 / 높이 (%)</th><th>이미지 연결</th></tr></thead>
+                <tbody>${rows||'<tr><td colspan="3">가져올 개체 정보가 없습니다.</td></tr>'}</tbody></table></div>`;
+        }
+
+        function selectImportPreset() {
+            importDraft=null;importPageIndex=null;
+            importPost('review-selection',null);
+            importEl('themeImportConfirm').disabled=true;
+            importEl('themeImportConfirmStatus').textContent='';
+            const nav=importEl('themeImportPages');
+            nav.replaceChildren();
+            renderImportPage();
+            const set=savedPresets().find(item=>item.set_id===importEl('themeImportPreset').value);
+            if(!set){importEl('themeImportStatus').textContent='프리셋을 선택하세요.';return;}
+            try {
+                importDraft=collectImportSpec(set,{keepImagePlan:true});
+                const pages=[...(importDraft.draft_layout?.pages??[])].sort((a,b)=>a.number-b.number);
+                if(!pages.length){importEl('themeImportStatus').textContent='저장된 페이지 구성 정보가 없습니다.';return;}
+                const specs=importDraft.design_spec.pages;
+                const reviewCount=specs.flatMap(page=>page.editorObjects).filter(object=>object.issues.length||
+                    object.assetMode==='unresolved'||object.assetRefs.some(ref=>ref.status!=='original-reference')).length;
+                const counts=pages.reduce((total,page)=>(total[page.role]=(total[page.role]??0)+1,total),{});
+                const summary=Object.entries(importRoleNames).filter(([role])=>counts[role])
+                    .map(([role,label])=>`${label} ${counts[role]}면`).join(' · ');
+                importEl('themeImportStatus').textContent=`총 ${pages.length}면 · ${summary}`+
+                    (reviewCount?` · 확인할 개체 ${reviewCount}개`:'');
+                for(const page of pages){
+                    const button=document.createElement('button');
+                    button.type='button';button.dataset.face=page.number;
+                    button.textContent=importPageTitle(page);
+                    nav.append(button);
+                }
+                importPageIndex=pages[0].number;
+                renderImportPage();
+                importEl('themeImportConfirm').disabled=!importAssetsReady;
+            }catch(error){
+                importDraft=null;
+                importEl('themeImportStatus').textContent='이 프리셋의 페이지 구성 정보를 읽을 수 없습니다.';
+                console.warn('테마 시안 구성 확인 실패',error);
+            }
+        }
+
         const presetCards = document.getElementById('presetGalleryCards');
         const presetStatus = document.getElementById('presetGalleryStatus');
         const allThemesCards = document.getElementById('allThemesCards');
@@ -930,7 +1094,7 @@
             } else if (data.action === 'loaded' && Array.isArray(data.designs)) {
                 for (const design of data.designs) {
                     try {
-                        const normalized = normalizeImportedSet(design);
+                        const normalized = normalizeImportedSet(design,{keepImagePlan:importReviewMode});
                         if (!CALENDAR_SETS_REGISTRY.slice(builtInCount).some(set => set.set_id === normalized.set_id)) {
                             CALENDAR_SETS_REGISTRY.push(normalized);
                         }
@@ -938,6 +1102,7 @@
                         // An invalid saved design does not prevent restoring the rest.
                     }
                 }
+                if(importReviewMode){populateImportPresets();return;}
                 currentSetIndex = activeDesignIndex(currentSetIndex);
                 populateTemplateSetSelector();
                 document.getElementById('templateSetSelect').value = currentSetIndex;
@@ -946,11 +1111,15 @@
                 renderPresetGallery();
                 renderAllThemesGallery();
                 if (data.migrationFailed) showToast('기존 시안은 브라우저에 남아 있습니다.');
+            } else if (data.action === 'review-accepted' && importReviewMode) {
+                importEl('themeImportConfirmStatus').textContent=data.ok?
+                    '시안을 확정했습니다. 실제 페이지 생성은 아직 연결되지 않았습니다.':'시안을 확정할 수 없습니다.';
             } else if (data.action === 'deleted') {
                 finishDesignDelete(data);
             } else if (data.action === 'saved') {
                 showToast(data.ok ? '시안을 Supabase에 저장했습니다.' : '시안을 저장할 수 없습니다. JSON 원본을 보관해 주세요.');
             } else if (data.action === 'loaded' && data.ok === false) {
+                if(importReviewMode){populateImportPresets(true);return;}
                 renderPresetGallery();
                 if (!savedPresets().length) presetStatus.textContent = '저장된 프리셋을 불러올 수 없습니다.';
                 showToast('저장된 시안을 불러올 수 없습니다.');
@@ -959,6 +1128,32 @@
 
         // Initialize App
         window.addEventListener('DOMContentLoaded', () => {
+            if(importReviewMode){
+                document.body.setAttribute('data-import-review','');
+                const panel=importEl('themeImportPanel');
+                panel.hidden=false;
+                populateImportPresets();
+                importEl('themeImportPreset').onchange=selectImportPreset;
+                importEl('themeImportPages').onclick=event=>{
+                    const button=event.target.closest('[data-face]');
+                    if(button){importPageIndex=Number(button.dataset.face);renderImportPage();}
+                };
+                importEl('themeImportConfirm').onclick=()=>{
+                    if(!importDraft?.design_spec?.pages?.length)return;
+                    importPost('review-selection',{
+                        setId:importDraft.set_id,title:importDraft.title,
+                        pages:importDraft.design_spec.pages,source:importDraft
+                    });
+                };
+                new ResizeObserver(()=>window.parent.postMessage({channel:storageChannel,action:'review-height',
+                    height:panel.getBoundingClientRect().height},editorOrigin)).observe(panel);
+                requestDesignerStorage('load');
+                void loadNewThemeAssets().finally(()=>{
+                    importAssetsReady=true;
+                    if(importEl('themeImportPreset').value)selectImportPreset();
+                });
+                return;
+            }
             populateTemplateSetSelector();
             loadActiveSet(0);
             switchViewMode('presets');
@@ -1081,10 +1276,11 @@
         }
 
         async function loadNewThemeAssets(){
-            if(window.parent===window||Object.values(window.ThemeCreatorAssetBundles2027).every(bundle=>bundle.catalogFiles))return;
+            if(window.parent===window||(!importReviewMode&&Object.values(window.ThemeCreatorAssetBundles2027).every(bundle=>bundle.catalogFiles)))return;
             try{
                 const {graphics}=await requestThemeProfiles('load-new-theme-assets');
                 window.DesignerPreviewAssets.registerThemeAssets(graphics);
+                if(importReviewMode)return;
                 for(let i=0;i<builtInCount;i++){
                     const set=CALENDAR_SETS_REGISTRY[i],key=set.theme_brief?.sourceAssetBundle;
                     if(!key)continue;
@@ -2415,7 +2611,7 @@
         function selectMonthlyPreviewImages(dataset,page) {
             const plan = dataset.image_plan ? dataset : designer.prepareDraft(dataset);
             const architect = window.LayoutArchitect;
-            if (page) return architect.imageSelections(plan,page.number).map(entry=>entry.selection);
+            if (page) return architect.imageSelections(plan,page.number).map(entry=>importReviewMode?{...entry.selection,fallback:null}:entry.selection);
             return (plan.image_plan ?? []).filter(entry=>entry.pageNumber>1)
                 .flatMap(entry=>architect.imageSelections(plan,entry.pageNumber).map(binding=>binding.selection));
         }
@@ -2642,7 +2838,7 @@
                         const days = Array.from({length:new Date(Date.UTC(year,month,0)).getUTCDate()},(_,i)=>'<span style="color:'+([0,6].includes(new Date(Date.UTC(year,month-1,i+1)).getUTCDay())?'var(--page-accent)':'inherit')+'">'+(i+1)+'</span>');
                         const rows = composition.tracks.map(track => track === 'auto' ? track : `minmax(0,${track}fr)`).join(' ');
                         const dateRows = composition.stripRows === 2 ? [days.slice(0,16),days.slice(16)] : [days];
-                        body = `<div class="grid gap-2 h-full" style="grid-template-rows:${rows}">${renderElement(composition.main[0])}<div class="border-t border-current/30 pt-1">${dateRows.map(row=>`<div class="flex justify-between tabular-nums" style="font-size:2.1cqw">${row.join('')}</div>`).join('')}${topic('image-caption')}</div></div>`;
+                        body = `<div class="grid gap-2 h-full" style="grid-template-rows:${rows}">${renderElement(composition.main[0])}<div class="border-t border-current/30 pt-1"><div data-import-date-strip>${dateRows.map(row=>`<div class="flex justify-between tabular-nums" style="font-size:2.1cqw">${row.join('')}</div>`).join('')}</div>${topic('image-caption')}</div></div>`;
                     } else {
                         const sideRows = composition.side.length > 1 ? 'grid-rows-[1fr_1fr]' : '';
                         const main = composition.main.map(renderElement).join('');
@@ -3481,7 +3677,7 @@
             }
         }
 
-        function normalizeImportedSet(set) {
+        function normalizeImportedSet(set,{keepImagePlan=false}={}) {
             const isRecord = value => value && typeof value === 'object' && !Array.isArray(value);
             const hasText = value => typeof value === 'string' && value.trim();
             const color = (value, fallback) => /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? value : fallback;
@@ -3538,7 +3734,7 @@
             if (isRecord(cover.cover_design) && Object.hasOwn(coverLayouts, cover.cover_design.layout)) {
                 cover.cover_design = {...cover.cover_design, composition:resolveCoverComposition(cover.cover_design)};
             }
-            return designer.prepareDraft({
+            const normalized={
                 ...set,
                 ...(draftLayout ? {draft_layout:draftLayout} : {}),
                 global_style_lock: {
@@ -3552,7 +3748,8 @@
                     const month = index + 1;
                     return normalizePage(months.find(item => item.month === month) ?? {}, month, title.slice(0, 3), title);
                 })
-            });
+            };
+            return keepImagePlan&&Array.isArray(normalized.image_plan)?normalized:designer.prepareDraft(normalized);
         }
 
         function submitImportedJson() {
@@ -3612,7 +3809,7 @@
         }
 
         function copyFullJSON() {
-            const jsonStr = JSON.stringify(designer.withDesignSpec(calendarDataset), null, 2);
+            const jsonStr = JSON.stringify(collectImportSpec(calendarDataset), null, 2);
             copyToClipboard(jsonStr, '현재 템플릿 세트 JSON 데이터가 클립보드에 복사되었습니다!');
         }
 

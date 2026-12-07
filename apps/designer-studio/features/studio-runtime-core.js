@@ -234,8 +234,8 @@ el("semanticImageInput").addEventListener("change",e=>{
 document.querySelectorAll("[data-resource-page]").forEach(b=>b.addEventListener("click",()=>switchResourcePage(b.dataset.resourcePage)));
 el("templateSettingsBtn").addEventListener("click",()=>openResourceModal("basic"));el("closeResourceModalBtn").addEventListener("click",closeResourceModal);el("resourceModal").addEventListener("click",e=>{const saveKeyButton=e.target.closest?.("#saveAIDesignOpenAIKeyBtn"),generateButton=e.target.closest?.("#generateLiveAIDesignBtn");if(saveKeyButton){e.preventDefault();e.stopPropagation();saveAIDesignOpenAIKey();return}if(generateButton){e.preventDefault();e.stopPropagation();generateLiveAIDesignSample();return}if(e.target===el("resourceModal"))closeResourceModal()});el("resourceModal").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target?.id==="aiDesignOpenAIKey"){e.preventDefault();saveAIDesignOpenAIKey()}});
 el("newTemplateSettingsBackBtn").addEventListener("click",returnToNewTemplateProductSetup);
-el("newTemplateSettingsPrevBtn").addEventListener("click",()=>{const index=NEW_TEMPLATE_SETTINGS_PAGES.indexOf(activeResourcePage);switchResourcePage(NEW_TEMPLATE_SETTINGS_PAGES[Math.max(0,index-1)])});
-el("newTemplateSettingsNextBtn").addEventListener("click",()=>{const index=NEW_TEMPLATE_SETTINGS_PAGES.indexOf(activeResourcePage);switchResourcePage(NEW_TEMPLATE_SETTINGS_PAGES[Math.min(NEW_TEMPLATE_SETTINGS_PAGES.length-1,index+1)])});
+el("newTemplateSettingsPrevBtn").addEventListener("click",()=>{const pages=newTemplateSettingsPages(),index=pages.indexOf(activeResourcePage);switchResourcePage(pages[Math.max(0,index-1)])});
+el("newTemplateSettingsNextBtn").addEventListener("click",()=>{const pages=newTemplateSettingsPages(),index=pages.indexOf(activeResourcePage);switchResourcePage(pages[Math.min(pages.length-1,index+1)])});
 el("newTemplateEnterEditorBtn").addEventListener("click",startTemplateEditorAfterGeneration);
 el("templateEditorBuildRetryBtn").addEventListener("click",startTemplateEditorAfterGeneration);
 el("templateEditorBuildCloseBtn").addEventListener("click",hideTemplateEditorBuildModal);

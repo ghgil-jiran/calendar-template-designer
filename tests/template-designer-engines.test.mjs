@@ -1335,3 +1335,41 @@ test('family theme cover reverse becomes editable objects in a standard 28-face 
     assert.equal(saved.find(item => item.id === title.id).content, title.content);
     assert.equal(saved.find(item => item.id === frame.id).image.src, frame.image.src);
 });
+
+test('import review retains saved image IDs and reports an unresolved original separately from an empty frame', () => {
+    const {ACDLDesignerOrchestrator: designer, DesignerThemePresets2027: gallery} = engines();
+    const family=gallery.create([],rows=>rows??[]).find(set=>set.set_id==='theme-preset-2027-family-home');
+    const initial=designer.withDesignSpec(family);
+    const reverse=initial.design_spec.pages.find(page=>page.pageRole==='inside-front');
+    const photo=reverse.editorObjects.find(object=>object.type==='image-frame');
+    const bounds={x:10,y:20,width:22,height:15};
+    photo.bounds=bounds;
+    const id='theme-graphic:00000000-0000-0000-0000-000000000001';
+    initial.image_plan=[{pageNumber:reverse.pageIndex,slots:[{slotId:photo.slotId,assetId:id,usage:'slot'}]}];
+    const selected=JSON.parse(JSON.stringify(designer.withDesignSpec(initial,{keepImagePlan:true})));
+    const objects=selected.design_spec.pages.find(page=>page.pageRole==='inside-front').editorObjects;
+    const linked=objects.find(object=>object.slotId===photo.slotId);
+    assert.deepEqual(linked.bounds,bounds);
+    assert.deepEqual(linked.assetRefs,[{assetId:id,usage:'slot',status:'unavailable'}]);
+    assert.ok(objects.some(object=>object.assetMode==='empty-frame'));
+    assert.equal(selected.image_plan[0].slots[0].assetId,id);
+});
+
+test('import review leaves the strip unplaced until preview geometry is available',()=>{
+    const {ACDLDesignerOrchestrator:designer}=engines();
+    const draft=designer.generateDraft(designer.createContext({
+        title:'띠력',description:'',insideFront:'annual',insideBack:'annual',front:'1',back:'2',imageCount:1
+    }),'strip-review',[],()=>[]);
+    const prepared=designer.withDesignSpec(draft);
+    const page=prepared.design_spec.pages.find(page=>page.pageRole==='month-back');
+    const strip=page.editorObjects.find(object=>object.type==='month-date-strip');
+    assert.equal(strip.bounds,null);
+    const measured={x:3,y:87,width:94,height:6};
+    const resolved=designer.withDesignSpec(prepared,{keepImagePlan:true,measured:{
+        [page.pageIndex]:{[strip.slotId]:measured}
+    }});
+    const stored=JSON.parse(JSON.stringify(resolved.design_spec.pages[page.pageIndex-1].editorObjects.find(object=>object.slotId===strip.slotId)));
+    assert.deepEqual(stored.bounds,measured);
+    assert.equal(stored.settings.monthSource,'page');
+    assert.equal(stored.sourceDisplay.dateRows,1);
+});

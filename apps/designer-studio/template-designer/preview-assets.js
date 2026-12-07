@@ -374,6 +374,17 @@
             if(source||thumbnail)importedThemeAssets.set('theme-graphic:'+graphic.id,{...graphic,originalUrl:source,thumbnailDataUrl:thumbnail});
         }
     }
+    function importAssetStatus(id,usage) {
+        const graphic=importedThemeAssets.get(id);
+        if (graphic) return {
+            status:graphic.originalUrl?'original-reference':'thumbnail-only',
+            ...(graphic.originalAssetId?{originalAssetId:graphic.originalAssetId}:{}),
+            ...(graphic.fileName?{name:graphic.fileName}:{})
+        };
+        const asset=restoreAsset(id,1,usage);
+        return asset ? {status:'catalog-preview',name:describeAsset(id)?.subject||id} : {status:'unavailable'};
+    }
+
     function sourceThemeAsset(bundle,path,usage){
         const catalogFile=bundle.catalogFiles?.[path];
         if(catalogFile)return restoreAsset('theme-catalog:'+catalogFile,1,usage);
@@ -431,5 +442,5 @@
         },true);
     }
 
-    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,alternativeCoverAssets,describeAsset,restoreAsset,selectCoverAsset,render,renderSelection,registerThemeAssets,sourceThemeAsset});
+    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,alternativeCoverAssets,describeAsset,restoreAsset,selectCoverAsset,render,renderSelection,registerThemeAssets,sourceThemeAsset,importAssetStatus});
 })();

@@ -16,7 +16,7 @@
 })();
 
 async function startTemplateEditorWithoutAI(){
- if(!newTemplateSetupInProgress)return;
+ if(!newTemplateSetupInProgress||isThemeTemplateSetup())return;
  if(project.template?.settings?.vectorBackgroundEnabled&&!project.template.settings.graphicPackage){showEditorToast('디자인 유형 설정에서 그래픽 패키지를 선택해주세요.');return}
  const before=structuredClone(project),button=el('newTemplateEnterEditorBtn');
  try{
