@@ -41,7 +41,17 @@
       );
     } else {
       const original = gesture.primary.original;
-      const resized = root.ACDLCanvasGeometry.resizeFrame(original, gesture.handle, deltaX, deltaY, gesture.pageSize);
+      const line = original.type === 'shape' && original.shapeType === 'line';
+      const radians = (original.rotation || 0) * Math.PI / 180;
+      const alongLine = deltaX * Math.cos(radians) + deltaY * gesture.rect.height / gesture.rect.width * Math.sin(radians);
+      const resized = root.ACDLCanvasGeometry.resizeFrame(original, gesture.handle, line ? alongLine : deltaX, deltaY, gesture.pageSize);
+      if (line) {
+        const widthChange = resized.width - original.width;
+        const direction = gesture.handle === 'e' ? 1 : -1;
+        resized.x = original.x + widthChange / 2 * (direction * Math.cos(radians) - 1);
+        resized.y = original.y + widthChange / 2 * direction * Math.sin(radians) * gesture.rect.width / gesture.rect.height;
+        Object.assign(resized, root.ACDLCanvasGeometry.keepPartiallyVisible(resized, gesture.pageSize));
+      }
       if (original.type === 'image' && original.lockAspect !== false) {
         const ratio = original.width / original.height;
         if (gesture.handle.includes('e') || gesture.handle.includes('w')) resized.height = resized.width / ratio;

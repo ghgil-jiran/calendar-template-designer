@@ -23,7 +23,7 @@
   pageNode.querySelectorAll('.free-element').forEach(box=>{
    const k=key(box.dataset.elementId,box.dataset.scope),isSel=selection.has(k);box.classList.toggle('s2-selected',isSel);box.classList.toggle('s2-secondary',isSel&&!(box.dataset.elementId===selectedElementId&&box.dataset.scope===selectedElementScope));
    const item=getItem(box.dataset.elementId,box.dataset.scope);box.classList.toggle('s2-locked',!!item?.locked);if(item?.visible===false)box.style.display='none';
-   if(isSel&&box.dataset.elementId===selectedElementId&&box.dataset.scope===selectedElementScope&&!preview){['n','w','nw','ne','sw'].forEach(pos=>{if(!box.querySelector(`.elem-handle.${pos}`)){const h=document.createElement('span');h.className=`elem-handle ${pos}`;h.dataset.handle=pos;box.appendChild(h)}});if(!box.querySelector('.elem-rotate-handle')){const r=document.createElement('span');r.className='elem-rotate-handle';r.dataset.handle='rotate';box.appendChild(r)}}
+   if(isSel&&box.dataset.elementId===selectedElementId&&box.dataset.scope===selectedElementScope&&!preview){(item?.type==='shape'&&item.shapeType==='line'?['w']:['n','w','nw','ne','sw']).forEach(pos=>{if(!box.querySelector(`.elem-handle.${pos}`)){const h=document.createElement('span');h.className=`elem-handle ${pos}`;h.dataset.handle=pos;box.appendChild(h)}});if(!box.querySelector('.elem-rotate-handle')){const r=document.createElement('span');r.className='elem-rotate-handle';r.dataset.handle='rotate';box.appendChild(r)}}
   });
  };
  startElementPointer=function(e){

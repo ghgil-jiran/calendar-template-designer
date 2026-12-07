@@ -9,6 +9,16 @@
   function apply(item, action, values) {
     if (!item) return null;
     if (action === 'shape-form' && item.type === 'shape') {
+      if (values.shapeType === 'line' && item.shapeType !== 'line') {
+        const color = item.style?.fill || item.style?.stroke || '#172033';
+        const pageHeight = Number(values.pageSize?.height);
+        if (pageHeight > 0) {
+          const height = .2 / pageHeight * 100;
+          item.y += (item.height - height) / 2;
+          item.height = height;
+        }
+        item.style = {...item.style, stroke: color, lineWidthMm: item.style?.lineWidthMm ?? .2};
+      }
       item.shapeType = values.shapeType;
       if (item.shapeType === 'rounded') {
         const maximum = maximumShapeRadius(item, values.pageSize);
@@ -16,6 +26,16 @@
         const radius = maximum > 0 && ratio > 0 ? maximum * Math.min(100, ratio) / 100 : 3;
         item.style = {...item.style, cornerRadiusMm: radius};
       }
+    }
+    if (action === 'style' && item.type === 'shape' && item.shapeType === 'line') {
+      const width = Number(values.lineWidthMm);
+      item.style = {
+        ...item.style,
+        stroke: values.stroke || item.style?.stroke || '#172033',
+        lineWidthMm: Number.isFinite(width) && width > 0 ? Math.min(20, Math.max(.01, width)) : item.style?.lineWidthMm ?? .2,
+        dash: values.dash === 'dashed' ? 'dashed' : 'solid'
+      };
+      return item;
     }
     if (action === 'style') {
       if (item.type === 'shape') {
