@@ -5,7 +5,7 @@
         'year-calendar': 'year-calendar', 'month-date-strip': 'month-date-strip'
     };
 
-    function build(page, year, resolveOriginal) {
+    function build(page, year, resolveOriginal, resolvePreview = () => null) {
         const issues = (page.unmappedPreviewObjects ?? []).map(slotId => ({
             slotId, source:'source', message:'시안에 표시되지만 전달 개체 없음'
         }));
@@ -25,17 +25,27 @@
             else if (bounds.x < -0.01 || bounds.y < -0.01 || bounds.x + bounds.width > 100.01
                 || bounds.y + bounds.height > 100.01) report('source', '페이지 영역 밖 좌표');
             const type = Object.hasOwn(types, object.type) ? types[object.type] : null;
-            if (!object.type) report('source', '개체 유형 매핑 정보 누락');
+            if (!object.type && object.sourceType) report('editor', '시안 개체를 에디터 유형에 매핑하지 못함');
+            else if (!object.type) report('source', '개체 유형 정보 누락');
             else if (!type) report('editor', '에디터 개체 변환 미지원');
             if (object.previewAsset) report('editor', '연도 이미지 개체 변환 미지원');
             let payload = object.text ?? '';
+            let image = null;
             if (type === 'image' || type === 'image-frame') {
                 const refs = object.assetRefs ?? [];
-                const ref = refs.find(asset => asset.status === 'original-reference' && asset.originalAssetId);
-                payload = ref ? resolveOriginal(ref) : '';
-                if (refs.length > 1) report('editor', '한 개체의 복수 이미지 연결 미지원');
+                const ref = refs[0];
+                const original = ref?.originalAssetId ? resolveOriginal(ref) : null;
+                const preview = ref ? resolvePreview(ref) : null;
+                payload = original || preview?.src || '';
+                image = {assetId:ref?.assetId, rendition:original ? 'original' : preview?.src ? 'preview' : null,
+                    fit:preview?.fit, original:original ? 'resolved' : ref?.originalAssetId ? 'unresolved' : 'missing'};
+                if (refs.length > 1) report('editor', '첫 번째 이미지만 표시 · 나머지 이미지의 개별 배치 필요');
                 if (!payload && object.assetMode !== 'empty-frame') {
-                    report(ref ? 'editor' : 'source', ref ? '전달된 이미지 원본을 열 수 없음' : '제작 원본 참조 누락');
+                    report(ref ? 'editor' : 'source', ref ? '전달된 이미지 참조를 열 수 없음' : '이미지 연결 정보 누락');
+                }
+                if (ref && image.original !== 'resolved') {
+                    report(ref.originalAssetId ? 'editor' : 'source',
+                        ref.originalAssetId ? '제작 원본 참조를 열 수 없음' : '제작 원본 참조 누락');
                 }
             }
             if (['calendar', 'month-date-strip', 'year-calendar'].includes(type)) {
@@ -48,7 +58,7 @@
             }
             if (type === 'text' && !payload) report('source', '텍스트 내용 누락');
             if (validBounds && type) objects.push({id: slotId, type, role, frame: bounds, payload, zIndex: object.zIndex ?? 0,
-                textStyle: object.textStyle});
+                textStyle: object.textStyle, image});
         }
         if (!page.editorObjects?.length) issues.push({source:'source', message:'개체 정보 없음'});
         return {objects, issues};

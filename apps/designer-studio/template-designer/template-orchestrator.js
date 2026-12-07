@@ -216,7 +216,7 @@
             const info=window.DesignerPreviewAssets.importAssetStatus(assetId,usage);
             return {assetId,usage,...info};
         });
-        return {slotId,role,type,bounds:placed?bounds:null,assetRefs,
+        return {slotId,role,type,sourceType:slot.type??null,bounds:placed?bounds:null,assetRefs,
             ...(Number.isInteger(slot.month)?{month:slot.month}:{}),
             assetMode:assetRefs.length?'linked':(slot.previewBindings?.length?'unresolved':
                 type==='image-frame'&&composition.arrangement==='family-timeline'?'empty-frame':null),

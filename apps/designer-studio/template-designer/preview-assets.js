@@ -379,6 +379,16 @@
         return graphic && graphic.originalAssetId === ref.originalAssetId ? graphic.originalUrl : null;
     }
 
+    function importPreviewSource(ref) {
+        const selection = restoreAsset(ref.assetId,1,ref.usage);
+        const path = selection?.matched;
+        if (!path) return null;
+        return {
+            src: window.DesignerPreviewImageFiles?.[path.slice(directory.length)] ?? path,
+            fit: selection.fit
+        };
+    }
+
     function importAssetStatus(id,usage) {
         const graphic=importedThemeAssets.get(id);
         if (graphic) return {
@@ -447,5 +457,5 @@
         },true);
     }
 
-    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,alternativeCoverAssets,describeAsset,restoreAsset,selectCoverAsset,render,renderSelection,registerThemeAssets,sourceThemeAsset,importAssetStatus,importOriginalUrl});
+    window.DesignerPreviewAssets = Object.freeze({select,selectGroup,selectContextualGroup,alternativeCoverAssets,describeAsset,restoreAsset,selectCoverAsset,render,renderSelection,registerThemeAssets,sourceThemeAsset,importAssetStatus,importOriginalUrl,importPreviewSource});
 })();

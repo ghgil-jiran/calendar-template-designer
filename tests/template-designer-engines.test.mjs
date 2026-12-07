@@ -1383,16 +1383,17 @@ test('theme import rebuild uses only transferred objects and reports source and 
         editorObjects:[
             {slotId:'caption', type:'text', bounds, text:'Family Story'},
             {slotId:'strip', type:'month-date-strip', bounds, sourceDisplay:{dateRows:2}},
-            {slotId:'photo', type:'image-frame', bounds, assetRefs:[{status:'catalog-preview'}]},
+            {slotId:'photo', type:'image-frame', bounds, assetRefs:[{status:'catalog-preview',assetId:'sample'}]},
             {slotId:'original', type:'image-frame', bounds, assetRefs:[{status:'original-reference',originalAssetId:'a'}]},
             {slotId:'missing', type:'text', text:'Missing bounds'},
             {slotId:'memo', type:'memo', bounds}
         ]
-    }, 2028, ref => ref.originalAssetId === 'a' ? 'https://assets.example/a.png' : null);
+    }, 2028, ref => ref.originalAssetId === 'a' ? 'https://assets.example/a.png' : null, ref => ref.assetId === 'sample' ? {src:'/sample.webp',fit:'contain'} : null);
     assert.deepEqual(result.objects.map(object=>object.id), ['caption','strip','photo','original']);
     assert.deepEqual(result.objects[0].frame,bounds);
     assert.deepEqual(result.objects[1].payload,{year:2028,month:2,gridRows:6,dateRows:2});
-    assert.equal(result.objects[2].payload,'');
+    assert.equal(result.objects[2].payload,'/sample.webp');
+    assert.deepEqual(result.objects[2].image,{assetId:'sample',rendition:'preview',fit:'contain',original:'missing'});
     assert.equal(result.objects[3].payload,'https://assets.example/a.png');
     assert.deepEqual(result.issues.map(({slotId,source})=>[slotId,source]),
         [['unexported','source'],['photo','source'],['missing','source'],['memo','editor']]);
