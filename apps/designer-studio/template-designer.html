@@ -4,6 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>테마 크리에이터</title>
+    <script>
+        if (new URLSearchParams(location.search).get('view') === 'import-review') {
+            document.documentElement.setAttribute('data-import-review','');
+        }
+    </script>
+    <style>html[data-import-review] body > :not(#themeImportPanel) { display:none !important; }</style>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts -->
@@ -1293,6 +1299,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 };
                 new ResizeObserver(()=>window.parent.postMessage({channel:storageChannel,action:'review-height',
                     height:panel.getBoundingClientRect().height},editorOrigin)).observe(panel);
+                importPost('review-ready');
                 requestDesignerStorage('load');
                 void loadNewThemeAssets().finally(()=>{
                     importAssetsReady=true;

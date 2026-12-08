@@ -43,10 +43,33 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
  const viewer = dialog.querySelector('iframe');
  const reviewFrame = document.getElementById('themePagePreviewFrame');
  const resourceModal = document.getElementById('resourceModal');
+ const reviewStatus = document.getElementById('themePagePreviewStatus');
+ const reviewRetry = document.getElementById('themePagePreviewRetry');
  let confirmedTheme = null;
+ let reviewTimer;
+ function resetReviewFrame(){
+  clearTimeout(reviewTimer);
+  confirmedTheme=null;
+  if(!reviewFrame)return;
+  reviewFrame.style.display='none';
+  reviewFrame.style.height='';
+  reviewFrame.removeAttribute('src');
+  reviewStatus.hidden=false;
+  reviewStatus.textContent='테마 시안 검토 화면을 불러오는 중입니다.';
+  reviewRetry.hidden=true;
+ }
+ function openReviewFrame(){
+  if(!reviewFrame||reviewFrame.hasAttribute('src'))return;
+  reviewFrame.src=reviewFrame.dataset.src;
+  reviewTimer=setTimeout(()=>{
+   reviewStatus.textContent='테마 시안 검토 화면을 불러오지 못했습니다.';
+   reviewRetry.hidden=false;
+  },25000);
+ }
+ reviewRetry?.addEventListener('click',()=>{resetReviewFrame();updateNewTemplateSettingsActions();openReviewFrame();});
  window.ACDLThemeImportReview = Object.freeze({
-  open(){if(reviewFrame&&!reviewFrame.hasAttribute('src'))reviewFrame.src=reviewFrame.dataset.src;},
-  reset(){confirmedTheme=null;reviewFrame?.removeAttribute('src');if(reviewFrame)reviewFrame.style.height='';},
+  open:openReviewFrame,
+  reset:resetReviewFrame,
   hasSelection(){return confirmedTheme!==null;},
   selection(){return confirmedTheme?structuredClone(confirmedTheme):null;}
  });
@@ -106,10 +129,16 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
   const review = source === reviewFrame?.contentWindow && reviewFrame.hasAttribute('src') &&
    resourceModal?.hasAttribute('data-theme-creation');
   if (!review && (source !== viewer.contentWindow || !dialog.open)) return;
-  if (review && !['load','load-new-theme-assets','review-height','review-selection'].includes(data.action)) return;
+  if (review && !['load','load-new-theme-assets','review-ready','review-height','review-selection'].includes(data.action)) return;
 
   const reply = payload => source.postMessage({ channel: data.channel, ...payload }, '*');
-  if (data.action === 'review-height') {
+  if (data.action === 'review-ready') {
+   if (!review) return;
+   clearTimeout(reviewTimer);
+   reviewFrame.style.display='';
+   reviewStatus.hidden=true;
+   reviewRetry.hidden=true;
+  } else if (data.action === 'review-height') {
    if (review && Number.isFinite(data.height)) reviewFrame.style.height=`${Math.max(160,Math.min(6000,Math.ceil(data.height)))}px`;
   } else if (data.action === 'review-selection') {
    if (!review) return;
