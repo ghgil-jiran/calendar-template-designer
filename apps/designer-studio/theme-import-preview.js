@@ -5,7 +5,7 @@
         'year-calendar': 'year-calendar', 'monthly-schedule': 'monthly-schedule', 'month-date-strip': 'month-date-strip'
     };
 
-    function build(page, year, resolveOriginal, resolvePreview = () => null, {startMonth = 1} = {}) {
+    function build(page, year, resolveOriginal, resolvePreview = () => null, {startMonth = 1, holidayDates = []} = {}) {
         const issues = (page.unmappedPreviewObjects ?? []).map(slotId => ({
             slotId, source:'source', message:'시안에 표시되지만 전달 개체 없음'
         }));
@@ -61,6 +61,11 @@
                 if(type==='calendar')Object.assign(payload,{importGrid:true, mini:object.type==='mini-calendar',
                     ...(object.gridStyle==='number-led'?{numberLed:true}:{})});
             }
+            if(type==='memo'&&(object.lines||object.memoLayout))payload={
+                lines:object.lines,title:object.title,background:object.style?.backgroundColor,
+                memoLayout:object.memoLayout,habitRows:object.habitRows,calendarMonth:page.month,
+                calendarYear:year+Number(page.month<startMonth),holidayDates
+            };
             if (type === 'text' && !payload && object.valueSource !== 'editable-input') report('source', '텍스트 내용 누락');
             if (validBounds && type) objects.push({id: slotId, type, editorType:object.type, role, frame: bounds, payload, zIndex: object.zIndex ?? 0,
                 textStyle: object.textStyle, exampleText:object.exampleText, yearStyle:object.yearStyle, valueSource: object.valueSource, image});

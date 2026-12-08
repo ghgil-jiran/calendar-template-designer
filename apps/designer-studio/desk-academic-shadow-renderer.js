@@ -129,7 +129,13 @@
   function renderObject(object) {
     if (object.exampleText && object.valueSource==='editable-input' && object.type==='text') return `<div class="shadow-object" title="입력용 예시">${escapeHtml(object.exampleText)}</div>`;
     if (object.yearStyle) return renderCoverYear(object);
-    if (object.type==='memo' && object.valueSource) return '<div class="theme-import-memo" aria-label="메모 영역"></div>';
+    if (object.type==='memo' && object.valueSource) {
+      const memo=object.payload;
+      if(memo?.memoLayout)return globalThis.ACDLSharedMemo?.renderMonthlyWriting(memo,memo,{holidayDates:memo.holidayDates})??'';
+      const fill=/^#[0-9a-f]{6}$/i.test(memo?.background??'')?memo.background:'transparent';
+      const lines=Array.from({length:Math.max(0,Math.min(20,Number(memo?.lines)||0))},()=>'<span style="flex:1;border-bottom:1px solid #c3cbd0"></span>').join('');
+      return `<div class="theme-import-memo" aria-label="메모 영역" style="height:100%;display:flex;flex-direction:column;background:${fill}">${memo?.title?`<b>${escapeHtml(memo.title)}</b>`:''}${lines}</div>`;
+    }
     if (object.type === 'monthly-schedule') {
       return `<div class="shadow-object" data-role="monthly-schedule">${escapeHtml(object.payload.month)}월 일정 · 등록된 일정 없음</div>`;
     }

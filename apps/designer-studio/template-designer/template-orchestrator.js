@@ -167,6 +167,20 @@
                     ...(defaultText[role] ? {defaultText:defaultText[role]} : {}),
                     ...(page.role === 'month-back' && role === 'events' ? {binding:{source:'template-editor.schedule',field:'events',month:page.month}} : {})}];
             });
+        const writing=layout.monthBackWriting(page,composition);
+        if(writing.panels)return [...writing.panels];
+        const memo=slots.find(slot=>slot.role==='memo');
+        if(memo&&composition.arrangement==='monthly-planner')memo.lines=4;
+        if(memo&&writing.memo){
+            const {lines,x,y,width,height}=writing.memo;
+            Object.assign(memo,{lines,xPct:x,yPct:y,wPct:width,hPct:height});
+        }
+        if(page.role==='month-back'&&['number-memo','habit-tracker'].includes(composition.arrangement)){
+            const tracker=composition.arrangement==='habit-tracker';
+            const rows=draft.habit_rows?.length?draft.habit_rows:undefined;
+            return [...copyBoxes,{slotId:`p${page.number}.writing-grid`,role:'month-writing-grid',type:'memo',
+                memoLayout:tracker?'habit-tracker':'month-writing-grid',habitRows:rows,xPct:3,yPct:19,wPct:94,hPct:77}];
+        }
         const scheduleSlots = layout.schedulerSlots(page,composition);
         const replaced = new Set(copyBoxes.map(box => box.role === 'image-caption' ? 'caption' :
             box.role === 'month-heading' ? 'habit-prompt' : box.role));
@@ -236,6 +250,7 @@
             ...(slot.shapeType?{shapeType:slot.shapeType}:{}),
             ...(slot.style?{style:slot.style}:{}),
             ...(slot.fit?{fit:slot.fit}:{}),
+            ...(slot.type==='memo'?{memoLayout:slot.memoLayout,habitRows:slot.habitRows,title:slot.title,lines:slot.lines}:{}),
             ...(!input&&slot.binding?{sourceBinding:slot.binding}:{}),
             ...(slot.previewAsset?{previewAsset:slot.previewAsset}:{}),
             ...(type==='month-date-strip'?{settings:{monthSource:'page',showDate:true,showWeekday:false},sourceDisplay:{dateRows:composition.stripRows??1}}:{}),
@@ -343,11 +358,17 @@
                 if(grid)grid.gridStyle='number-led';
             }
             const monthLabelId=`p${page.number}.month-label`;
-            if (positions[monthLabelId] && page.month) {
+            const monthBackWriting=layout.monthBackWriting(page,composition);
+            const authoredBackLabel=Boolean(monthBackWriting.headerCopy||monthBackWriting.panels||monthBackWriting.memo||
+                (page.role==='month-back'&&['number-memo','habit-tracker'].includes(composition.arrangement)));
+            if (page.month&&(positions[monthLabelId]||authoredBackLabel)) {
                 slots.push({slotId:monthLabelId,type:'text',role:'month-label',
+                    ...(authoredBackLabel?{xPct:3,yPct:3,wPct:26,hPct:11}:{}),
                     textStyle:{sizeCqw:composition.arrangement==='number-month'?22:4.2,weight:composition.arrangement==='number-month'?900:600,
                         color:pageStyle.accent,align:composition.arrangement==='number-month'?'center':'left'},
-                    defaultText:composition.arrangement==='number-month'
+                    defaultText:composition.arrangement==='habit-tracker'?page.month+'월 기록표':
+                        composition.arrangement==='number-memo'?new Intl.DateTimeFormat('en',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2027,page.month-1,1))).toUpperCase():
+                        composition.arrangement==='number-month'
                         ? new Intl.DateTimeFormat('en',{month:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2027,page.month-1,1))).toUpperCase()
                         : `${String(page.month).padStart(2,'0')} ${new Intl.DateTimeFormat('en',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2027,page.month-1,1))).toUpperCase()}`});
             }

@@ -982,7 +982,7 @@
         });
       });
       if (target.role === 'monthly-back' && source.arrangement === 'monthly-planner') {
-        text('planner-month', `${target.calendarMonth}월`, [4, 4, 92, 9], { fontSize: 30, fontWeight: 700 });
+        if(!slots.some(slot=>slot.role==='month-label'))text('planner-month', `${target.calendarMonth}월`, [4, 4, 24, 9], { fontSize: 30, fontWeight: 700 });
         const schedule = slots.find(slot => slot.role === 'events');
         add('monthly-schedule', 'monthly-schedule', schedule ? boundsFor(schedule,[4,17,45,68]) : [4,17,45,68],
           { title:'이달의 일정',maxItems:10,...origin(schedule) });
@@ -1001,11 +1001,30 @@
             { memoLayout: 'lines', title: '', lineCount: 3 });
         });
       }
-      const memoSlot=slots.find(slot=>slot.role==='memo');
-      if (memoSlot) {
-        const bounds = target.role === 'monthly-front'
-          ? [68, 28, 28, images.length ? 24 : 64] : [imageSide ? 4 : 54, 27, 42, 65];
-        add('memo', 'memo', boundsFor(memoSlot,bounds), { memoLayout: 'lines', title: '', lineCount: 6,...origin(memoSlot) });
+      for(const memoSlot of slots.filter(slot=>slot.type==='memo')){
+        if(memoSlot.role==='month-writing-grid'){
+          add('memo',memoSlot.role,boundsFor(memoSlot,[3,19,94,77]),{
+            memoLayout:memoSlot.memoLayout,habitRows:memoSlot.habitRows,hideTitle:true,...origin(memoSlot)
+          });
+          if(!slots.some(slot=>slot.role==='month-label')){
+            const title=memoSlot.memoLayout==='habit-tracker'?`${target.calendarMonth}월 기록표`:
+              new Intl.DateTimeFormat('en',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(target.calendarYear,target.calendarMonth-1,1))).toUpperCase();
+            text('month-label',title,[4,4,26,10],{fontSize:35,fontWeight:700});
+          }
+          continue;
+        }
+        const fallback=target.role==='monthly-front'?[68,28,28,images.length?24:64]:[imageSide?4:54,27,42,65];
+        const bounds=boundsFor(memoSlot,fallback);
+        if(memoSlot.role==='planner-note'){
+          const [x,y,w,h]=bounds;
+          add('shape','planner-panel',bounds,{shapeType:'rect',style:{fill:memoSlot.style?.backgroundColor??'#ffffff',stroke:'#d7dce5',strokeWidth:.5}});
+          const band=Math.min(4,h/4);
+          text('planner-panel-title',memoSlot.title,[x+.8,y+.3,w-1.6,band],{fontSize:15,fontWeight:650});
+          if(/\.day\./.test(memoSlot.slotId))add('shape','planner-weekday-rule',[x+.8,y+band+.3,w-1.6,.2],{shapeType:'rect',style:{fill:'#cbd4c8'}});
+          add('memo','memo',[x+.6,y+band+.6,w-1.2,h-band-1.2],{memoLayout:'lines',hideTitle:true,lineCount:memoSlot.lines,...origin(memoSlot)});
+          continue;
+        }
+        add('memo','memo',bounds,{memoLayout:'lines',title:'',hideTitle:Number.isInteger(memoSlot.lines),lineCount:memoSlot.lines??6,...origin(memoSlot)});
       }
       const strip = slots.find(slot => slot.role === 'date-strip');
       if (strip) {
@@ -1043,6 +1062,7 @@
         if (!content) return;
         const fallback = slot.role === 'year' ? [5, 8, 90, 15]
           : target.role === 'monthly-front' ? [68, 13, 28, 12]
+          : target.role === 'monthly-back' && (['rows','monthly-planner'].includes(source.arrangement)||slot.role==='month-heading') ? [28,4,58,10]
           : target.role === 'monthly-back' ? [imageSide ? 4 : 54, 16, 42, 10]
           : [5, slot.role === 'page-heading' ? 4 : 73, 90, 10];
         const bounds = boundsFor(slot, fallback);

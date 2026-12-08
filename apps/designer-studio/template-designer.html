@@ -684,14 +684,15 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
     <script src="./template-designer/theme-profiles.js?v=theme-registration1"></script>
     <script src="./template-designer/theme-curator.js?v=cover-year-calendar1"></script>
     <script src="./template-designer/scheduler-layouts.js?v=annual2"></script>
-    <script src="./template-designer/layout-architect.js?v=cover-review-actions1"></script>
+    <script src="./template-designer/layout-architect.js?v=month-back3"></script>
     <script src="./template-designer/theme-copywriter.js?v=cover-review-actions1"></script>
     <script src="./template-designer/visual-stylist.js?v=cover-expression-variants1"></script>
+    <script src="./shared-screen-memo.js?v=month-back3"></script>
     <link rel="stylesheet" href="./desk-academic-shadow-renderer.css">
     <script src="./calendar-domain-bridge.js"></script>
-    <script src="./desk-academic-shadow-renderer.js?v=import-review2"></script>
-    <script src="./theme-import-preview.js"></script>
-    <script src="./template-designer/template-orchestrator.js?v=annual2"></script>
+    <script src="./desk-academic-shadow-renderer.js?v=month-back3"></script>
+    <script src="./theme-import-preview.js?v=month-back3"></script>
+    <script src="./template-designer/template-orchestrator.js?v=month-back3"></script>
     <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
     <script src="./template-designer/theme-curator-asset-bundles-2027.js?v=theme-catalog1"></script>
     <script src="./template-designer/theme-curator-bundle-presets.js?v=20261206.bundle-presets1"></script>
@@ -816,6 +817,8 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             "10-11": "대체공휴일",
             "12-25": "성탄절"
         };
+
+        const holidayDates2027 = Object.keys(holidays2027).map(key=>'2027-'+key.split('-').map(part=>part.padStart(2,'0')).join('-'));
 
         // State Management
         let currentViewMode = 'presets';
@@ -1087,7 +1090,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                                     return src?{src,fit:'cover'}:null;
                                 }
                                 return window.DesignerPreviewAssets.importPreviewSource(ref);
-                            }, {startMonth:Number(importDraft.start_month ?? 1)})];
+                            }, {startMonth:Number(importDraft.start_month ?? 1),holidayDates:holidayDates2027})];
                     } catch(error) {
                         console.warn('가져온 면 재구성 실패',spec.pageIndex,error);
                         return [spec.pageIndex,{objects:[],issues:[{source:'editor',message:'가져온 면을 재구성할 수 없습니다.'}]}];
@@ -2780,19 +2783,6 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 </div>
             </div>`;
         }
-        function renderHabitTracker(item,rows,heading) {
-            const count = new Date(2027,item.month,0).getDate();
-            return `<div class="habit-face habit-tracker"><header><h2>${item.month}월 기록표</h2><div>${heading || escapeHtml(habitMonths[item.month-1][1])}</div></header>
-                <div class="habit-periods">${Array.from({length:4},(_,i)=>{
-                    const first=i*8+1, last=Math.min(first+7,count);
-                    const dates=Array.from({length:last-first+1},(_,j)=>first+j);
-                    return `<section class="habit-period" style="--days:8" aria-label="${first}일에서 ${last}일">
-                        <div class="habit-track-head habit-track-row"><b>일자</b>${dates.map(day=>`<b>${day}</b>`).join('')}</div>
-                        ${normalizeHabitRows(rows).map(row=>`<div class="habit-track-row"><strong>${escapeHtml(row.label)}</strong>${dates.map(()=>`<span><i class="${row.mode==='check'?'habit-check':'habit-entry'}" aria-hidden="true"></i></span>`).join('')}</div>`).join('')}
-                    </section>`;
-                }).join('')}</div>
-            </div>`;
-        }
         function renderHabitAnnual(draft, yearBadge, heading) {
             return `<div class="habit-face habit-annual"><h2>${heading || '한 해를 한눈에'} ${yearBadge}</h2>
                 <div class="habit-year-grid">${Array.from({length:12},(_,i)=>`<section><h3>${i+1}월</h3>${habitCalendar(i+1)}</section>`).join('')}</div></div>`;
@@ -2902,7 +2892,6 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             if (composition?.arrangement === 'habit-annual') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%">` + renderHabitAnnual(dataset,yearBadge,renderTextBox('page-heading')) + '</div>';
             if (composition?.arrangement === 'habit-ending') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'};--habit-ink:${backStyle?.ink ?? '#274638'}"><div class="habit-face habit-end">${habitMarks(1)}<h2>${renderTextBox('title')}</h2><small>${yearBadge || '2027'}</small></div></div>`;
             if (composition?.arrangement === 'habit-cover' && !item.cover_design?.wireframe) return '<div class="habit-page">' + renderHabitCover(item) + '</div>';
-            if (composition?.arrangement === 'habit-tracker') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'};--habit-ink:${backStyle?.ink ?? '#274638'}">` + renderHabitTracker(item,dataset.habit_rows,renderTextBox('month-heading')) + '</div>';
             if (composition?.arrangement === 'habit-month') return `<div class="habit-page" style="padding:${composition.reviewInset ?? 0}%;--habit-paper:${backStyle?.background.color ?? '#f7f5ec'}">` + renderHabitFront(item,yearBadge,renderTextBox('month-heading')) + '</div>';
             const coverOptions = () => ({
                 yearQuery:Number(dataset.year ?? 2027) === 2027 ? [dataset.title,dataset.description].filter(Boolean).join(" ") : undefined,
@@ -2945,16 +2934,28 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 </div>`;
             }
             const dailyMemo = composition?.arrangement === 'number-memo';
-            if (dailyMemo || composition?.arrangement === 'number-month') {
+            if (dailyMemo || composition.arrangement === 'habit-tracker'){
+                const tracker=!dailyMemo;
+                const grid=window.ACDLSharedMemo.renderMonthlyWriting(
+                    {memoLayout:tracker?'habit-tracker':'month-writing-grid',habitRows:normalizeHabitRows(dataset.habit_rows)},
+                    {calendarYear:year,calendarMonth:month},
+                    {holidayDates:holidayDates2027});
+                return `<div class="h-full grid gap-2 p-[3cqw]" style="container-type:inline-size;grid-template-rows:auto minmax(0,1fr);background:${backStyle?.background.color ?? '#f6f3e8'}">
+                    <header class="flex items-baseline justify-between gap-3"><strong data-import-object="p${page.number}.month-label" style="font-size:5cqw;color:${accent}">${tracker?month+'월 기록표':monthName.toUpperCase()}</strong>${renderTextBox('month-heading') || (tracker ? escapeHtml(habitMonths[month-1][1]) : '')}</header>
+                    <div class="min-h-0" data-import-object="p${page.number}.writing-grid">${grid}</div>
+                </div>`;
+            }
+            if (composition?.arrangement === 'number-month') {
                 const fonts = ['Arial Black,system-ui,sans-serif','Cooper Black,Georgia,serif','Arial Rounded MT Bold,system-ui,sans-serif','Impact,system-ui,sans-serif'];
-                return `<div class="number-page number-month ${dailyMemo?'number-back':'number-front'}" style="${composition.reviewInset ? 'padding:'+composition.reviewInset+'cqw;' : ''}--number-accent:${backStyle?.accent ?? colors[month-1]};--number-paper:${backStyle?.background.color ?? palette[month-1]};--number-font:${fonts[(month-1)%fonts.length]}">
-                    <header><span ${dailyMemo?'':`data-import-object="p${page.number}.month-label"`}>${dailyMemo?monthName.toUpperCase():monthName.slice(0,3).toUpperCase()}</span>${renderTextBox('month-heading')}</header>
-                    <div class="number-grid-wrap" ${dailyMemo?'':`data-import-object="p${page.number}.calendar"`}>${dailyMemo?'':'<i aria-hidden="true">'+month+'</i>'}${dayGrid(month,dailyMemo?'daily-memo':'large')}</div>
+                return `<div class="number-page number-month number-front" style="${composition.reviewInset ? 'padding:'+composition.reviewInset+'cqw;' : ''}--number-accent:${backStyle?.accent ?? colors[month-1]};--number-paper:${backStyle?.background.color ?? palette[month-1]};--number-font:${fonts[(month-1)%fonts.length]}">
+                    <header><span data-import-object="p${page.number}.month-label">${monthName.slice(0,3).toUpperCase()}</span>${renderTextBox('month-heading')}</header>
+                    <div class="number-grid-wrap" data-import-object="p${page.number}.calendar"><i aria-hidden="true">${month}</i>${dayGrid(month,'large')}</div>
                 </div>`;
             }
             const themeArea = page.theme_area ?? (page.role === 'month-front' ? frontThemeAreas[Number(page.layout)-1] : backThemeAreas[Number(page.layout)-1]);
             const topic = (area, monthItem) => renderTextBox(area,monthItem?.month) +
                 (['memo-heading','text-box','image-caption'].includes(area) ? renderTextBox('proverb') : '');
+            const writing = window.LayoutArchitect.monthBackWriting(page,composition);
             const memo = `<div class="${box} grid content-start gap-[2cqw]" style="background:color-mix(in srgb,var(--page-accent) 10%,white)">${topic('memo-heading')}${Array.from({length: 4}, () => '<div class="border-b border-current/20"></div>').join('')}</div>`;
             const grid = (m, tiny = false) => {
                 const date = new Date(Date.UTC(year, m - 1, 1));
@@ -3020,16 +3021,9 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                                 `<div class="truncate border-b border-current/10">${escapeHtml(typeof event === 'string' ? event : [event?.date,event?.title].filter(Boolean).join(' '))}</div>`).join('')}
                             ${!item.events?.length ? '<div class="border-b border-current/10" title="템플릿 에디터 일정 연동"></div>' : ''}</div>`
                     }[element]());
-                    if (composition.planner) {
-                        const lines = (title, count) => `<section class="${box} grid min-h-0 p-[1cqw]" style="grid-template-rows:auto repeat(${count},minmax(0,1fr))"><b>${title}</b>${'<span class="border-b border-current/20"></span>'.repeat(count)}</section>`;
-                        const weekly = `<div class="grid grid-cols-7 gap-1 min-h-0">${[...'월화수목금토일'].map(day=>lines(day,2)).join('')}</div>`;
-                        const goals = composition.planner === 'tracker' ? '목표 · 날짜 · 점수' : '월간 목표';
-                        body = `<div class="grid h-full min-h-0 gap-1 ${composition.planner === 'weekly' ? 'grid-rows-2' : 'grid-rows-[1fr_2fr]'}">
-                            ${composition.planner === 'weekly' ? weekly : composition.planner === 'tracker'
-                                ? `<div class="grid min-h-0 grid-cols-3 gap-1">${[1,2,3].map(index=>lines('목표 '+index+' · 날짜 · 점수',2)).join('')}</div>`
-                                : lines(goals,3)}
-                            <div class="grid gap-1 min-h-0 ${composition.planner === 'weekly' ? 'grid-cols-[1fr_1fr_1.3fr]' : 'grid-cols-2'}">
-                                ${composition.planner === 'weekly' ? lines('월간 목표',6) : ''}${lines('할 일',6)}${lines('메모',6)}</div></div>`;
+                    if (writing.panels) {
+                        body = `<div class="relative h-full">${writing.panels.map(panel=>
+                            `<section data-import-object="${panel.slotId}" class="${box} absolute grid overflow-hidden" style="left:${(panel.xPct-3)/.94}%;top:${(panel.yPct-18)/.78}%;width:${panel.wPct/.94}%;height:${panel.hPct/.78}%;background:${panel.style.backgroundColor};grid-template-rows:auto repeat(${panel.lines},minmax(0,1fr))"><b class="${panel.slotId.includes('.day.')?'border-b border-current/20':''}">${escapeHtml(panel.title)}</b>${'<span class="border-b border-current/20"></span>'.repeat(panel.lines)}</section>`).join('')}</div>`;
                     } else if (composition.placement && composition.side?.includes('text-box')) {
                         const media = imageFrames(composition.imageCount);
                         const text = renderElement('text-box');
@@ -3054,7 +3048,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                                         ? `<b>${day}</b>${(events.get(day) ?? []).map(title=>`<div class="truncate" style="font-size:1.5cqw">${escapeHtml(title)}</div>`).join('')}` : ''}</div>`;
                                 }).join('')}
                             </div>
-                            <div class="overflow-hidden">${memo}</div>
+                            <div data-import-object="p${page.number}.memo" class="${box} grid overflow-hidden grid-rows-4">${'<span class="border-b border-current/20"></span>'.repeat(4)}</div>
                         </div>`;
                     } else if (composition.arrangement === 'full') {
                         body = composition.placement === 'framed' ? `<div class="h-full p-[4cqw]">${renderElement(composition.main[0])}</div>` : renderElement(composition.main[0]);
@@ -3062,12 +3056,17 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                         const days = Array.from({length:new Date(Date.UTC(year,month,0)).getUTCDate()},(_,i)=>'<span style="color:'+([0,6].includes(new Date(Date.UTC(year,month-1,i+1)).getUTCDay())?'var(--page-accent)':'inherit')+'">'+(i+1)+'</span>');
                         const rows = composition.tracks.map(track => track === 'auto' ? track : `minmax(0,${track}fr)`).join(' ');
                         const dateRows = composition.stripRows === 2 ? [days.slice(0,16),days.slice(16)] : [days];
-                        body = `<div class="grid gap-2 h-full" style="display:grid;height:100%;min-height:0;grid-template-rows:${rows}">${renderElement(composition.main[0])}<div class="border-t border-current/30 pt-1"><div data-import-object="p${page.number}.date-strip">${dateRows.map(row=>`<div class="flex justify-between tabular-nums" style="font-size:2.1cqw">${row.join('')}</div>`).join('')}</div>${topic('image-caption')}</div></div>`;
+                        body = `<div class="grid gap-2 h-full" style="display:grid;height:100%;min-height:0;grid-template-rows:${rows}">${renderElement(composition.main[0])}<div class="border-t border-current/30 pt-1"><div data-import-object="p${page.number}.date-strip">${dateRows.map(row=>`<div class="flex justify-between tabular-nums" style="font-size:2.1cqw">${row.join('')}</div>`).join('')}</div></div></div>`;
                     } else {
                         const sideRows = composition.side.length > 1 ? 'grid-rows-[1fr_1fr]' : '';
+                        const writingSide = writing.memo ? `<div class="grid h-full min-h-0 gap-1" style="grid-template-rows:15% minmax(0,1fr)${writing.memo.lines===7?' 40%':''}">
+                            <div class="self-end overflow-hidden">${topic('memo-heading')}</div>
+                            <div data-import-object="p${page.number}.memo" class="${box} grid min-h-0" style="grid-template-rows:repeat(${writing.memo.lines},minmax(0,1fr))">${'<span class="border-b border-current/20"></span>'.repeat(writing.memo.lines)}</div>
+                            ${writing.memo.lines===7?minis():''}
+                        </div>` : '';
                         const main = composition.main.map(renderElement).join('');
                         const sideSurface = backStyle?.background.zone === 'information' ? ` style="background:color-mix(in srgb,${accent} 13%,white);padding:1cqw"` : '';
-                        const side = `<div class="grid min-h-0 gap-1 ${sideRows}"${sideSurface}>${composition.side.map(renderElement).join('')}</div>`;
+                        const side = `<div class="grid min-h-0 gap-1 ${sideRows}"${sideSurface}>${writingSide || composition.side.map(renderElement).join('')}</div>`;
                         const right = composition.imageSide === 'right';
                         const columns = (right ? [...composition.tracks].reverse() : composition.tracks).map(track => track + 'fr').join(' ');
                         body = `<div class="grid gap-2 h-full" style="grid-template-columns:${columns}">${right ? side + main : main + side}</div>`;
@@ -3088,7 +3087,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 : typography?.monthFormat==='english-month'
                     ? `<b style="font:${typography.titleWeight} 8cqw ${font};color:var(--page-accent)">${monthNumber}</b> <span style="font:500 3cqw ${font}">${monthName.toUpperCase()}</span>` : '';
             const heading = monthName ? monthType || `<b style="font-size:${backStyle?.headingStyle?.emphasis === 'large' ? 9 : 7}cqw;line-height:1;color:var(--page-accent);${headingFont}">${monthNumber}</b> <span style="font-size:4cqw">${monthName.toUpperCase()}</span>` : `${renderTextBox('page-heading') || `<b style="font-size:4cqw">${escapeHtml(yearBadge ? label : label + ' · ' + year)}</b>`} ${page.role.startsWith('inside-') ? yearBadge : ''}`;
-            return `<div class="h-full w-full overflow-hidden" style="height:100%;width:100%;container-type:inline-size;--page-accent:${accent};background:${background};color:${ink}"><div class="h-full grid grid-rows-[auto_minmax(0,1fr)] gap-[1cqw] p-[3cqw]" style="height:100%;box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr);gap:1cqw;padding:3cqw;font-size:2.65cqw"><header class="flex items-baseline justify-between border-b border-current/20 pb-1"><div><span class="whitespace-nowrap"${page.month ? ` data-import-object="p${page.number}.month-label"` : ''}>${heading}</span>${themeArea === 'month-heading' ? topic(themeArea) : ''}</div><span>${motif ? `<span aria-hidden="true" style="color:var(--page-accent);margin-right:1cqw">${motif}</span>` : ''}${page.number}면 · ${label}</span></header><div class="min-h-0" style="min-height:0;padding:${composition.reviewInset ?? 0}cqw">${body}</div></div></div>`;
+            return `<div class="h-full w-full overflow-hidden" style="height:100%;width:100%;container-type:inline-size;--page-accent:${accent};background:${background};color:${ink}"><div class="h-full grid grid-rows-[auto_minmax(0,1fr)] gap-[1cqw] p-[3cqw]" style="height:100%;box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr);gap:1cqw;padding:3cqw;font-size:2.65cqw"><header class="flex items-baseline justify-between border-b border-current/20 pb-1"><div class="flex min-w-0 items-baseline gap-[2cqw]"><span class="whitespace-nowrap"${page.month ? ` data-import-object="p${page.number}.month-label"` : ''}>${heading}</span>${writing.headerCopy ? topic(composition.arrangement==='rows'?'image-caption':'memo-heading') : themeArea === 'month-heading' ? topic(themeArea) : ''}</div><span>${motif ? `<span aria-hidden="true" style="color:var(--page-accent);margin-right:1cqw">${motif}</span>` : ''}${page.number}면 · ${label}</span></header><div class="min-h-0" style="min-height:0;padding:${composition.reviewInset ?? 0}cqw">${body}</div></div></div>`;
         }
 
         const objectSample = CALENDAR_SETS_REGISTRY[0];

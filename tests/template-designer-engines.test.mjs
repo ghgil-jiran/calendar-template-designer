@@ -1596,3 +1596,40 @@ test('all revised annual scheduler designs round-trip into editable desk drafts'
         else globalThis.SchedulerLayouts=previous;
     }
 });
+
+test('monthly back writing layouts preserve lines, titles and widgets when imported',async()=>{
+    await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/calendar-domain-bridge.js');
+    await import('../apps/designer-studio/shared-screen-memo.js');
+    await import('../apps/designer-studio/theme-import-preview.js');
+    const {ACDLDesignerOrchestrator:engine}=engines(null);
+    const cases=[['1','memo',10],['6','memo',10],['8','wide-memo',10],['3','',7],['7','',7],['9','',7],
+        ['2','strip-feature'],['2','strip-collage'],['2','strip-two-row'],['12',''],
+        ['12','planner-goals',7],['12','planner-weekly',7],['12','planner-tracker',7],['4',''],['5','']];
+    const size={sizePresetId:'desk-standard'};
+    const dependencies={sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths};
+    for(const [back,variant,lineCount] of cases){
+        const draft=engine.generateDraft(engine.createContext({title:'Monthly notes',description:'Notes',front:'1',insideFront:'annual',
+            insideBack:'annual',back,imageCount:2}),'monthly-back-test',[],()=>[]);
+        const design=engine.withDesignSpec({...draft,year:2027,month_back_design:{variant}});
+        const source=design.design_spec.pages[3];
+        const imported=globalThis.ACDLProjectDocument.createThemeDeskDraft(design,size,dependencies,{}, {allowMissingOriginals:true});
+        const page=imported.book.pageInstances[3],objects=imported.book.elementsByPage[page.id];
+        assert.equal(page.role,'monthly-back');
+        assert.ok(objects.some(object=>object.role==='month-label'));
+        if(lineCount){
+            assert.ok(objects.some(object=>object.type==='memo'&&object.lineCount===lineCount),back+' '+variant);
+            assert.ok(globalThis.ACDLThemeImportPreview.build(source,2027,()=>null).objects.some(object=>object.payload?.lines===lineCount),JSON.stringify({back,variant,memos:source.editorObjects.filter(object=>object.type==="memo")}));
+        }
+        if(variant.startsWith('planner-'))assert.ok(new Set(objects.filter(object=>object.role==='planner-panel').map(object=>object.style.fill)).size>=2);
+        if(back==='4'||back==='5'){
+            const widget=objects.find(object=>object.role==='month-writing-grid');
+            const svg=globalThis.ACDLSharedMemo.renderMonthlyWriting(widget,page,{holidayDates:['2027-01-01']});
+            assert.match(svg,/<svg/);
+            if(back==='4'){
+                assert.match(svg,/fill="#a63d39" font-size="20">1</);
+                assert.match(svg,/fill="#355e80" font-size="20">2</);
+            }else assert.equal((svg.match(/height="34"/g)||[]).length,4);
+        }
+    }
+});
