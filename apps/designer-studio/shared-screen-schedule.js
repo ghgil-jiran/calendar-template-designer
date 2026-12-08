@@ -54,12 +54,12 @@
     const titleCss = 'font-size:'+Math.max(3,Math.min(72,num(s.titleSize,monthly ? 12*scale : 10)))+'px;color:'+color(s.titleColor,color(s.color,'#17202e'))+';text-align:'+align+';background:'+color(s.titleBackground,'transparent');
     const textCss = 'font-size:'+(monthly?fontSize+'px':'var(--event-list-font-size,'+fontSize+'px)')+';color:'+color(s.color,'#17202e')+';font-weight:'+Math.max(100,Math.min(900,num(s.fontWeight,400)))+';line-height:'+Math.max(.8,Math.min(4,num(s.lineHeight,1.3)));
     const entries = (schedule?.items || []).map(event => {
-      const start = monthly ? String(event.startDate || '').slice(8)+'일' : String(event.startDate || '').slice(5).replace('-','.');
+      const start = monthly ? (element.schedulerDay??String(event.startDate || '').slice(8))+'일' : String(event.startDate || '').slice(5).replace('-','.');
       const end = element?.showEndDate && event.endDate && event.endDate !== event.startDate ? '–'+String(event.endDate).slice(5).replace('-','.') : '';
       return '<div class="'+(monthly?'schedule-item':'annual-event-item')+'" style="'+textCss+'"><time style="color:inherit;font-weight:inherit">'+escape(start+end)+'</time><span>'+escape(event.title ?? event.name)+'</span></div>';
     }).join('') || (element?.emptyStatePresentation === 'blank' ? '' : '<div class="annual-event-empty" style="'+textCss+'">등록된 일정이 없습니다.</div>');
     const body = '<div class="'+(monthly?'schedule-items':'annual-event-items')+'" style="--event-list-columns:'+(columns==='auto'?1:columns)+';--event-list-row-count:'+Math.max(1,Math.ceil((schedule?.items?.length||0)/(columns==='auto'?1:columns)))+';--event-list-font-size:'+fontSize+'px;min-height:0;flex:1;background:'+color(s.contentBackground,'transparent')+'">'+entries+'</div>';
-    const heading = '<strong style="'+titleCss+'">'+escape(title)+'</strong>';
+    const heading = element?.hideTitle ? '' : '<strong style="'+titleCss+'">'+escape(title)+'</strong>';
     const outer = 'height:100%;box-sizing:border-box;display:flex;flex-direction:column;font-family:'+font+';background:'+color(s.containerBackground,'transparent')+';border:'+Math.max(0,Math.min(8,num(s.containerBorderWidth,0)))+'px solid '+color(s.containerBorderColor,'#d8dbe2')+';border-radius:'+Math.max(0,Math.min(40,num(s.containerBorderRadius,0)))+'px;overflow:hidden'+';--schedule-font-size:'+fontSize+'px;--schedule-line-height:'+Math.max(.8,Math.min(4,num(s.lineHeight,1.3)))+';--schedule-pad:'+(7*scale).toFixed(1)+'px;--schedule-date-width:'+(26*scale).toFixed(1)+'px;--schedule-gap:'+(4*scale).toFixed(1)+'px;--schedule-item-gap:'+(4*scale).toFixed(1)+'px';
     return '<div class="'+(monthly?'widget-schedule':'widget-event-list'+(schedule?.mode==='month'?' is-current-month-schedule':'')+(!schedule?.items?.length&&element?.emptyStatePresentation==='quiet-guide'?' is-empty-quiet-guide':''))+'" data-event-fit="'+(element?.autoShrink===false?'manual':'auto')+'" data-event-columns="'+columns+'" data-event-width="'+num(element?.width,20)+'" data-event-height="'+num(element?.height,40)+'" data-event-font-size="'+fontSize+'" data-event-min-font-size="'+minSize+'" style="'+outer+'">'+(s.titlePosition==='bottom'?body+heading:heading+body)+(monthly?'':'<div class="event-list-overflow-warning" aria-hidden="true"></div>')+'</div>';
   }
@@ -98,7 +98,10 @@
     };
     const groups = Array.from({ length: count }, (_, index) => group(index));
     if (type === "monthly-schedule") {
-      const items = groups[0].items.slice(0, Number(element?.maxItems || 10));
+      const day=Number(element?.schedulerDay);
+      const date=Number.isInteger(day)&&day>=1&&day<=31?groups[0].key+'-'+String(day).padStart(2,'0'):null;
+      const matches=date?groups[0].items.filter(item=>item.startDate<=date&&(item.endDate||item.startDate)>=date):groups[0].items;
+      const items = matches.slice(0, Number(element?.maxItems || 10));
       return { mode, groups: [{ ...groups[0], items }], items };
     }
     const first = groups[0].key + "-01", lastGroup = groups[groups.length - 1];

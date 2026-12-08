@@ -310,5 +310,6 @@
         return slots.map(slot=>['habit','progress'].includes(slot.type) ? {...slot,count:slot.type==='habit' ? grid.days : 10} : slot);
     }
 
-    window.SchedulerLayouts = Object.freeze({fields,get,recommend,selection,elements});
+    window.SchedulerLayouts = Object.freeze({fields,get,recommend,selection,elements,
+        choices:role=>[...byId.values()].filter(item=>item.scope===scopeFor(role))});
 })();

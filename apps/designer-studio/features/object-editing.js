@@ -1264,8 +1264,26 @@ function renderInspector(){
   content=content.replace('min="3" max="20"','min="0" max="20"').replace('value="'+(selected.lineCount||8)+'"','value="'+(selected.lineCount??8)+'"');
   content+=`<div class="section hint">제목과 월 표시는 각각의 텍스트 개체에서 편집합니다.</div>`;
  }
+ const schedulerRole=window.ACDLSchedulerTemplateLayouts?.roleFor(p);
+ if(!sourceElement()&&appMode==='designer'&&project.productType.category==='desk'&&schedulerRole){
+  const layouts=window.SchedulerLayouts.choices(schedulerRole);
+  content+=`<section class="section"><strong>${schedulerRole==='month-back'?'월간':'연간'} 스케줄러 구성</strong>
+  <select id="applySchedulerLayoutSelect" aria-label="스케줄러 구성"><option value="">구성 선택</option>${layouts.map(layout=>
+    `<option value="${layout.id}" ${p.schedulerLayout?.id===layout.id?'selected':''}>${escapeAttr(layout.title)}</option>`).join('')}</select>
+  ${schedulerRole==='month-back'?'<label><input type="checkbox" id="applySchedulerAllMonths"> 월력 뒷면 12개월에 적용</label>':''}
+  <p class="resource-description">선택한 면의 배경을 유지하고 편집 개체를 스케줄러 구성으로 교체합니다.</p>
+  <button type="button" class="action" id="applySchedulerLayoutBtn">스케줄러 적용</button></section>`;
+ }
  const empty=tab=>`<div class="inspector-tab-empty">${!sourceElement()?"개체를 선택하면 해당 개체의 콘텐츠·스타일·배치 설정이 표시됩니다.":tab==="content"?"선택한 개체의 콘텐츠 설정이 없습니다.":tab==="design"?"선택한 개체의 디자인 설정이 없습니다.":"선택한 개체의 배치 설정이 없습니다."}</div>`;
  ins.innerHTML=`${p.role==="monthly-front"&&(monthTitleEditing||calendarEditing)?`<div class="section"><strong>현재 선택: ${monthTitleEditing?"월 표시":"월력 격자"}</strong></div>`:""}${inspectorTabsHTML()}<div class="inspector-tab-panel ${inspectorActiveTab==="content"?"active":""}" data-panel="content">${content||empty("content")}</div><div class="inspector-tab-panel ${inspectorActiveTab==="design"?"active":""}" data-panel="design">${design||empty("design")}</div><div class="inspector-tab-panel ${inspectorActiveTab==="layout"?"active":""}" data-panel="layout">${layout||empty("layout")}</div>`;
+ el("applySchedulerLayoutBtn")?.addEventListener("click",()=>{
+  const id=el("applySchedulerLayoutSelect").value;
+  if(!id){showEditorToast("적용할 스케줄러 구성을 선택하세요.");return;}
+  const targets=el("applySchedulerAllMonths")?.checked
+   ?project.book.pageInstances.filter(page=>page.role==="monthly-back"):[p];
+  change(()=>targets.forEach(page=>window.ACDLSchedulerTemplateLayouts.apply(project,page,id)));
+  showEditorToast(`스케줄러 구성을 ${targets.length}면에 적용했습니다.`);
+ });
  const selectedItem=sourceElement();
  for(const [id,value] of [["elemTextBinding",selectedItem?.binding],["elemFontFamily",selectedItem?.style?.fontFamily]]){
   const node=el(id);if(node&&value&&![...node.options].some(option=>option.value===value)){node.add(new Option(value,value,true,true));}

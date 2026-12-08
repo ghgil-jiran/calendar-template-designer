@@ -927,6 +927,12 @@
     const warnings = [];
     for (const { source, target } of mapping) {
       if (timeline && target.role === 'cover-back') continue;
+      const schedulerId=source.composition?.schedulerLayout;
+      if(schedulerId&&root.ACDLSchedulerTemplateLayouts?.roleFor(target)){
+        root.ACDLSchedulerTemplateLayouts.apply(draft,target,schedulerId);
+        if(source.style?.background?.color)target.overrides.pageBackgroundColor=source.style.background.color;
+        continue;
+      }
       const elements = [];
       const add = (type, role, bounds, values = {}) => elements.push({
         id: `theme.${target.id}.${elements.length + 1}`, type, role, zIndex: elements.length + 1,
