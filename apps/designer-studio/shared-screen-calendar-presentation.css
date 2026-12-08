@@ -175,3 +175,20 @@
 .calendar-grid-geometry.calendar-grid-geometry.grid-top-rules :is(.calendar>.cell:not(.head),.shared-month-day-cell) {border-top:var(--calendar-grid-line)!important;border-bottom:0!important;border-left:0!important;border-right:0!important}
 .calendar-grid-geometry.calendar-grid-geometry.grid-top-rules .calendar>.cell:not(.head):not(.mini-host),
 .calendar-grid-geometry.calendar-grid-geometry.grid-top-rules .shared-month-day-cell>div:first-child {padding:4px 3px!important}
+
+/* Oversized dates keep the weekday track and date rows in the existing calendar grid. */
+.calendar-region.grid-number-led{container-type:size}
+.calendar-region.grid-number-led .calendar{position:relative;background:transparent;isolation:isolate;}
+.calendar-region.grid-number-led .calendar::before{
+  content:attr(data-month-number);position:absolute;inset:0;display:grid;place-items:center;
+  font:900 var(--calendar-watermark-size,46cqh)/1 system-ui,sans-serif;color:var(--calendar-watermark-color,var(--month-primary,currentColor));
+  opacity:var(--calendar-watermark-opacity,.10);pointer-events:none;z-index:-1;
+}
+.calendar-region.grid-number-led .calendar>.cell{
+  background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;text-align:center;
+}
+.calendar-region.grid-number-led .calendar :is(.day,.calendar-date-number){
+  font-family:var(--calendar-date-font,"Playfair Display"),Georgia,serif!important;font-weight:900;line-height:.85;
+  font-size:min(var(--calendar-date-size,10cqw),calc(96cqh / var(--calendar-rows,6)))!important;
+  font-variant-numeric:lining-nums tabular-nums;
+}

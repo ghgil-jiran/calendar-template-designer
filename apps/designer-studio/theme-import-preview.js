@@ -58,7 +58,8 @@
                 const date=type==='year-calendar'?null:new Date(Date.UTC(pageYear,month-1+(object.monthOffset??0),1));
                 payload = {year:date?.getUTCFullYear()??year,month:date?.getUTCMonth()+1||month,
                     startMonth, gridRows: 6, dateRows: object.sourceDisplay?.dateRows};
-                if(type==='calendar')Object.assign(payload,{importGrid:true, mini:object.type==='mini-calendar'});
+                if(type==='calendar')Object.assign(payload,{importGrid:true, mini:object.type==='mini-calendar',
+                    ...(object.gridStyle==='number-led'?{numberLed:true}:{})});
             }
             if (type === 'text' && !payload && object.valueSource !== 'editable-input') report('source', '텍스트 내용 누락');
             if (validBounds && type) objects.push({id: slotId, type, editorType:object.type, role, frame: bounds, payload, zIndex: object.zIndex ?? 0,

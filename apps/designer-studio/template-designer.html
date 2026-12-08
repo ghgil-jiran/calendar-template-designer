@@ -187,7 +187,12 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
 .theme-import-rebuilt .theme-import-grid .shadow-calendar-grid{flex:1 1 0;min-height:0;overflow:hidden;border:1px solid #dce4ef;border-radius:4px;grid-template-rows:repeat(7,minmax(0,1fr))}
 .theme-import-rebuilt .theme-import-grid .shadow-calendar-head,.theme-import-rebuilt .theme-import-grid .shadow-calendar-cell{display:grid;place-items:center;border-right:0;background:transparent;font-weight:400}
 .theme-import-rebuilt .theme-import-grid .shadow-calendar-head{font-weight:600;border-bottom:0}
-.theme-import-rebuilt .theme-import-mini h2{font-size:2.25cqw;color:var(--import-accent)}
+.theme-import-rebuilt .theme-import-number-grid{position:relative;container-type:size;isolation:isolate}
+.theme-import-number-grid .shadow-calendar-grid,.theme-import-number-grid .shadow-calendar-cell{border:0!important}
+.theme-import-number-grid .shadow-calendar-cell{font:900 min(12cqw,15cqh)/.85 "Playfair Display",Georgia,serif!important}
+.theme-import-month-watermark{position:absolute;inset:0;display:grid;place-items:center;font:900 64cqh/1 system-ui,sans-serif;opacity:.10;pointer-events:none}
+.theme-import-number-grid .shadow-calendar-grid{position:relative}
+.theme-import-mini h2{font-size:2.25cqw;color:var(--import-accent)}
 .theme-import-rebuilt .theme-import-mini .shadow-calendar-cell,.theme-import-rebuilt .theme-import-mini .shadow-calendar-head{font-size:1.55cqw}
 .theme-import-rebuilt .shadow-image{display:block}
 .theme-import-memo{height:100%;border:1px solid #dce4ef;background:repeating-linear-gradient(transparent 0 15%,#dce4ef 15% 15.5%)}
@@ -664,7 +669,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
     <script src="./calendar-domain-bridge.js"></script>
     <script src="./desk-academic-shadow-renderer.js?v=import-review2"></script>
     <script src="./theme-import-preview.js"></script>
-    <script src="./template-designer/template-orchestrator.js?v=cover-photo-layer1"></script>
+    <script src="./template-designer/template-orchestrator.js?v=number-led1"></script>
     <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
     <script src="./template-designer/theme-curator-asset-bundles-2027.js?v=theme-catalog1"></script>
     <script src="./template-designer/theme-curator-bundle-presets.js?v=20261206.bundle-presets1"></script>
@@ -846,7 +851,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         async function collectImportSpec(set,{keepImagePlan=false}={}) {
             if (!set.draft_layout?.pages) return designer.withDesignSpec(set);
             const draft=keepImagePlan&&Array.isArray(set.image_plan)?set:designer.prepareDraft(set);
-            const measured={}, presentations={};
+            const measured={}, presentations={}, surfaceStyles={};
             const stage=document.createElement('div');
             stage.setAttribute('aria-hidden','true');
             stage.style.cssText='position:fixed;left:-10000px;top:0;width:600px;height:450px;visibility:hidden;overflow:hidden;';
@@ -869,6 +874,12 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     const number=Number(face.dataset.measureFace);
                     const outer=face.getBoundingClientRect();
                     if(outer.width<=0||outer.height<=0)continue;
+                    const numeric=face.querySelector('.number-front');
+                    if(numeric){
+                        const computed=getComputedStyle(numeric);
+                        const paper=computed.getPropertyValue('--number-paper').trim(),accent=computed.getPropertyValue('--number-accent').trim();
+                        if(/^#[0-9a-f]{6}$/i.test(paper)&&/^#[0-9a-f]{6}$/i.test(accent))surfaceStyles[number]={paper,accent};
+                    }
                     presentations[number]={};
                     measured[number]=Object.fromEntries(
                         [...face.querySelectorAll('[data-import-object],[data-copy-box]')].flatMap(node=>{
@@ -887,7 +898,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     );
                 }
             }finally{stage.remove();}
-            return designer.withDesignSpec(draft,{keepImagePlan:true,measured,presentations});
+            return designer.withDesignSpec(draft,{keepImagePlan:true,measured,presentations,surfaceStyles});
         }
 
         function populateImportPresets(failed=false) {
@@ -2903,8 +2914,8 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             if (dailyMemo || composition?.arrangement === 'number-month') {
                 const fonts = ['Arial Black,system-ui,sans-serif','Cooper Black,Georgia,serif','Arial Rounded MT Bold,system-ui,sans-serif','Impact,system-ui,sans-serif'];
                 return `<div class="number-page number-month ${dailyMemo?'number-back':'number-front'}" style="${composition.reviewInset ? 'padding:'+composition.reviewInset+'cqw;' : ''}--number-accent:${backStyle?.accent ?? colors[month-1]};--number-paper:${backStyle?.background.color ?? palette[month-1]};--number-font:${fonts[(month-1)%fonts.length]}">
-                    <header>${dailyMemo?monthName.toUpperCase():monthName.slice(0,3).toUpperCase()}${renderTextBox('month-heading')}</header>
-                    <div class="number-grid-wrap">${dailyMemo?'':'<i aria-hidden="true">'+month+'</i>'}${dayGrid(month,dailyMemo?'daily-memo':'large')}</div>
+                    <header><span ${dailyMemo?'':`data-import-object="p${page.number}.month-label"`}>${dailyMemo?monthName.toUpperCase():monthName.slice(0,3).toUpperCase()}</span>${renderTextBox('month-heading')}</header>
+                    <div class="number-grid-wrap" ${dailyMemo?'':`data-import-object="p${page.number}.calendar"`}>${dailyMemo?'':'<i aria-hidden="true">'+month+'</i>'}${dayGrid(month,dailyMemo?'daily-memo':'large')}</div>
                 </div>`;
             }
             const themeArea = page.theme_area ?? (page.role === 'month-front' ? frontThemeAreas[Number(page.layout)-1] : backThemeAreas[Number(page.layout)-1]);

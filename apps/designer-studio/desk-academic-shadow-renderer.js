@@ -31,9 +31,10 @@
   }
 
   function renderCalendar(object) {
-    const { year, month, gridRows = 5, importGrid, mini } = object.payload || {};
+    const { year, month, gridRows = 5, importGrid, mini, numberLed } = object.payload || {};
     const cells = root.ACDLCalendarDomain.buildCalendarGrid(year, month, 'sunday', gridRows);
-    const heads = WEEKDAYS.map((name, index) => `<div class="shadow-calendar-head day-${index}">${name}</div>`).join('');
+    const headers=numberLed?['SUN','MON','TUE','WED','THU','FRI','SAT']:WEEKDAYS;
+    const heads = headers.map((name, index) => `<div class="shadow-calendar-head day-${index}">${name}</div>`).join('');
     const body = cells.map(cell => {
       const extra = cell.extra ? `<span class="shadow-calendar-extra">${cell.extra.day}</span>` : '';
       const adjacent = cell.month === Number(month) ? '' : ' is-adjacent';
@@ -42,7 +43,7 @@
     if (object.contract?.version === 'desk-runtime-parity.v1') {
       return `<section class="shadow-monthly-calendar is-parity-layout" data-layout-contract="desk-runtime-parity.v1" data-calendar-rows="${gridRows}"><header style="${pctStyle(object.contract.headerFramePct)}"><small>ACADEMIC CALENDAR</small><h2>${year}년 ${month}월</h2></header><div class="shadow-calendar-weekdays" style="${pctStyle(object.contract.weekdayFramePct)}">${heads}</div><div class="shadow-calendar-grid" style="${pctStyle(object.contract.calendarFramePct)}">${body}</div></section>`;
     }
-    if(importGrid) return `<section class="shadow-monthly-calendar theme-import-grid${mini?' theme-import-mini':''}">${mini?`<h2>${month}월</h2>`:''}<div class="shadow-calendar-grid">${heads}${body}</div></section>`;
+    if(importGrid) return `<section class="shadow-monthly-calendar theme-import-grid${mini?' theme-import-mini':''}${numberLed?' theme-import-number-grid':''}">${numberLed?`<span class="theme-import-month-watermark" aria-hidden="true">${month}</span>`:''}${mini?`<h2>${month}월</h2>`:''}<div class="shadow-calendar-grid">${heads}${body}</div></section>`;
     return `<section class="shadow-monthly-calendar" data-calendar-rows="${gridRows}"><h2>${year}년 ${month}월</h2><div class="shadow-calendar-grid">${heads}${body}</div></section>`;
   }
 

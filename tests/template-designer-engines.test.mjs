@@ -1533,3 +1533,27 @@ test('cover background and an overlaid photo retain independent asset bindings',
     assert.equal(background.payload,'/background.webp');
     assert.ok(background.zIndex<photo.zIndex);
 });
+
+test('number-led theme hands off the grid and month title into the editable draft', async () => {
+    await import('../apps/designer-studio/theme-import-preview.js');
+    await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/calendar-domain-bridge.js');
+    const {ACDLDesignerOrchestrator:engine}=engines();
+    const draft=engine.generateDraft(engine.createContext({title:'숫자로 표현하는 디자인 달력',description:'숫자',front:'5',
+        insideFront:'family-timeline',insideBack:'annual',back:'2',imageCount:1}),'number-led',[],()=>[]);
+    const grid={x:8,y:34,width:84,height:60},title={x:8,y:4,width:84,height:26};
+    const design=engine.withDesignSpec({...draft,year:2027},{measured:{3:{'p3.calendar':grid,'p3.month-label':title}},
+        surfaceStyles:{3:{paper:'#eaf2f7',accent:'#33526a'}}});
+    const january=design.design_spec.pages.find(page=>page.pageIndex===3);
+    const review=globalThis.ACDLThemeImportPreview.build(january,2027,()=>null);
+    assert.equal(review.objects.find(object=>object.role==='calendar').payload.numberLed,true);
+    assert.equal(review.objects.find(object=>object.role==='month-label').payload,'JAN');
+    const project=globalThis.ACDLProjectDocument.createThemeDeskDraft(design,{sizePresetId:'desk-standard'},{
+        sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},
+        buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths
+    },{}, {allowMissingOriginals:true});
+    assert.equal(project.template.masters.calendar.design.gridStyle,'number-led');
+    assert.deepEqual(project.template.masters.calendar.calendarRegion,grid);
+    assert.deepEqual(project.template.masters.calendar.calendarLayout.monthTitle.frame,title);
+    assert.equal(project.book.pageInstances[2].overrides.pageBackgroundColor,'#eaf2f7');
+});

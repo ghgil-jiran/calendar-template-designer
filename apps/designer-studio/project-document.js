@@ -911,6 +911,19 @@
       source.pageRole === 'month-front' && source.slots.some(slot => slot.role === 'memo'))
       ? { x: 4, y: 13, width: 60, height: 82 } : { x: 4, y: 13, width: 92, height: 82 };
 
+    const numberPage=mapping.find(({source})=>source.arrangement==='number-month')?.source;
+    if(numberPage){
+      const calendar=draft.template.masters.calendar;
+      const bounds=role=>numberPage.editorObjects?.find(object=>object.role===role)?.bounds;
+      calendar.design={...calendar.design,gridStyle:'number-led',monthTitleStyle:'english-month',monthTitleAlign:'center'};
+      calendar.calendarOverrides={...calendar.calendarOverrides,gridStyle:'number-led',monthTitleStyle:'english-month',monthTitleAlign:'center'};
+      if(bounds('calendar'))calendar.calendarRegion={...bounds('calendar')};
+      calendar.calendarLayout={...calendar.calendarLayout,monthTitle:{
+        frame:{...(bounds('month-label')??{x:8,y:4,width:84,height:24})},
+        style:{composition:'english',englishFormat:'short',englishSize:200,fontWeight:900,align:'center'}
+      }};
+      draft.settings.showAdjacentMiniCalendars=false;
+    }
     const warnings = [];
     for (const { source, target } of mapping) {
       if (timeline && target.role === 'cover-back') continue;
@@ -1006,6 +1019,7 @@
       const textSlots=target.role==='cover-front'&&(source.editorObjects??[]).some(object=>object.role==='year'&&object.type==='text')
         ? source.editorObjects.filter(object=>object.type==='text') : slots.filter(slot=>slot.type==='text'||slot.role==='year');
       textSlots.forEach(slot => {
+        if(source.arrangement==='number-month'&&['month-label','month-watermark'].includes(slot.role))return;
         if (slot.role === 'scheduler-card') {
           const index = months.findIndex(page => page.calendarMonth === slot.month);
           if (index < 0) return;
