@@ -390,10 +390,24 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                         설계 스펙 JSON
                     </button>
                     <button type="button" id="toggleDesignPreset" class="px-3 py-1.5 rounded-md border border-amber-800 text-amber-200 text-xs font-semibold">프리셋으로 등록</button>
+                    <button type="button" id="openPageLayoutGallery" class="px-3 py-1.5 rounded-md border border-amber-800 text-amber-200 text-xs font-semibold">페이지별 구성 시안</button>
                 </div>
             </div>
         </div>
     </header>
+<dialog id="pageLayoutGallery" aria-labelledby="pageLayoutGalleryTitle" class="w-[min(92rem,96vw)] max-h-[92vh] rounded-xl border border-studioBorder bg-studioCard p-0 text-gray-100 backdrop:bg-black/70">
+    <header class="sticky top-0 z-10 grid gap-3 border-b border-studioBorder bg-studioCard p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="pageLayoutGalleryTitle" class="text-lg font-semibold">페이지별 구성 시안</h2>
+            <form method="dialog" class="flex flex-wrap items-center gap-3">
+                <label>비교할 달 <select id="pageLayoutGalleryMonth" class="rounded border border-studioBorder bg-studioCard px-2 py-1"></select></label>
+                <button autofocus class="rounded border border-studioBorder px-3 py-1">닫기</button>
+            </form>
+        </div>
+        <nav id="pageLayoutGalleryNav" class="flex flex-wrap gap-2" aria-label="구성 시안 유형"></nav>
+    </header>
+    <div id="pageLayoutGalleryContent" class="grid gap-8 p-4"></div>
+</dialog>
 <dialog id="familyTimelineDialog" class="w-[min(24rem,92vw)] rounded-xl border border-zinc-600 bg-zinc-900 p-5 text-gray-100 backdrop:bg-black/70" aria-labelledby="familyTimelineTitle">
     <form class="grid gap-4">
         <h2 id="familyTimelineTitle" class="text-lg font-semibold">가족 연대기 설정</h2>
@@ -2937,7 +2951,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 const feature=(n===3 || composition.imageTreatment==='feature' && n>1);
                 const rows=Math.max(1,Math.ceil((n+Number(feature))/columns));
                 return `<div class="grid min-h-0 h-full gap-1" style="position:relative;display:grid;height:100%;min-height:0;gap:4px;grid-template-columns:repeat(${columns},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr))">`+
-                    `${Array.from({length:n},(_,i)=>`<div data-import-object="p${page.number}.images.${i+1}" class="design-object-frame relative min-h-0 overflow-hidden grid place-items-center border border-dashed border-current/30 rounded ${(n===3 || composition?.imageTreatment === 'feature' && n>1)&&i===0?'row-span-2':''}" style="${composition.imageFrames ? framePosition(composition.imageFrames[i]) : ''}background:color-mix(in srgb,var(--page-accent) 12%,white)">${i === 0 && illustrationSource(item.illustration_image) ? `<img class="absolute inset-0 w-full h-full object-cover" src="${escapeHtml(item.illustration_image)}" alt="${escapeHtml(item.title)} 일러스트">` : i === 0 && item.svgType && !dataset.cover?.cover_design?.wireframe ? generateSVGVisual({...item,photo_slots:0}) : preview.renderSelection(selections[i - Number(customFirst)] ?? {})}</div>`).join('')}</div>`;
+                    `${Array.from({length:n},(_,i)=>`<div data-import-object="p${page.number}.images.${i+1}" class="design-object-frame relative min-h-0 overflow-hidden grid place-items-center border border-dashed border-current/30 rounded ${(n===3 || composition?.imageTreatment === 'feature' && n>1)&&i===0?'row-span-2':''}" style="${composition.imageFrames ? framePosition(composition.imageFrames[i]) : ''}background:color-mix(in srgb,var(--page-accent) 12%,white)">${i === 0 && illustrationSource(item.illustration_image) ? `<img class="absolute inset-0 w-full h-full object-cover" src="${escapeHtml(item.illustration_image)}" alt="${escapeHtml(item.title)} 일러스트">` : i === 0 && item.svgType && !dataset.cover?.cover_design?.wireframe ? generateSVGVisual({...item,photo_slots:0},dataset) : preview.renderSelection(selections[i - Number(customFirst)] ?? {})}</div>`).join('')}</div>`;
             };
             const minis = () => `<div class="grid grid-cols-2 min-h-0 gap-1">${[-1,1].map(offset=>
                 `<div class="h-full min-h-0" data-import-object="p${page.number}.adjacent-months.${offset<0?'previous':'next'}">${grid(month+offset,true)}</div>`).join('')}</div>`;
@@ -3065,6 +3079,82 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         objectSample.back_cover = {title:'THE YEAR IN OBJECTS'};
         objectSample.months = objectSample.months.map(month => ({...month,theme_text:month.memo_title}));
 
+        const pageLayoutGallery = document.getElementById('pageLayoutGallery');
+        const pageLayoutGalleryMonth = document.getElementById('pageLayoutGalleryMonth');
+        const pageLayoutGalleryContent = document.getElementById('pageLayoutGalleryContent');
+        pageLayoutGalleryMonth.replaceChildren(...objectSample.months.map(({month}) => new Option(month+'월',month)));
+
+        function renderPageLayoutGallery() {
+            const month = Number(pageLayoutGalleryMonth.value);
+            const architect = window.LayoutArchitect;
+            const scheduler = window.SchedulerLayouts;
+            const frontOptions = [...draftForm.elements.front.options].filter(option => option.value !== 'auto');
+            const card = ({title,role,layout='2',variant,schedulerId,preset}) => {
+                const draftLayout = generatePageLayout({
+                    title:objectSample.title,
+                    insideFront:schedulerId && role === 'inside-front' ? 'scheduler' : 'annual',
+                    insideBack:'annual', front:role === 'month-front' ? layout : '2',
+                    back:role === 'month-back' ? layout : '2',
+                    imageCount:['strip-collage','gallery-grid','gallery-hero-left','gallery-hero-top','gallery-rows'].includes(variant) ? 4 : 2
+                },objectSample.set_id).draftLayout;
+                const page = draftLayout.pages.find(page => page.role === role && (!page.month || page.month === month));
+                const draft = {
+                    ...objectSample, draft_layout:draftLayout, design_preset:preset,
+                    month_back_design:variant ? {variant} : undefined,
+                    scheduler_layouts:schedulerId ? {[scheduler.fields[role]]:schedulerId} : undefined
+                };
+                draft.image_plan = architect.planImages({...draft,draft_layout:{pages:[page]}});
+                const item = page.month ? draft.months[page.month-1] : draft.cover;
+                return `<figure class="grid content-start gap-2 rounded-lg border border-studioBorder p-3">
+                    <figcaption class="text-sm font-semibold">${escapeHtml(title)}</figcaption>
+                    <div class="aspect-[4/3] overflow-hidden rounded">${renderDraftFace(item,false,draft,page)}</div>
+                </figure>`;
+            };
+            const schedulers = role => scheduler.choices(role).map(({id,title}) => ({title,role,schedulerId:id}));
+            const sections = [
+                ['calendar','월력',[
+                    {title:'기본 월력 격자',role:'month-front',layout:'1'},
+                    {title:'숫자 중심 월력 격자',role:'month-front',layout:'5'},
+                    {title:'기본 연력',role:'inside-front'},
+                    {title:'숫자 중심 연력',role:'inside-front',preset:'numbers'},
+                    {title:'목표 기록 연력',role:'inside-front',preset:'habits'}
+                ]],
+                ['front','월력 앞면',[
+                    ...frontOptions.map(({value,text}) => ({title:text,role:'month-front',layout:value})),
+                    {title:'목표 기록형 월력',role:'month-front',layout:'2',preset:'habits'}
+                ]],
+                ['back','월력 뒷면',monthBackOptions.flatMap(([layout,title]) => [
+                    {title,role:'month-back',layout},
+                    ...architect.monthBackVariants.filter(entry => entry.layouts[0] === layout)
+                        .map(({id,label}) => ({title:label,role:'month-back',layout,variant:id}))
+                ])],
+                ['annual-scheduler','스케줄러 – 연력',schedulers('inside-front')],
+                ['monthly-scheduler','스케줄러 – 월력',schedulers('month-back')]
+            ];
+            document.getElementById('pageLayoutGalleryNav').innerHTML = sections.map(([id,title,entries]) =>
+                `<button type="button" data-gallery-section="${id}" class="rounded border border-studioBorder px-3 py-1 text-sm">${title} · ${entries.length}종</button>`).join('');
+            pageLayoutGalleryContent.innerHTML = sections.map(([id,title,entries]) =>
+                `<section aria-labelledby="page-layout-${id}">
+                    <h3 id="page-layout-${id}" tabindex="-1" class="mb-3 text-base font-semibold">${title}</h3>
+                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${entries.map(card).join('')}</div>
+                </section>`).join('');
+        }
+
+        document.getElementById('openPageLayoutGallery').addEventListener('click', () => {
+            renderPageLayoutGallery();
+            pageLayoutGallery.showModal();
+            pageLayoutGallery.scrollTop = 0;
+        });
+        pageLayoutGalleryMonth.addEventListener('change', renderPageLayoutGallery);
+        document.getElementById('pageLayoutGalleryNav').addEventListener('click', event => {
+            const id = event.target.closest('[data-gallery-section]')?.dataset.gallerySection;
+            if (!id) return;
+            const heading = document.getElementById('page-layout-'+id);
+            heading.focus({preventScroll:true});
+            pageLayoutGallery.scrollTop += heading.getBoundingClientRect().top
+                - pageLayoutGallery.querySelector('header').getBoundingClientRect().bottom - 16;
+        });
+
         function escapeHtml(value) {
             return String(value ?? '').replace(/[&<>"']/g, char => ({
                 '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -3138,10 +3228,10 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         }
 
         // --- 3. EXTENSIBLE SVG VISUAL GENERATOR ---
-        function generateSVGVisual(item) {
+        function generateSVGVisual(item, dataset = calendarDataset) {
             const color = item.accent;
-            const ink = calendarDataset.global_style_lock.ink_primary || "#23211E";
-            const paperBg = calendarDataset.global_style_lock.paper_bg || "#F5F1E8";
+            const ink = dataset.global_style_lock.ink_primary || "#23211E";
+            const paperBg = dataset.global_style_lock.paper_bg || "#F5F1E8";
             const slotsCount = item.photo_slots || 0;
 
             // STORYBOOK / PHOTO SLOTS TEMPLATES (e.g., kids_growth_01 or any photo family template)
