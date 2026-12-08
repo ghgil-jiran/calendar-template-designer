@@ -3089,7 +3089,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             const architect = window.LayoutArchitect;
             const scheduler = window.SchedulerLayouts;
             const frontOptions = [...draftForm.elements.front.options].filter(option => option.value !== 'auto');
-            const card = ({title,role,layout='2',variant,schedulerId,preset}) => {
+            const card = ({title,role,layout='2',variant,schedulerId,preset,placement}) => {
                 const draftLayout = generatePageLayout({
                     title:objectSample.title,
                     insideFront:schedulerId && role === 'inside-front' ? 'scheduler' : 'annual',
@@ -3106,15 +3106,16 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 draft.image_plan = architect.planImages({...draft,draft_layout:{pages:[page]}});
                 const item = page.month ? draft.months[page.month-1] : draft.cover;
                 return `<figure class="grid content-start gap-2 rounded-lg border border-studioBorder p-3">
-                    <figcaption class="text-sm font-semibold">${escapeHtml(title)}</figcaption>
+                    <figcaption class="grid gap-1 text-sm font-semibold">
+                        ${escapeHtml(title)}
+                        ${placement ? `<span class="text-xs font-normal text-gray-300">${escapeHtml(placement)}</span>` : ''}
+                    </figcaption>
                     <div class="aspect-[4/3] overflow-hidden rounded">${renderDraftFace(item,false,draft,page)}</div>
                 </figure>`;
             };
-            const schedulers = role => scheduler.choices(role).map(({id,title}) => ({title,role,schedulerId:id}));
+            const schedulers = (role,placement) => scheduler.choices(role).map(({id,title}) => ({title,role,schedulerId:id,placement}));
             const sections = [
-                ['calendar','월력',[
-                    {title:'기본 월력 격자',role:'month-front',layout:'1'},
-                    {title:'숫자 중심 월력 격자',role:'month-front',layout:'5'},
+                ['annual','연력',[
                     {title:'기본 연력',role:'inside-front'},
                     {title:'숫자 중심 연력',role:'inside-front',preset:'numbers'},
                     {title:'목표 기록 연력',role:'inside-front',preset:'habits'}
@@ -3128,15 +3129,23 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     ...architect.monthBackVariants.filter(entry => entry.layouts[0] === layout)
                         .map(({id,label}) => ({title:label,role:'month-back',layout,variant:id}))
                 ])],
-                ['annual-scheduler','스케줄러 – 연력',schedulers('inside-front')],
-                ['monthly-scheduler','스케줄러 – 월력',schedulers('month-back')]
+                ['scheduler','스케줄러',[],[
+                    ['연간',schedulers('inside-front','표지 뒷면 · 뒷표지 앞면')],
+                    ['월간',schedulers('month-back','월력 뒷면')]
+                ]]
             ];
-            document.getElementById('pageLayoutGalleryNav').innerHTML = sections.map(([id,title,entries]) =>
-                `<button type="button" data-gallery-section="${id}" class="rounded border border-studioBorder px-3 py-1 text-sm">${title} · ${entries.length}종</button>`).join('');
-            pageLayoutGalleryContent.innerHTML = sections.map(([id,title,entries]) =>
+            const cardGrid = entries => `<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${entries.map(card).join('')}</div>`;
+            document.getElementById('pageLayoutGalleryNav').innerHTML = sections.map(([id,title,entries,groups]) => {
+                const count = groups ? groups.reduce((total,[,cards]) => total+cards.length,0) : entries.length;
+                return `<button type="button" data-gallery-section="${id}" class="rounded border border-studioBorder px-3 py-1 text-sm">${title} · ${count}종</button>`;
+            }).join('');
+            pageLayoutGalleryContent.innerHTML = sections.map(([id,title,entries,groups]) =>
                 `<section aria-labelledby="page-layout-${id}">
                     <h3 id="page-layout-${id}" tabindex="-1" class="mb-3 text-base font-semibold">${title}</h3>
-                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${entries.map(card).join('')}</div>
+                    ${groups ? groups.map(([label,cards]) => `<div class="mb-5">
+                        <h4 class="mb-2 text-sm font-semibold">${label} · ${cards.length}종</h4>
+                        ${cardGrid(cards)}
+                    </div>`).join('') : cardGrid(entries)}
                 </section>`).join('');
         }
 
