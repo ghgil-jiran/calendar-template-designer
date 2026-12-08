@@ -206,7 +206,7 @@
     function describeEditorObject(slot,page,composition,measured={}){
         const {slotId,role}=slot;
         const type=Object.hasOwn(editorTypes,slot.type)?editorTypes[slot.type]:
-            role==='mini-current'?'mini-calendar':role==='events'?'monthly-schedule':null;
+            role==='mini-current'?'mini-calendar':role==='events'||slot.type==='schedule'?'monthly-schedule':null;
         const inset=composition.arrangement==='family-timeline'?(composition.reviewInset??0):0;
         const authored={x:slot.xPct+inset,y:slot.yPct,width:(slot.wPct??slot.widthPct)*(1-inset/50),height:slot.hPct};
         const bounds=composition.arrangement==='family-timeline'?authored:measured[slotId]??authored;
@@ -226,7 +226,7 @@
             ...(Number.isInteger(slot.month)?{month:slot.month}:{}),
             ...(Number.isInteger(slot.monthOffset)?{monthOffset:slot.monthOffset}:{}),
             assetMode:assetRefs.length?'linked':(slot.previewBindings?.length?'unresolved':
-                type==='image-frame'&&composition.arrangement==='family-timeline'?'empty-frame':null),
+                type==='image-frame'&&['family-timeline','scheduler-layout'].includes(composition.arrangement)?'empty-frame':null),
             ...(Number.isFinite(slot.zIndex)?{zIndex:slot.zIndex}:{}),
             ...(input && (slot.previewText??slot.defaultText)!=null?{exampleText:slot.previewText??slot.defaultText}:{}),
             ...(!input && (slot.defaultText!=null||slot.previewText!=null)?{text:slot.defaultText??slot.previewText}:{}),

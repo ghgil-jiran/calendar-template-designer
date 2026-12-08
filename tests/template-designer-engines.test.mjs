@@ -1557,3 +1557,42 @@ test('number-led theme hands off the grid and month title into the editable draf
     assert.deepEqual(project.template.masters.calendar.calendarLayout.monthTitle.frame,title);
     assert.equal(project.book.pageInstances[2].overrides.pageBackgroundColor,'#eaf2f7');
 });
+
+test('all revised annual scheduler designs round-trip into editable desk drafts', async () => {
+    await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/calendar-domain-bridge.js');
+    await import('../apps/designer-studio/scheduler-template-layouts.js');
+    const {SchedulerLayouts:catalog, DesignerThemePresets2027:gallery, ACDLDesignerOrchestrator:engine}=engines(null);
+    const previous=globalThis.SchedulerLayouts;
+    globalThis.SchedulerLayouts=catalog;
+    try{
+        const base=gallery.create([],rows=>rows??[])[0];
+        const options={sizePresetId:'desk-standard'};
+        const dependencies={sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},
+            buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths};
+        for(const layout of catalog.choices('inside-front')){
+            const design=engine.withDesignSpec({...base,year:2027,scheduler_layouts:{annualFrontScheduler:layout.id}});
+            const saved=JSON.parse(JSON.stringify(design));
+            const source=saved.design_spec.pages[1];
+            assert.equal(source.composition.schedulerLayout,layout.id);
+            const photo=source.slots.find(slot=>slot.type==='image');
+            const assets=photo?{[photo.slotId]:{src:'/test/family.webp',status:'original'}}:{};
+            const imported=globalThis.ACDLProjectDocument.createThemeDeskDraft(saved,options,dependencies,assets,{allowMissingOriginals:true});
+            const target=imported.book.pageInstances[1];
+            const objects=imported.book.elementsByPage[target.id];
+            assert.equal(target.schedulerLayout.id,layout.id);
+            for(const slot of source.slots.filter(slot=>slot.lines)){
+                const memo=objects.find(object=>object.id.endsWith(slot.slotId+'.notes'));
+                assert.equal(memo.lineCount,slot.lines);
+            }
+            if(photo)assert.equal(objects.find(object=>object.id.endsWith(photo.slotId+'.photo')).image.src,'/test/family.webp');
+            if(layout.id==='sched_annual_02'){
+                assert.equal(objects.filter(object=>object.type==='event-list').length,12);
+                assert.equal(source.editorObjects.filter(object=>object.valueSource==='project-schedule').length,12);
+            }
+        }
+    }finally{
+        if(previous===undefined)delete globalThis.SchedulerLayouts;
+        else globalThis.SchedulerLayouts=previous;
+    }
+});

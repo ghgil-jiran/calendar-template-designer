@@ -55,6 +55,14 @@
 .scheduler-text{border:0;font-weight:700}
 .scheduler-text:first-child{font-size:3.35cqw}
 .scheduler-rule{display:block;height:15%;border-bottom:.12cqw dotted currentColor;opacity:.45}
+.scheduler-lined{display:flex;flex-direction:column}
+.scheduler-writing{display:flex;flex-direction:column;flex:1;min-height:0;position:relative}
+.scheduler-writing .scheduler-rule{flex:1;height:auto;min-height:0}
+.scheduler-writing .scheduler-checks{grid-template-columns:repeat(10,minmax(0,1fr));flex:none}
+.scheduler-writing .scheduler-event{position:absolute;left:0;right:0;font-size:1.3cqw;line-height:1.05}
+.scheduler-stamp-card{display:flex;flex-direction:column}
+.scheduler-entry-box{flex:1;border:.12cqw solid currentColor;border-radius:.3cqw}
+.scheduler-stamp-card .scheduler-stamp{width:auto;height:24%;margin:.4cqw auto 0;padding:0 .4cqw;font-size:1.45cqw}
 .scheduler-mini{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;font-size:1.25cqw}
 .scheduler-checks{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.25cqw;margin-top:1cqw}
 .scheduler-checks span,.scheduler-stamp{border:.15cqw solid currentColor;border-radius:50%;aspect-ratio:1;display:grid;place-items:center}
@@ -675,7 +683,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
     <script src="./template-designer/cover-art-director.js?v=cover-photo-layer1"></script>
     <script src="./template-designer/theme-profiles.js?v=theme-registration1"></script>
     <script src="./template-designer/theme-curator.js?v=cover-year-calendar1"></script>
-    <script src="./template-designer/scheduler-layouts.js?v=1"></script>
+    <script src="./template-designer/scheduler-layouts.js?v=annual2"></script>
     <script src="./template-designer/layout-architect.js?v=cover-review-actions1"></script>
     <script src="./template-designer/theme-copywriter.js?v=cover-review-actions1"></script>
     <script src="./template-designer/visual-stylist.js?v=cover-expression-variants1"></script>
@@ -683,7 +691,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
     <script src="./calendar-domain-bridge.js"></script>
     <script src="./desk-academic-shadow-renderer.js?v=import-review2"></script>
     <script src="./theme-import-preview.js"></script>
-    <script src="./template-designer/template-orchestrator.js?v=number-led1"></script>
+    <script src="./template-designer/template-orchestrator.js?v=annual2"></script>
     <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
     <script src="./template-designer/theme-curator-asset-bundles-2027.js?v=theme-catalog1"></script>
     <script src="./template-designer/theme-curator-bundle-presets.js?v=20261206.bundle-presets1"></script>
@@ -2590,7 +2598,10 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             return `<details class="mt-2">
                 <summary class="cursor-pointer">스케줄러 구성안 · ${escapeHtml(current?.title ?? '추천 및 선택')}</summary>
                 <div class="mt-2 grid grid-cols-2 gap-2">${choices.map((entry,index)=>`<button type="button" class="rounded border border-zinc-600 p-1 text-left" data-scheduler-role="${page.role}" data-scheduler-choice="${entry.id}" aria-pressed="${entry.id===current?.id}">
-                    <span class="scheduler-thumbnail" aria-hidden="true" style="background-position:${entry.index%3*50}% ${Math.floor(entry.index/3)*20}%"></span>
+                    ${entry.scope==='annual'
+                        ? `<div class="aspect-[4/3] overflow-hidden" aria-hidden="true">${renderSchedulerFace({schedulerLayout:entry.id,
+                            elements:scheduler.elements(draft,page,entry,window.LayoutArchitect.monthGrid)},draft,page)}</div>`
+                        : `<span class="scheduler-thumbnail" aria-hidden="true" style="background-position:${entry.index%3*50}% ${Math.floor(entry.index/3)*20}%"></span>`}
                     <span>${escapeHtml(entry.title)}${index===0 ? ' · 추천' : ''}</span>
                 </button>`).join('')}</div>
                 <button type="button" class="mt-2 rounded border border-zinc-600 px-2 py-1" data-scheduler-role="${page.role}" data-scheduler-choice="">기존 면 구성 사용</button>
@@ -2817,11 +2828,20 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
 
         function renderSchedulerFace(composition,draft,page) {
             const surface = window.VisualStylist.describePageStyle(draft,page);
-            const images = draft.image_plan?.find(entry=>entry.pageNumber===page.number)?.slots ?? [];
+            const images = window.LayoutArchitect.imageSelections(draft,page.number);
             const dateGrid = ({offset,days,weekRows}) => `<div class="scheduler-mini">${[...'일월화수목금토'].map(day=>`<b>${day}</b>`).join('')}${Array.from({length:weekRows*7},(_,i)=>`<span>${i>=offset && i<offset+days ? i-offset+1 : ''}</span>`).join('')}</div>`;
             const lines = n => '<span class="scheduler-rule"></span>'.repeat(n);
             const body = slot => {
                 if (slot.type==='monthly-calendar') return dateGrid(slot.grid);
+                if (slot.lines) {
+                    const progress = slot.type==='progress';
+                    const rules = slot.type==='checklist' ? '<span class="scheduler-rule">□</span>'.repeat(slot.lines) : lines(slot.lines);
+                    const events = slot.type==='schedule' ? slot.content.slice(0,slot.lines).map((event,index)=>
+                        `<span class="scheduler-event" style="top:${index*100/slot.lines}%" title="${escapeHtml(event)}">${escapeHtml(event)}</span>`).join('') : '';
+                    const checks = progress ? `<div class="scheduler-checks">${Array.from({length:slot.count},(_,index)=>`<span>${index+1}</span>`).join('')}</div>` : '';
+                    return `<div class="scheduler-writing"${slot.photo ? ' style="margin-left:36%"' : ''}>${rules}${events}</div>${checks}`;
+                }
+                if (slot.editable) return '<div class="scheduler-entry-box"></div><span class="scheduler-stamp">완료</span>';
                 if (slot.type==='schedule') {
                     const limit = slot.wPct < 10 ? 8 : 6;
                     const hidden = slot.content.length-limit;
@@ -2830,7 +2850,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 }
                 if (slot.type==='image') {
                     const selection = images.find(binding=>binding.slotId===slot.slotId)?.selection;
-                    return selection ? window.DesignerPreviewAssets.renderSelection(selection) : '';
+                    return selection ? window.DesignerPreviewAssets.renderSelection(selection) : '<span>사진</span>';
                 }
                 if (slot.count) return `<div class="scheduler-checks">${Array.from({length:slot.count},(_,i)=>`<span>${i+1}</span>`).join('')}</div>`;
                 if (slot.type==='stamp') return '<span class="scheduler-stamp">완료</span>';
@@ -2842,7 +2862,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 return '';
             };
             const color = value => /^#[0-9a-f]{6}$/i.test(value ?? '') ? value : undefined;
-            return `<div class="scheduler-sheet" data-scheduler-layout="${composition.schedulerLayout}" style="--scheduler-paper:${color(surface.background?.color) ?? '#fcfaf6'};--scheduler-ink:${color(surface.ink) ?? '#292524'};--scheduler-accent:${color(surface.accent) ?? '#527363'}">${composition.elements.map(slot=>`<div class="scheduler-slot scheduler-${slot.type}" data-slot-id="${slot.slotId}" style="left:${slot.xPct}%;top:${slot.yPct}%;width:${slot.wPct}%;height:${slot.hPct}%"><b>${escapeHtml(slot.label)}</b>${body(slot)}</div>`).join('')}</div>`;
+            return `<div class="scheduler-sheet" data-scheduler-layout="${composition.schedulerLayout}" style="--scheduler-paper:${color(surface.background?.color) ?? '#fcfaf6'};--scheduler-ink:${color(surface.ink) ?? '#292524'};--scheduler-accent:${color(surface.accent) ?? '#527363'}">${composition.elements.map(slot=>`<div class="scheduler-slot scheduler-${slot.type}${slot.lines ? ' scheduler-lined' : ''}${slot.editable ? ' scheduler-stamp-card' : ''}" data-slot-id="${slot.slotId}" style="${slot.fill ? 'background:'+slot.fill+';' : ''}left:${slot.xPct}%;top:${slot.yPct}%;width:${slot.wPct}%;height:${slot.hPct}%"><b>${escapeHtml(slot.label)}</b>${body(slot)}</div>`).join('')}</div>`;
         }
 
         function renderDraftFace(item, backFace, dataset = calendarDataset, selectedPage) {

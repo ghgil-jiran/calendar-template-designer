@@ -929,7 +929,11 @@
       if (timeline && target.role === 'cover-back') continue;
       const schedulerId=source.composition?.schedulerLayout;
       if(schedulerId&&root.ACDLSchedulerTemplateLayouts?.roleFor(target)){
-        root.ACDLSchedulerTemplateLayouts.apply(draft,target,schedulerId);
+        root.ACDLSchedulerTemplateLayouts.apply(draft,target,schedulerId,resolvedPhotos);
+        for(const slot of source.slots.filter(slot=>slot.type==='image'&&slot.previewBindings?.length)){
+          const asset=resolvedPhotos[slot.slotId];
+          if(!asset?.src||asset.status==='preview')warnings.push({pageIndex:source.pageIndex,slotId:slot.slotId});
+        }
         if(source.style?.background?.color)target.overrides.pageBackgroundColor=source.style.background.color;
         continue;
       }

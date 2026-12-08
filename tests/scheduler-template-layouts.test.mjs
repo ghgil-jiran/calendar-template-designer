@@ -55,3 +55,33 @@ test('applying and reopening a scheduler preserves its background and native pri
         assert.equal(intent.sourceObjectType,element.type);
     }
 });
+
+test('annual cards use authored memo lines, distinct fills, editable frames and scoped schedules',()=>{
+    const objects=id=>editor.create(project(),annual,'sched_annual_0'+id).objects;
+    const memos=id=>objects(id).filter(object=>object.type==='memo');
+    assert.deepEqual(memos(1).map(object=>object.lineCount),Array(12).fill(5));
+    const events=objects(2).filter(object=>object.type==='event-list');
+    assert.deepEqual(events.map(object=>object.startMonth),Array.from({length:12},(_,i)=>i+1));
+    const input=[{startDate:'2027-02-02',title:'February'},{startDate:'2027-03-02',title:'March'},
+        {startDate:'2028-02-02',title:'Next year'}];
+    assert.deepEqual(schedule.resolveScheduleEvents(input,events[1],annual,project().settings).items.map(item=>item.title),['February']);
+    assert.equal(objects(3).filter(object=>object.type==='image-frame').length,12);
+    assert.equal(new Set(objects(3).filter(object=>object.id.endsWith('.card')).map(object=>object.style.fill)).size,12);
+    for(const id of [4,5]){
+        const cards=objects(id);
+        for(const marker of cards.filter(object=>object.content==='□')){
+            const memo=cards.find(object=>object.id===marker.id.replace(/check\.\d+$/,'notes'));
+            assert.ok(marker.x+marker.width<=memo.x);
+        }
+    }
+    assert.deepEqual(memos(5).map(object=>object.lineCount),Array(4).fill(5));
+    assert.equal(objects(6).filter(object=>object.id.endsWith('.challenge')).length,12);
+    assert.equal(objects(7).filter(object=>/\.number\.\d+$/.test(object.id)).length,60);
+    assert.deepEqual(memos(7).map(object=>object.lineCount),Array(6).fill(5));
+    assert.deepEqual(memos(8).map(object=>object.lineCount),Array(12).fill(7));
+    const dashboard=objects(8);
+    for(let i=0;i<12;i++){
+        const fill=part=>dashboard.find(object=>object.id.endsWith(part+'.card')).style.fill;
+        assert.equal(fill('.calendar.'+(i+1)),fill('.goals.'+i));
+    }
+});
