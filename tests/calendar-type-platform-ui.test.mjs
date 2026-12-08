@@ -61,7 +61,7 @@ test('desk kinds expose mm defaults only on new-project creation and verify save
  assert.match(html,/monthly-front-defaults\.js\?v=20261002\.4/);
 });
 
-test('theme review stays in template settings and editing remains disabled',()=>{
+test('theme review stays in template settings and editing becomes available after confirmation',()=>{
  const source=fs.readFileSync(new URL('../apps/designer-studio/features/ai-design-runtime.js',import.meta.url),'utf8');
  const fragment=source.slice(source.indexOf('const NEW_TEMPLATE_SETTINGS_PAGES'),source.indexOf('function switchResourcePage'));
  const elements=new Map();
@@ -69,12 +69,17 @@ test('theme review stays in template settings and editing remains disabled',()=>
   if(!elements.has(id))elements.set(id,{classList:{toggle(){}},querySelector:()=>el('shell'),hasAttribute:()=>true});
   return elements.get(id);
  };
- const context=vm.createContext({el,newTemplateSetupInProgress:true,activeResourcePage:'ai-design'});
+ let confirmed=false;
+ const context=vm.createContext({el,newTemplateSetupInProgress:true,activeResourcePage:'ai-design',
+  window:{ACDLThemeImportReview:{hasSelection:()=>confirmed}}});
  const steps=JSON.parse(vm.runInContext(fragment+'\nupdateNewTemplateSettingsActions();JSON.stringify(newTemplateSettingsPages());',context));
  assert.ok(steps.includes('theme-page-settings'));
  assert.ok(!steps.includes('school'));
  assert.equal(el('newTemplateEnterEditorBtn').textContent,'편집 시작');
  assert.equal(el('newTemplateEnterEditorBtn').disabled,true);
+ confirmed=true;
+ vm.runInContext('updateNewTemplateSettingsActions()',context);
+ assert.equal(el('newTemplateEnterEditorBtn').disabled,false);
  assert.match(runtime,/data-theme-start="desk-standard"/);
  assert.match(html,/id="themePagePreviewFrame"/);
 });

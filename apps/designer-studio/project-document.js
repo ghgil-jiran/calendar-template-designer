@@ -849,6 +849,7 @@
           pendingPhotos.push({ slotId, assetIds: slot.previewBindings.map(binding => binding.assetId).filter(Boolean) });
         }
         return { ...element, type: 'image-frame', fit: 'cover',
+          themeAssetStatus:src?(original.status??'original'):(slot.previewBindings?.length?'unresolved':'empty-frame'),
           image: { ...(src ? { src } : {}), fit: 'cover', focalPoint: { x: 0.5, y: 0.5 } },
           style: { background: '#e8e4de', stroke: '#a8a29e', strokeWidth: 1, borderRadius: 3 }
         };
@@ -900,7 +901,8 @@
     const draft = createProject({ ...options, year, startMonth, type: 'desk',
       template: 'minimal', frontInsertCount: 0, rearInsertCount: 0 }, dependencies);
     const mapping = mapDeskThemePages(draft, spec);
-    applyFamilyTimeline(draft, spec, resolvedPhotos, { allowMissingOriginals });
+    const timeline = spec.pages.find(page=>page.pageRole==='inside-front')?.arrangement==='family-timeline';
+    if(timeline) applyFamilyTimeline(draft, spec, resolvedPhotos, { allowMissingOriginals });
     draft.template.metadata = { name: design.title, description: design.description ?? '',
       edition: year, isStandard: false, state: 'draft' };
     draft.template.themeSource = { setId: design.set_id, schemaVersion: spec.schemaVersion };
@@ -911,7 +913,7 @@
 
     const warnings = [];
     for (const { source, target } of mapping) {
-      if (target.role === 'cover-back') continue;
+      if (timeline && target.role === 'cover-back') continue;
       const elements = [];
       const add = (type, role, bounds, values = {}) => elements.push({
         id: `theme.${target.id}.${elements.length + 1}`, type, role, zIndex: elements.length + 1,
@@ -935,20 +937,25 @@
       const origin = slot => slot ? {themeOrigin:{slotId:slot.slotId,
         placement:themeBounds(objects.get(slot.slotId))?'transferred':'fallback',
         valueSource:objects.get(slot.slotId)?.valueSource}} : {};
-      const images = slots.filter(slot => slot.type === 'image' || slot.role === 'art');
+      const deliveredImages=(source.editorObjects??[]).filter(object=>['image','image-frame'].includes(object.type));
+      const images=deliveredImages.length ? deliveredImages : slots.filter(slot=>slot.type==='image'||slot.role==='art');
       const imageSide = source.composition?.imageSide === 'right';
       const stacked = source.arrangement === 'rows';
       images.forEach((slot, index) => {
-        const original = Object.hasOwn(resolvedPhotos, slot.slotId) ? resolvedPhotos[slot.slotId]?.src : null;
-        if (!original && slot.previewBindings?.some(binding => binding.assetId)) {
+        const asset = Object.hasOwn(resolvedPhotos, slot.slotId) ? resolvedPhotos[slot.slotId] : null;
+        const original = asset?.src;
+        if ((!original || asset?.status==='preview') && (slot.assetRefs??slot.previewBindings)?.some(binding => binding.assetId)) {
           warnings.push({ pageIndex: source.pageIndex, slotId: slot.slotId });
         }
         const fallback = target.role === 'monthly-front' ? [68, 54, 28, 38]
           : stacked ? [4 + index * 92 / images.length, 7, 88 / images.length, 68]
           : [imageSide ? 46 : 4, 8 + index * 80 / images.length, 50, 76 / images.length];
-        const fit = slot.fit === 'contain' ? 'contain' : 'cover';
-        add('image-frame', slot.role, boundsFor(slot, fallback), {
-          ...origin(slot), fit, image: { ...(original ? { src: original } : {}), fit, focalPoint: { x: 0.5, y: 0.5 } }
+        const fit = (slot.fit??asset?.fit) === 'contain' ? 'contain' : 'cover';
+        const isBackground=slot.role==='cover-background';
+        if(isBackground && !original)return;
+        add(isBackground?'image':'image-frame',isBackground?'graphic-library-background':slot.role,boundsFor(slot,fallback),{
+          ...origin(slot),...(isBackground?{zIndex:0}:{}),fit,
+          themeAssetStatus:original?(asset.status??'original'):(slot.assetMode==='empty-frame'?'empty-frame':'unresolved'),image: { ...(original ? { src: original } : {}), fit, focalPoint: { x: 0.5, y: 0.5 } }
         });
       });
       if (target.role === 'monthly-back' && source.arrangement === 'monthly-planner') {
@@ -958,7 +965,8 @@
           { title:'이달의 일정',maxItems:10,...origin(schedule) });
       }
       if (source.arrangement === 'annual') {
-        add('year-calendar', 'year-calendar', [4, 8, 92, 87], { columns: source.composition?.columns ?? 4,
+        const annual=slots.find(slot=>slot.role==='monthly-calendars');
+        add('year-calendar', 'year-calendar', annual?boundsFor(annual,[4,8,92,87]):[4,8,92,87], { columns: source.composition?.columns ?? 4,
           startMonth, monthCount: 12, rowsMode: 'inherit', showWeekdayHeader: true });
       }
       if (['scheduler', 'scheduler-layout'].includes(source.arrangement)) {
@@ -970,10 +978,11 @@
             { memoLayout: 'lines', title: '', lineCount: 3 });
         });
       }
-      if (slots.some(slot => slot.role === 'memo')) {
+      const memoSlot=slots.find(slot=>slot.role==='memo');
+      if (memoSlot) {
         const bounds = target.role === 'monthly-front'
           ? [68, 28, 28, images.length ? 24 : 64] : [imageSide ? 4 : 54, 27, 42, 65];
-        add('memo', 'memo', bounds, { memoLayout: 'lines', title: '', lineCount: 6 });
+        add('memo', 'memo', boundsFor(memoSlot,bounds), { memoLayout: 'lines', title: '', lineCount: 6,...origin(memoSlot) });
       }
       const strip = slots.find(slot => slot.role === 'date-strip');
       if (strip) {
@@ -983,10 +992,14 @@
         });
       }
       if (target.role === 'monthly-front' && slots.some(slot => slot.role === 'adjacent-months')) {
-        add('mini-calendar-prev', 'mini-calendar-prev', [68, 57, 28, 17]);
-        add('mini-calendar-next', 'mini-calendar-next', [68, 76, 28, 17]);
+        for(const [offset,type,fallback] of [[-1,'mini-calendar-prev',[68,57,13,30]],[1,'mini-calendar-next',[83,57,13,30]]]){
+          const mini=(source.editorObjects??[]).find(object=>object.monthOffset===offset);
+          add(type,type,themeBounds(mini)??fallback,origin(mini));
+        }
       }
-      slots.filter(slot => slot.type === 'text' || slot.role === 'year').forEach(slot => {
+      const textSlots=target.role==='cover-front'&&(source.editorObjects??[]).some(object=>object.role==='year'&&object.type==='text')
+        ? source.editorObjects.filter(object=>object.type==='text') : slots.filter(slot=>slot.type==='text'||slot.role==='year');
+      textSlots.forEach(slot => {
         if (slot.role === 'scheduler-card') {
           const index = months.findIndex(page => page.calendarMonth === slot.month);
           if (index < 0) return;
@@ -1004,7 +1017,7 @@
           : [5, slot.role === 'page-heading' ? 4 : 73, 90, 10];
         const bounds = boundsFor(slot, fallback);
         const fontSize = (slot.textStyle?.sizeCqw ?? (slot.role === 'year' ? 5 : 2.2)) * 10;
-        if (target.role === 'cover-front' && slot.role === 'year' && source.coverYearFormat === 'year-calendar') {
+        if (target.role === 'cover-front' && slot.role === 'year' && source.coverYearFormat === 'year-calendar' && !textSlots.some(item=>item.role==='calendar-label')) {
           const [x, y, width, height] = bounds;
           text('year', content, [x, y, width, height * 0.72], { fontSize, fontWeight: 700 }, {binding:'calendar.year',...origin(slot)});
           text('year-calendar-label', 'CALENDAR', [x, y + height * 0.72, width, height * 0.28],
@@ -1014,12 +1027,20 @@
         text(slot.role, content, bounds, {
           fontSize,
           fontWeight: slot.textStyle?.weight ?? 500, textAlign: slot.textStyle?.align ?? 'left',
+          ...(slot.textStyle?.color?{color:slot.textStyle.color}:{}),
           ...(slot.textStyle?.family ? { fontFamily: slot.textStyle.family } : {})
         }, {...origin(slot), ...(boundYear ? {binding:'calendar.year'} : {})});
       });
       if (source.style?.background?.color) target.overrides.pageBackgroundColor = source.style.background.color;
       draft.book.elementsByPage[target.id] = elements;
     }
+    if(timeline){
+      const reverse=draft.book.pageInstances.find(page=>page.role==='cover-back');
+      for(const element of draft.book.elementsByPage[reverse.id]??[]){
+        if(['preview','unresolved'].includes(element.themeAssetStatus))warnings.push({pageIndex:2,slotId:element.themeOrigin.slotId});
+      }
+    }
+    if (warnings.length) draft.template.themeSource.assetWarnings=warnings;
     if (warnings.length && !allowMissingOriginals) throw new Error('시안 사진 원본을 먼저 확인해 주세요.');
     return draft;
   }

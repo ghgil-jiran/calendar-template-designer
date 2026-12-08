@@ -1448,6 +1448,31 @@ test('theme cover hands off each collage image, the background and the year sepa
     assert.equal(rebuilt.objects.find(object=>object.role==='year').payload,'2028');
     assert.equal(rebuilt.objects.find(object=>object.role==='year').yearStyle.treatment,'stencil');
     assert.equal(rebuilt.objects.filter(object=>object.type==='image-frame').length,4);
+    await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/calendar-domain-bridge.js');
+    const doc=globalThis.ACDLProjectDocument;
+    const media=Object.fromEntries(rebuilt.objects.filter(object=>object.image&&object.payload)
+        .map(object=>[object.id,{src:object.payload,status:'preview',fit:'contain'}]));
+    const deps={sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},
+        buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths};
+    const options={sizePresetId:'desk-standard'};
+    assert.throws(()=>doc.createThemeDeskDraft({...design,year:2027},options,deps,media),/사진 원본/);
+    const draft=doc.createThemeDeskDraft({...design,year:2027},options,deps,media,{allowMissingOriginals:true});
+    const first=draft.book.pageInstances[0].id;
+    const elements=draft.book.elementsByPage[first];
+    const background=elements.find(element=>element.role==='graphic-library-background');
+    assert.equal(background.type,'image');
+    assert.equal(background.image.src,'/sample/bg_geo_02');
+    const photos=elements.filter(element=>element.type==='image-frame');
+    assert.equal(photos.length,4);
+    assert.deepEqual([photos[0].x,photos[0].y,photos[0].width,photos[0].height],[8,8,41,28]);
+    assert.equal(photos[0].themeAssetStatus,'preview');
+    photos[0].image.src='/test/replacement.webp';
+    const {project:reopened}=doc.migrateProject(JSON.parse(JSON.stringify(draft)));
+    const saved=reopened.book.elementsByPage[first];
+    assert.equal(saved.find(element=>element.id===photos[0].id).image.src,'/test/replacement.webp');
+    assert.equal(saved.find(element=>element.id===photos[1].id).image.src,'/sample/image-1');
+    assert.equal(saved.find(element=>element.id===background.id).image.src,'/sample/bg_geo_02');
 });
 
 test('theme import places adjacent mini calendars and applies measured image fit', async () => {

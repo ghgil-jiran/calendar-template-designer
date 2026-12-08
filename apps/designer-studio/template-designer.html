@@ -1043,8 +1043,15 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 for(const page of pages){
                     const button=document.createElement('button');
                     button.type='button';button.dataset.face=page.number;
-                    const issues=importResults.get(page.number)?.issues??[];
-                    button.textContent=importPageTitle(page)+(issues.length ? ` · 확인 ${issues.length}` : '');
+                    const result=importResults.get(page.number);
+                    const issues=result?.issues??[];
+                    const media=(result?.objects??[]).filter(object=>object.image);
+                    const state=[
+                        ['원본 연결 완료',media.filter(object=>object.image.rendition==='original').length],
+                        ['미리보기만 있음',media.filter(object=>object.image.rendition==='preview').length],
+                        ['의도된 빈 프레임',media.filter(object=>object.valueSource==='editable-input'&&!object.payload).length]
+                    ].filter(([,count])=>count).map(([label,count])=>label+' '+count).join(' · ');
+                    button.textContent=importPageTitle(page)+(issues.length ? ` · 확인 ${issues.length}` : '')+(state?' · '+state:'');
                     nav.append(button);
                 }
                 importPageIndex=pages[0].number;
@@ -1249,7 +1256,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 if (data.migrationFailed) showToast('기존 시안은 브라우저에 남아 있습니다.');
             } else if (data.action === 'review-accepted' && importReviewMode) {
                 importEl('themeImportConfirmStatus').textContent=data.ok?
-                    '시안을 확정했습니다. 실제 페이지 생성은 아직 연결되지 않았습니다.':'시안을 확정할 수 없습니다.';
+                    '시안을 확정했습니다. 템플릿 설정의 마지막 단계에서 편집을 시작할 수 있습니다.':'시안을 확정할 수 없습니다.';
             } else if (data.action === 'deleted') {
                 finishDesignDelete(data);
             } else if (data.action === 'saved') {
@@ -1278,7 +1285,10 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     if(!importDraft?.design_spec?.pages?.length)return;
                     importPost('review-selection',{
                         setId:importDraft.set_id,title:importDraft.title,
-                        pages:importDraft.design_spec.pages,source:importDraft
+                        pages:importDraft.design_spec.pages,source:importDraft,
+                        assets:[...importResults.values()].flatMap(result=>result.objects.filter(object=>object.image&&object.payload).map(object=>({
+                            slotId:object.id,src:object.payload,fit:object.image.fit,status:object.image.rendition
+                        })))
                     });
                 };
                 new ResizeObserver(()=>window.parent.postMessage({channel:storageChannel,action:'review-height',

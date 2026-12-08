@@ -129,7 +129,7 @@ function isThemeTemplateSetup(){return newTemplateSetupInProgress&&el("resourceM
 function newTemplateSettingsPages(){return isThemeTemplateSetup()
  ? NEW_TEMPLATE_SETTINGS_PAGES.filter(page=>page!=="school").map(page=>page==="page-settings"?"theme-page-settings":page)
  : NEW_TEMPLATE_SETTINGS_PAGES}
-function updateNewTemplateSettingsActions(){const actions=el("newTemplateSettingsActions"),shell=el("resourceModal")?.querySelector(".resource-shell");if(!actions||!shell)return;actions.classList.toggle("hidden",!newTemplateSetupInProgress);shell.classList.toggle("creation-flow",newTemplateSetupInProgress);if(!newTemplateSetupInProgress)return;const pages=newTemplateSettingsPages(),theme=isThemeTemplateSetup(),index=Math.max(0,pages.indexOf(activeResourcePage)),last=pages.length-1,selected=theme?null:selectedAIDesignVariant(),enter=el("newTemplateEnterEditorBtn");el("newTemplateSettingsStepLabel").textContent=`새 템플릿 설정 ${index+1}/${pages.length}`;el("newTemplateSettingsPrevBtn").disabled=index===0;el("newTemplateSettingsNextBtn").classList.toggle("hidden",index===last);enter.classList.toggle("hidden",index!==last);enter.disabled=theme||aiMonthlyExpansionState==="generating"||!window.ACDLAIDesignSettings?.canEnterEditor(aiDesignMockSession)||!isAIMonthlyExpansionComplete(selected);enter.textContent=theme?"편집 시작":"AI 디자인 적용 후 편집 시작"}
+function updateNewTemplateSettingsActions(){const actions=el("newTemplateSettingsActions"),shell=el("resourceModal")?.querySelector(".resource-shell");if(!actions||!shell)return;actions.classList.toggle("hidden",!newTemplateSetupInProgress);shell.classList.toggle("creation-flow",newTemplateSetupInProgress);if(!newTemplateSetupInProgress)return;const pages=newTemplateSettingsPages(),theme=isThemeTemplateSetup(),index=Math.max(0,pages.indexOf(activeResourcePage)),last=pages.length-1,selected=theme?null:selectedAIDesignVariant(),enter=el("newTemplateEnterEditorBtn");el("newTemplateSettingsStepLabel").textContent=`새 템플릿 설정 ${index+1}/${pages.length}`;el("newTemplateSettingsPrevBtn").disabled=index===0;el("newTemplateSettingsNextBtn").classList.toggle("hidden",index===last);enter.classList.toggle("hidden",index!==last);enter.disabled=theme?!window.ACDLThemeImportReview?.hasSelection():aiMonthlyExpansionState==="generating"||!window.ACDLAIDesignSettings?.canEnterEditor(aiDesignMockSession)||!isAIMonthlyExpansionComplete(selected);enter.textContent=theme?"편집 시작":"AI 디자인 적용 후 편집 시작"}
 function switchResourcePage(page){if(isThemeTemplateSetup()&&page==="school")return false;if(!confirmAIDesignNavigation(page))return false;activeResourcePage=page;document.querySelectorAll("[data-resource-page]").forEach(b=>b.classList.toggle("active",b.dataset.resourcePage===page));document.querySelectorAll("[data-resource-content]").forEach(n=>n.classList.toggle("active",n.dataset.resourceContent===page));if(page==="basic")populateResourceBasicForm();if(page==="school"){populateSchoolResourceForm();renderResourceAssetManager()}if(page==="schedule"&&project)populateEventCategories();if(page==="colors"){populateColorThemeForm();populateFontThemeForm()}if(page==="masters")populateMasterManager();if(page==="export")populateExportSettings();if(page==="page-settings")window.ACDLPageSettings?.render?.();if(page==="ai-design")populateAIDesignSettings();const scroller=document.querySelector(".resource-main");if(scroller){scroller.scrollTop=0;scroller.scrollLeft=0;requestAnimationFrame(()=>{scroller.scrollTop=0;scroller.scrollLeft=0})}updateNewTemplateSettingsActions()}
 function openResourceModal(page="basic"){if(!project){showEditorToast("먼저 새 달력 템플릿을 만들어 주세요.");return}document.body.classList.add("resource-modal-open");el("resourceModal").classList.remove("hidden");switchResourcePage(page)}
 function returnToNewTemplateProductSetup(){document.body.classList.remove("resource-modal-open");el("resourceModal").classList.add("hidden");el("setup").classList.remove("hidden");newTemplateSetupInProgress=false;updateNewTemplateSettingsActions()}
@@ -181,7 +181,54 @@ async function regenerateFailedAIDesignTargets(selected,targets){
 }
 async function finishNewTemplateSetup(){if(!newTemplateSetupInProgress||!window.ACDLAIDesignSettings.canEnterEditor(aiDesignMockSession))return;const enter=el("newTemplateEnterEditorBtn");try{enter.disabled=true;await expandSelectedAIDesignMonths();project.template.aiDesignDraft=window.ACDLAIDesignSettings.createDraft(aiDesignMockSession);project.template.aiDesignDraft.neutralBase=prepareNeutralAIDesignBase(aiDesignMockSession);project.template.aiDesignDraft.application=applyAIDesignSampleDraft(aiDesignMockSession);const designSpec=window.ACDLDesignSpec.read(project,window.ACDLDesignTypeCatalog);project.template.aiDesignDraft.designSpec=designSpec;project.template.aiDesignDraft.layoutApplication=window.ACDLDesignLayoutApplication.apply(project,designSpec);project.template.aiDesignDraft.monthBackApplication=applyAIMonthBackLayout(aiDesignMockSession);project.template.aiDesignDraft.objectStyleApplication=window.ACDLDesignObjectStylePresets.apply(project,designSpec);const selected=aiDesignMockSession.variants.find(item=>item.id===aiDesignMockSession.selectedVariantId);project.template.aiDesignDraft.coverageRepair=repairAIDesignPageCoverage(selected,aiDesignMockSession);project.template.aiDesignDraft.setExpansion=window.ACDLDesignSetExpansion.createReport(project,selected);if(selected.generated&&project.template.aiDesignDraft.setExpansion.status!=="complete")throw new Error(aiExpansionFailureMessage(project.template.aiDesignDraft.setExpansion));let qualityReport=window.ACDLDesignQuality.createReport(project,selected),regeneration={attempted:0,completed:0,targets:[]};if(selected.generated&&qualityReport.regenerationTargets.length){regeneration=await regenerateFailedAIDesignTargets(selected,qualityReport.regenerationTargets);qualityReport=window.ACDLDesignQuality.createReport(project,selected)}project.template.aiDesignDraft.quality={...qualityReport,regeneration};project.template.aiDesignDraft.status=qualityReport.status==='failed'?"quality-review-required":"sample-applied";project.template.metadata={...(project.template.metadata||{}),state:"draft",isStandard:false};newTemplateSetupInProgress=false;document.body.classList.remove("resource-modal-open");el("resourceModal").classList.add("hidden");updateNewTemplateSettingsActions();setEditorContext("새 템플릿 만들기 · AI 디자인 적용 초안");stable();render();window.ACDLReturnToLibraryOnSaveCancel=true;const monthly=project.template.aiDesignDraft.application?.monthlyAppliedPages||0,layoutPages=project.template.aiDesignDraft.layoutApplication?.pages?.length||0,expandedPages=project.template.aiDesignDraft.setExpansion?.appliedPageCount||0,qualityMessage=qualityReport.status==='passed'?"자동 품질 검사 통과":qualityReport.status==='review-required'?`자동 검사 완료 · 출력 전 확인 ${qualityReport.reviewPageCount}면`:`자동 검사 완료 · 편집 확인 ${qualityReport.failedPageCount}면`;showEditorToast(`12개월 ${monthly}면과 전체 ${expandedPages}면에 AI 디자인을 적용했습니다. ${layoutPages}면의 편집 개체 · ${qualityMessage}.`)}catch(error){aiDesignGenerationState="failed";renderAIDesignGenerationState({message:error.message||"월별 디자인 생성에 실패했습니다."});showEditorToast(error.message||"월별 디자인 생성에 실패했습니다.")}finally{if(newTemplateSetupInProgress)updateNewTemplateSettingsActions()}}
 async function startTemplateEditorAfterGeneration(){
- if(isThemeTemplateSetup())return;
+ if(isThemeTemplateSetup()){
+  const selection=window.ACDLThemeImportReview?.selection();
+  if(!selection)return;
+  const enter=el("newTemplateEnterEditorBtn");
+  enter.disabled=true;
+  try{
+   const setupProject=project;
+   const {year,startMonth,sizePreset}=setupProject.settings;
+   const incoming=(selection.assets??[]).filter(asset=>
+    typeof asset.slotId==="string"&&typeof asset.src==="string"&&
+    (/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(asset.src)||
+     /^\.\/template-designer\/preview-assets\/[\w%./-]+$/.test(asset.src)||
+     (asset.status==="original"&&URL.canParse(asset.src)&&new URL(asset.src).protocol==="https:"))
+   );
+   const inlined=new Map();
+   const assets=Object.create(null);
+   for(let offset=0;offset<incoming.length;offset+=6){
+    await Promise.all(incoming.slice(offset,offset+6).map(async asset=>{
+     if(!inlined.has(asset.src))inlined.set(asset.src,representativeInlineUrl(asset.src).catch(()=>null));
+     const src=await inlined.get(asset.src);
+     if(src&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(src))assets[asset.slotId]={...asset,src};
+    }));
+   }
+   if(project!==setupProject||!isThemeTemplateSetup())return;
+   const draft=window.ACDLProjectDocument.createThemeDeskDraft(
+    {...selection.source,title:selection.title,year,start_month:startMonth},{...project.settings,sizePresetId:sizePreset.id},
+    {sizePresets:{...SIZE_PRESETS,desk:[sizePreset]},buildMonths:monthSequence},assets,{allowMissingOriginals:true});
+   draft.template.calendarTypeSnapshot=project.template.calendarTypeSnapshot;
+   draft.template.resources={...draft.template.resources,...project.template.resources};
+   draft.book.events=project.book.events;
+   draft.book.school=project.book.school;
+   if(project.book.calendarReference)draft.book.calendarReference=project.book.calendarReference;
+   beginProjectTransition({clearProject:true});
+   project=draft;selectedPageId=draft.book.pageInstances[0]?.id;
+   el("resourceModal").removeAttribute("data-theme-creation");
+   window.ACDLThemeImportReview.reset();
+   newTemplateSetupInProgress=false;
+   document.body.classList.remove("resource-modal-open");
+   el("resourceModal").classList.add("hidden");
+   setEditorContext("새 템플릿 만들기 · 테마 시안 초안");
+   stable();render();
+   window.ACDLReturnToLibraryOnSaveCancel=true;
+   updateNewTemplateSettingsActions();
+   const count=draft.template.themeSource.assetWarnings?.length??0;
+   showEditorToast(count?`테마 시안 초안을 열었습니다. 제작 원본 확인이 필요한 이미지 ${count}개가 있습니다.`:"테마 시안 초안을 열었습니다.");
+  }catch(error){showEditorToast(error.message||"테마 시안 초안을 만들 수 없습니다.");updateNewTemplateSettingsActions();}
+  return;
+ }
  if(window.ACDLNoAIDesign?.disabled())return startTemplateEditorWithoutAI();
  const selected=selectedAIDesignVariant();
  if(!newTemplateSetupInProgress||!window.ACDLAIDesignSettings.canEnterEditor(aiDesignMockSession)||!isAIMonthlyExpansionComplete(selected)){showEditorToast("월력 전체 생성을 완료한 뒤 템플릿 편집 화면을 시작해 주세요.");return}

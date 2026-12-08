@@ -47,6 +47,7 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
  window.ACDLThemeImportReview = Object.freeze({
   open(){if(reviewFrame&&!reviewFrame.hasAttribute('src'))reviewFrame.src=reviewFrame.dataset.src;},
   reset(){confirmedTheme=null;reviewFrame?.removeAttribute('src');if(reviewFrame)reviewFrame.style.height='';},
+  hasSelection(){return confirmedTheme!==null;},
   selection(){return confirmedTheme?structuredClone(confirmedTheme):null;}
  });
  const legacyKey = 'acdl.template-designer.designs.v1';
@@ -113,10 +114,11 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
   } else if (data.action === 'review-selection') {
    if (!review) return;
    const candidate=data.design;
-   if (candidate===null) confirmedTheme=null;
+   if (candidate===null) {confirmedTheme=null;updateNewTemplateSettingsActions();}
    else if (typeof candidate?.setId==='string' && typeof candidate.title==='string' &&
             Array.isArray(candidate.pages) && candidate.pages.length>0 && candidate.pages.length<=100) {
     confirmedTheme=structuredClone(candidate);
+    updateNewTemplateSettingsActions();
     reply({action:"review-accepted",ok:true});
    } else reply({action:"review-accepted",ok:false});
   } else if (data.action === 'generate-copy') {
