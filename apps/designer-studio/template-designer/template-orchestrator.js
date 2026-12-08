@@ -208,8 +208,8 @@
         const type=Object.hasOwn(editorTypes,slot.type)?editorTypes[slot.type]:
             role==='mini-current'?'mini-calendar':role==='events'?'monthly-schedule':null;
         const inset=composition.arrangement==='family-timeline'?(composition.reviewInset??0):0;
-        const bounds=measured[slotId]??{x:slot.xPct+inset,y:slot.yPct,
-            width:(slot.wPct??slot.widthPct)*(1-inset/50),height:slot.hPct};
+        const authored={x:slot.xPct+inset,y:slot.yPct,width:(slot.wPct??slot.widthPct)*(1-inset/50),height:slot.hPct};
+        const bounds=composition.arrangement==='family-timeline'?authored:measured[slotId]??authored;
         const placed=[bounds.x,bounds.y,bounds.width,bounds.height].every(Number.isFinite)&&bounds.width>0&&bounds.height>0;
         const assetRefs=(slot.previewBindings??[]).filter(binding=>binding.assetId).map(binding=>{
             const {assetId,usage}=binding;

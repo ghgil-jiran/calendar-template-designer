@@ -126,6 +126,7 @@
   }
 
   function renderObject(object) {
+    if (object.exampleText && object.valueSource==='editable-input' && object.type==='text') return `<div class="shadow-object" title="입력용 예시">${escapeHtml(object.exampleText)}</div>`;
     if (object.yearStyle) return renderCoverYear(object);
     if (object.type==='memo' && object.valueSource) return '<div class="theme-import-memo" aria-label="메모 영역"></div>';
     if (object.type === 'monthly-schedule') {

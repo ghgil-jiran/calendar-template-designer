@@ -184,7 +184,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
 .theme-import-rebuilt .shadow-monthly-calendar[data-calendar-rows="6"] .shadow-calendar-grid{grid-template-rows:auto repeat(6,minmax(0,1fr))}
 .theme-import-rebuilt .shadow-calendar-head,.theme-import-rebuilt .shadow-calendar-cell{font-size:2.3cqw;min-height:0;padding:0;text-align:center}
 .theme-import-rebuilt .shadow-monthly-calendar h2{font-size:3cqw;margin:0}
-.theme-import-rebuilt .theme-import-grid .shadow-calendar-grid{border:1px solid #dce4ef;border-radius:4px;grid-template-rows:repeat(7,minmax(0,1fr))}
+.theme-import-rebuilt .theme-import-grid .shadow-calendar-grid{flex:1 1 0;min-height:0;overflow:hidden;border:1px solid #dce4ef;border-radius:4px;grid-template-rows:repeat(7,minmax(0,1fr))}
 .theme-import-rebuilt .theme-import-grid .shadow-calendar-head,.theme-import-rebuilt .theme-import-grid .shadow-calendar-cell{display:grid;place-items:center;border-right:0;background:transparent;font-weight:400}
 .theme-import-rebuilt .theme-import-grid .shadow-calendar-head{font-weight:600;border-bottom:0}
 .theme-import-rebuilt .theme-import-mini h2{font-size:2.25cqw;color:var(--import-accent)}
@@ -805,7 +805,12 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
 
         function requestDesignerStorage(action, design) {
             if (window.parent === window) return false;
-            window.parent.postMessage({ channel: storageChannel, action, design: action === 'save' ? collectImportSpec(design) : design }, editorOrigin);
+            const post=payload=>window.parent.postMessage({channel:storageChannel,action,design:payload},editorOrigin);
+            if(action==='save')void collectImportSpec(design).then(post).catch(error=>{
+                console.warn('시안 좌표 저장 실패',error);
+                showToast('시안 배치를 가져오지 못해 저장할 수 없습니다.');
+            });
+            else post(design);
             return true;
         }
 
@@ -838,7 +843,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 : {...draft.cover,month:page.number>=27?13:0};
         }
 
-        function collectImportSpec(set,{keepImagePlan=false}={}) {
+        async function collectImportSpec(set,{keepImagePlan=false}={}) {
             if (!set.draft_layout?.pages) return designer.withDesignSpec(set);
             const draft=keepImagePlan&&Array.isArray(set.image_plan)?set:designer.prepareDraft(set);
             const measured={}, presentations={};
@@ -851,19 +856,29 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 for(const page of draft.draft_layout.pages){
                     const item=importPageItem(draft,page);
                     if(!item)continue;
-                    try { stage.innerHTML=renderDraftFace(item,page.role==='month-back',draft,page); }
+                    const face=document.createElement('div');
+                    face.style.cssText='position:relative;width:600px;height:450px;overflow:hidden;';
+                    try { face.innerHTML=renderDraftFace(item,page.role==='month-back',draft,page); }
                     catch(error) { console.warn('시안 좌표 측정 실패',page.number,error);continue; }
-                    const outer=stage.getBoundingClientRect();
+                    face.dataset.measureFace=page.number;
+                    stage.append(face);
+                }
+                // The preview utility stylesheet updates after newly inserted classes are observed.
+                await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+                for(const face of stage.children){
+                    const number=Number(face.dataset.measureFace);
+                    const outer=face.getBoundingClientRect();
                     if(outer.width<=0||outer.height<=0)continue;
-                    presentations[page.number]={};
-                    measured[page.number]=Object.fromEntries(
-                        [...stage.querySelectorAll('[data-import-object],[data-copy-box]')].flatMap(node=>{
+                    presentations[number]={};
+                    measured[number]=Object.fromEntries(
+                        [...face.querySelectorAll('[data-import-object],[data-copy-box]')].flatMap(node=>{
                             const inner=node.getBoundingClientRect();
-                            if(inner.width<=0||inner.height<=0)return [];
+                            if(inner.width<=0||inner.height<=0||inner.left<outer.left-1||inner.top<outer.top-1||
+                                inner.right>outer.right+1||inner.bottom>outer.bottom+1)return [];
                             const id=node.dataset.importObject ?? node.dataset.copyBox;
                             const image=node.querySelector('img[data-preview-match]')??node.querySelector('img');
                             const fit=image?getComputedStyle(image).objectFit:null;
-                            if(fit==='contain'||fit==='cover')presentations[page.number][id]={fit};
+                            if(fit==='contain'||fit==='cover')presentations[number][id]={fit};
                             return [[id,{
                                 x:pct(inner.left-outer.left,outer.width),y:pct(inner.top-outer.top,outer.height),
                                 width:pct(inner.width,outer.width),height:pct(inner.height,outer.height)
@@ -974,7 +989,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             resultIds.forEach((id,index)=>{
                 const object=reconstructed.get(id),node=elements.get(id),row=rows[index];
                 if(!object||!node)return;
-                const type=importObjectNames[object.type]??({calendar:'월력 격자'})[object.type]??object.type;
+                const type=importObjectNames[object.editorType??object.type]??({calendar:'월력 격자'})[object.type]??object.type;
                 const calendar=object.payload && typeof object.payload==='object'
                     ? [object.payload.year&&`${object.payload.year}년`,object.payload.month&&`${object.payload.month}월`,
                         object.type==='calendar'&&`${object.payload.gridRows}주`,
@@ -1004,7 +1019,9 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             updatePositions();
         }
 
-        function selectImportPreset() {
+        let importSelectionRun=0;
+        async function selectImportPreset() {
+            const run=++importSelectionRun;
             importDraft=null;importPageIndex=null;importResults=new Map();
             importPost('review-selection',null);
             importEl('themeImportConfirm').disabled=true;
@@ -1015,7 +1032,10 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             const set=savedPresets().find(item=>item.set_id===importEl('themeImportPreset').value);
             if(!set){importEl('themeImportStatus').textContent='프리셋을 선택하세요.';return;}
             try {
-                importDraft=collectImportSpec(set,{keepImagePlan:true});
+                importEl('themeImportStatus').textContent='시안의 페이지 배치를 가져오는 중입니다.';
+                const draft=await collectImportSpec(set,{keepImagePlan:true});
+                if(run!==importSelectionRun)return;
+                importDraft=draft;
                 const pages=[...(importDraft.draft_layout?.pages??[])].sort((a,b)=>a.number-b.number);
                 if(!pages.length){importEl('themeImportStatus').textContent='저장된 페이지 구성 정보가 없습니다.';return;}
                 const specs=importDraft.design_spec.pages;
@@ -1064,6 +1084,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 renderImportPage();
                 importEl('themeImportConfirm').disabled=!importAssetsReady;
             }catch(error){
+                if(run!==importSelectionRun)return;
                 importDraft=null;
                 importEl('themeImportStatus').textContent='이 프리셋의 페이지 구성 정보를 읽을 수 없습니다.';
                 console.warn('테마 시안 구성 확인 실패',error);
@@ -2818,7 +2839,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 : yearLibrary.render(yearAsset,{width:'14cqw',height:'7cqw'});
             if (composition?.arrangement === 'family-timeline') {
                 const slots = window.LayoutArchitect.familyTimelineSlots(page);
-                return `<section class="relative h-full w-full overflow-hidden bg-stone-50 text-stone-800" style="container-type:inline-size;background:${backStyle?.background.color ?? '#fafaf9'};color:${backStyle?.ink ?? '#292524'}">
+                return `<section class="relative h-full w-full overflow-hidden bg-stone-50 text-stone-800" style="position:relative;width:100%;height:100%;container-type:inline-size;background:${backStyle?.background.color ?? '#fafaf9'};color:${backStyle?.ink ?? '#292524'}">
                     ${slots.map(slot => {
                         const photo = slot.role === 'photo';
                         const year = slot.role === 'event-year';
@@ -2827,7 +2848,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                             : year ? 'background:#57534e;color:white;border-radius:1cqw'
                             : heading ? 'font-weight:700' : '';
                         return `<div data-import-object="${escapeHtml(slot.slotId)}" class="absolute grid content-center overflow-hidden ${heading || slot.role === 'subtitle' ? '' : 'text-center'}"
-                            style="left:${slot.xPct+(composition.reviewInset ?? 0)}%;top:${slot.yPct}%;width:${slot.wPct*(1-(composition.reviewInset ?? 0)/50)}%;height:${slot.hPct}%;font-size:${heading ? 4 : 1.5}cqw;${style}"
+                            style="position:absolute;display:grid;align-content:center;left:${slot.xPct+(composition.reviewInset ?? 0)}%;top:${slot.yPct}%;width:${slot.wPct*(1-(composition.reviewInset ?? 0)/50)}%;height:${slot.hPct}%;font-size:${heading ? 4 : 1.5}cqw;${style}"
                             ${year ? 'title="일정 연결 개체 · 예시 연도"' : ''}>${photo
                                 ? window.CoverArtDirector.renderObjectHint('photo') : slot.role === 'subtitle' ? renderTextBox('subtitle') : slot.role === 'title' && renderTextBox('family-title') ? renderTextBox('family-title') : escapeHtml(slot.previewText ?? slot.defaultText)}</div>`;
                     }).join('')}
@@ -3966,8 +3987,8 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             }
         }
 
-        function copyFullJSON() {
-            const jsonStr = JSON.stringify(collectImportSpec(calendarDataset), null, 2);
+        async function copyFullJSON() {
+            const jsonStr = JSON.stringify(await collectImportSpec(calendarDataset), null, 2);
             copyToClipboard(jsonStr, '현재 템플릿 세트 JSON 데이터가 클립보드에 복사되었습니다!');
         }
 

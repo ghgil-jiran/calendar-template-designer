@@ -61,8 +61,8 @@
                 if(type==='calendar')Object.assign(payload,{importGrid:true, mini:object.type==='mini-calendar'});
             }
             if (type === 'text' && !payload && object.valueSource !== 'editable-input') report('source', '텍스트 내용 누락');
-            if (validBounds && type) objects.push({id: slotId, type, role, frame: bounds, payload, zIndex: object.zIndex ?? 0,
-                textStyle: object.textStyle, yearStyle:object.yearStyle, valueSource: object.valueSource, image});
+            if (validBounds && type) objects.push({id: slotId, type, editorType:object.type, role, frame: bounds, payload, zIndex: object.zIndex ?? 0,
+                textStyle: object.textStyle, exampleText:object.exampleText, yearStyle:object.yearStyle, valueSource: object.valueSource, image});
         }
         if (!page.editorObjects?.length) issues.push({source:'source', message:'개체 정보 없음'});
         return {objects, issues};

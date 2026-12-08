@@ -1351,14 +1351,13 @@ test('import review retains saved image IDs and reports an unresolved original s
     const initial=designer.withDesignSpec(family);
     const reverse=initial.design_spec.pages.find(page=>page.pageRole==='inside-front');
     const photo=reverse.editorObjects.find(object=>object.type==='image-frame');
-    const bounds={x:10,y:20,width:22,height:15};
-    photo.bounds=bounds;
+    const bounds=photo.bounds;
     const id='theme-graphic:00000000-0000-0000-0000-000000000001';
     initial.image_plan=[{pageNumber:reverse.pageIndex,slots:[{slotId:photo.slotId,assetId:id,usage:'slot'}]}];
     const selected=JSON.parse(JSON.stringify(designer.withDesignSpec(initial,{keepImagePlan:true})));
     const objects=selected.design_spec.pages.find(page=>page.pageRole==='inside-front').editorObjects;
     const linked=objects.find(object=>object.slotId===photo.slotId);
-    assert.deepEqual(linked.bounds,bounds);
+    assert.deepEqual(linked.bounds,{...bounds});
     assert.deepEqual(linked.assetRefs,[{assetId:id,usage:'slot',status:'unavailable'}]);
     assert.ok(objects.some(object=>object.assetMode==='empty-frame'));
     assert.equal(selected.image_plan[0].slots[0].assetId,id);
@@ -1486,4 +1485,26 @@ test('theme import places adjacent mini calendars and applies measured image fit
     assert.deepEqual(review.objects.slice(0,2).map(({payload})=>[payload.year,payload.month,payload.mini]),
         [[2027,12,true],[2028,2,true]]);
     assert.equal(review.objects[2].image.fit,'contain');
+});
+
+test('a transient measurement cannot replace authored family timeline coordinates', () => {
+    const {ACDLDesignerOrchestrator:engine,DesignerThemePresets2027:gallery}=engines();
+    const family=gallery.create([],rows=>rows??[]).find(set=>set.set_id==='theme-preset-2027-family-home');
+    const prepared=engine.withDesignSpec(family);
+    const page=prepared.design_spec.pages.find(face=>face.pageRole==='inside-front');
+    const photo=page.editorObjects.find(object=>object.type==='image-frame');
+    const transient={x:0,y:0,width:100,height:10};
+    const reviewed=engine.withDesignSpec(prepared,{keepImagePlan:true,measured:{[page.pageIndex]:{[photo.slotId]:transient}}});
+    assert.deepEqual(reviewed.design_spec.pages[page.pageIndex-1].editorObjects.find(object=>object.slotId===photo.slotId).bounds,photo.bounds);
+});
+
+test('theme strip preserves two date rows in the shared page renderer', async () => {
+    await import('../apps/designer-studio/page-composition-runtime.js');
+    const runtime=globalThis.ACDLPageCompositionRuntime;
+    const strip=runtime.resolveMonthDateStrip({showWeekday:false,style:{dateRows:2}}, {calendarYear:2028,calendarMonth:2});
+    assert.equal(strip.cells.length,29);
+    assert.equal(strip.dateRows,2);
+    const markup=runtime.renderMonthDateStripMarkup(strip);
+    assert.match(markup,/grid-template-columns:repeat\(16,/);
+    assert.match(markup,/grid-template-columns:repeat\(13,/);
 });

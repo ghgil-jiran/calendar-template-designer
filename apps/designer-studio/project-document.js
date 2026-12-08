@@ -988,14 +988,20 @@
       if (strip) {
         const display = objects.get(strip.slotId)?.settings;
         add('month-date-strip','month-date-strip',boundsFor(strip,[4,82,92,12]),{
-          monthSource:'page', showDate:display?.showDate ?? true, showWeekday:display?.showWeekday ?? true, ...origin(strip)
+          monthSource:'page', showDate:display?.showDate ?? true, showWeekday:display?.showWeekday ?? true,
+          style:{dateRows:objects.get(strip.slotId)?.sourceDisplay?.dateRows}, ...origin(strip)
         });
       }
-      if (target.role === 'monthly-front' && slots.some(slot => slot.role === 'adjacent-months')) {
-        for(const [offset,type,fallback] of [[-1,'mini-calendar-prev',[68,57,13,30]],[1,'mini-calendar-next',[83,57,13,30]]]){
-          const mini=(source.editorObjects??[]).find(object=>object.monthOffset===offset);
-          add(type,type,themeBounds(mini)??fallback,origin(mini));
-        }
+      const minis=(source.editorObjects??[]).filter(object=>object.type==='mini-calendar');
+      const miniTypes={'-1':'mini-calendar-prev',0:'mini-calendar',1:'mini-calendar-next'};
+      for(const mini of minis){
+        const type=miniTypes[mini.monthOffset??0];
+        const bounds=themeBounds(mini);
+        if(type&&bounds)add(type,type,bounds,origin(mini));
+      }
+      if(!minis.length&&target.role==='monthly-front'&&slots.some(slot=>slot.role==='adjacent-months')){
+        add('mini-calendar-prev','mini-calendar-prev',[68,57,13,30]);
+        add('mini-calendar-next','mini-calendar-next',[83,57,13,30]);
       }
       const textSlots=target.role==='cover-front'&&(source.editorObjects??[]).some(object=>object.role==='year'&&object.type==='text')
         ? source.editorObjects.filter(object=>object.type==='text') : slots.filter(slot=>slot.type==='text'||slot.role==='year');

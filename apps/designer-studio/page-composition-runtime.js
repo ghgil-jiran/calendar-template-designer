@@ -21,6 +21,7 @@
     const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
     return {
       year, month,
+      ...([1,2].includes(element.style?.dateRows) ? {dateRows:element.style.dateRows} : {}),
       ...(holidayDates.length?{holidayDates}:{}),
       stripStyle:["editorial-inline","editorial-two-row","editorial-large-month"].includes(element.style?.stripStyle??widget.stripStyle??value.stripStyle)?(element.style?.stripStyle??widget.stripStyle??value.stripStyle):"weekday-grid",
       showWeekday: (element.showWeekday ?? widget.showWeekday ?? value.showWeekday) !== false,
@@ -66,6 +67,12 @@
   }
   function renderMonthDateStripMarkup(strip, transparent = false) {
     if (!strip || !Array.isArray(strip.cells)) return "";
+    if (strip.dateRows) {
+      const rows=strip.dateRows===2?[strip.cells.slice(0,16),strip.cells.slice(16)]:[strip.cells];
+      return `<div class="month-date-strip" style="display:grid;grid-template-columns:1fr;grid-template-rows:repeat(${rows.length},minmax(0,1fr));container-type:size;background:${transparent?'transparent':'white'}">${rows.map(row=>
+        `<div style="display:grid;grid-template-columns:repeat(${row.length},minmax(0,1fr))">${row.map(cell=>
+          `<span class="month-date-cell${cell.weekday===0||cell.isHoliday?' sun':cell.weekday===6?' sat':''}" style="grid-template-rows:${strip.showWeekday&&strip.showDate?'1fr 1fr':'1fr'}">${strip.showWeekday?`<span class="dow">${escapeMonthStripText(cell.weekdayLabel)}</span>`:''}${strip.showDate?`<span class="date" style="font-size:min(2cqw,40cqh)">${cell.day}</span>`:''}</span>`).join('')}</div>`).join('')}</div>`;
+    }
     if(["editorial-inline","editorial-two-row","editorial-large-month"].includes(strip.stripStyle)){
       const names=["JANUARY","FEBRUARY","MARCH","APRIL","MAY","JUNE","JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"];
       const largeMonth=strip.stripStyle==="editorial-large-month";
