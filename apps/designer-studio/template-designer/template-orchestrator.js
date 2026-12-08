@@ -200,7 +200,7 @@
     }
 
     const editorTypes=Object.freeze({
-        'date-strip':'month-date-strip','monthly-calendar':'calendar-grid','annual-calendar':'year-calendar',
+        'date-strip':'month-date-strip','mini-calendar':'mini-calendar','monthly-calendar':'calendar-grid','annual-calendar':'year-calendar',
         image:'image-frame',illustration:'image',text:'text',shape:'shape',memo:'memo'
     });
     function describeEditorObject(slot,page,composition,measured={}){
@@ -213,7 +213,7 @@
         const placed=[bounds.x,bounds.y,bounds.width,bounds.height].every(Number.isFinite)&&bounds.width>0&&bounds.height>0;
         const assetRefs=(slot.previewBindings??[]).filter(binding=>binding.assetId).map(binding=>{
             const {assetId,usage}=binding;
-            const info=['cover-background','cover-upload'].includes(usage)?{status:'catalog-preview',name:assetId}:window.DesignerPreviewAssets.importAssetStatus(assetId,usage);
+            const info=['cover-background','cover-upload','month-upload'].includes(usage)?{status:'catalog-preview',name:assetId}:window.DesignerPreviewAssets.importAssetStatus(assetId,usage);
             return {assetId,usage,...info};
         });
         const input=composition.arrangement==='family-timeline' && !assetRefs.length &&
@@ -224,6 +224,7 @@
             type==='year-calendar'?'template-period':assetRefs.length?'asset':'literal';
         return {slotId,role,type,valueSource,sourceType:slot.type??null,bounds:placed?bounds:null,assetRefs,
             ...(Number.isInteger(slot.month)?{month:slot.month}:{}),
+            ...(Number.isInteger(slot.monthOffset)?{monthOffset:slot.monthOffset}:{}),
             assetMode:assetRefs.length?'linked':(slot.previewBindings?.length?'unresolved':
                 type==='image-frame'&&composition.arrangement==='family-timeline'?'empty-frame':null),
             ...(Number.isFinite(slot.zIndex)?{zIndex:slot.zIndex}:{}),
@@ -284,7 +285,7 @@
         return result;
     }
 
-    function withDesignSpec(draft,{keepImagePlan=false,measured={}}={}) {
+    function withDesignSpec(draft,{keepImagePlan=false,measured={},presentations={}}={}) {
         if (!draft.draft_layout?.pages) return draft;
         if (!keepImagePlan || !Array.isArray(draft.image_plan)) draft = prepareDraft(draft);
         const originalPages=keepImagePlan&&draft.design_spec?.editorObjectsVersion===1&&Array.isArray(draft.design_spec.pages)
@@ -305,6 +306,10 @@
                 const bindings = media.filter(binding=>(binding.parentSlotId ?? binding.slotId)===slot.slotId);
                 if (bindings.length) slot.previewBindings = bindings.map(({slotId,assetId,usage,reason})=>({slotId,assetId,usage,reason}));
             }
+            if(page.month && /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(draft.months?.[page.month-1]?.illustration_image??'')){
+                const firstPhoto=slots.find(slot=>slot.role==='images'&&slot.slotId.endsWith('.1'));
+                if(firstPhoto) firstPhoto.previewBindings=[{assetId:`p${page.number}.upload`,usage:'month-upload'}];
+            }
             if (yearImage) {
                 const yearSlot = slots.find(slot => ['year','year-art','year-watermark'].includes(slot.role));
                 const yearSpec = {
@@ -320,9 +325,22 @@
             const monthLabelId=`p${page.number}.month-label`;
             if (positions[monthLabelId] && page.month) {
                 slots.push({slotId:monthLabelId,type:'text',role:'month-label',
+                    textStyle:{sizeCqw:4.2,weight:600,color:style.describePageStyle(draft,page).accent},
                     defaultText:`${String(page.month).padStart(2,'0')} ${new Intl.DateTimeFormat('en',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2027,page.month-1,1))).toUpperCase()}`});
             }
-            const editorSlots=page.role==='cover'?coverEditorSlots(draft,slots):slots;
+            if(page.role==='back-cover'){
+                const surface=style.describePageStyle(draft,page);
+                const endYear=slots.find(slot=>slot.role==='year');
+                if(endYear) endYear.textStyle={sizeCqw:5,align:'center',color:surface.accent??surface.ink};
+                const endTitle=slots.find(slot=>slot.role==='title');
+                if(endTitle?.textStyle && positions[endTitle.slotId]){
+                    endTitle.textStyle={...endTitle.textStyle,align:composition.reviewInset===2?'left':composition.reviewInset===4?'right':'center'};
+                }
+            }
+            const editorSlots=page.role==='cover'?coverEditorSlots(draft,slots):slots.flatMap(slot=>
+                slot.role==='adjacent-months'?[-1,1].map(offset=>({...slot,
+                    slotId:slot.slotId+(offset<0?'.previous':'.next'), monthOffset:offset
+                })):slot);
             const unmappedPreviewObjects=Object.keys(positions).filter(id=>!editorSlots.some(slot=>slot.slotId===id));
             for(const object of Array.isArray(originalObjects)?originalObjects:[]){
                 if(object.bounds&&typeof object.slotId==='string'&&
@@ -346,7 +364,7 @@
                     ? {calendarSpec:layout.monthGrid(2027, page.month)} : {}),
                 ...(page.role === 'cover' ? {coverYearFormat:draft.cover?.cover_design?.yearFormat ?? curator.coverYearFormat(draft)} : {}),
                 slots, unmappedPreviewObjects, style:style.describePageStyle(draft, page),
-                editorObjects:editorSlots.map(slot=>describeEditorObject(slot,page,composition,positions)),
+                editorObjects:editorSlots.map(slot=>describeEditorObject({...slot,...presentations[page.number]?.[slot.slotId]},page,composition,positions)),
                 ...(page.role==='cover' && draft.cover?.cover_design?.coverStyleTokens?.backgroundAssetId
                     ? {coverBackgroundAssetId:draft.cover.cover_design.coverStyleTokens.backgroundAssetId} : {})
 

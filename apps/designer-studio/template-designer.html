@@ -178,8 +178,14 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
 .theme-import-rebuilt .shadow-monthly-calendar[data-calendar-rows="6"] .shadow-calendar-grid{grid-template-rows:auto repeat(6,minmax(0,1fr))}
 .theme-import-rebuilt .shadow-calendar-head,.theme-import-rebuilt .shadow-calendar-cell{font-size:2.3cqw;min-height:0;padding:0;text-align:center}
 .theme-import-rebuilt .shadow-monthly-calendar h2{font-size:3cqw;margin:0}
+.theme-import-rebuilt .theme-import-grid .shadow-calendar-grid{border:1px solid #dce4ef;border-radius:4px;grid-template-rows:repeat(7,minmax(0,1fr))}
+.theme-import-rebuilt .theme-import-grid .shadow-calendar-head,.theme-import-rebuilt .theme-import-grid .shadow-calendar-cell{display:grid;place-items:center;border-right:0;background:transparent;font-weight:400}
+.theme-import-rebuilt .theme-import-grid .shadow-calendar-head{font-weight:600;border-bottom:0}
+.theme-import-rebuilt .theme-import-mini h2{font-size:2.25cqw;color:var(--import-accent)}
+.theme-import-rebuilt .theme-import-mini .shadow-calendar-cell,.theme-import-rebuilt .theme-import-mini .shadow-calendar-head{font-size:1.55cqw}
+.theme-import-rebuilt .shadow-image{display:block}
 .theme-import-memo{height:100%;border:1px solid #dce4ef;background:repeating-linear-gradient(transparent 0 15%,#dce4ef 15% 15.5%)}
-.theme-import-rebuilt .shadow-object{font-size:inherit;justify-content:var(--import-text-align,flex-start)}
+.theme-import-rebuilt .shadow-object{font-size:inherit;justify-content:var(--import-text-align,flex-start);line-height:1.15}
 .theme-import-preview{aspect-ratio:4/3;overflow:hidden;border:1px solid #dce4ef;border-radius:8px;margin:8px 0;max-width:640px}
 .theme-import-table{overflow:auto;margin-top:16px}
 .theme-import-table h5{margin:0 0 6px}
@@ -652,7 +658,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
     <script src="./calendar-domain-bridge.js"></script>
     <script src="./desk-academic-shadow-renderer.js?v=import-review2"></script>
     <script src="./theme-import-preview.js"></script>
-    <script src="./template-designer/template-orchestrator.js?v=cover-import1"></script>
+    <script src="./template-designer/template-orchestrator.js?v=face-import1"></script>
     <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
     <script src="./template-designer/theme-curator-asset-bundles-2027.js?v=theme-catalog1"></script>
     <script src="./template-designer/theme-curator-bundle-presets.js?v=20261206.bundle-presets1"></script>
@@ -829,10 +835,10 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         function collectImportSpec(set,{keepImagePlan=false}={}) {
             if (!set.draft_layout?.pages) return designer.withDesignSpec(set);
             const draft=keepImagePlan&&Array.isArray(set.image_plan)?set:designer.prepareDraft(set);
-            const measured={};
+            const measured={}, presentations={};
             const stage=document.createElement('div');
             stage.setAttribute('aria-hidden','true');
-            stage.style.cssText='position:fixed;left:-10000px;top:0;width:600px;height:450px;visibility:hidden;';
+            stage.style.cssText='position:fixed;left:-10000px;top:0;width:600px;height:450px;visibility:hidden;overflow:hidden;';
             (importReviewMode?importEl('themeImportPanel'):document.body).append(stage);
             const pct=(value,size)=>Number((100*value/size).toFixed(4));
             try{
@@ -843,11 +849,16 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     catch(error) { console.warn('시안 좌표 측정 실패',page.number,error);continue; }
                     const outer=stage.getBoundingClientRect();
                     if(outer.width<=0||outer.height<=0)continue;
+                    presentations[page.number]={};
                     measured[page.number]=Object.fromEntries(
                         [...stage.querySelectorAll('[data-import-object],[data-copy-box]')].flatMap(node=>{
                             const inner=node.getBoundingClientRect();
                             if(inner.width<=0||inner.height<=0)return [];
-                            return [[node.dataset.importObject ?? node.dataset.copyBox,{
+                            const id=node.dataset.importObject ?? node.dataset.copyBox;
+                            const image=node.querySelector('img[data-preview-match]')??node.querySelector('img');
+                            const fit=image?getComputedStyle(image).objectFit:null;
+                            if(fit==='contain'||fit==='cover')presentations[page.number][id]={fit};
+                            return [[id,{
                                 x:pct(inner.left-outer.left,outer.width),y:pct(inner.top-outer.top,outer.height),
                                 width:pct(inner.width,outer.width),height:pct(inner.height,outer.height)
                             }]];
@@ -855,7 +866,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     );
                 }
             }finally{stage.remove();}
-            return designer.withDesignSpec(draft,{keepImagePlan:true,measured});
+            return designer.withDesignSpec(draft,{keepImagePlan:true,measured,presentations});
         }
 
         function populateImportPresets(failed=false) {
@@ -896,7 +907,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 try {
                 const {x,y,width,height}=object.frame;
                 const text=object.textStyle;
-                const textCss=text? `font-size:${Number(text.sizeCqw)||2.65}cqw;font-weight:${Number(text.weight)||500};color:${color(text.color,'inherit')};--import-text-align:${text.align==='center'?'center':text.align==='right'?'flex-end':'flex-start'}`:'';
+                const textCss=text? `--import-accent:${color(text.color,'inherit')};font-size:${Number(text.sizeCqw)||2.65}cqw;font-weight:${Number(text.weight)||500};color:${color(text.color,'inherit')};--import-text-align:${text.align==='center'?'center':text.align==='right'?'flex-end':'flex-start'}`:'';
                 return `<div class="shadow-positioned-object" data-import-result="${escapeHtml(object.id)}" style="left:${x}%;top:${y}%;width:${width}%;height:${height}%;z-index:${object.zIndex+1};${textCss}">${ACDLDeskAcademicShadowRenderer.renderObject(object)}</div>`;
                 } catch (error) {
                     console.warn('가져온 개체 렌더링 실패', object.id, error);
@@ -971,6 +982,10 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 const image=node.querySelector('img');
                 if(!image){cell.textContent=sourceObjects.get(id)?.assetMode==='empty-frame'?'빈 프레임':`빈 프레임 · ${original}`;return;}
                 if(object.image.fit)image.style.objectFit=object.image.fit;
+                if(object.image.fit==='contain' && object.type==='image-frame'){
+                    node.style.backgroundColor=color(spec?.style?.accent,'#dce4ef')+'18';
+                    node.style.borderRadius='4px';
+                }
                 const updateImage=()=>{
                     const rendition=object.image.rendition==='original'?'원본 이미지':'미리보기 이미지';
                     const state=image.complete?(image.naturalWidth?'표시 완료':'표시 실패'):'불러오는 중';
@@ -1007,8 +1022,9 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                                     const asset=window.CoverBackgroundCatalog.get(ref.assetId);
                                     return asset?{src:window.CoverBackgroundCatalog.source(asset),fit:'cover'}:null;
                                 }
-                                if(ref.usage==='cover-upload'){
-                                    const src=illustrationSource(importDraft.cover?.illustration_image);
+                                if(ref.usage==='cover-upload'||ref.usage==='month-upload'){
+                                    const source=ref.usage==='cover-upload'?importDraft.cover:importDraft.months?.find(item=>item.month===spec.month);
+                                    const src=illustrationSource(source?.illustration_image);
                                     return src?{src,fit:'cover'}:null;
                                 }
                                 return window.DesignerPreviewAssets.importPreviewSource(ref);
@@ -2868,9 +2884,14 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 const preview = window.DesignerPreviewAssets;
                 const customFirst = hasCustomPreviewImage(item,dataset);
                 const selections = selectMonthlyPreviewImages(dataset,page);
-                return `<div class="${composition.imageFrames ? 'relative' : ''} grid min-h-0 h-full gap-1 ${n>6?'grid-cols-4':n>4?'grid-cols-3':n>1?'grid-cols-2':''}">${Array.from({length:n},(_,i)=>`<div data-import-object="p${page.number}.images.${i+1}" class="design-object-frame relative min-h-0 overflow-hidden grid place-items-center border border-dashed border-current/30 rounded ${(n===3 || composition?.imageTreatment === 'feature' && n>1)&&i===0?'row-span-2':''}" style="${composition.imageFrames ? framePosition(composition.imageFrames[i]) : ''}background:color-mix(in srgb,var(--page-accent) 12%,white)">${i === 0 && illustrationSource(item.illustration_image) ? `<img class="absolute inset-0 w-full h-full object-cover" src="${escapeHtml(item.illustration_image)}" alt="${escapeHtml(item.title)} 일러스트">` : i === 0 && item.svgType && !dataset.cover?.cover_design?.wireframe ? generateSVGVisual({...item,photo_slots:0}) : preview.renderSelection(selections[i - Number(customFirst)] ?? {})}</div>`).join('')}</div>`;
+                const columns=n>6?4:n>4?3:n>1?2:1;
+                const feature=(n===3 || composition.imageTreatment==='feature' && n>1);
+                const rows=Math.max(1,Math.ceil((n+Number(feature))/columns));
+                return `<div class="grid min-h-0 h-full gap-1" style="position:relative;display:grid;height:100%;min-height:0;gap:4px;grid-template-columns:repeat(${columns},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr))">`+
+                    `${Array.from({length:n},(_,i)=>`<div data-import-object="p${page.number}.images.${i+1}" class="design-object-frame relative min-h-0 overflow-hidden grid place-items-center border border-dashed border-current/30 rounded ${(n===3 || composition?.imageTreatment === 'feature' && n>1)&&i===0?'row-span-2':''}" style="${composition.imageFrames ? framePosition(composition.imageFrames[i]) : ''}background:color-mix(in srgb,var(--page-accent) 12%,white)">${i === 0 && illustrationSource(item.illustration_image) ? `<img class="absolute inset-0 w-full h-full object-cover" src="${escapeHtml(item.illustration_image)}" alt="${escapeHtml(item.title)} 일러스트">` : i === 0 && item.svgType && !dataset.cover?.cover_design?.wireframe ? generateSVGVisual({...item,photo_slots:0}) : preview.renderSelection(selections[i - Number(customFirst)] ?? {})}</div>`).join('')}</div>`;
             };
-            const minis = () => `<div class="grid grid-cols-2 min-h-0 gap-1">${grid(month-1,true)}${grid(month+1,true)}</div>`;
+            const minis = () => `<div class="grid grid-cols-2 min-h-0 gap-1">${[-1,1].map(offset=>
+                `<div class="h-full min-h-0" data-import-object="p${page.number}.adjacent-months.${offset<0?'previous':'next'}">${grid(month+offset,true)}</div>`).join('')}</div>`;
             let body, label;
             switch (page.role) {
                 case 'cover':
@@ -2879,7 +2900,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     break;
                 case 'back-cover':
                     label = '뒷표지';
-                    body = `<div class="grid h-full gap-2 ${composition.reviewInset === 2 ? 'content-center justify-items-start pl-[8cqw]' : composition.reviewInset === 4 ? 'content-end justify-items-end pb-[7cqw] pr-[8cqw]' : 'place-content-center text-center'}"><span style="font-size:5cqw;color:var(--page-accent)">${yearBadge || year}</span>${renderTextBox('title')}</div>`;
+                    body = `<div style="height:100%;display:grid;gap:8px;${!composition.reviewInset?'place-content:center;text-align:center':''}" class="grid h-full gap-2 ${composition.reviewInset === 2 ? 'content-center justify-items-start pl-[8cqw]' : composition.reviewInset === 4 ? 'content-end justify-items-end pb-[7cqw] pr-[8cqw]' : 'place-content-center text-center'}"><span data-import-object="p${page.number}.year" style="font-size:5cqw;color:var(--page-accent)">${yearBadge || year}</span>${renderTextBox('title')}</div>`;
                     break;
                 case 'inside-front':
                 case 'inside-back':
@@ -2958,7 +2979,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                         const days = Array.from({length:new Date(Date.UTC(year,month,0)).getUTCDate()},(_,i)=>'<span style="color:'+([0,6].includes(new Date(Date.UTC(year,month-1,i+1)).getUTCDay())?'var(--page-accent)':'inherit')+'">'+(i+1)+'</span>');
                         const rows = composition.tracks.map(track => track === 'auto' ? track : `minmax(0,${track}fr)`).join(' ');
                         const dateRows = composition.stripRows === 2 ? [days.slice(0,16),days.slice(16)] : [days];
-                        body = `<div class="grid gap-2 h-full" style="grid-template-rows:${rows}">${renderElement(composition.main[0])}<div class="border-t border-current/30 pt-1"><div data-import-object="p${page.number}.date-strip">${dateRows.map(row=>`<div class="flex justify-between tabular-nums" style="font-size:2.1cqw">${row.join('')}</div>`).join('')}</div>${topic('image-caption')}</div></div>`;
+                        body = `<div class="grid gap-2 h-full" style="display:grid;height:100%;min-height:0;grid-template-rows:${rows}">${renderElement(composition.main[0])}<div class="border-t border-current/30 pt-1"><div data-import-object="p${page.number}.date-strip">${dateRows.map(row=>`<div class="flex justify-between tabular-nums" style="font-size:2.1cqw">${row.join('')}</div>`).join('')}</div>${topic('image-caption')}</div></div>`;
                     } else {
                         const sideRows = composition.side.length > 1 ? 'grid-rows-[1fr_1fr]' : '';
                         const main = composition.main.map(renderElement).join('');
@@ -2984,7 +3005,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 : typography?.monthFormat==='english-month'
                     ? `<b style="font:${typography.titleWeight} 8cqw ${font};color:var(--page-accent)">${monthNumber}</b> <span style="font:500 3cqw ${font}">${monthName.toUpperCase()}</span>` : '';
             const heading = monthName ? monthType || `<b style="font-size:${backStyle?.headingStyle?.emphasis === 'large' ? 9 : 7}cqw;line-height:1;color:var(--page-accent);${headingFont}">${monthNumber}</b> <span style="font-size:4cqw">${monthName.toUpperCase()}</span>` : `${renderTextBox('page-heading') || `<b style="font-size:4cqw">${escapeHtml(yearBadge ? label : label + ' · ' + year)}</b>`} ${page.role.startsWith('inside-') ? yearBadge : ''}`;
-            return `<div class="h-full w-full overflow-hidden" style="container-type:inline-size;--page-accent:${accent};background:${background};color:${ink}"><div class="h-full grid grid-rows-[auto_minmax(0,1fr)] gap-[1cqw] p-[3cqw]" style="font-size:2.65cqw"><header class="flex items-baseline justify-between border-b border-current/20 pb-1"><div><span class="whitespace-nowrap"${page.month ? ` data-import-object="p${page.number}.month-label"` : ''}>${heading}</span>${themeArea === 'month-heading' ? topic(themeArea) : ''}</div><span>${motif ? `<span aria-hidden="true" style="color:var(--page-accent);margin-right:1cqw">${motif}</span>` : ''}${page.number}면 · ${label}</span></header><div class="min-h-0" style="padding:${composition.reviewInset ?? 0}cqw">${body}</div></div></div>`;
+            return `<div class="h-full w-full overflow-hidden" style="height:100%;width:100%;container-type:inline-size;--page-accent:${accent};background:${background};color:${ink}"><div class="h-full grid grid-rows-[auto_minmax(0,1fr)] gap-[1cqw] p-[3cqw]" style="height:100%;box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr);gap:1cqw;padding:3cqw;font-size:2.65cqw"><header class="flex items-baseline justify-between border-b border-current/20 pb-1"><div><span class="whitespace-nowrap"${page.month ? ` data-import-object="p${page.number}.month-label"` : ''}>${heading}</span>${themeArea === 'month-heading' ? topic(themeArea) : ''}</div><span>${motif ? `<span aria-hidden="true" style="color:var(--page-accent);margin-right:1cqw">${motif}</span>` : ''}${page.number}면 · ${label}</span></header><div class="min-h-0" style="min-height:0;padding:${composition.reviewInset ?? 0}cqw">${body}</div></div></div>`;
         }
 
         const objectSample = CALENDAR_SETS_REGISTRY[0];

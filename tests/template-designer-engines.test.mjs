@@ -1449,3 +1449,16 @@ test('theme cover hands off each collage image, the background and the year sepa
     assert.equal(rebuilt.objects.find(object=>object.role==='year').yearStyle.treatment,'stencil');
     assert.equal(rebuilt.objects.filter(object=>object.type==='image-frame').length,4);
 });
+
+test('theme import places adjacent mini calendars and applies measured image fit', async () => {
+    await import('../apps/designer-studio/theme-import-preview.js');
+    const bounds={x:70,y:60,width:13,height:35};
+    const review=globalThis.ACDLThemeImportPreview.build({month:1,editorObjects:[
+        {slotId:'previous',type:'mini-calendar',monthOffset:-1,bounds},
+        {slotId:'next',type:'mini-calendar',monthOffset:1,bounds},
+        {slotId:'image',type:'image-frame',fit:'contain',bounds,assetRefs:[{assetId:'asset'}]}
+    ]},2027,()=>null,()=>({src:'/sample.webp',fit:'cover'}),{startMonth:3});
+    assert.deepEqual(review.objects.slice(0,2).map(({payload})=>[payload.year,payload.month,payload.mini]),
+        [[2027,12,true],[2028,2,true]]);
+    assert.equal(review.objects[2].image.fit,'contain');
+});

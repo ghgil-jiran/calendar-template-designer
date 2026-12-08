@@ -38,7 +38,7 @@
                 const preview = ref ? resolvePreview(ref) : null;
                 payload = original || preview?.src || '';
                 image = {assetId:ref?.assetId, rendition:original ? 'original' : preview?.src ? 'preview' : null,
-                    fit:preview?.fit, original:original ? 'resolved' : ref?.originalAssetId ? 'unresolved' : 'missing'};
+                    fit:object.fit ?? preview?.fit, original:original ? 'resolved' : ref?.originalAssetId ? 'unresolved' : 'missing'};
                 if (refs.length > 1) report('editor', '첫 번째 이미지만 표시 · 나머지 이미지의 개별 배치 필요');
                 if (!payload && object.assetMode !== 'empty-frame') {
                     report(ref ? 'editor' : 'source', ref ? '전달된 이미지 참조를 열 수 없음' : '이미지 연결 정보 누락');
@@ -54,8 +54,11 @@
                     report('source', '달력 연도 또는 월 정보 누락');
                     continue;
                 }
-                payload = {year: type === 'year-calendar' ? year : year + Number(month < startMonth),
-                    month, startMonth, gridRows: 6, dateRows: object.sourceDisplay?.dateRows};
+                const pageYear=year+Number(month<startMonth);
+                const date=type==='year-calendar'?null:new Date(Date.UTC(pageYear,month-1+(object.monthOffset??0),1));
+                payload = {year:date?.getUTCFullYear()??year,month:date?.getUTCMonth()+1||month,
+                    startMonth, gridRows: 6, dateRows: object.sourceDisplay?.dateRows};
+                if(type==='calendar')Object.assign(payload,{importGrid:true, mini:object.type==='mini-calendar'});
             }
             if (type === 'text' && !payload && object.valueSource !== 'editable-input') report('source', '텍스트 내용 누락');
             if (validBounds && type) objects.push({id: slotId, type, role, frame: bounds, payload, zIndex: object.zIndex ?? 0,
