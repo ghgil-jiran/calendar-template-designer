@@ -188,7 +188,17 @@
   background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;text-align:center;
 }
 .calendar-region.grid-number-led .calendar :is(.day,.calendar-date-number){
-  font-family:var(--calendar-date-font,"Playfair Display"),Georgia,serif!important;font-weight:900;line-height:.85;
-  font-size:min(var(--calendar-date-size,10cqw),calc(96cqh / var(--calendar-rows,6)))!important;
+  font-family:var(--calendar-date-font,"Playfair Display"),Georgia,serif!important;font-weight:900;line-height:1.12;
+  font-size:min(var(--calendar-date-size,74cqw),74cqw,var(--number-led-date-height,76cqh))!important;
   font-variant-numeric:lining-nums tabular-nums;
+}
+
+.calendar-region.grid-number-led .calendar>.cell:not(.head):not(.mini-host){
+  container-type:size;
+}
+.calendar-region.grid-number-led .calendar>.cell.compact-pair{
+  --number-led-date-height:36cqh;
+}
+.calendar-region.grid-number-led :is(.day-head-row,.calendar-annotations-day .ann-heading){
+  padding-block-start:3cqh;
 }
