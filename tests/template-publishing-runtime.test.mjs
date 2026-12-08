@@ -131,7 +131,7 @@ test('first-page capture keeps styles aligned and loads thumbnails within each g
  }finally{for(const [key,value] of Object.entries(saved)){if(value===undefined)delete process.env[key];else process.env[key]=value}}
  });
 
-test('preview print requests reach the v6 service with the template editor origin intact',async()=>{
+test('preview print requests reach the current print service with the template editor origin intact',async()=>{
  const keys=['VERCEL_ENV','USER_SERVICE_REVIEW_API_URL','USER_SERVICE_PRINT_PREFLIGHT_API_URL'];
  const saved=Object.fromEntries(keys.map(key=>[key,process.env[key]]));
  try{
@@ -139,12 +139,12 @@ test('preview print requests reach the v6 service with the template editor origi
   delete process.env.USER_SERVICE_REVIEW_API_URL;
   delete process.env.USER_SERVICE_PRINT_PREFLIGHT_API_URL;
   await forwardReviewPackage({authorization:'Bearer test',body:{mode:'next-version'},fetcher:async url=>{
-   assert.equal(url,'https://school-calendar-editor-service-f06mk1xe6-gil-gighyun-s-projects.vercel.app/api/template-packages/review');
+   assert.equal(url,'https://school-calendar-editor-service.vercel.app/api/template-packages/review');
    return {ok:true,json:async()=>({version:'1.0.1'})};
   }});
   const body={mode:'ensure-print-preflight', editorPrintOrigin:'https://editor-preview.example', force:true};
   await forwardReviewPackage({authorization:'Bearer test',body,fetcher:async(url,options)=>{
-   assert.equal(url,'https://school-calendar-editor-service-f06mk1xe6-gil-gighyun-s-projects.vercel.app/api/template-print-preflight');
+   assert.equal(url,'https://school-calendar-editor-service.vercel.app/api/template-print-preflight');
    assert.deepEqual(JSON.parse(options.body),body);
    return {ok:true,json:async()=>({})};
   }});
