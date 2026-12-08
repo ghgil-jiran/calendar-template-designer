@@ -3089,10 +3089,10 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             const architect = window.LayoutArchitect;
             const scheduler = window.SchedulerLayouts;
             const frontOptions = [...draftForm.elements.front.options].filter(option => option.value !== 'auto');
-            const card = ({title,role,layout='2',variant,schedulerId,preset,placement}) => {
+            const card = ({title,role,layout='2',variant,schedulerId,preset,placement,insideFront='annual'}) => {
                 const draftLayout = generatePageLayout({
                     title:objectSample.title,
-                    insideFront:schedulerId && role === 'inside-front' ? 'scheduler' : 'annual',
+                    insideFront:schedulerId && role === 'inside-front' ? 'scheduler' : insideFront,
                     insideBack:'annual', front:role === 'month-front' ? layout : '2',
                     back:role === 'month-back' ? layout : '2',
                     imageCount:['strip-collage','gallery-grid','gallery-hero-left','gallery-hero-top','gallery-rows'].includes(variant) ? 4 : 2
@@ -3130,7 +3130,10 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                         .map(({id,label}) => ({title:label,role:'month-back',layout,variant:id}))
                 ])],
                 ['scheduler','스케줄러',[],[
-                    ['연간',schedulers('inside-front','표지 뒷면 · 뒷표지 앞면')],
+                    ['연간',[
+                        ...schedulers('inside-front','표지 뒷면 · 뒷표지 앞면'),
+                        {title:'우리 가족의 연대기',role:'inside-front',insideFront:'family-timeline',placement:'표지 뒷면'}
+                    ]],
                     ['월간',schedulers('month-back','월력 뒷면')]
                 ]]
             ];
