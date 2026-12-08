@@ -108,7 +108,25 @@
     return `<div class="shadow-date-strip">${rows.map(row => `<div>${row.join('')}</div>`).join('')}</div>`;
   }
 
+  function renderCoverYear(object) {
+    const style = object.yearStyle;
+    const color = (value,fallback) => /^#[0-9a-f]{6}$/i.test(value ?? '') ? value : fallback;
+    const ink=color(style.ink,'#23211e'),accent=color(style.accent,ink),paper=color(style.paper,'#fff');
+    const year=escapeHtml(object.payload);
+    const treatment=style.treatment;
+    const align=style.align==='left'?'start':style.align==='right'?'end':'middle';
+    const x=align==='start'?1:align==='end'?99:50;
+    const weight=Number(style.weight)|| (treatment==='light'?300:800);
+    const glyph=(at,fill,stroke='none')=>`<text x="${at}" y="81" text-anchor="${align}" textLength="96" lengthAdjust="spacingAndGlyphs" fill="${fill}" stroke="${stroke}">${year}</text>`;
+    const shadow=treatment==='shadow'?glyph(x+3,accent):'';
+    const letters=treatment==='outline'?glyph(x,'none',ink):glyph(x,treatment==='accent'?accent:ink);
+    const cut=treatment==='stencil'?`<path d="M0 47h100v4H0z" fill="${paper}"/>`:'';
+    return `<svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${year}" font-size="105" font-family="${treatment==='serif'?'serif':'sans-serif'}" font-weight="${weight}">${shadow}${letters}${cut}</svg>`;
+  }
+
   function renderObject(object) {
+    if (object.yearStyle) return renderCoverYear(object);
+    if (object.type==='memo' && object.valueSource) return '<div class="theme-import-memo" aria-label="메모 영역"></div>';
     if (object.type === 'monthly-schedule') {
       return `<div class="shadow-object" data-role="monthly-schedule">${escapeHtml(object.payload.month)}월 일정 · 등록된 일정 없음</div>`;
     }

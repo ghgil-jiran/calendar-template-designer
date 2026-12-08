@@ -602,7 +602,7 @@
             const rows = Math.ceil(count/columns);
             return `<div class="grid h-full auto-rows-fr gap-1" style="grid-template-columns:repeat(${columns},minmax(0,1fr))">
                 ${Array.from({length:count}, (_,index) =>
-                    `<div class="design-object-frame relative grid place-items-center min-h-0 min-w-0 overflow-hidden rounded border border-dashed" style="background:${paper};border-color:${accent}">${sample(slot,slot.role === 'art' && design.photos ? 'photo' : 'illustration',columns,rows,index)}</div>`).join('')}</div>`;
+                    `<div data-import-object="p1.${slot.role}.${slot.frameIndex ?? slot.zIndex}${count>1?'.'+(index+1):''}" class="design-object-frame relative grid place-items-center min-h-0 min-w-0 overflow-hidden rounded border border-dashed" style="background:${paper};border-color:${accent}">${sample(slot,slot.role === 'art' && design.photos ? 'photo' : 'illustration',columns,rows,index)}</div>`).join('')}</div>`;
         };
         const renderCopy = slot => coverCopyBoxes(item,design,slot).map(box =>
             `<div class="absolute grid content-center" style="top:${100*(box.yPct-slot.yPct)/slot.hPct}%;width:100%;height:${100*box.hPct/slot.hPct}%">${window.VisualStylist.renderCopyBox(box,escapeHtml)}</div>`).join('');

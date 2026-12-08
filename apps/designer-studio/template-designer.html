@@ -173,12 +173,13 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
 #themeImportConfirm:disabled{opacity:.55}
 .theme-import-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(max-width:760px){.theme-import-comparison{grid-template-columns:1fr}}
-.theme-import-rebuilt{position:relative;container-type:inline-size}
+.theme-import-rebuilt{position:relative;container-type:inline-size;font-size:2.65cqw;isolation:isolate}
 .theme-import-rebuilt .shadow-date-strip>div{display:flex;justify-content:space-between;font-size:2.1cqw}
 .theme-import-rebuilt .shadow-monthly-calendar[data-calendar-rows="6"] .shadow-calendar-grid{grid-template-rows:auto repeat(6,minmax(0,1fr))}
 .theme-import-rebuilt .shadow-calendar-head,.theme-import-rebuilt .shadow-calendar-cell{font-size:2.3cqw;min-height:0;padding:0;text-align:center}
 .theme-import-rebuilt .shadow-monthly-calendar h2{font-size:3cqw;margin:0}
-.theme-import-rebuilt .shadow-object{font-size:2.65cqw;justify-content:flex-start}
+.theme-import-memo{height:100%;border:1px solid #dce4ef;background:repeating-linear-gradient(transparent 0 15%,#dce4ef 15% 15.5%)}
+.theme-import-rebuilt .shadow-object{font-size:inherit;justify-content:var(--import-text-align,flex-start)}
 .theme-import-preview{aspect-ratio:4/3;overflow:hidden;border:1px solid #dce4ef;border-radius:8px;margin:8px 0;max-width:640px}
 .theme-import-table{overflow:auto;margin-top:16px}
 .theme-import-table h5{margin:0 0 6px}
@@ -640,7 +641,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
     <script src="./template-designer/preview-assets.js?v=import-review4"></script>
     <script src="./template-designer/year-assets.js?v=visual-typography1"></script>
     <script src="./template-designer/cover-background-catalog.js?v=2027-assets2"></script>
-    <script src="./template-designer/cover-art-director.js?v=cover-background-assets1"></script>
+    <script src="./template-designer/cover-art-director.js?v=cover-import-cover-background-assets1"></script>
     <script src="./template-designer/theme-profiles.js?v=theme-registration1"></script>
     <script src="./template-designer/theme-curator.js?v=cover-year-calendar1"></script>
     <script src="./template-designer/scheduler-layouts.js?v=1"></script>
@@ -651,7 +652,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
     <script src="./calendar-domain-bridge.js"></script>
     <script src="./desk-academic-shadow-renderer.js?v=import-review2"></script>
     <script src="./theme-import-preview.js"></script>
-    <script src="./template-designer/template-orchestrator.js?v=import-binding1"></script>
+    <script src="./template-designer/template-orchestrator.js?v=cover-import1"></script>
     <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
     <script src="./template-designer/theme-curator-asset-bundles-2027.js?v=theme-catalog1"></script>
     <script src="./template-designer/theme-curator-bundle-presets.js?v=20261206.bundle-presets1"></script>
@@ -894,7 +895,9 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             const editorHtml = (rebuilt?.objects??[]).map(object=>{
                 try {
                 const {x,y,width,height}=object.frame;
-                return `<div class="shadow-positioned-object" data-import-result="${escapeHtml(object.id)}" style="left:${x}%;top:${y}%;width:${width}%;height:${height}%;z-index:${object.zIndex}">${ACDLDeskAcademicShadowRenderer.renderObject(object)}</div>`;
+                const text=object.textStyle;
+                const textCss=text? `font-size:${Number(text.sizeCqw)||2.65}cqw;font-weight:${Number(text.weight)||500};color:${color(text.color,'inherit')};--import-text-align:${text.align==='center'?'center':text.align==='right'?'flex-end':'flex-start'}`:'';
+                return `<div class="shadow-positioned-object" data-import-result="${escapeHtml(object.id)}" style="left:${x}%;top:${y}%;width:${width}%;height:${height}%;z-index:${object.zIndex+1};${textCss}">${ACDLDeskAcademicShadowRenderer.renderObject(object)}</div>`;
                 } catch (error) {
                     console.warn('가져온 개체 렌더링 실패', object.id, error);
                     renderIssues.push({source:'editor',slotId:object.id,message:'개체를 그릴 수 없음'});
@@ -999,7 +1002,17 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     try {
                         return [spec.pageIndex,window.ACDLThemeImportPreview.build(
                             spec, Number(importDraft.year ?? 2027), window.DesignerPreviewAssets.importOriginalUrl,
-                            window.DesignerPreviewAssets.importPreviewSource, {startMonth:Number(importDraft.start_month ?? 1)})];
+                            ref=>{
+                                if(ref.usage==='cover-background'){
+                                    const asset=window.CoverBackgroundCatalog.get(ref.assetId);
+                                    return asset?{src:window.CoverBackgroundCatalog.source(asset),fit:'cover'}:null;
+                                }
+                                if(ref.usage==='cover-upload'){
+                                    const src=illustrationSource(importDraft.cover?.illustration_image);
+                                    return src?{src,fit:'cover'}:null;
+                                }
+                                return window.DesignerPreviewAssets.importPreviewSource(ref);
+                            }, {startMonth:Number(importDraft.start_month ?? 1)})];
                     } catch(error) {
                         console.warn('가져온 면 재구성 실패',spec.pageIndex,error);
                         return [spec.pageIndex,{objects:[],issues:[{source:'editor',message:'가져온 면을 재구성할 수 없습니다.'}]}];
@@ -2877,7 +2890,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     }
                     label = composition.arrangement === 'annual' ? '연력' : '스케줄러';
                     const scheduleSlots = window.LayoutArchitect.schedulerSlots(page,composition);
-                    body = `<div class="grid h-full gap-1" style="grid-template-columns:repeat(${composition.columns},minmax(0,1fr));grid-template-rows:repeat(${composition.rows},minmax(0,1fr))">${dataset.months.map((monthItem,i) => {
+                    body = `<div ${composition.arrangement==='annual'?`data-import-object="p${page.number}.monthly-calendars"` : ''} class="grid h-full gap-1" style="grid-template-columns:repeat(${composition.columns},minmax(0,1fr));grid-template-rows:repeat(${composition.rows},minmax(0,1fr))">${dataset.months.map((monthItem,i) => {
                         if (composition.arrangement === 'annual') return grid(i+1,true);
                         const name = new Intl.DateTimeFormat('en',{month:'short',timeZone:'UTC'}).format(new Date(Date.UTC(year,i)));
                         const dates = (Array.isArray(monthItem.events) ? monthItem.events : []).slice(0,composition.entriesPerMonth);
@@ -2897,8 +2910,8 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                         memo: () => `<div data-import-object="p${page.number}.memo" class="h-full min-h-0">${memo}</div>`,
                         'text-box': () => `<div class="${box} grid place-content-center break-words p-[2cqw]">${topic('text-box')}</div>`,
                         'adjacent-months': minis,
-                        'mini-current': () => grid(month,true),
-                        events: () => `<div class="${box} overflow-hidden p-[1cqw]"><b>월 일정</b>
+                        'mini-current': () => `<div data-import-object="p${page.number}.mini-current" class="h-full min-h-0">${grid(month,true)}</div>`,
+                        events: () => `<div data-import-object="p${page.number}.events" class="${box} overflow-hidden p-[1cqw]"><b>월 일정</b>
                             ${(Array.isArray(item.events) ? item.events : []).map(event =>
                                 `<div class="truncate border-b border-current/10">${escapeHtml(typeof event === 'string' ? event : [event?.date,event?.title].filter(Boolean).join(' '))}</div>`).join('')}
                             ${!item.events?.length ? '<div class="border-b border-current/10" title="템플릿 에디터 일정 연동"></div>' : ''}</div>`

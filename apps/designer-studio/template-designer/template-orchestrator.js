@@ -213,7 +213,7 @@
         const placed=[bounds.x,bounds.y,bounds.width,bounds.height].every(Number.isFinite)&&bounds.width>0&&bounds.height>0;
         const assetRefs=(slot.previewBindings??[]).filter(binding=>binding.assetId).map(binding=>{
             const {assetId,usage}=binding;
-            const info=window.DesignerPreviewAssets.importAssetStatus(assetId,usage);
+            const info=['cover-background','cover-upload'].includes(usage)?{status:'catalog-preview',name:assetId}:window.DesignerPreviewAssets.importAssetStatus(assetId,usage);
             return {assetId,usage,...info};
         });
         const input=composition.arrangement==='family-timeline' && !assetRefs.length &&
@@ -230,6 +230,7 @@
             ...(input && (slot.previewText??slot.defaultText)!=null?{exampleText:slot.previewText??slot.defaultText}:{}),
             ...(!input && (slot.defaultText!=null||slot.previewText!=null)?{text:slot.defaultText??slot.previewText}:{}),
             ...(slot.textStyle?{textStyle:slot.textStyle}:{}),
+            ...(slot.yearStyle?{yearStyle:slot.yearStyle}:{}),
             ...(slot.shapeType?{shapeType:slot.shapeType}:{}),
             ...(slot.style?{style:slot.style}:{}),
             ...(slot.fit?{fit:slot.fit}:{}),
@@ -237,6 +238,50 @@
             ...(slot.previewAsset?{previewAsset:slot.previewAsset}:{}),
             ...(type==='month-date-strip'?{settings:{monthSource:'page',showDate:true,showWeekday:false},sourceDisplay:{dateRows:composition.stripRows??1}}:{}),
             issues:[...(!type?['type']:[]),...(!placed?['bounds']:[]),...(slot.previewAsset?['artwork']:[])]};
+    }
+
+    function coverEditorSlots(draft, slots) {
+        const design = draft.cover?.cover_design;
+        if (!design?.wireframe) return slots;
+        const tokens = design.coverStyleTokens ?? {};
+        const background = window.CoverBackgroundCatalog?.get(tokens.backgroundAssetId);
+        const result = background ? [{
+            slotId:'p1.background',role:'cover-background',type:'illustration',xPct:0,yPct:0,wPct:100,hPct:100,zIndex:-1,
+            previewBindings:[{assetId:background.id,usage:'cover-background'}]
+        }] : [];
+        for (const slot of slots) {
+            if (design.yearOnly && slot.role !== 'year') continue;
+            if (slot.role === 'year') {
+                const expression = style.coverExpressionFor(design);
+                const inline = slot.yearGroup && (expression?.calendarPlacement === 'inline' ? slot.wPct >= 2.2*slot.hPct
+                    : slot.wPct >= 2.8*slot.hPct && !(expression?.calendarPlacement === 'stacked' && slot.hPct >= 8));
+                const span = slot.yearGroup ? (inline ? .57 : .76) : 1;
+                result.push({...slot,type:'text',wPct:slot.wPct*(inline?span:1),hPct:slot.hPct*(inline?1:span),
+                    yearStyle:{treatment:tokens.yearTreatment,ink:style.coverTextInk(design),accent:tokens.accent,
+                        paper:tokens.paper,weight:expression?.yearWeight??tokens.yearWeight,align:expression?.yearAlign}});
+                if (slot.yearGroup) result.push({...slot,slotId:slot.slotId+'.calendar',role:'calendar-label',type:'text',
+                    defaultText:'CALENDAR',xPct:slot.xPct+(inline?slot.wPct*span:0),yPct:slot.yPct+(inline?0:slot.hPct*span),
+                    wPct:slot.wPct*(inline?1-span:1),hPct:slot.hPct*(inline?1:1-span),
+                    textStyle:{sizeCqw:Math.min(3*(expression?.calendarScale??1),slot.wPct*(inline?.075:.19),slot.hPct*(inline?.42:.21)),
+                        weight:expression?.calendarWeight??650,align:'center',color:style.coverTextInk(design)}});
+                continue;
+            }
+            if (!['art','symbol'].includes(slot.role)) { result.push(slot);continue; }
+            const bleed = slot.role==='art' && design.archetype==='full_bleed_overlay';
+            const count = slot.role==='art' && !bleed ? Math.max(1,design.photos) : 1;
+            const columns = slot.frameColumns || Math.ceil(Math.sqrt(count));
+            const rows = Math.ceil(count/columns);
+            for(let index=0;index<count;index++){
+                const slotId=count===1?slot.slotId:slot.slotId+'.'+(index+1);
+                const binding=slot.previewBindings?.find(entry=>entry.slotId===slotId);
+                const direct=slot.role==='art' && draft.cover.illustration_image && !design.useRecommendedCoverAsset;
+                result.push({...slot,slotId,type:bleed||!design.photos?'illustration':'image',
+                    xPct:slot.xPct+slot.wPct*(index%columns)/columns,yPct:slot.yPct+slot.hPct*Math.floor(index/columns)/rows,
+                    wPct:slot.wPct/columns,hPct:slot.hPct/rows,
+                    previewBindings:direct?[{assetId:'p1.upload',usage:'cover-upload'}]:binding?[binding]:[],fit:bleed||direct?'cover':undefined});
+            }
+        }
+        return result;
     }
 
     function withDesignSpec(draft,{keepImagePlan=false,measured={}}={}) {
@@ -277,7 +322,8 @@
                 slots.push({slotId:monthLabelId,type:'text',role:'month-label',
                     defaultText:`${String(page.month).padStart(2,'0')} ${new Intl.DateTimeFormat('en',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2027,page.month-1,1))).toUpperCase()}`});
             }
-            const unmappedPreviewObjects=Object.keys(positions).filter(id=>!slots.some(slot=>slot.slotId===id));
+            const editorSlots=page.role==='cover'?coverEditorSlots(draft,slots):slots;
+            const unmappedPreviewObjects=Object.keys(positions).filter(id=>!editorSlots.some(slot=>slot.slotId===id));
             for(const object of Array.isArray(originalObjects)?originalObjects:[]){
                 if(object.bounds&&typeof object.slotId==='string'&&
                   [object.bounds.x,object.bounds.y,object.bounds.width,object.bounds.height].every(Number.isFinite)&&
@@ -300,7 +346,7 @@
                     ? {calendarSpec:layout.monthGrid(2027, page.month)} : {}),
                 ...(page.role === 'cover' ? {coverYearFormat:draft.cover?.cover_design?.yearFormat ?? curator.coverYearFormat(draft)} : {}),
                 slots, unmappedPreviewObjects, style:style.describePageStyle(draft, page),
-                editorObjects:slots.map(slot=>describeEditorObject(slot,page,composition,positions)),
+                editorObjects:editorSlots.map(slot=>describeEditorObject(slot,page,composition,positions)),
                 ...(page.role==='cover' && draft.cover?.cover_design?.coverStyleTokens?.backgroundAssetId
                     ? {coverBackgroundAssetId:draft.cover.cover_design.coverStyleTokens.backgroundAssetId} : {})
 

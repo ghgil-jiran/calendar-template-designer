@@ -1,6 +1,6 @@
 (function (root) {
     const types = {
-        text: 'text', 'image-frame': 'image-frame', image: 'image',
+        text: 'text', memo:'memo', 'image-frame': 'image-frame', image: 'image',
         'calendar-grid': 'calendar', 'mini-calendar': 'calendar',
         'year-calendar': 'year-calendar', 'monthly-schedule': 'monthly-schedule', 'month-date-strip': 'month-date-strip'
     };
@@ -59,7 +59,7 @@
             }
             if (type === 'text' && !payload && object.valueSource !== 'editable-input') report('source', '텍스트 내용 누락');
             if (validBounds && type) objects.push({id: slotId, type, role, frame: bounds, payload, zIndex: object.zIndex ?? 0,
-                textStyle: object.textStyle, valueSource: object.valueSource, image});
+                textStyle: object.textStyle, yearStyle:object.yearStyle, valueSource: object.valueSource, image});
         }
         if (!page.editorObjects?.length) issues.push({source:'source', message:'개체 정보 없음'});
         return {objects, issues};

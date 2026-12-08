@@ -1395,7 +1395,7 @@ test('theme import rebuild uses only transferred objects and reports source and 
             {slotId:'photo', type:'image-frame', bounds, assetRefs:[{status:'catalog-preview',assetId:'sample'}]},
             {slotId:'original', type:'image-frame', bounds, assetRefs:[{status:'original-reference',originalAssetId:'a'}]},
             {slotId:'missing', type:'text', text:'Missing bounds'},
-            {slotId:'memo', type:'memo', bounds}
+            {slotId:'memo', type:'shape', bounds}
         ]
     }, 2028, ref => ref.originalAssetId === 'a' ? 'https://assets.example/a.png' : null, ref => ref.assetId === 'sample' ? {src:'/sample.webp',fit:'contain'} : null);
     assert.deepEqual(result.objects.map(object=>object.id), ['caption','strip','photo','original']);
@@ -1417,4 +1417,35 @@ test('theme import rebuild uses only transferred objects and reports source and 
     assert.equal(january.objects[2].payload.year,2028);
     assert.deepEqual(result.issues.map(({slotId,source})=>[slotId,source]),
         [['unexported','source'],['photo','source'],['missing','source'],['memo','editor']]);
+});
+
+test('theme cover hands off each collage image, the background and the year separately', async () => {
+    await import('../apps/designer-studio/theme-import-preview.js');
+    const {ACDLDesignerOrchestrator: engine, DesignerThemePresets2027: gallery} = engines();
+    const family=gallery.create([],rows=>rows??[]).find(set=>set.set_id==='theme-preset-2027-family-home');
+    const cover=family.cover.cover_design;
+    cover.archetype='photo_collage';
+    cover.photos=4;
+    cover.coverStyleTokens={...cover.coverStyleTokens,backgroundAssetId:'bg_geo_02',yearTreatment:'stencil'};
+    cover.wireframe={...cover.wireframe,slots:[
+        {role:'art',xPct:7,yPct:7,wPct:86,hPct:60,zIndex:0,frameColumns:2},
+        {role:'year',xPct:10,yPct:70,wPct:36,hPct:20,zIndex:1,yearGroup:true}
+    ]};
+    family.image_plan=[{pageNumber:1,slots:Array.from({length:4},(_,index)=>({
+        parentSlotId:'p1.art.0',slotId:'p1.art.0.'+(index+1),assetId:'image-'+index,usage:'slot'
+    }))}];
+    const frame={x:8,y:8,width:41,height:28};
+    const design=engine.withDesignSpec(family,{keepImagePlan:true,measured:{1:{'p1.art.0.1':frame}}});
+    const page=design.design_spec.pages[0];
+    const frames=page.editorObjects.filter(object=>object.type==='image-frame');
+    assert.equal(frames.length,4);
+    assert.equal(new Set(frames.map(object=>object.slotId)).size,4);
+    assert.equal(frames.map(object=>object.assetRefs[0]?.assetId).join(','),'image-0,image-1,image-2,image-3');
+    assert.deepEqual(frames[0].bounds,frame);
+    assert.equal(page.editorObjects.find(object=>object.role==='cover-background').assetRefs[0].assetId,'bg_geo_02');
+    assert.equal(page.editorObjects.find(object=>object.role==='calendar-label').text,'CALENDAR');
+    const rebuilt=globalThis.ACDLThemeImportPreview.build(page,2028,()=>null,ref=>({src:'/sample/'+ref.assetId}));
+    assert.equal(rebuilt.objects.find(object=>object.role==='year').payload,'2028');
+    assert.equal(rebuilt.objects.find(object=>object.role==='year').yearStyle.treatment,'stencil');
+    assert.equal(rebuilt.objects.filter(object=>object.type==='image-frame').length,4);
 });
