@@ -2,10 +2,10 @@
     const types = {
         text: 'text', 'image-frame': 'image-frame', image: 'image',
         'calendar-grid': 'calendar', 'mini-calendar': 'calendar',
-        'year-calendar': 'year-calendar', 'month-date-strip': 'month-date-strip'
+        'year-calendar': 'year-calendar', 'monthly-schedule': 'monthly-schedule', 'month-date-strip': 'month-date-strip'
     };
 
-    function build(page, year, resolveOriginal, resolvePreview = () => null) {
+    function build(page, year, resolveOriginal, resolvePreview = () => null, {startMonth = 1} = {}) {
         const issues = (page.unmappedPreviewObjects ?? []).map(slotId => ({
             slotId, source:'source', message:'시안에 표시되지만 전달 개체 없음'
         }));
@@ -29,7 +29,7 @@
             else if (!object.type) report('source', '개체 유형 정보 누락');
             else if (!type) report('editor', '에디터 개체 변환 미지원');
             if (object.previewAsset) report('editor', '연도 이미지 개체 변환 미지원');
-            let payload = object.text ?? '';
+            let payload = object.valueSource === 'template-year' ? String(year) : object.text ?? '';
             let image = null;
             if (type === 'image' || type === 'image-frame') {
                 const refs = object.assetRefs ?? [];
@@ -48,17 +48,18 @@
                         ref.originalAssetId ? '제작 원본 참조를 열 수 없음' : '제작 원본 참조 누락');
                 }
             }
-            if (['calendar', 'month-date-strip', 'year-calendar'].includes(type)) {
+            if (['calendar', 'month-date-strip', 'year-calendar', 'monthly-schedule'].includes(type)) {
                 const month = object.month ?? page.month;
                 if (!Number.isInteger(year) || (type !== 'year-calendar' && !(month >= 1 && month <= 12))) {
                     report('source', '달력 연도 또는 월 정보 누락');
                     continue;
                 }
-                payload = {year, month, gridRows: 6, dateRows: object.sourceDisplay?.dateRows};
+                payload = {year: type === 'year-calendar' ? year : year + Number(month < startMonth),
+                    month, startMonth, gridRows: 6, dateRows: object.sourceDisplay?.dateRows};
             }
-            if (type === 'text' && !payload) report('source', '텍스트 내용 누락');
+            if (type === 'text' && !payload && object.valueSource !== 'editable-input') report('source', '텍스트 내용 누락');
             if (validBounds && type) objects.push({id: slotId, type, role, frame: bounds, payload, zIndex: object.zIndex ?? 0,
-                textStyle: object.textStyle, image});
+                textStyle: object.textStyle, valueSource: object.valueSource, image});
         }
         if (!page.editorObjects?.length) issues.push({source:'source', message:'개체 정보 없음'});
         return {objects, issues};

@@ -651,7 +651,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
     <script src="./calendar-domain-bridge.js"></script>
     <script src="./desk-academic-shadow-renderer.js?v=import-review2"></script>
     <script src="./theme-import-preview.js"></script>
-    <script src="./template-designer/template-orchestrator.js?v=import-review4"></script>
+    <script src="./template-designer/template-orchestrator.js?v=import-binding1"></script>
     <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
     <script src="./template-designer/theme-curator-asset-bundles-2027.js?v=theme-catalog1"></script>
     <script src="./template-designer/theme-curator-bundle-presets.js?v=20261206.bundle-presets1"></script>
@@ -812,6 +812,9 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         const importPageTitle = page => `${page.number}면 · ${page.month ? page.month+'월 ' : ''}${importRoleNames[page.role]??page.role}`;
         let importDraft=null, importPageIndex=null, importAssetsReady=false;
         let importResults=new Map();
+        const valueSourceLabels={'literal':'고정 콘텐츠','editable-input':'사용자 입력',
+            'template-year':'템플릿 연도','page-month':'현재 페이지 월','project-schedule':'프로젝트 일정',
+            'template-period':'템플릿 기간','asset':'등록 이미지'};
 
         function importPost(action,design) {
             window.parent.postMessage({channel:storageChannel,action,design},editorOrigin);
@@ -907,7 +910,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             const transferred = objects.map(object=>{
                 const type=importObjectNames[object.type]??object.sourceType??'유형 없음';
                 const assets=object.assetRefs.map(ref=>`<li>${escapeHtml(ref.name??ref.assetId)}<br><small>${escapeHtml(ref.assetId)} · ${escapeHtml(importAssetNames[ref.status]??'확인 필요')} · 원본 ${escapeHtml(ref.originalAssetId??'미전달')}</small></li>`).join('');
-                const data=[object.text,object.month?`${object.month}월`:'',object.sourceDisplay?.dateRows?`띠력 ${object.sourceDisplay.dateRows}줄`:''].filter(Boolean).join(' · ');
+                const data=[valueSourceLabels[object.valueSource],object.text,object.exampleText ? '예시: '+object.exampleText : '',object.month?`${object.month}월`:'',object.sourceDisplay?.dateRows?`띠력 ${object.sourceDisplay.dateRows}줄`:''].filter(Boolean).join(' · ');
                 return `<tr><td>${escapeHtml(type)} · ${escapeHtml(object.role)}<br><small>${escapeHtml(object.slotId)}</small></td>
                     <td>${escapeHtml(formatFrame(object.bounds))}</td><td>${escapeHtml(data||'—')}</td>
                     <td>${assets?`<ul>${assets}</ul>`:escapeHtml(describeImportObject(object))}</td></tr>`;
@@ -956,7 +959,9 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     ? [object.payload.year&&`${object.payload.year}년`,object.payload.month&&`${object.payload.month}월`,
                         object.type==='calendar'&&`${object.payload.gridRows}주`,
                         object.type==='month-date-strip'&&`${object.payload.dateRows??1}줄`].filter(Boolean).join(' ') : '';
-                row.querySelector('[data-result-type]').textContent=`표시 · ${type}${calendar?' · '+calendar:''}`;
+                const link=valueSourceLabels[object.valueSource];
+                const state=object.valueSource==='editable-input'?'입력 대기':'표시';
+                row.querySelector('[data-result-type]').textContent=`${state} · ${type}${link?' · '+link:''}${calendar?' · '+calendar:''}`;
                 if(!object.image)return;
                 const cell=row.querySelector('[data-result-image]');
                 const original=({resolved:'제작 원본 연결',unresolved:'제작 원본 확인 실패',missing:'제작 원본 미연결'})[object.image.original];
@@ -994,7 +999,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     try {
                         return [spec.pageIndex,window.ACDLThemeImportPreview.build(
                             spec, Number(importDraft.year ?? 2027), window.DesignerPreviewAssets.importOriginalUrl,
-                            window.DesignerPreviewAssets.importPreviewSource)];
+                            window.DesignerPreviewAssets.importPreviewSource, {startMonth:Number(importDraft.start_month ?? 1)})];
                     } catch(error) {
                         console.warn('가져온 면 재구성 실패',spec.pageIndex,error);
                         return [spec.pageIndex,{objects:[],issues:[{source:'editor',message:'가져온 면을 재구성할 수 없습니다.'}]}];

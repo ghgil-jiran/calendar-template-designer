@@ -216,17 +216,24 @@
             const info=window.DesignerPreviewAssets.importAssetStatus(assetId,usage);
             return {assetId,usage,...info};
         });
-        return {slotId,role,type,sourceType:slot.type??null,bounds:placed?bounds:null,assetRefs,
+        const input=composition.arrangement==='family-timeline' && !assetRefs.length &&
+            ['photo','event-year','event-title'].includes(role);
+        const valueSource=input?'editable-input':role==='year'?'template-year':
+            ['monthly-schedule'].includes(type)||role==='schedule-entry'?'project-schedule':
+            ['calendar-grid','mini-calendar','month-date-strip'].includes(type)?'page-month':
+            type==='year-calendar'?'template-period':assetRefs.length?'asset':'literal';
+        return {slotId,role,type,valueSource,sourceType:slot.type??null,bounds:placed?bounds:null,assetRefs,
             ...(Number.isInteger(slot.month)?{month:slot.month}:{}),
             assetMode:assetRefs.length?'linked':(slot.previewBindings?.length?'unresolved':
                 type==='image-frame'&&composition.arrangement==='family-timeline'?'empty-frame':null),
             ...(Number.isFinite(slot.zIndex)?{zIndex:slot.zIndex}:{}),
-            ...(slot.defaultText!=null||slot.previewText!=null?{text:slot.defaultText??slot.previewText}:{}),
+            ...(input && (slot.previewText??slot.defaultText)!=null?{exampleText:slot.previewText??slot.defaultText}:{}),
+            ...(!input && (slot.defaultText!=null||slot.previewText!=null)?{text:slot.defaultText??slot.previewText}:{}),
             ...(slot.textStyle?{textStyle:slot.textStyle}:{}),
             ...(slot.shapeType?{shapeType:slot.shapeType}:{}),
             ...(slot.style?{style:slot.style}:{}),
             ...(slot.fit?{fit:slot.fit}:{}),
-            ...(slot.binding?{sourceBinding:slot.binding}:{}),
+            ...(!input&&slot.binding?{sourceBinding:slot.binding}:{}),
             ...(slot.previewAsset?{previewAsset:slot.previewAsset}:{}),
             ...(type==='month-date-strip'?{settings:{monthSource:'page',showDate:true,showWeekday:false},sourceDisplay:{dateRows:composition.stripRows??1}}:{}),
             issues:[...(!type?['type']:[]),...(!placed?['bounds']:[]),...(slot.previewAsset?['artwork']:[])]};

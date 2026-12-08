@@ -109,6 +109,9 @@
   }
 
   function renderObject(object) {
+    if (object.type === 'monthly-schedule') {
+      return `<div class="shadow-object" data-role="monthly-schedule">${escapeHtml(object.payload.month)}월 일정 · 등록된 일정 없음</div>`;
+    }
     if (object.type === 'month-date-strip') return renderDateStrip(object);
     if (object.type === 'calendar') return renderCalendar(object);
     if (object.type === 'year-calendar') return renderYearCalendar(object);

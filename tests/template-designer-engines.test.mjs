@@ -1307,6 +1307,12 @@ test('family theme cover reverse becomes editable objects in a standard 28-face 
     assert.equal(imported.template.metadata.state, 'draft');
     assert.equal(Object.keys(imported.book.elementsByPage).length, 28);
     assert.equal(imported.book.pageInstances[2].calendarMonth, 3);
+    const coverYear = imported.book.elementsByPage['surface.1.front'].find(item=>item.role==='year');
+    assert.equal(coverYear.binding, 'calendar.year');
+    const januaryPage = imported.book.pageInstances.find(page=>page.role==='monthly-back'&&page.calendarMonth===1);
+    assert.equal(januaryPage.calendarYear,2028);
+    const schedule = imported.book.elementsByPage[januaryPage.id].find(item=>item.type==='monthly-schedule');
+    assert.equal(schedule.themeOrigin.valueSource,'project-schedule');
     assert.ok(imported.book.elementsByPage['surface.1.front'].some(item => item.type === 'image-frame'));
     assert.ok(imported.book.elementsByPage['surface.1.back'].some(item => item.image?.src === '/test/family-original.webp'));
     assert.ok(imported.book.elementsByPage['surface.2.back'].some(item => item.type === 'monthly-schedule'));
@@ -1324,7 +1330,10 @@ test('family theme cover reverse becomes editable objects in a standard 28-face 
     const frame = elements.find(item => item.type === 'image-frame');
     assert.equal(frame.image.src, original.src);
     const sampleYear = elements.find(item => item.role === 'event-year');
-    assert.equal(sampleYear.content, source.slots.find(slot => slot.role === 'event-year').previewText);
+    const recordYear = source.editorObjects.find(item => item.role === 'event-year');
+    assert.equal(recordYear.valueSource, 'editable-input');
+    assert.equal(recordYear.exampleText, source.slots.find(slot => slot.role === 'event-year').previewText);
+    assert.equal(sampleYear.content, '');
     assert.equal(sampleYear.binding, undefined);
     assert.equal(draft.book.elementsByPage[cover.id], undefined);
     const title = elements.find(item => item.role === 'title');
@@ -1391,10 +1400,21 @@ test('theme import rebuild uses only transferred objects and reports source and 
     }, 2028, ref => ref.originalAssetId === 'a' ? 'https://assets.example/a.png' : null, ref => ref.assetId === 'sample' ? {src:'/sample.webp',fit:'contain'} : null);
     assert.deepEqual(result.objects.map(object=>object.id), ['caption','strip','photo','original']);
     assert.deepEqual(result.objects[0].frame,bounds);
-    assert.deepEqual(result.objects[1].payload,{year:2028,month:2,gridRows:6,dateRows:2});
+    assert.deepEqual(result.objects[1].payload,{year:2028,month:2,gridRows:6,dateRows:2,startMonth:1});
     assert.equal(result.objects[2].payload,'/sample.webp');
     assert.deepEqual(result.objects[2].image,{assetId:'sample',rendition:'preview',fit:'contain',original:'missing'});
     assert.equal(result.objects[3].payload,'https://assets.example/a.png');
+    const january = globalThis.ACDLThemeImportPreview.build({
+        month:1, editorObjects:[
+            {slotId:'year',type:'text',valueSource:'template-year',bounds},
+            {slotId:'input',type:'text',valueSource:'editable-input',exampleText:'1968',bounds},
+            {slotId:'strip',type:'month-date-strip',valueSource:'page-month',bounds}
+        ]
+    },2027,()=>null,()=>null,{startMonth:3});
+    assert.deepEqual(january.issues,[]);
+    assert.equal(january.objects[0].payload,'2027');
+    assert.equal(january.objects[1].payload,'');
+    assert.equal(january.objects[2].payload.year,2028);
     assert.deepEqual(result.issues.map(({slotId,source})=>[slotId,source]),
         [['unexported','source'],['photo','source'],['missing','source'],['memo','editor']]);
 });
