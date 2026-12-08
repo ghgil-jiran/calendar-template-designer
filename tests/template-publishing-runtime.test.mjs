@@ -102,13 +102,13 @@ test('template preflight creates and persists a package for a draft before reque
  assert.match(library,/ensurePrintPreflight\(preflightIdentity/);
 });
 
-test('every draft final preflight refreshes the immutable package from the current saved snapshot',()=>{
+test('final preflight reuses an existing package or prepares one when missing',()=>{
  const library=readFileSync(new URL('../apps/designer-studio/template-library-runtime.js',import.meta.url),'utf8');
  const start=library.indexOf('async function runFinalPreflight');
  const end=library.indexOf('async function refreshPreflightResult',start);
  const finalPreflight=library.slice(start,end);
- assert.match(finalPreflight,/const status=el\('templatePreflightStatus'\),draft=/);
- assert.match(finalPreflight,/if\(draft\|\|!preflightIdentity\?\.templateId/);
+ assert.match(finalPreflight,/if\(!preflightIdentity\?\.templateId/);
+ assert.doesNotMatch(finalPreflight,/draft\|\|/);
  assert.match(finalPreflight,/await prepareDraftPrintInspectionPackage\(\)/);
  assert.match(finalPreflight,/preflightRenderParity=await captureRenderParity\(preflightProject\)/);
 });
@@ -179,3 +179,32 @@ test('republishing saved v4 activates a new package tied to v5 and current docum
 });
 
 test('source download reads the authenticated saved revision without publishing or modifying it',async()=>{const library=readFileSync(new URL('../apps/designer-studio/template-library-runtime.js',import.meta.url),'utf8'),start=library.indexOf(' async function downloadTemplateSource('),end=library.indexOf(' function openSettings(',start),fn=library.slice(start,end);let requested,download;const saved={version:{versionNumber:6,storedProjectData:{template:{remoteVersionNumber:6},book:{pageInstances:[{id:'current'}]}}}},window={ACDLTemplateRemotePersistence:{isRemote:()=>true,load:async(...args)=>{requested=args;return saved}}};const document={createElement:()=>({style:{},setAttribute(){},append(){},set download(value){download=value}})};const el=id=>id==='templateSaveDialogHelp'?{append(){}}:null;const context={window,document,el,Blob,URL,setTimeout,JSON};vm.createContext(context);vm.runInContext(fn+';this.run=downloadTemplateSource',context);await context.run({id:'template-id',version:5});assert.equal(requested[0],'template-id');assert.equal(requested[1].deferAssets,true);assert.equal(download,'template-source-v6.acdl.json');assert.equal(saved.version.storedProjectData.book.pageInstances[0].id,'current');assert.ok(!fn.includes('.publish('));assert.ok(!fn.includes('.save('))});
+
+test('retry tracks the fresh job on the same immutable package even when history is stale',async()=>{
+ const source=readFileSync(new URL('../apps/designer-studio/template-library-runtime.js',import.meta.url),'utf8');
+ const slice=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+ const identity={templateId:'changsin',version:'1.0.1',sha256:'fixed'};
+ const old={id:'old',status:'error',error:'timeout'};
+ const fresh={id:'new',status:'queued'};
+ const calls=[];
+ const ctx=vm.createContext({
+  preflightRecord:{state:'draft'},preflightProject:{},preflightRenderParity:{},preflightIdentity:identity,
+  preflightRequestedJob:null,preflightArtifact:old,preflightHistory:[],outputPollTimer:null,
+  window:{ACDLTemplatePublishing:{
+   ensurePrintPreflight:async(pkg,{force})=>{calls.push([pkg,force]);return fresh},
+   printPreflightHistory:async()=>({jobs:[old]})
+  }},console,el:()=>({}),stopPreflightPolling(){},syncOutputPolling(){},syncPreflightPolling(){},
+  setPreflightBusy(){},setPreflightButtonLabel(){},clearTimeout(){},renderCurrentPreflight(){},
+  prepareDraftPrintInspectionPackage(){throw Error('must not create a new package')}
+ });
+ vm.runInContext(slice(' function historyItems',' function latestPreflightArtifact')
+  +slice(' async function loadPreflightHistory',' function stopPreflightPolling')
+  +slice(' async function runFinalPreflight','async function refreshPreflightResult'),ctx);
+ await ctx.runFinalPreflight();
+ assert.deepEqual(calls,[[identity,true]]);
+ assert.equal(ctx.preflightArtifact.id,'new');
+ assert.equal(ctx.preflightArtifact.status,'queued');
+ ctx.window.ACDLTemplatePublishing.printPreflightHistory=async()=>({jobs:[old,{id:'new',status:'processing'}]});
+ await ctx.loadPreflightHistory();
+ assert.equal(ctx.preflightArtifact.status,'processing');
+});
