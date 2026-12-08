@@ -1508,3 +1508,28 @@ test('theme strip preserves two date rows in the shared page renderer', async ()
     assert.match(markup,/grid-template-columns:repeat\(16,/);
     assert.match(markup,/grid-template-columns:repeat\(13,/);
 });
+
+test('cover background and an overlaid photo retain independent asset bindings', async () => {
+    await import('../apps/designer-studio/theme-import-preview.js');
+    const {ACDLDesignerOrchestrator:engine,DesignerThemePresets2027:gallery,DesignerPreviewAssets:assets}=engines();
+    const family=gallery.create([],rows=>rows??[]).find(set=>set.set_id==='theme-preset-2027-family-home');
+    const design=family.cover.cover_design;
+    design.coverStyleTokens={...design.coverStyleTokens,backgroundAssetId:'bg_geo_02'};
+    design.wireframe={...design.wireframe,slots:[{role:'photo',frameIndex:0,zIndex:3,xPct:15,yPct:20,wPct:70,hPct:55}]};
+    const image=assets.selectContextualGroup({title:'Family Story',requiredSubjects:['가족']},[1.4])[0];
+    assert.ok(image.assetId);
+    assert.equal(assets.restoreAsset(image.assetId,1.4,'full_bleed'),null);
+    family.image_plan=[{pageNumber:1,slots:[{
+        parentSlotId:'p1.photo.0',slotId:'p1.photo.0',assetId:image.assetId,usage:'full_bleed',assetUsage:'slot',ratio:1.4
+    }]}];
+    const page=engine.withDesignSpec(family,{keepImagePlan:true}).design_spec.pages[0];
+    const rebuilt=globalThis.ACDLThemeImportPreview.build(page,2027,()=>null,ref=>
+        ref.usage==='cover-background'?{src:'/background.webp'}:assets.importPreviewSource(ref));
+    const photo=rebuilt.objects.find(object=>object.role==='photo');
+    const background=rebuilt.objects.find(object=>object.role==='cover-background');
+    assert.equal(photo.id,'p1.photo.0');
+    assert.equal(photo.payload,image.matched);
+    assert.equal(photo.image.fit,image.fit);
+    assert.equal(background.payload,'/background.webp');
+    assert.ok(background.zIndex<photo.zIndex);
+});

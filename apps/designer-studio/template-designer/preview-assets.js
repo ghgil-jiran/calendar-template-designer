@@ -380,7 +380,7 @@
     }
 
     function importPreviewSource(ref) {
-        const selection = restoreAsset(ref.assetId,1,ref.usage);
+        const selection = restoreAsset(ref.assetId,ref.ratio ?? 1,ref.assetUsage ?? ref.usage);
         const path = selection?.matched;
         if (!path) return null;
         return {

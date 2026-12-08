@@ -137,7 +137,7 @@
         if (coverPage && draft.cover?.cover_design?.wireframe) {
             return draft.cover.cover_design.wireframe.slots.flatMap(slot => ['title','caption','bubble'].includes(slot.role)
                 ? cover.coverCopyBoxes(draft.cover,draft.cover.cover_design,slot) : [{
-                ...slot, slotId:`p1.${slot.role}${slot.frameIndex ? '.' + slot.frameIndex : '.' + slot.zIndex}`, type:['title','caption','bubble'].includes(slot.role) ? 'text' : slot.role === 'photo' ? 'image' : 'graphic',
+                ...slot, slotId:`p1.${slot.role}.${slot.frameIndex ?? slot.zIndex}`, type:['title','caption','bubble'].includes(slot.role) ? 'text' : slot.role === 'photo' ? 'image' : 'graphic',
                 ...(slot.role === 'art' ? {frameCount:draft.cover.photo_slots} : {})
             }]);
         }
@@ -212,9 +212,9 @@
         const bounds=composition.arrangement==='family-timeline'?authored:measured[slotId]??authored;
         const placed=[bounds.x,bounds.y,bounds.width,bounds.height].every(Number.isFinite)&&bounds.width>0&&bounds.height>0;
         const assetRefs=(slot.previewBindings??[]).filter(binding=>binding.assetId).map(binding=>{
-            const {assetId,usage}=binding;
-            const info=['cover-background','cover-upload','month-upload'].includes(usage)?{status:'catalog-preview',name:assetId}:window.DesignerPreviewAssets.importAssetStatus(assetId,usage);
-            return {assetId,usage,...info};
+            const {assetId,usage,assetUsage,ratio}=binding;
+            const info=['cover-background','cover-upload','month-upload'].includes(usage)?{status:'catalog-preview',name:assetId}:window.DesignerPreviewAssets.importAssetStatus(assetId,assetUsage??usage);
+            return {assetId,usage,...(assetUsage?{assetUsage}:{}),...(Number.isFinite(ratio)?{ratio}:{}),...info};
         });
         const input=composition.arrangement==='family-timeline' && !assetRefs.length &&
             ['photo','event-year','event-title'].includes(role);
@@ -267,6 +267,18 @@
                         weight:expression?.calendarWeight??650,align:'center',color:style.coverTextInk(design)}});
                 continue;
             }
+            if(slot.role==='photo'){
+                const binding=slot.previewBindings?.[0];
+                result.push({...slot,type:'image',previewBindings:binding?[binding]:[]});
+                continue;
+            }
+            if (['blank','index'].includes(slot.role) && slot.previewBindings?.[0]?.assetId) {
+                const gap=slot.role==='index'?.8:.4;
+                const usable=slot.wPct-gap;
+                result.push({...slot,type:'image',xPct:slot.xPct+usable*2/3+gap,wPct:usable/3,
+                    previewBindings:[slot.previewBindings[0]]});
+                continue;
+            }
             if (!['art','symbol'].includes(slot.role)) { result.push(slot);continue; }
             const bleed = slot.role==='art' && design.archetype==='full_bleed_overlay';
             const count = slot.role==='art' && !bleed ? Math.max(1,design.photos) : 1;
@@ -304,7 +316,7 @@
             const media = draft.image_plan.find(entry=>entry.pageNumber===page.number)?.slots ?? [];
             for (const slot of slots) {
                 const bindings = media.filter(binding=>(binding.parentSlotId ?? binding.slotId)===slot.slotId);
-                if (bindings.length) slot.previewBindings = bindings.map(({slotId,assetId,usage,reason})=>({slotId,assetId,usage,reason}));
+                if (bindings.length) slot.previewBindings = bindings.map(({slotId,assetId,usage,assetUsage,ratio,reason})=>({slotId,assetId,usage,assetUsage,ratio,reason}));
             }
             if(page.month && /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(draft.months?.[page.month-1]?.illustration_image??'')){
                 const firstPhoto=slots.find(slot=>slot.role==='images'&&slot.slotId.endsWith('.1'));
