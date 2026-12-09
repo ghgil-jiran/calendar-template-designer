@@ -3,6 +3,7 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {verifyProductionPrintRelease} from './verify-production-print-release.mjs';
 import {isPrintReleasePreview,releaseTitle} from '../server/print-preview-release.js';
 
 if(isPrintReleasePreview()){
@@ -12,6 +13,7 @@ if(isPrintReleasePreview()){
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = resolve(process.cwd(), 'public');
+if(process.env.VERCEL_ENV==='production')await verifyProductionPrintRelease(root);
 await preparePdfJs(root);
 
 await rm(output, { recursive: true, force: true });
