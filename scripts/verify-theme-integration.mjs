@@ -1,0 +1,26 @@
+import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+const cases = [
+  ['tests/calendar-type-platform-ui.test.mjs', 'theme review stays in template settings and editing becomes available after confirmation'],
+  ['tests/template-designer-engines.test.mjs', 'family theme cover reverse becomes editable objects in a standard 28-face desk draft'],
+  ['tests/template-designer-engines.test.mjs', 'all revised annual scheduler designs round-trip into editable desk drafts'],
+];
+
+export async function verifyThemeIntegration(root) {
+  for (const [path, name] of cases) {
+    const source = await readFile(resolve(root, path), 'utf8');
+    if (!source.includes(`test('${name}'`)) {
+      throw new Error(`테마 시안 가져오기 회귀 테스트가 배포에 포함되지 않았습니다: ${name}`);
+    }
+  }
+  const entry = await readFile(resolve(root, 'apps/designer-studio/features/ai-design-runtime.js'), 'utf8');
+  if (!entry.includes('createThemeDeskDraft(') || !entry.includes('isThemeTemplateSetup()')) {
+    throw new Error('새 탁상형 템플릿의 테마 시안 가져오기 경로가 없습니다.');
+  }
+  const names = cases.map(([,name]) => name).join('|');
+  const files = [...new Set(cases.map(([path]) => path))];
+  execFileSync(process.execPath, ['--test', '--test-name-pattern', names, ...files], { cwd: root, stdio: 'inherit' });
+  console.log('THEME_INTEGRATION_OK');
+}
