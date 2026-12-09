@@ -157,7 +157,17 @@
      if(!pageInfo)throw new Error('editor_print_page_not_found');
      selectedPageId=pageInfo.id;selectedElementId=null;selectedElementScope=null;calendarEditing=false;preview=false;previewType=null;renderPage();applyThemeTokens();
      const live=$('page');if(!live)throw new Error('editor_print_page_render_missing');
-     const clone=window.ACDLPreviewState.clonePage(live,pageInfo);clone.classList.remove('editor-bleed-visible','export-crop-marks','export-guides-visible');clone.classList.add('review-pdf-page');clone.style.setProperty('border','0','important');clone.style.width=`${size.width}mm`;clone.style.height=`${size.height}mm`;clone.style.position='absolute';clone.style.left=`${size.left}mm`;clone.style.top=`${size.top}mm`;
+     const clone=window.ACDLPreviewState.clonePage(live,pageInfo);
+     // The live canvas can already have a viewport-fit transform on subsequent renders.
+     clone.style.removeProperty('transform');
+     clone.classList.remove('editor-bleed-visible','export-crop-marks','export-guides-visible');
+     clone.classList.add('review-pdf-page');
+     clone.style.setProperty('border','0','important');
+     clone.style.width=`${size.width}mm`;
+     clone.style.height=`${size.height}mm`;
+     clone.style.position='absolute';
+     clone.style.left=`${size.left}mm`;
+     clone.style.top=`${size.top}mm`;
      clone.querySelectorAll('.empty-frame').forEach(node=>{const element=node.closest('.free-element');if(element)element.remove();else node.remove()});
      const pdfPlan=source.pdfBackgroundPlans?.[pageNumber-1];
      if(!pdfPlan||pdfPlan.schemaVersion!=='pdf-background-embedding.v1'||pdfPlan.pageId!==pageInfo.id)throw new Error('pdf_background_plan_required');
