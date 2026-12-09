@@ -38,7 +38,7 @@ for (const entry of await readdir(studioSource, { withFileTypes: true })) {
 // the preview's deployment authentication only applies to the document load.
 const designerFile = 'template-designer.html';
 const designerHtml = await readFile(resolve(studioSource, designerFile), 'utf8');
-const designerScripts = /<script src="\.\/((?:template-designer\/[\w-]+|calendar-domain-bridge|desk-academic-shadow-renderer|theme-import-preview)\.js)(?:\?[^"]+)?"><\/script>/g;
+const designerScripts = /<script src="\.\/((?:template-designer\/[\w-]+|calendar-domain-bridge|desk-academic-shadow-renderer|theme-import-preview|shared-screen-memo)\.js)(?:\?[^"]+)?"><\/script>/g;
 const rendererCssTag = '<link rel="stylesheet" href="./desk-academic-shadow-renderer.css">';
 const scripts = Array.from(designerHtml.matchAll(designerScripts));
 if (!scripts.length) throw new Error('Template designer modules are missing');
@@ -75,7 +75,7 @@ const embeddedScripts = new Map(await Promise.all(scripts.map(async ([tag, path]
   return [tag, `<script data-designer-module="${path}">${imageData}${source.replace(/<\/script/gi, '<\\/script')}</script>`];
 })));
 const embeddedPaths = new Set(scripts.map(([, path]) => path));
-for (const path of ['calendar-domain-bridge.js', 'desk-academic-shadow-renderer.js', 'theme-import-preview.js']) {
+for (const path of ['calendar-domain-bridge.js', 'desk-academic-shadow-renderer.js', 'theme-import-preview.js', 'shared-screen-memo.js']) {
   if (!embeddedPaths.has(path)) throw new Error(`Theme import review module was not bundled: ${path}`);
 }
 if (!designerHtml.includes(rendererCssTag)) throw new Error('Theme import review stylesheet is missing');
