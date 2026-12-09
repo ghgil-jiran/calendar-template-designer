@@ -133,7 +133,7 @@
    project=await window.ACDLTemplateProjectLoader.prepare(source.projectData,{migrate:source.projectData.productionCorrection?undefined:window.ACDLProjectDocument?.migrateProject});
    const size=workerPageSize(project);
    const pages=window.ACDLPreviewState.pages(project);
-   let previousNodes=[],rendering=false;
+   let previousNodes=[],rendering=false,fitPrintSchedule=null;
    const backgrounds=[document.documentElement,document.body].map(node=>({
     node,value:node.style.getPropertyValue('background'),priority:node.style.getPropertyPriority('background')
    }));
@@ -146,6 +146,7 @@
      delete document.body.dataset.printError;
      delete document.body.dataset.printErrorMessage;
      delete document.body.dataset.printPageNumber;
+     if(fitPrintSchedule){window.removeEventListener('beforeprint',fitPrintSchedule);fitPrintSchedule=null}
      previousNodes.forEach(node=>node.remove());
      previousNodes=[];
      document.body.classList.remove('review-pdf-printing');
@@ -155,7 +156,7 @@
      }
      const pageInfo=Number.isInteger(pageNumber)?pages[pageNumber-1]:null;
      if(!pageInfo)throw new Error('editor_print_page_not_found');
-     selectedPageId=pageInfo.id;selectedElementId=null;selectedElementScope=null;calendarEditing=false;preview=false;previewType=null;renderPage();applyThemeTokens();
+     selectedPageId=pageInfo.id;selectedElementId=null;selectedElementScope=null;calendarEditing=false;preview=false;previewType=null;renderPage({deferDeskSchedule:true});applyThemeTokens();
      const live=$('page');if(!live)throw new Error('editor_print_page_render_missing');
      const clone=window.ACDLPreviewState.clonePage(live,pageInfo);
      // The live canvas can already have a viewport-fit transform on subsequent renders.
@@ -173,7 +174,18 @@
      if(!pdfPlan||pdfPlan.schemaVersion!=='pdf-background-embedding.v1'||pdfPlan.pageId!==pageInfo.id)throw new Error('pdf_background_plan_required');
      const root=document.createElement('main');root.className='review-pdf-root editor-worker-print-root';root.dataset.rendererId=source.rendererId;const sheet=document.createElement('section');sheet.className='review-pdf-sheet';sheet.style.width=`${size.sheetWidth}mm`;sheet.style.height=`${size.sheetHeight}mm`;sheet.style.position='relative';sheet.appendChild(clone);root.appendChild(sheet);document.body.appendChild(root);previousNodes.push(root);if(!project.productionCorrection)normalizePrintCompositing(root);
      const style=document.createElement('style');style.textContent=`@page{size:${size.sheetWidth}mm ${size.sheetHeight}mm;margin:0}`+`body.review-pdf-printing .editor-worker-print-root .review-pdf-sheet>.page{position:absolute!important;inset:auto!important;left:${size.left}mm!important;top:${size.top}mm!important;width:${size.width}mm!important;height:${size.height}mm!important;overflow:visible!important}`+'.editor-worker-print-root{display:block!important}.editor-worker-print-root .review-pdf-sheet{margin:0!important;break-after:auto!important;overflow:hidden!important}.editor-worker-print-root .year-month-grid .adj{opacity:1!important;color:#c7cbd2!important}';document.head.appendChild(style);previousNodes.push(style);
-     if(document.fonts?.ready)await document.fonts.ready;if(!project.productionCorrection)await optimizeReviewBackgrounds(root);await waitForImages(root);const failedImages=[...root.querySelectorAll('img')].filter(image=>!image.naturalWidth);if(failedImages.length)throw new Error(`editor_print_image_load_failed:${failedImages.length}`);await nextFrame();document.body.classList.add('review-pdf-printing');await nextFrame();window.ACDLSharedCalendarAnnotations?.fit(root);window.ACDLWallCalendar?.assertFits(root);await nextFrame();
+     const fitSchedule=deskSchedulePageFitter(pageInfo);
+     let scheduleLayer=fitSchedule&&clone.querySelector('.range-event-layer');
+     const unfittedSchedule=scheduleLayer?.cloneNode(true);
+     if(fitSchedule)fitPrintSchedule=()=>{
+      if(scheduleLayer){
+       const freshLayer=unfittedSchedule.cloneNode(true);
+       scheduleLayer.replaceWith(freshLayer);
+       scheduleLayer=freshLayer;
+      }
+      fitSchedule(clone);
+     };
+     if(document.fonts?.ready)await document.fonts.ready;if(!project.productionCorrection)await optimizeReviewBackgrounds(root);await waitForImages(root);const failedImages=[...root.querySelectorAll('img')].filter(image=>!image.naturalWidth);if(failedImages.length)throw new Error(`editor_print_image_load_failed:${failedImages.length}`);await nextFrame();document.body.classList.add('review-pdf-printing');await nextFrame();if(fitPrintSchedule)fitPrintSchedule();else window.ACDLSharedCalendarAnnotations?.fit(root);window.ACDLWallCalendar?.assertFits(root);await nextFrame();
      await preparePrintFeatherMasks(root);
      const localPlan=window.ACDLPdfBackgroundPrint.pagePlan(project,pageInfo);
      if(JSON.stringify(localPlan)!==JSON.stringify({...pdfPlan,layers:pdfPlan.layers.map(layer=>({...layer,source:Object.fromEntries(Object.entries(layer.source).filter(([key])=>key!=='chunks'))}))}))throw new Error('pdf_background_plan_identity_mismatch');
@@ -205,7 +217,9 @@
       await nextFrame();
      }
      const planNode=document.createElement('script');planNode.type='application/json';planNode.id='pdf-background-print-plan';planNode.textContent=JSON.stringify(pdfPlan);document.body.appendChild(planNode);previousNodes.push(planNode);
-     document.body.dataset.printPageNumber=String(pageNumber);document.body.dataset.totalPages=String(pages.length);document.body.dataset.pageWidthMm=String(size.sheetWidth);document.body.dataset.pageHeightMm=String(size.sheetHeight);document.body.dataset.rendererId=source.rendererId;document.body.dataset.packageSha256=source.sha256;document.body.dataset.printReady='1';
+     document.body.dataset.printPageNumber=String(pageNumber);document.body.dataset.totalPages=String(pages.length);document.body.dataset.pageWidthMm=String(size.sheetWidth);document.body.dataset.pageHeightMm=String(size.sheetHeight);document.body.dataset.rendererId=source.rendererId;document.body.dataset.packageSha256=source.sha256;
+     if(fitPrintSchedule)window.addEventListener('beforeprint',fitPrintSchedule);
+     document.body.dataset.printReady='1';
     }catch(error){fail(error)}
     finally{rendering=false}
    }
