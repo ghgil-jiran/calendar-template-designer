@@ -3,6 +3,13 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {isPrintReleasePreview,releaseTitle} from '../server/print-preview-release.js';
+
+if(isPrintReleasePreview()){
+  const title=process.env.VERCEL_GIT_COMMIT_MESSAGE?.split(/\r?\n/,1)[0];
+  if(title&&title!==releaseTitle)throw new Error(`배포 제목이 배포 기록과 다릅니다. 기대 제목: ${releaseTitle}`);
+}
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = resolve(process.cwd(), 'public');
 await preparePdfJs(root);
