@@ -452,7 +452,8 @@
   const quote=value=>"'"+String(value).replace(/'/g,"''")+"'";
   const jobId=artifact?.id||artifact?.jobId||'';
   const mode=artifact?.status==='error'?'--resume-job':'--job';
-  return `$env:TEMPLATE_EDITOR_PRINT_ORIGIN=${quote(workerRenderOrigin(artifact))}\r\nnpm.cmd run pdf:worker -- ${mode} ${quote(jobId)} --once`;
+  const reuse=mode==='--job'&&!artifact?.outputProfile?' --reuse-template':'';
+  return `$env:TEMPLATE_EDITOR_PRINT_ORIGIN=${quote(workerRenderOrigin(artifact))}\r\nnpm.cmd run pdf:worker -- ${mode} ${quote(jobId)} --once${reuse}`;
  }
  function workerCommandMarkup(artifact){
   const active=['queued','processing'].includes(artifact?.status);
