@@ -31,17 +31,19 @@
   }
 
   function renderCalendar(object) {
-    const { year, month, gridRows = 5 } = object.payload || {};
+    const { year, month, gridRows = 5, importGrid, mini, numberLed } = object.payload || {};
     const cells = root.ACDLCalendarDomain.buildCalendarGrid(year, month, 'sunday', gridRows);
-    const heads = WEEKDAYS.map((name, index) => `<div class="shadow-calendar-head day-${index}">${name}</div>`).join('');
+    const headers=numberLed?['SUN','MON','TUE','WED','THU','FRI','SAT']:WEEKDAYS;
+    const heads = headers.map((name, index) => `<div class="shadow-calendar-head day-${index}">${name}</div>`).join('');
     const body = cells.map(cell => {
       const extra = cell.extra ? `<span class="shadow-calendar-extra">${cell.extra.day}</span>` : '';
       const adjacent = cell.month === Number(month) ? '' : ' is-adjacent';
-      return `<div class="shadow-calendar-cell day-${cell.dow}${adjacent}" data-date="${cell.date}"><span>${cell.day}</span>${extra}</div>`;
+      return `<div class="shadow-calendar-cell day-${cell.dow}${adjacent}" data-date="${cell.date}"><span>${importGrid && adjacent ? '' : cell.day}</span>${extra}</div>`;
     }).join('');
     if (object.contract?.version === 'desk-runtime-parity.v1') {
       return `<section class="shadow-monthly-calendar is-parity-layout" data-layout-contract="desk-runtime-parity.v1" data-calendar-rows="${gridRows}"><header style="${pctStyle(object.contract.headerFramePct)}"><small>ACADEMIC CALENDAR</small><h2>${year}년 ${month}월</h2></header><div class="shadow-calendar-weekdays" style="${pctStyle(object.contract.weekdayFramePct)}">${heads}</div><div class="shadow-calendar-grid" style="${pctStyle(object.contract.calendarFramePct)}">${body}</div></section>`;
     }
+    if(importGrid) return `<section class="shadow-monthly-calendar theme-import-grid${mini?' theme-import-mini':''}${numberLed?' theme-import-number-grid':''}">${numberLed?`<span class="theme-import-month-watermark" aria-hidden="true">${month}</span>`:''}${mini?`<h2>${month}월</h2>`:''}<div class="shadow-calendar-grid">${heads}${body}</div></section>`;
     return `<section class="shadow-monthly-calendar" data-calendar-rows="${gridRows}"><h2>${year}년 ${month}월</h2><div class="shadow-calendar-grid">${heads}${body}</div></section>`;
   }
 
@@ -96,7 +98,48 @@
     return `<section class="shadow-contact-card"><h3>CONTACT INFORMATION</h3>${address}<div class="shadow-contact-fields" style="--contact-columns:${fields.length || 1}">${cells}</div></section>`;
   }
 
+  function renderDateStrip(object) {
+    const {year, month, dateRows} = object.payload;
+    const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const dates = Array.from({length:count}, (_, index) => {
+      const day = index + 1;
+      const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+      return `<span class="day-${weekday}">${day}</span>`;
+    });
+    const rows = dateRows === 2 ? [dates.slice(0,16), dates.slice(16)] : [dates];
+    return `<div class="shadow-date-strip">${rows.map(row => `<div>${row.join('')}</div>`).join('')}</div>`;
+  }
+
+  function renderCoverYear(object) {
+    const style = object.yearStyle;
+    const color = (value,fallback) => /^#[0-9a-f]{6}$/i.test(value ?? '') ? value : fallback;
+    const ink=color(style.ink,'#23211e'),accent=color(style.accent,ink),paper=color(style.paper,'#fff');
+    const year=escapeHtml(object.payload);
+    const treatment=style.treatment;
+    const align=style.align==='left'?'start':style.align==='right'?'end':'middle';
+    const x=align==='start'?1:align==='end'?99:50;
+    const weight=Number(style.weight)|| (treatment==='light'?300:800);
+    const glyph=(at,fill,stroke='none')=>`<text x="${at}" y="81" text-anchor="${align}" textLength="96" lengthAdjust="spacingAndGlyphs" fill="${fill}" stroke="${stroke}">${year}</text>`;
+    const shadow=treatment==='shadow'?glyph(x+3,accent):'';
+    const letters=treatment==='outline'?glyph(x,'none',ink):glyph(x,treatment==='accent'?accent:ink);
+    const cut=treatment==='stencil'?`<path d="M0 47h100v4H0z" fill="${paper}"/>`:'';
+    return `<svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="${year}" font-size="105" font-family="${treatment==='serif'?'serif':'sans-serif'}" font-weight="${weight}">${shadow}${letters}${cut}</svg>`;
+  }
+
   function renderObject(object) {
+    if (object.exampleText && object.valueSource==='editable-input' && object.type==='text') return `<div class="shadow-object" title="입력용 예시">${escapeHtml(object.exampleText)}</div>`;
+    if (object.yearStyle) return renderCoverYear(object);
+    if (object.type==='memo' && object.valueSource) {
+      const memo=object.payload;
+      if(memo?.memoLayout)return globalThis.ACDLSharedMemo?.renderMonthlyWriting(memo,memo,{holidayDates:memo.holidayDates})??'';
+      const fill=/^#[0-9a-f]{6}$/i.test(memo?.background??'')?memo.background:'transparent';
+      const lines=Array.from({length:Math.max(0,Math.min(20,Number(memo?.lines)||0))},()=>'<span style="flex:1;border-bottom:1px solid #c3cbd0"></span>').join('');
+      return `<div class="theme-import-memo" aria-label="메모 영역" style="height:100%;display:flex;flex-direction:column;background:${fill}">${memo?.title?`<b>${escapeHtml(memo.title)}</b>`:''}${lines}</div>`;
+    }
+    if (object.type === 'monthly-schedule') {
+      return `<div class="shadow-object" data-role="monthly-schedule">${escapeHtml(object.payload.month)}월 일정 · 등록된 일정 없음</div>`;
+    }
+    if (object.type === 'month-date-strip') return renderDateStrip(object);
     if (object.type === 'calendar') return renderCalendar(object);
     if (object.type === 'year-calendar') return renderYearCalendar(object);
     if (object.type === 'composite-master') return renderPhotoMemo(object);

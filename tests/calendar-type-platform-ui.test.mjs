@@ -41,9 +41,9 @@ test('calendar type UI uses the same control height and card hierarchy as templa
 test('calendar type workspace owns its background and scrolls only the card gallery',()=>{const css=fs.readFileSync(new URL('../apps/designer-studio/calendar-type-platform.css',import.meta.url),'utf8'),overrides=fs.readFileSync(new URL('../apps/designer-studio/designer-studio-overrides.css',import.meta.url),'utf8');assert.match(overrides,/\.type-manager-overlay\{[^}]*box-sizing:border-box[^}]*background:#eef2f7[^}]*overflow:hidden/);assert.match(css,/\.type-platform-shell\{[^}]*grid-template-rows:auto auto minmax\(0,1fr\)[^}]*height:100%[^}]*overflow:hidden/);assert.match(css,/\.type-gallery\{[^}]*min-height:0[^}]*overflow-x:hidden[^}]*overflow-y:auto/)});
 test('reselect type action follows the shared template settings button scale',()=>{const css=fs.readFileSync(new URL('../apps/designer-studio/calendar-type-platform-basic.css',import.meta.url),'utf8');assert.match(css,/\.calendar-type-context-head > button \{[\s\S]*min-width: 108px;[\s\S]*height: 36px;[\s\S]*border-radius: 8px;[\s\S]*font-size: 10px;/)});
 test('new templates start blank and show type constraints inside basic settings',()=>{assert.match(runtime,/creationMode='blank'/);assert.match(runtime,/renderBasicTypeContext/);assert.match(runtime,/빈 페이지 구성에서 시작하며 디자인과 AI 이미지는 새로 만듭니다/);assert.doesNotMatch(runtime,/creationProductPage|creationStartMode|기존 템플릿을 디자인 참고자료로 사용/);assert.match(runtime,/calendarTypeSnapshot/)});
-test('direct type creation clears a stale library base before building the selected type',()=>{const start=runtime.match(/function startCreation\(typeId\)\{([^\n]+)\}/)?.[1]||'';assert.match(start,/clearNewTemplateBase\(\)/);assert.ok(start.indexOf('clearNewTemplateBase()')<start.indexOf('createFromSetup('));assert.match(html,/calendar-type-platform-runtime\.js\?v=20261002\.4/)});
+test('direct type creation clears a stale library base before building the selected type',()=>{const start=runtime.match(/function startCreation\(typeId,fromTheme=false\)\{([^\n]+)\}/)?.[1]||'';assert.match(start,/clearNewTemplateBase\(\)/);assert.ok(start.indexOf('clearNewTemplateBase()')<start.indexOf('createFromSetup('));assert.match(html,/calendar-type-platform-runtime\.js\?v=[^"]+/)});
 test('chosen type size is applied before first render and restored after basic settings rebuild',()=>{const core=fs.readFileSync(new URL('../apps/designer-studio/features/studio-runtime-core.js',import.meta.url),'utf8'),settings=fs.readFileSync(new URL('../apps/designer-studio/features/template-settings-library.js',import.meta.url),'utf8');assert.match(runtime,/createFromSetup\(\(\)=>applyConstraints\(type,\{showSettings:false\}\)\)/);assert.match(core,/newTemplateSetupInProgress=true;if\(typeof beforeRender==="function"\)beforeRender\(\);[^\n]*render\(\)/);assert.match(runtime,/baseRebuildProjectFromBasicSettings\(next\);if\(type\)\{const savedType=domain\.normalize\(type\);applyTypeSize\(project,savedType\)/);assert.match(settings,/presets\.find\(item=>item\.id===previous\.settings\.sizePreset\?\.id\)\?\.id\|\|presets\.find\(item=>item\.recommended\)/)});
-test('direct type creation keeps the type chooser visible until setup succeeds and recovers on failure',()=>{const start=runtime.match(/function startCreation\(typeId\)\{([^\n]+)\}/)?.[1]||'';assert.ok(start.indexOf('createFromSetup()')<start.indexOf("overlay?.classList.add('hidden')"));assert.match(start,/catch\(error\)/);assert.match(start,/overlay\?\.classList\.remove\('hidden'\)/);assert.match(start,/newTemplateSetupInProgress=false/)});
+test('direct type creation keeps the type chooser visible until setup succeeds and recovers on failure',()=>{const start=runtime.match(/function startCreation\(typeId,fromTheme=false\)\{([^\n]+)\}/)?.[1]||'';assert.ok(start.indexOf('createFromSetup(')<start.indexOf("overlay?.classList.add('hidden')"));assert.match(start,/catch\(error\)/);assert.match(start,/overlay\?\.classList\.remove\('hidden'\)/);assert.match(start,/newTemplateSetupInProgress=false/)});
 test('legacy local calendar type manager is bypassed when the common domain is loaded',()=>{assert.match(html,/calendar-type-domain\.js/);assert.match(html,/calendar-type-platform-runtime\.js/);assert.match(fs.readFileSync(new URL('../apps/designer-studio/features/template-settings-workspace-runtime.js',import.meta.url),'utf8'),/if\(window\.ACDLCalendarTypeDomain\)return/)});
 test('Supabase schema owns five normalized calendar type tables without changing template rows',()=>{for(const table of ['calendar_product_families','calendar_type_definitions','calendar_type_sizes','calendar_type_capabilities','calendar_type_page_rules'])assert.match(migration,new RegExp(`create table if not exists public\\.${table}`));assert.doesNotMatch(migration,/update public\.template_(projects|versions|assets)/)});
 
@@ -59,4 +59,27 @@ test('desk kinds expose mm defaults only on new-project creation and verify save
  assert.match(runtime,/applyNewProject\(project,type,root\.ACDLSharedScreenComposition\)/);
  assert.match(runtime,/JSON\.stringify\(domain\.normalize\(persisted\)\.monthlyFrontDefaults/);
  assert.match(html,/monthly-front-defaults\.js\?v=20261002\.4/);
+});
+
+test('theme review stays in template settings and editing becomes available after confirmation',()=>{
+ const source=fs.readFileSync(new URL('../apps/designer-studio/features/ai-design-runtime.js',import.meta.url),'utf8');
+ const fragment=source.slice(source.indexOf('const NEW_TEMPLATE_SETTINGS_PAGES'),source.indexOf('function switchResourcePage'));
+ const elements=new Map();
+ const el=id=>{
+  if(!elements.has(id))elements.set(id,{classList:{toggle(){}},querySelector:()=>el('shell'),hasAttribute:()=>true});
+  return elements.get(id);
+ };
+ let confirmed=false;
+ const context=vm.createContext({el,newTemplateSetupInProgress:true,activeResourcePage:'ai-design',
+  window:{ACDLThemeImportReview:{hasSelection:()=>confirmed}}});
+ const steps=JSON.parse(vm.runInContext(fragment+'\nupdateNewTemplateSettingsActions();JSON.stringify(newTemplateSettingsPages());',context));
+ assert.ok(steps.includes('theme-page-settings'));
+ assert.ok(!steps.includes('school'));
+ assert.equal(el('newTemplateEnterEditorBtn').textContent,'편집 시작');
+ assert.equal(el('newTemplateEnterEditorBtn').disabled,true);
+ confirmed=true;
+ vm.runInContext('updateNewTemplateSettingsActions()',context);
+ assert.equal(el('newTemplateEnterEditorBtn').disabled,false);
+ assert.match(runtime,/data-theme-start="desk-standard"/);
+ assert.match(html,/id="themePagePreviewFrame"/);
 });

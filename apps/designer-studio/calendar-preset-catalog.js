@@ -5,6 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const schemaVersion = 'monthly-calendar-preset.v1';
   const gridPresentations = Object.freeze({
+    'number-led': Object.freeze({ id:'number-led', label:'숫자 중심 월력', supportedRows:Object.freeze([5,6]) }),
     boxed: Object.freeze({ id: 'boxed', label: '전체 박스 격자', supportedRows: Object.freeze([5, 6]) }),
     'row-underlines': Object.freeze({ id: 'row-underlines', label: '밑줄', supportedRows: Object.freeze([5, 6]) }),
     'top-rules': Object.freeze({ id: 'top-rules', label: '독립 윗줄', supportedRows: Object.freeze([5, 6]) }),

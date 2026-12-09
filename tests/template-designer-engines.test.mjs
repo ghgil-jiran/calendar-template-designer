@@ -1307,6 +1307,12 @@ test('family theme cover reverse becomes editable objects in a standard 28-face 
     assert.equal(imported.template.metadata.state, 'draft');
     assert.equal(Object.keys(imported.book.elementsByPage).length, 28);
     assert.equal(imported.book.pageInstances[2].calendarMonth, 3);
+    const coverYear = imported.book.elementsByPage['surface.1.front'].find(item=>item.role==='year');
+    assert.equal(coverYear.binding, 'calendar.year');
+    const januaryPage = imported.book.pageInstances.find(page=>page.role==='monthly-back'&&page.calendarMonth===1);
+    assert.equal(januaryPage.calendarYear,2028);
+    const schedule = imported.book.elementsByPage[januaryPage.id].find(item=>item.type==='monthly-schedule');
+    assert.equal(schedule.themeOrigin.valueSource,'project-schedule');
     assert.ok(imported.book.elementsByPage['surface.1.front'].some(item => item.type === 'image-frame'));
     assert.ok(imported.book.elementsByPage['surface.1.back'].some(item => item.image?.src === '/test/family-original.webp'));
     assert.ok(imported.book.elementsByPage['surface.2.back'].some(item => item.type === 'monthly-schedule'));
@@ -1324,7 +1330,10 @@ test('family theme cover reverse becomes editable objects in a standard 28-face 
     const frame = elements.find(item => item.type === 'image-frame');
     assert.equal(frame.image.src, original.src);
     const sampleYear = elements.find(item => item.role === 'event-year');
-    assert.equal(sampleYear.content, source.slots.find(slot => slot.role === 'event-year').previewText);
+    const recordYear = source.editorObjects.find(item => item.role === 'event-year');
+    assert.equal(recordYear.valueSource, 'editable-input');
+    assert.equal(recordYear.exampleText, source.slots.find(slot => slot.role === 'event-year').previewText);
+    assert.equal(sampleYear.content, '');
     assert.equal(sampleYear.binding, undefined);
     assert.equal(draft.book.elementsByPage[cover.id], undefined);
     const title = elements.find(item => item.role === 'title');
@@ -1334,4 +1343,293 @@ test('family theme cover reverse becomes editable objects in a standard 28-face 
     const saved = reopened.book.elementsByPage[reverse.id];
     assert.equal(saved.find(item => item.id === title.id).content, title.content);
     assert.equal(saved.find(item => item.id === frame.id).image.src, frame.image.src);
+});
+
+test('import review retains saved image IDs and reports an unresolved original separately from an empty frame', () => {
+    const {ACDLDesignerOrchestrator: designer, DesignerThemePresets2027: gallery} = engines();
+    const family=gallery.create([],rows=>rows??[]).find(set=>set.set_id==='theme-preset-2027-family-home');
+    const initial=designer.withDesignSpec(family);
+    const reverse=initial.design_spec.pages.find(page=>page.pageRole==='inside-front');
+    const photo=reverse.editorObjects.find(object=>object.type==='image-frame');
+    const bounds=photo.bounds;
+    const id='theme-graphic:00000000-0000-0000-0000-000000000001';
+    initial.image_plan=[{pageNumber:reverse.pageIndex,slots:[{slotId:photo.slotId,assetId:id,usage:'slot'}]}];
+    const selected=JSON.parse(JSON.stringify(designer.withDesignSpec(initial,{keepImagePlan:true})));
+    const objects=selected.design_spec.pages.find(page=>page.pageRole==='inside-front').editorObjects;
+    const linked=objects.find(object=>object.slotId===photo.slotId);
+    assert.deepEqual(linked.bounds,{...bounds});
+    assert.deepEqual(linked.assetRefs,[{assetId:id,usage:'slot',status:'unavailable'}]);
+    assert.ok(objects.some(object=>object.assetMode==='empty-frame'));
+    assert.equal(selected.image_plan[0].slots[0].assetId,id);
+});
+
+test('import review leaves the strip unplaced until preview geometry is available',()=>{
+    const {ACDLDesignerOrchestrator:designer}=engines();
+    const draft=designer.generateDraft(designer.createContext({
+        title:'띠력',description:'',insideFront:'annual',insideBack:'annual',front:'1',back:'2',imageCount:1
+    }),'strip-review',[],()=>[]);
+    const prepared=designer.withDesignSpec(draft);
+    const page=prepared.design_spec.pages.find(page=>page.pageRole==='month-back');
+    const strip=page.editorObjects.find(object=>object.type==='month-date-strip');
+    assert.equal(strip.bounds,null);
+    const measured={x:3,y:87,width:94,height:6};
+    const resolved=designer.withDesignSpec(prepared,{keepImagePlan:true,measured:{
+        [page.pageIndex]:{[strip.slotId]:measured}
+    }});
+    const stored=JSON.parse(JSON.stringify(resolved.design_spec.pages[page.pageIndex-1].editorObjects.find(object=>object.slotId===strip.slotId)));
+    assert.deepEqual(stored.bounds,measured);
+    assert.equal(stored.settings.monthSource,'page');
+    assert.equal(stored.sourceDisplay.dateRows,1);
+});
+
+test('theme import rebuild uses only transferred objects and reports source and editor failures', async () => {
+    await import('../apps/designer-studio/theme-import-preview.js');
+    const bounds = {x:5,y:70,width:90,height:12};
+    const result = globalThis.ACDLThemeImportPreview.build({
+        month:2,
+        unmappedPreviewObjects:['unexported'],
+        editorObjects:[
+            {slotId:'caption', type:'text', bounds, text:'Family Story'},
+            {slotId:'strip', type:'month-date-strip', bounds, sourceDisplay:{dateRows:2}},
+            {slotId:'photo', type:'image-frame', bounds, assetRefs:[{status:'catalog-preview',assetId:'sample'}]},
+            {slotId:'original', type:'image-frame', bounds, assetRefs:[{status:'original-reference',originalAssetId:'a'}]},
+            {slotId:'missing', type:'text', text:'Missing bounds'},
+            {slotId:'memo', type:'shape', bounds}
+        ]
+    }, 2028, ref => ref.originalAssetId === 'a' ? 'https://assets.example/a.png' : null, ref => ref.assetId === 'sample' ? {src:'/sample.webp',fit:'contain'} : null);
+    assert.deepEqual(result.objects.map(object=>object.id), ['caption','strip','photo','original']);
+    assert.deepEqual(result.objects[0].frame,bounds);
+    assert.deepEqual(result.objects[1].payload,{year:2028,month:2,gridRows:6,dateRows:2,startMonth:1});
+    assert.equal(result.objects[2].payload,'/sample.webp');
+    assert.deepEqual(result.objects[2].image,{assetId:'sample',rendition:'preview',fit:'contain',original:'missing'});
+    assert.equal(result.objects[3].payload,'https://assets.example/a.png');
+    const january = globalThis.ACDLThemeImportPreview.build({
+        month:1, editorObjects:[
+            {slotId:'year',type:'text',valueSource:'template-year',bounds},
+            {slotId:'input',type:'text',valueSource:'editable-input',exampleText:'1968',bounds},
+            {slotId:'strip',type:'month-date-strip',valueSource:'page-month',bounds}
+        ]
+    },2027,()=>null,()=>null,{startMonth:3});
+    assert.deepEqual(january.issues,[]);
+    assert.equal(january.objects[0].payload,'2027');
+    assert.equal(january.objects[1].payload,'');
+    assert.equal(january.objects[2].payload.year,2028);
+    assert.deepEqual(result.issues.map(({slotId,source})=>[slotId,source]),
+        [['unexported','source'],['photo','source'],['missing','source'],['memo','editor']]);
+});
+
+test('theme cover hands off each collage image, the background and the year separately', async () => {
+    await import('../apps/designer-studio/theme-import-preview.js');
+    const {ACDLDesignerOrchestrator: engine, DesignerThemePresets2027: gallery} = engines();
+    const family=gallery.create([],rows=>rows??[]).find(set=>set.set_id==='theme-preset-2027-family-home');
+    const cover=family.cover.cover_design;
+    cover.archetype='photo_collage';
+    cover.photos=4;
+    cover.coverStyleTokens={...cover.coverStyleTokens,backgroundAssetId:'bg_geo_02',yearTreatment:'stencil'};
+    cover.wireframe={...cover.wireframe,slots:[
+        {role:'art',xPct:7,yPct:7,wPct:86,hPct:60,zIndex:0,frameColumns:2},
+        {role:'year',xPct:10,yPct:70,wPct:36,hPct:20,zIndex:1,yearGroup:true}
+    ]};
+    family.image_plan=[{pageNumber:1,slots:Array.from({length:4},(_,index)=>({
+        parentSlotId:'p1.art.0',slotId:'p1.art.0.'+(index+1),assetId:'image-'+index,usage:'slot'
+    }))}];
+    const frame={x:8,y:8,width:41,height:28};
+    const design=engine.withDesignSpec(family,{keepImagePlan:true,measured:{1:{'p1.art.0.1':frame}}});
+    const page=design.design_spec.pages[0];
+    const frames=page.editorObjects.filter(object=>object.type==='image-frame');
+    assert.equal(frames.length,4);
+    assert.equal(new Set(frames.map(object=>object.slotId)).size,4);
+    assert.equal(frames.map(object=>object.assetRefs[0]?.assetId).join(','),'image-0,image-1,image-2,image-3');
+    assert.deepEqual(frames[0].bounds,frame);
+    assert.equal(page.editorObjects.find(object=>object.role==='cover-background').assetRefs[0].assetId,'bg_geo_02');
+    assert.equal(page.editorObjects.find(object=>object.role==='calendar-label').text,'CALENDAR');
+    const rebuilt=globalThis.ACDLThemeImportPreview.build(page,2028,()=>null,ref=>({src:'/sample/'+ref.assetId}));
+    assert.equal(rebuilt.objects.find(object=>object.role==='year').payload,'2028');
+    assert.equal(rebuilt.objects.find(object=>object.role==='year').yearStyle.treatment,'stencil');
+    assert.equal(rebuilt.objects.filter(object=>object.type==='image-frame').length,4);
+    await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/calendar-domain-bridge.js');
+    const doc=globalThis.ACDLProjectDocument;
+    const media=Object.fromEntries(rebuilt.objects.filter(object=>object.image&&object.payload)
+        .map(object=>[object.id,{src:object.payload,status:'preview',fit:'contain'}]));
+    const deps={sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},
+        buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths};
+    const options={sizePresetId:'desk-standard'};
+    assert.throws(()=>doc.createThemeDeskDraft({...design,year:2027},options,deps,media),/사진 원본/);
+    const draft=doc.createThemeDeskDraft({...design,year:2027},options,deps,media,{allowMissingOriginals:true});
+    const first=draft.book.pageInstances[0].id;
+    const elements=draft.book.elementsByPage[first];
+    const background=elements.find(element=>element.role==='graphic-library-background');
+    assert.equal(background.type,'image');
+    assert.equal(background.image.src,'/sample/bg_geo_02');
+    const photos=elements.filter(element=>element.type==='image-frame');
+    assert.equal(photos.length,4);
+    assert.deepEqual([photos[0].x,photos[0].y,photos[0].width,photos[0].height],[8,8,41,28]);
+    assert.equal(photos[0].themeAssetStatus,'preview');
+    photos[0].image.src='/test/replacement.webp';
+    const {project:reopened}=doc.migrateProject(JSON.parse(JSON.stringify(draft)));
+    const saved=reopened.book.elementsByPage[first];
+    assert.equal(saved.find(element=>element.id===photos[0].id).image.src,'/test/replacement.webp');
+    assert.equal(saved.find(element=>element.id===photos[1].id).image.src,'/sample/image-1');
+    assert.equal(saved.find(element=>element.id===background.id).image.src,'/sample/bg_geo_02');
+});
+
+test('theme import places adjacent mini calendars and applies measured image fit', async () => {
+    await import('../apps/designer-studio/theme-import-preview.js');
+    const bounds={x:70,y:60,width:13,height:35};
+    const review=globalThis.ACDLThemeImportPreview.build({month:1,editorObjects:[
+        {slotId:'previous',type:'mini-calendar',monthOffset:-1,bounds},
+        {slotId:'next',type:'mini-calendar',monthOffset:1,bounds},
+        {slotId:'image',type:'image-frame',fit:'contain',bounds,assetRefs:[{assetId:'asset'}]}
+    ]},2027,()=>null,()=>({src:'/sample.webp',fit:'cover'}),{startMonth:3});
+    assert.deepEqual(review.objects.slice(0,2).map(({payload})=>[payload.year,payload.month,payload.mini]),
+        [[2027,12,true],[2028,2,true]]);
+    assert.equal(review.objects[2].image.fit,'contain');
+});
+
+test('a transient measurement cannot replace authored family timeline coordinates', () => {
+    const {ACDLDesignerOrchestrator:engine,DesignerThemePresets2027:gallery}=engines();
+    const family=gallery.create([],rows=>rows??[]).find(set=>set.set_id==='theme-preset-2027-family-home');
+    const prepared=engine.withDesignSpec(family);
+    const page=prepared.design_spec.pages.find(face=>face.pageRole==='inside-front');
+    const photo=page.editorObjects.find(object=>object.type==='image-frame');
+    const transient={x:0,y:0,width:100,height:10};
+    const reviewed=engine.withDesignSpec(prepared,{keepImagePlan:true,measured:{[page.pageIndex]:{[photo.slotId]:transient}}});
+    assert.deepEqual(reviewed.design_spec.pages[page.pageIndex-1].editorObjects.find(object=>object.slotId===photo.slotId).bounds,photo.bounds);
+});
+
+test('theme strip preserves two date rows in the shared page renderer', async () => {
+    await import('../apps/designer-studio/page-composition-runtime.js');
+    const runtime=globalThis.ACDLPageCompositionRuntime;
+    const strip=runtime.resolveMonthDateStrip({showWeekday:false,style:{dateRows:2}}, {calendarYear:2028,calendarMonth:2});
+    assert.equal(strip.cells.length,29);
+    assert.equal(strip.dateRows,2);
+    const markup=runtime.renderMonthDateStripMarkup(strip);
+    assert.match(markup,/grid-template-columns:repeat\(16,/);
+    assert.match(markup,/grid-template-columns:repeat\(13,/);
+});
+
+test('cover background and an overlaid photo retain independent asset bindings', async () => {
+    await import('../apps/designer-studio/theme-import-preview.js');
+    const {ACDLDesignerOrchestrator:engine,DesignerThemePresets2027:gallery,DesignerPreviewAssets:assets}=engines();
+    const family=gallery.create([],rows=>rows??[]).find(set=>set.set_id==='theme-preset-2027-family-home');
+    const design=family.cover.cover_design;
+    design.coverStyleTokens={...design.coverStyleTokens,backgroundAssetId:'bg_geo_02'};
+    design.wireframe={...design.wireframe,slots:[{role:'photo',frameIndex:0,zIndex:3,xPct:15,yPct:20,wPct:70,hPct:55}]};
+    const image=assets.selectContextualGroup({title:'Family Story',requiredSubjects:['가족']},[1.4])[0];
+    assert.ok(image.assetId);
+    assert.equal(assets.restoreAsset(image.assetId,1.4,'full_bleed'),null);
+    family.image_plan=[{pageNumber:1,slots:[{
+        parentSlotId:'p1.photo.0',slotId:'p1.photo.0',assetId:image.assetId,usage:'full_bleed',assetUsage:'slot',ratio:1.4
+    }]}];
+    const page=engine.withDesignSpec(family,{keepImagePlan:true}).design_spec.pages[0];
+    const rebuilt=globalThis.ACDLThemeImportPreview.build(page,2027,()=>null,ref=>
+        ref.usage==='cover-background'?{src:'/background.webp'}:assets.importPreviewSource(ref));
+    const photo=rebuilt.objects.find(object=>object.role==='photo');
+    const background=rebuilt.objects.find(object=>object.role==='cover-background');
+    assert.equal(photo.id,'p1.photo.0');
+    assert.equal(photo.payload,image.matched);
+    assert.equal(photo.image.fit,image.fit);
+    assert.equal(background.payload,'/background.webp');
+    assert.ok(background.zIndex<photo.zIndex);
+});
+
+test('number-led theme hands off the grid and month title into the editable draft', async () => {
+    await import('../apps/designer-studio/theme-import-preview.js');
+    await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/calendar-domain-bridge.js');
+    const {ACDLDesignerOrchestrator:engine}=engines();
+    const draft=engine.generateDraft(engine.createContext({title:'숫자로 표현하는 디자인 달력',description:'숫자',front:'5',
+        insideFront:'family-timeline',insideBack:'annual',back:'2',imageCount:1}),'number-led',[],()=>[]);
+    const grid={x:8,y:34,width:84,height:60},title={x:8,y:4,width:84,height:26};
+    const design=engine.withDesignSpec({...draft,year:2027},{measured:{3:{'p3.calendar':grid,'p3.month-label':title}},
+        surfaceStyles:{3:{paper:'#eaf2f7',accent:'#33526a'}}});
+    const january=design.design_spec.pages.find(page=>page.pageIndex===3);
+    const review=globalThis.ACDLThemeImportPreview.build(january,2027,()=>null);
+    assert.equal(review.objects.find(object=>object.role==='calendar').payload.numberLed,true);
+    assert.equal(review.objects.find(object=>object.role==='month-label').payload,'JAN');
+    const project=globalThis.ACDLProjectDocument.createThemeDeskDraft(design,{sizePresetId:'desk-standard'},{
+        sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},
+        buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths
+    },{}, {allowMissingOriginals:true});
+    assert.equal(project.template.masters.calendar.design.gridStyle,'number-led');
+    assert.deepEqual(project.template.masters.calendar.calendarRegion,grid);
+    assert.deepEqual(project.template.masters.calendar.calendarLayout.monthTitle.frame,title);
+    assert.equal(project.book.pageInstances[2].overrides.pageBackgroundColor,'#eaf2f7');
+});
+
+test('all revised annual scheduler designs round-trip into editable desk drafts', async () => {
+    await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/calendar-domain-bridge.js');
+    await import('../apps/designer-studio/scheduler-template-layouts.js');
+    const {SchedulerLayouts:catalog, DesignerThemePresets2027:gallery, ACDLDesignerOrchestrator:engine}=engines(null);
+    const previous=globalThis.SchedulerLayouts;
+    globalThis.SchedulerLayouts=catalog;
+    try{
+        const base=gallery.create([],rows=>rows??[])[0];
+        const options={sizePresetId:'desk-standard'};
+        const dependencies={sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},
+            buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths};
+        for(const layout of catalog.choices('inside-front')){
+            const design=engine.withDesignSpec({...base,year:2027,scheduler_layouts:{annualFrontScheduler:layout.id}});
+            const saved=JSON.parse(JSON.stringify(design));
+            const source=saved.design_spec.pages[1];
+            assert.equal(source.composition.schedulerLayout,layout.id);
+            const photo=source.slots.find(slot=>slot.type==='image');
+            const assets=photo?{[photo.slotId]:{src:'/test/family.webp',status:'original'}}:{};
+            const imported=globalThis.ACDLProjectDocument.createThemeDeskDraft(saved,options,dependencies,assets,{allowMissingOriginals:true});
+            const target=imported.book.pageInstances[1];
+            const objects=imported.book.elementsByPage[target.id];
+            assert.equal(target.schedulerLayout.id,layout.id);
+            for(const slot of source.slots.filter(slot=>slot.lines)){
+                const memo=objects.find(object=>object.id.endsWith(slot.slotId+'.notes'));
+                assert.equal(memo.lineCount,slot.lines);
+            }
+            if(photo)assert.equal(objects.find(object=>object.id.endsWith(photo.slotId+'.photo')).image.src,'/test/family.webp');
+            if(layout.id==='sched_annual_02'){
+                assert.equal(objects.filter(object=>object.type==='event-list').length,12);
+                assert.equal(source.editorObjects.filter(object=>object.valueSource==='project-schedule').length,12);
+            }
+        }
+    }finally{
+        if(previous===undefined)delete globalThis.SchedulerLayouts;
+        else globalThis.SchedulerLayouts=previous;
+    }
+});
+
+test('monthly back writing layouts preserve lines, titles and widgets when imported',async()=>{
+    await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/calendar-domain-bridge.js');
+    await import('../apps/designer-studio/shared-screen-memo.js');
+    await import('../apps/designer-studio/theme-import-preview.js');
+    const {ACDLDesignerOrchestrator:engine}=engines(null);
+    const cases=[['1','memo',10],['6','memo',10],['8','wide-memo',10],['3','',7],['7','',7],['9','',7],
+        ['2','strip-feature'],['2','strip-collage'],['2','strip-two-row'],['12',''],
+        ['12','planner-goals',7],['12','planner-weekly',7],['12','planner-tracker',7],['4',''],['5','']];
+    const size={sizePresetId:'desk-standard'};
+    const dependencies={sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths};
+    for(const [back,variant,lineCount] of cases){
+        const draft=engine.generateDraft(engine.createContext({title:'Monthly notes',description:'Notes',front:'1',insideFront:'annual',
+            insideBack:'annual',back,imageCount:2}),'monthly-back-test',[],()=>[]);
+        const design=engine.withDesignSpec({...draft,year:2027,month_back_design:{variant}});
+        const source=design.design_spec.pages[3];
+        const imported=globalThis.ACDLProjectDocument.createThemeDeskDraft(design,size,dependencies,{}, {allowMissingOriginals:true});
+        const page=imported.book.pageInstances[3],objects=imported.book.elementsByPage[page.id];
+        assert.equal(page.role,'monthly-back');
+        assert.ok(objects.some(object=>object.role==='month-label'));
+        if(lineCount){
+            assert.ok(objects.some(object=>object.type==='memo'&&object.lineCount===lineCount),back+' '+variant);
+            assert.ok(globalThis.ACDLThemeImportPreview.build(source,2027,()=>null).objects.some(object=>object.payload?.lines===lineCount),JSON.stringify({back,variant,memos:source.editorObjects.filter(object=>object.type==="memo")}));
+        }
+        if(variant.startsWith('planner-'))assert.ok(new Set(objects.filter(object=>object.role==='planner-panel').map(object=>object.style.fill)).size>=2);
+        if(back==='4'||back==='5'){
+            const widget=objects.find(object=>object.role==='month-writing-grid');
+            const svg=globalThis.ACDLSharedMemo.renderMonthlyWriting(widget,page,{holidayDates:['2027-01-01']});
+            assert.match(svg,/<svg/);
+            if(back==='4'){
+                assert.match(svg,/fill="#a63d39" font-size="20">1</);
+                assert.match(svg,/fill="#355e80" font-size="20">2</);
+            }else assert.equal((svg.match(/height="34"/g)||[]).length,4);
+        }
+    }
 });

@@ -188,6 +188,33 @@
             ...(imageTreatment ? {imageTreatment} : {}), ...(planner ? {planner,main:['month',...(planner === 'weekly' ? ['weekly-plan'] : []),'goals','checklist','memo']} : {})};
     }
 
+    function monthBackWriting(page, composition) {
+        if(page.role!=='month-back')return {};
+        const {arrangement,side,mini,planner,tracks,imageSide}=composition;
+        if(side?.includes('memo')){
+            const adjacent=side.includes('adjacent-months');
+            const width=(tracks[1]/(tracks[0]+tracks[1]))*92;
+            return {memo:{lines:adjacent?7:10,x:imageSide==='right'?3:97-width,y:33,width,height:adjacent?30:63}};
+        }
+        if(planner){
+            const palette=['#e9f0e1','#f7e6dc','#e5edf6'];
+            const panel=(id,title,lines,x,y,w,h,fill)=>({slotId:`p${page.number}.planner.${id}`,role:'planner-note',type:'memo',
+                title,lines,xPct:x,yPct:y,wPct:w,hPct:h,style:{backgroundColor:fill}});
+            const panels=[];
+            const weekly=planner==='weekly';
+            if(weekly){
+                [...'월화수목금토일'].forEach((day,i)=>panels.push(panel('day.'+i,day,1,3+i*13.5,18,13,25,'#edf0e7')));
+                panels.push(panel('goals','월간 목표',6,3,46,28,50,palette[0]));
+            }else if(planner==='tracker'){
+                for(let i=0;i<3;i++)panels.push(panel('goal.'+i,'목표 '+(i+1)+' · 날짜 · 점수',2,3+i*31.5,18,30.5,25,palette[0]));
+            }else panels.push(panel('goals','월간 목표',3,3,18,94,25,palette[0]));
+            panels.push(panel('todo','할 일',7,weekly?32:3,46,weekly?28:46,50,palette[1]));
+            panels.push(panel('notes','메모',7,weekly?61:51,46,weekly?36:46,50,palette[2]));
+            return {panels};
+        }
+        return {headerCopy:arrangement==='rows'||arrangement==='monthly-planner'};
+    }
+
     function reviewComposition(page,draft) {
         const schedulerLayout = window.SchedulerLayouts.selection(draft,page);
         if (schedulerLayout) {
@@ -578,5 +605,5 @@
         return page?.slots.map(slot=>({...slot, selection:assets.restoreAsset(slot.assetId,slot.ratio,slot.assetUsage ?? slot.usage) ?? {}})) ?? [];
     }
 
-    window.LayoutArchitect = Object.freeze({version,contractVersion,schedulerSlots,describeHandoff,planImages,imageSelections,imageQuery,imageRatio,copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, canRecommendFaceType, recommendFaceType, refineFace, monthBackVariants, monthBackComposition, familyTimelineSlots, monthGrid, coverLayoutFor,planCoverYear, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
+    window.LayoutArchitect = Object.freeze({version,contractVersion,schedulerSlots,describeHandoff,planImages,imageSelections,imageQuery,imageRatio,copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, canRecommendFaceType, recommendFaceType, refineFace, monthBackVariants, monthBackComposition, monthBackWriting, familyTimelineSlots, monthGrid, coverLayoutFor,planCoverYear, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
 })();

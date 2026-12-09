@@ -804,6 +804,12 @@
     });
   }
 
+  function themeBounds(object) {
+    const {x,y,width,height} = object?.bounds ?? {};
+    return [x,y,width,height].every(Number.isFinite) && width > 0 && height > 0
+      ? [x,y,width,height] : null;
+  }
+
   // Convert the editable source slots, including intentionally empty photo frames.
   function prepareFamilyTimeline(spec, resolvedPhotos = {}) {
     if (spec?.schemaVersion !== 'designer-slots.v1' || !Array.isArray(spec.pages)) {
@@ -819,6 +825,7 @@
     }
     const pendingPhotos = [];
     const slotIds = new Set();
+    const objects = new Map((source.editorObjects ?? []).map(object => [object.slotId, object]));
     const elements = source.slots.map(slot => {
       const { slotId, xPct, yPct, wPct, hPct, role } = slot;
       if (typeof slotId !== 'string' || !slotId || slotIds.has(slotId) ||
@@ -827,9 +834,12 @@
         throw new RangeError('가족 연대기의 개체 ID 또는 배치를 확인해 주세요.');
       }
       slotIds.add(slotId);
+      const object = objects.get(slotId);
+      const received = themeBounds(object);
+      const [x,y,width,height] = received ?? [xPct + inset,yPct,wPct * (1 - inset / 50),hPct];
       const element = {
-        id: `theme.family-timeline.${slotId}`, role, x: xPct + inset, y: yPct,
-        width: wPct * (1 - inset / 50), height: hPct, zIndex: 1
+        id: `theme.family-timeline.${slotId}`, role, x,y,width,height,zIndex:object?.zIndex ?? 1,
+        themeOrigin:{slotId,placement:received?'transferred':'source-slot',valueSource:object?.valueSource}
       };
       if (role === 'photo') {
         // The caller supplies a resolved original from the editor asset pipeline.
@@ -839,6 +849,7 @@
           pendingPhotos.push({ slotId, assetIds: slot.previewBindings.map(binding => binding.assetId).filter(Boolean) });
         }
         return { ...element, type: 'image-frame', fit: 'cover',
+          themeAssetStatus:src?(original.status??'original'):(slot.previewBindings?.length?'unresolved':'empty-frame'),
           image: { ...(src ? { src } : {}), fit: 'cover', focalPoint: { x: 0.5, y: 0.5 } },
           style: { background: '#e8e4de', stroke: '#a8a29e', strokeWidth: 1, borderRadius: 3 }
         };
@@ -847,7 +858,7 @@
       const text = slot.textStyle ?? {};
       const heading = role === 'title' || role === 'subtitle';
       const year = role === 'event-year';
-      return { ...element, type: 'text', content: String(slot.defaultText ?? slot.previewText ?? ''),
+      return { ...element, type: 'text', content: object?.valueSource === 'editable-input' ? '' : String(object?.text ?? slot.defaultText ?? slot.previewText ?? ''),
         style: {
           fontSize: (text.sizeCqw > 0 ? text.sizeCqw : role === 'title' ? 4 : 1.5) * 10,
           fontReferenceWidthPx: 1000, fontWeight: text.weight ?? (role === 'title' ? 700 : 400),
@@ -890,7 +901,8 @@
     const draft = createProject({ ...options, year, startMonth, type: 'desk',
       template: 'minimal', frontInsertCount: 0, rearInsertCount: 0 }, dependencies);
     const mapping = mapDeskThemePages(draft, spec);
-    applyFamilyTimeline(draft, spec, resolvedPhotos, { allowMissingOriginals });
+    const timeline = spec.pages.find(page=>page.pageRole==='inside-front')?.arrangement==='family-timeline';
+    if(timeline) applyFamilyTimeline(draft, spec, resolvedPhotos, { allowMissingOriginals });
     draft.template.metadata = { name: design.title, description: design.description ?? '',
       edition: year, isStandard: false, state: 'draft' };
     draft.template.themeSource = { setId: design.set_id, schemaVersion: spec.schemaVersion };
@@ -899,48 +911,85 @@
       source.pageRole === 'month-front' && source.slots.some(slot => slot.role === 'memo'))
       ? { x: 4, y: 13, width: 60, height: 82 } : { x: 4, y: 13, width: 92, height: 82 };
 
+    const numberPage=mapping.find(({source})=>source.arrangement==='number-month')?.source;
+    if(numberPage){
+      const calendar=draft.template.masters.calendar;
+      const bounds=role=>numberPage.editorObjects?.find(object=>object.role===role)?.bounds;
+      calendar.design={...calendar.design,gridStyle:'number-led',monthTitleStyle:'english-month',monthTitleAlign:'center'};
+      calendar.calendarOverrides={...calendar.calendarOverrides,gridStyle:'number-led',monthTitleStyle:'english-month',monthTitleAlign:'center'};
+      if(bounds('calendar'))calendar.calendarRegion={...bounds('calendar')};
+      calendar.calendarLayout={...calendar.calendarLayout,monthTitle:{
+        frame:{...(bounds('month-label')??{x:8,y:4,width:84,height:24})},
+        style:{composition:'english',englishFormat:'short',englishSize:200,fontWeight:900,align:'center'}
+      }};
+      draft.settings.showAdjacentMiniCalendars=false;
+    }
     const warnings = [];
     for (const { source, target } of mapping) {
-      if (target.role === 'cover-back') continue;
+      if (timeline && target.role === 'cover-back') continue;
+      const schedulerId=source.composition?.schedulerLayout;
+      if(schedulerId&&root.ACDLSchedulerTemplateLayouts?.roleFor(target)){
+        root.ACDLSchedulerTemplateLayouts.apply(draft,target,schedulerId,resolvedPhotos);
+        for(const slot of source.slots.filter(slot=>slot.type==='image'&&slot.previewBindings?.length)){
+          const asset=resolvedPhotos[slot.slotId];
+          if(!asset?.src||asset.status==='preview')warnings.push({pageIndex:source.pageIndex,slotId:slot.slotId});
+        }
+        if(source.style?.background?.color)target.overrides.pageBackgroundColor=source.style.background.color;
+        continue;
+      }
       const elements = [];
       const add = (type, role, bounds, values = {}) => elements.push({
         id: `theme.${target.id}.${elements.length + 1}`, type, role, zIndex: elements.length + 1,
         x: bounds[0], y: bounds[1], width: bounds[2], height: bounds[3], ...values
       });
-      const text = (role, content, bounds, style = {}) => add('text', role, bounds, {
+      const text = (role, content, bounds, style = {}, fields = {}) => add('text', role, bounds, {
+        ...fields,
         content: String(content), style: { padding: 0, fontSize: 22, fontReferenceWidthPx: 1000,
           color: source.style?.ink ?? '#292524', verticalAlign: 'middle', ...style }
       });
       const slots = source.slots;
+      const objects = new Map((source.editorObjects ?? []).map(object => [object.slotId, object]));
       const columns = Math.min(6, Math.max(2, Number(source.composition?.columns) || 4));
       const cardWidth = 92 / columns;
       const cardHeight = 79 / Math.ceil(12 / columns);
       const cardX = index => 4 + index % columns * cardWidth;
       const cardY = index => 15 + Math.floor(index / columns) * cardHeight;
       const positioned = slot => [slot.xPct, slot.yPct, slot.wPct ?? slot.widthPct, slot.hPct];
-      const boundsFor = (slot, fallback) => positioned(slot).every(Number.isFinite) ? positioned(slot) : fallback;
-      const images = slots.filter(slot => slot.type === 'image' || slot.role === 'art');
+      const boundsFor = (slot, fallback) => themeBounds(objects.get(slot.slotId)) ??
+        (positioned(slot).every(Number.isFinite) ? positioned(slot) : fallback);
+      const origin = slot => slot ? {themeOrigin:{slotId:slot.slotId,
+        placement:themeBounds(objects.get(slot.slotId))?'transferred':'fallback',
+        valueSource:objects.get(slot.slotId)?.valueSource}} : {};
+      const deliveredImages=(source.editorObjects??[]).filter(object=>['image','image-frame'].includes(object.type));
+      const images=deliveredImages.length ? deliveredImages : slots.filter(slot=>slot.type==='image'||slot.role==='art');
       const imageSide = source.composition?.imageSide === 'right';
       const stacked = source.arrangement === 'rows';
       images.forEach((slot, index) => {
-        const original = Object.hasOwn(resolvedPhotos, slot.slotId) ? resolvedPhotos[slot.slotId]?.src : null;
-        if (!original && slot.previewBindings?.some(binding => binding.assetId)) {
+        const asset = Object.hasOwn(resolvedPhotos, slot.slotId) ? resolvedPhotos[slot.slotId] : null;
+        const original = asset?.src;
+        if ((!original || asset?.status==='preview') && (slot.assetRefs??slot.previewBindings)?.some(binding => binding.assetId)) {
           warnings.push({ pageIndex: source.pageIndex, slotId: slot.slotId });
         }
         const fallback = target.role === 'monthly-front' ? [68, 54, 28, 38]
           : stacked ? [4 + index * 92 / images.length, 7, 88 / images.length, 68]
           : [imageSide ? 46 : 4, 8 + index * 80 / images.length, 50, 76 / images.length];
-        const fit = slot.fit === 'contain' ? 'contain' : 'cover';
-        add('image-frame', slot.role, boundsFor(slot, fallback), {
-          fit, image: { ...(original ? { src: original } : {}), fit, focalPoint: { x: 0.5, y: 0.5 } }
+        const fit = (slot.fit??asset?.fit) === 'contain' ? 'contain' : 'cover';
+        const isBackground=slot.role==='cover-background';
+        if(isBackground && !original)return;
+        add(isBackground?'image':'image-frame',isBackground?'graphic-library-background':slot.role,boundsFor(slot,fallback),{
+          ...origin(slot),...(isBackground?{zIndex:0}:{}),fit,
+          themeAssetStatus:original?(asset.status??'original'):(slot.assetMode==='empty-frame'?'empty-frame':'unresolved'),image: { ...(original ? { src: original } : {}), fit, focalPoint: { x: 0.5, y: 0.5 } }
         });
       });
       if (target.role === 'monthly-back' && source.arrangement === 'monthly-planner') {
-        text('planner-month', `${target.calendarMonth}월`, [4, 4, 92, 9], { fontSize: 30, fontWeight: 700 });
-        add('monthly-schedule', 'monthly-schedule', [4, 17, 45, 68], { title: '이달의 일정', maxItems: 10 });
+        if(!slots.some(slot=>slot.role==='month-label'))text('planner-month', `${target.calendarMonth}월`, [4, 4, 24, 9], { fontSize: 30, fontWeight: 700 });
+        const schedule = slots.find(slot => slot.role === 'events');
+        add('monthly-schedule', 'monthly-schedule', schedule ? boundsFor(schedule,[4,17,45,68]) : [4,17,45,68],
+          { title:'이달의 일정',maxItems:10,...origin(schedule) });
       }
       if (source.arrangement === 'annual') {
-        add('year-calendar', 'year-calendar', [4, 8, 92, 87], { columns: source.composition?.columns ?? 4,
+        const annual=slots.find(slot=>slot.role==='monthly-calendars');
+        add('year-calendar', 'year-calendar', annual?boundsFor(annual,[4,8,92,87]):[4,8,92,87], { columns: source.composition?.columns ?? 4,
           startMonth, monthCount: 12, rowsMode: 'inherit', showWeekdayHeader: true });
       }
       if (['scheduler', 'scheduler-layout'].includes(source.arrangement)) {
@@ -952,19 +1001,54 @@
             { memoLayout: 'lines', title: '', lineCount: 3 });
         });
       }
-      if (slots.some(slot => slot.role === 'memo')) {
-        const bounds = target.role === 'monthly-front'
-          ? [68, 28, 28, images.length ? 24 : 64] : [imageSide ? 4 : 54, 27, 42, 65];
-        add('memo', 'memo', bounds, { memoLayout: 'lines', title: '', lineCount: 6 });
+      for(const memoSlot of slots.filter(slot=>slot.type==='memo')){
+        if(memoSlot.role==='month-writing-grid'){
+          add('memo',memoSlot.role,boundsFor(memoSlot,[3,19,94,77]),{
+            memoLayout:memoSlot.memoLayout,habitRows:memoSlot.habitRows,hideTitle:true,...origin(memoSlot)
+          });
+          if(!slots.some(slot=>slot.role==='month-label')){
+            const title=memoSlot.memoLayout==='habit-tracker'?`${target.calendarMonth}월 기록표`:
+              new Intl.DateTimeFormat('en',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(target.calendarYear,target.calendarMonth-1,1))).toUpperCase();
+            text('month-label',title,[4,4,26,10],{fontSize:35,fontWeight:700});
+          }
+          continue;
+        }
+        const fallback=target.role==='monthly-front'?[68,28,28,images.length?24:64]:[imageSide?4:54,27,42,65];
+        const bounds=boundsFor(memoSlot,fallback);
+        if(memoSlot.role==='planner-note'){
+          const [x,y,w,h]=bounds;
+          add('shape','planner-panel',bounds,{shapeType:'rect',style:{fill:memoSlot.style?.backgroundColor??'#ffffff',stroke:'#d7dce5',strokeWidth:.5}});
+          const band=Math.min(4,h/4);
+          text('planner-panel-title',memoSlot.title,[x+.8,y+.3,w-1.6,band],{fontSize:15,fontWeight:650});
+          if(/\.day\./.test(memoSlot.slotId))add('shape','planner-weekday-rule',[x+.8,y+band+.3,w-1.6,.2],{shapeType:'rect',style:{fill:'#cbd4c8'}});
+          add('memo','memo',[x+.6,y+band+.6,w-1.2,h-band-1.2],{memoLayout:'lines',hideTitle:true,lineCount:memoSlot.lines,...origin(memoSlot)});
+          continue;
+        }
+        add('memo','memo',bounds,{memoLayout:'lines',title:'',hideTitle:Number.isInteger(memoSlot.lines),lineCount:memoSlot.lines??6,...origin(memoSlot)});
       }
-      if (slots.some(slot => slot.role === 'date-strip')) {
-        add('month-date-strip', 'month-date-strip', [4, 82, 92, 12], { monthSource: 'page', showDate: true, showWeekday: true });
+      const strip = slots.find(slot => slot.role === 'date-strip');
+      if (strip) {
+        const display = objects.get(strip.slotId)?.settings;
+        add('month-date-strip','month-date-strip',boundsFor(strip,[4,82,92,12]),{
+          monthSource:'page', showDate:display?.showDate ?? true, showWeekday:display?.showWeekday ?? true,
+          style:{dateRows:objects.get(strip.slotId)?.sourceDisplay?.dateRows}, ...origin(strip)
+        });
       }
-      if (target.role === 'monthly-front' && slots.some(slot => slot.role === 'adjacent-months')) {
-        add('mini-calendar-prev', 'mini-calendar-prev', [68, 57, 28, 17]);
-        add('mini-calendar-next', 'mini-calendar-next', [68, 76, 28, 17]);
+      const minis=(source.editorObjects??[]).filter(object=>object.type==='mini-calendar');
+      const miniTypes={'-1':'mini-calendar-prev',0:'mini-calendar',1:'mini-calendar-next'};
+      for(const mini of minis){
+        const type=miniTypes[mini.monthOffset??0];
+        const bounds=themeBounds(mini);
+        if(type&&bounds)add(type,type,bounds,origin(mini));
       }
-      slots.filter(slot => slot.type === 'text' || slot.role === 'year').forEach(slot => {
+      if(!minis.length&&target.role==='monthly-front'&&slots.some(slot=>slot.role==='adjacent-months')){
+        add('mini-calendar-prev','mini-calendar-prev',[68,57,13,30]);
+        add('mini-calendar-next','mini-calendar-next',[83,57,13,30]);
+      }
+      const textSlots=target.role==='cover-front'&&(source.editorObjects??[]).some(object=>object.role==='year'&&object.type==='text')
+        ? source.editorObjects.filter(object=>object.type==='text') : slots.filter(slot=>slot.type==='text'||slot.role==='year');
+      textSlots.forEach(slot => {
+        if(source.arrangement==='number-month'&&['month-label','month-watermark'].includes(slot.role))return;
         if (slot.role === 'scheduler-card') {
           const index = months.findIndex(page => page.calendarMonth === slot.month);
           if (index < 0) return;
@@ -972,17 +1056,20 @@
             cardWidth - 1, cardHeight * 0.24], { fontSize: 13 });
           return;
         }
-        const content = slot.role === 'year' ? year : slot.defaultText ?? slot.previewText;
+        const object = objects.get(slot.slotId);
+        const boundYear = object?.valueSource === 'template-year' || slot.role === 'year';
+        const content = boundYear ? year : object?.text ?? slot.defaultText ?? slot.previewText;
         if (!content) return;
         const fallback = slot.role === 'year' ? [5, 8, 90, 15]
           : target.role === 'monthly-front' ? [68, 13, 28, 12]
+          : target.role === 'monthly-back' && (['rows','monthly-planner'].includes(source.arrangement)||slot.role==='month-heading') ? [28,4,58,10]
           : target.role === 'monthly-back' ? [imageSide ? 4 : 54, 16, 42, 10]
           : [5, slot.role === 'page-heading' ? 4 : 73, 90, 10];
         const bounds = boundsFor(slot, fallback);
         const fontSize = (slot.textStyle?.sizeCqw ?? (slot.role === 'year' ? 5 : 2.2)) * 10;
-        if (target.role === 'cover-front' && slot.role === 'year' && source.coverYearFormat === 'year-calendar') {
+        if (target.role === 'cover-front' && slot.role === 'year' && source.coverYearFormat === 'year-calendar' && !textSlots.some(item=>item.role==='calendar-label')) {
           const [x, y, width, height] = bounds;
-          text('year', content, [x, y, width, height * 0.72], { fontSize, fontWeight: 700 });
+          text('year', content, [x, y, width, height * 0.72], { fontSize, fontWeight: 700 }, {binding:'calendar.year',...origin(slot)});
           text('year-calendar-label', 'CALENDAR', [x, y + height * 0.72, width, height * 0.28],
             { fontSize: fontSize * 0.32, fontWeight: 600 });
           return;
@@ -990,12 +1077,20 @@
         text(slot.role, content, bounds, {
           fontSize,
           fontWeight: slot.textStyle?.weight ?? 500, textAlign: slot.textStyle?.align ?? 'left',
+          ...(slot.textStyle?.color?{color:slot.textStyle.color}:{}),
           ...(slot.textStyle?.family ? { fontFamily: slot.textStyle.family } : {})
-        });
+        }, {...origin(slot), ...(boundYear ? {binding:'calendar.year'} : {})});
       });
       if (source.style?.background?.color) target.overrides.pageBackgroundColor = source.style.background.color;
       draft.book.elementsByPage[target.id] = elements;
     }
+    if(timeline){
+      const reverse=draft.book.pageInstances.find(page=>page.role==='cover-back');
+      for(const element of draft.book.elementsByPage[reverse.id]??[]){
+        if(['preview','unresolved'].includes(element.themeAssetStatus))warnings.push({pageIndex:2,slotId:element.themeOrigin.slotId});
+      }
+    }
+    if (warnings.length) draft.template.themeSource.assetWarnings=warnings;
     if (warnings.length && !allowMissingOriginals) throw new Error('시안 사진 원본을 먼저 확인해 주세요.');
     return draft;
   }

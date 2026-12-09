@@ -577,7 +577,8 @@
         const usedPreviewImages = new Map();
         const preview = window.DesignerPreviewAssets;
         const authoredImage = illustrationSource?.(item.illustration_image);
-        const planFor = slot => imageSelections?.filter(entry=>entry.parentSlotId===`p1.${slot.role}.${slot.frameIndex ?? slot.zIndex}`);
+        const slotKey = slot => `p1.${slot.role}.${slot.frameIndex ?? slot.zIndex}`;
+        const planFor = slot => imageSelections?.filter(entry=>(entry.parentSlotId??entry.slotId)===slotKey(slot));
         const presetImage = !imageSelections && previewQuery && !authoredImage ? preview.selectCoverAsset(item.preview_file,'slot') : null;
         let usedPresetImage = false;
         const fullBleed = !imageSelections && previewQuery && !design.yearOnly && !authoredImage && layout.archetype === 'full_bleed_overlay'
@@ -602,7 +603,7 @@
             const rows = Math.ceil(count/columns);
             return `<div class="grid h-full auto-rows-fr gap-1" style="grid-template-columns:repeat(${columns},minmax(0,1fr))">
                 ${Array.from({length:count}, (_,index) =>
-                    `<div class="design-object-frame relative grid place-items-center min-h-0 min-w-0 overflow-hidden rounded border border-dashed" style="background:${paper};border-color:${accent}">${sample(slot,slot.role === 'art' && design.photos ? 'photo' : 'illustration',columns,rows,index)}</div>`).join('')}</div>`;
+                    `<div data-import-object="p1.${slot.role}.${slot.frameIndex ?? slot.zIndex}${count>1?'.'+(index+1):''}" class="design-object-frame relative grid place-items-center min-h-0 min-w-0 overflow-hidden rounded border border-dashed" style="background:${paper};border-color:${accent}">${sample(slot,slot.role === 'art' && design.photos ? 'photo' : 'illustration',columns,rows,index)}</div>`).join('')}</div>`;
         };
         const renderCopy = slot => coverCopyBoxes(item,design,slot).map(box =>
             `<div class="absolute grid content-center" style="top:${100*(box.yPct-slot.yPct)/slot.hPct}%;width:100%;height:${100*box.hPct/slot.hPct}%">${window.VisualStylist.renderCopyBox(box,escapeHtml)}</div>`).join('');
@@ -645,7 +646,7 @@
                     ? preview.renderSelection(planFor(slot)?.[0]?.selection ?? {}) : fullBleed?.matched ? preview.renderSelection(fullBleed) : label(slot),
             symbol:label,
             caption:slot => renderCopy(slot),
-            photo:slot => `<div class="design-object-frame relative grid h-full place-items-center overflow-hidden" style="background:${accent}20;border-radius:${Number(style.frameEffects?.radius) || 0}px">${sample(slot,'photo')}</div>` ,
+            photo:slot => `<div data-import-object="${slotKey(slot)}" class="design-object-frame relative grid h-full place-items-center overflow-hidden" style="background:${accent}20;border-radius:${Number(style.frameEffects?.radius) || 0}px">${sample(slot,'photo')}</div>` ,
             title:slot => renderCopy(slot),
             panel:() => `<div class="h-full" style="background:${accent}66"></div>`,
             circle:() => '<div class="mx-auto h-full aspect-square rounded-full bg-white"></div>',
@@ -656,12 +657,12 @@
             line:() => '<div class="border-t border-current"></div>',
             blank:slot => {
                 const image = planFor(slot)?.[0]?.selection ?? presetImage;
-                return `<div class="design-object-frame grid h-full ${image?.matched ? 'grid-cols-[2fr_1fr]' : ''} place-items-center rounded border border-dashed border-current">${renderObjectHint('shape')}${image?.matched ? `<div class="relative h-full w-full">${preview.renderSelection(image)}</div>` : ''}</div>`;
+                return `<div class="design-object-frame grid h-full ${image?.matched ? 'grid-cols-[2fr_1fr]' : ''} place-items-center rounded border border-dashed border-current">${renderObjectHint('shape')}${image?.matched ? `<div data-import-object="${slotKey(slot)}" class="relative h-full w-full">${preview.renderSelection(image)}</div>` : ''}</div>`;
             },
             index:slot => {
                 const grid = `<div class="grid h-full grid-cols-4 grid-rows-3 gap-1">${tiles()}</div>`;
                 const image = planFor(slot)?.[0]?.selection ?? presetImage;
-                return image?.matched ? `<div class="grid h-full grid-cols-[2fr_1fr] gap-2">${grid}<div class="relative">${preview.renderSelection(image)}</div></div>` : grid;
+                return image?.matched ? `<div class="grid h-full grid-cols-[2fr_1fr] gap-2">${grid}<div data-import-object="${slotKey(slot)}" class="relative">${preview.renderSelection(image)}</div></div>` : grid;
             },
             scatter:() => `<div class="grid grid-cols-12 gap-1">${tiles(true)}</div>`
         };

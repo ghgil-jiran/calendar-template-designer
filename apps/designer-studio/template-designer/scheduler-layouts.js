@@ -232,12 +232,14 @@
             labels.forEach((label,index)=>put(prefix+'.'+index,type,label,x+(index%columns)*w/columns,y+Math.floor(index/columns)*h/rows,w/columns,h/rows));
         };
         const months = Array.from({length:12},(_,index)=>index+1);
-        const schedule = (index,x,y,w,h) => {
+        const monthColors = ['#edf3fb','#f8eaf0','#edf5e8','#fcf1dd','#eeeafb','#e4f3ef',
+            '#faeade','#e8eef6','#f5eddb','#f0eaf1','#e5eff3','#f6e8e4'];
+        const schedule = (index,x,y,w,h,extra) => {
             const events = draft.months?.find(item=>item.month===index)?.events ?? [];
             const content = (Array.isArray(events) ? events : []).map(event=>typeof event==='string' ? event : [event?.date,event?.title].filter(Boolean).join(' '));
-            put('events.'+index,'schedule',index+'월',x,y,w,h,{month:index,content,binding:{source:'template-editor.schedule',field:'events',month:index}});
+            put('events.'+index,'schedule',index+'월',x,y,w,h,{month:index,content,binding:{source:'template-editor.schedule',field:'events',month:index},...extra});
         };
-        const mini = (index,x,y,w,h) => put('calendar.'+index,'monthly-calendar',index+'월',x,y,w,h,{month:index,grid:monthGrid(year,index)});
+        const mini = (index,x,y,w,h,extra) => put('calendar.'+index,'monthly-calendar',index+'월',x,y,w,h,{month:index,grid:monthGrid(year,index),...extra});
         const grid = monthGrid(year,month);
         const days = Array.from({length:grid.days},(_,index)=>index+1);
         const dates = days.map(day=>day+'일');
@@ -248,23 +250,45 @@
         });
         put('heading','text',`${year}${page.month ? '년 '+month+'월' : ''} · ${entry.title}`,3,3,94,8);
         switch(entry.index) {
-            case 0: tile(months.map(i=>i+'월'),4); break;
-            case 1: months.forEach(i=>schedule(i,3+(i-1)*94/12,14,94/12,82)); break;
+            case 0:
+            case 1:
+                months.forEach((i,index)=>{
+                    const x=3+index%4*23.5,y=14+Math.floor(index/4)*82/3;
+                    if(entry.index===0) put('card.'+index,'memo',i+'월',x,y,23.5,82/3,{lines:5});
+                    else schedule(i,x,y,23.5,82/3,{lines:5});
+                });
+                break;
             case 2:
-                tile(months.map(i=>i+'월'),12,{y:14,h:10,type:'text',prefix:'timeline'});
-                tile(['함께한 순간','가장 기억에 남는 일','우리의 이야기','다음 해에 하고 싶은 일'],2,{x:25,y:26,w:72,h:70});
-                tile(['사진','사진'],1,{x:3,y:26,w:22,h:70,type:'image',prefix:'photo'});
+                months.forEach((i,index)=>{
+                    const x=3+index%4*23.5,y=14+Math.floor(index/4)*82/3;
+                    put('card.'+index,'memo',i+'월',x,y,23.5,82/3,{fill:monthColors[index],lines:4,photo:true});
+                    put('photo.'+index,'image','',x+1,y+5,8,19);
+                });
                 break;
             case 3:
-                tile(['Q1','Q2','Q3','Q4'],1,{w:20,type:'checklist'});
-                tile(months.map(i=>i+'월'),3,{x:23,w:74,type:'timeline',prefix:'roadmap'});
+                months.forEach((i,index)=>{
+                    const quarter=Math.floor(index/3),y=14+quarter*20.5;
+                    if(index%3===0)put('card.'+quarter,'checklist','Q'+(quarter+1),3,y,20,20.5,{fill:monthColors[quarter],lines:3});
+                    put('roadmap.'+index,'memo',i+'월',23+index%3*74/3,y,74/3,20.5,{fill:monthColors[quarter],lines:3});
+                });
                 break;
-            case 4: tile(['Q1 · 봄','Q2 · 여름','Q3 · 가을','Q4 · 겨울'],2,{type:'checklist'}); break;
-            case 5: tile(months.map(i=>'도전 '+i),4,{type:'stamp'}); break;
-            case 6: tile(['여행','독서','건강','취미','재테크','관계'],3,{type:'progress'}); break;
+            case 4:
+                ['Q1 · 봄','Q2 · 여름','Q3 · 가을','Q4 · 겨울'].forEach((label,index)=>
+                    put('card.'+index,'checklist',label,3+index%2*47,14+Math.floor(index/2)*41,47,41,{fill:monthColors[index],lines:5}));
+                break;
+            case 5:
+                months.forEach((i,index)=>
+                    put('card.'+index,'stamp','도전 '+i,3+index%4*23.5,14+Math.floor(index/4)*82/3,23.5,82/3,{fill:monthColors[index],editable:true}));
+                break;
+            case 6:
+                ['여행','독서','건강','취미','재테크','관계'].forEach((label,index)=>
+                    put('card.'+index,'progress',label,3+index%3*94/3,14+Math.floor(index/3)*41,94/3,41,{fill:monthColors[index],lines:5}));
+                break;
             case 7:
-                months.forEach(i=>mini(i,3+((i-1)%3)*15,14+Math.floor((i-1)/3)*20.5,15,20.5));
-                tile(months.map(i=>i+'월 · 핵심 목표 3가지'),2,{x:49,w:48,type:'goal',prefix:'goals'});
+                months.forEach((i,index)=>{
+                    mini(i,3+index%3*15,14+Math.floor(index/3)*20.5,15,20.5,{fill:monthColors[index]});
+                    put('goals.'+index,'goal',i+'월 · 핵심 목표 3가지',49+index%2*24,14+Math.floor(index/2)*82/6,24,82/6,{fill:monthColors[index],lines:7});
+                });
                 break;
             case 8: {
                 const cells = Array.from({length:grid.weekRows*7},(_,index)=>dates[index-grid.offset] ?? '');
@@ -310,5 +334,6 @@
         return slots.map(slot=>['habit','progress'].includes(slot.type) ? {...slot,count:slot.type==='habit' ? grid.days : 10} : slot);
     }
 
-    window.SchedulerLayouts = Object.freeze({fields,get,recommend,selection,elements});
+    window.SchedulerLayouts = Object.freeze({fields,get,recommend,selection,elements,
+        choices:role=>[...byId.values()].filter(item=>item.scope===scopeFor(role))});
 })();

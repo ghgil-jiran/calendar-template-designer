@@ -81,6 +81,48 @@
     }).join('');
     return '<svg class="shared-daily-plan" style="font-family:'+escapeText(String(style.fontFamily||'inherit').replace(/[;{}]/g,''))+'" data-memo-layout="daily-plan" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 1000 900" preserveAspectRatio="none" role="img" aria-label="'+model.year+'년 '+model.month+'월 '+escapeText(model.title)+'"><text x="500" y="48" text-anchor="middle" fill="'+accent+'" font-size="'+(35*titleScale)+'" font-weight="700">'+model.month+'월의</text><text x="500" y="100" text-anchor="middle" fill="'+accent+'" font-size="'+(40*titleScale)+'" font-weight="700">'+escapeText(model.title)+'</text>'+rows+'<path d="M88 136V888 M500 136V888 M588 136V888" stroke="'+line+'" stroke-width=".7"/></svg>';
   }
+  function renderMonthlyWriting(element, page, defaults = {}) {
+    if(!['month-writing-grid','habit-tracker'].includes(element.memoLayout))return '';
+    const year=Number(page?.calendarYear??defaults.year),month=Number(page?.calendarMonth);
+    if(!Number.isInteger(year)||!Number.isInteger(month)||month<1||month>12)return '';
+    const dayCount=new Date(Date.UTC(year,month,0)).getUTCDate(), weekdays=[...'일월화수목금토'];
+    const text=(x,y,value,size=22,color='#24372d')=>`<text x="${x}" y="${y}" fill="${color}" font-size="${size}">${escapeText(value)}</text>`;
+    const rect=(x,y,w,h,fill,stroke='none')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}"/>`;
+    let content;
+    if(element.memoLayout==='habit-tracker'){
+      const rows=Array.isArray(element.habitRows)&&element.habitRows.length ? element.habitRows.slice(0,5)
+        : [{label:'운동',mode:'check'},{label:'식단 기록',mode:'check'},{label:'금주',mode:'check'},{label:'달리기 · km',mode:'write'},{label:'몸무게 · kg',mode:'write'}];
+      const fills=['#dfe8d8','#dce8f3','#f5e5cd','#eadff0'];
+      content=Array.from({length:4},(_,period)=>{
+        const x=period%2*508,y=Math.floor(period/2)*308,first=period*8+1;
+        const dates=Array.from({length:Math.min(8,dayCount-first+1)},(_,index)=>first+index);
+        return rect(x,y,492,292,'#fffdf7')+rect(x,y,492,34,fills[period])+text(x+8,y+24,'일자',21)
+          + dates.map((day,index)=>text(x+123+index*45,y+24,day,20)).join('')
+          + rows.map((row,index)=>{
+            const top=y+47+index*48;
+            return text(x+8,top+24,row.label,17)+dates.map((_,col)=>{
+              const left=x+122+col*45;
+              return row.mode==='check'?rect(left,top+3,17,17,'none','#577062')
+                : `<path d="M${left} ${top+23}h27" stroke="#577062"/>`;
+            }).join('');
+          }).join('');
+      }).join('');
+    }else{
+      const weekStart=element.weekStart==='monday'||defaults.weekStart==='monday'?1:0;
+      const offset=(new Date(Date.UTC(year,month-1,1)).getUTCDay()-weekStart+7)%7;
+      const rows=Math.max(5,Math.ceil((offset+dayCount)/7)), width=1000/7,height=560/rows;
+      const holidays=new Set(defaults.holidayDates??[]);
+      const color=(weekday,holiday)=>holiday||weekday===0?'#a63d39':weekday===6?'#355e80':'#24372d';
+      content=Array.from({length:7},(_,i)=>text(i*width+7,29,weekdays[(i+weekStart)%7],19,color((i+weekStart)%7))).join('')
+        +Array.from({length:rows*7},(_,i)=>{
+          const x=i%7*width,y=40+Math.floor(i/7)*height,day=i-offset+1;
+          const key=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+          return rect(x,y,width,height,'none','#c3cbd0')+(day>=1&&day<=dayCount
+            ? text(x+8,y+19,day,20,color((i%7+weekStart)%7,holidays.has(key))) : '');
+        }).join('');
+    }
+    return `<svg class="shared-writing-planner" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 1000 600" preserveAspectRatio="none" role="img" aria-label="${month}월 기록표" font-family="system-ui, sans-serif">${content}</svg>`;
+  }
   // Writing-only planner layouts: SVG rules remain vector in both Runtime and print.
   function renderWritingPlanner(element) {
     const layout=element?.memoLayout;
@@ -111,6 +153,6 @@
     }
     return '<svg class="shared-writing-planner" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 1000 '+height+'" preserveAspectRatio="none" role="img" aria-label="'+escapeText(element.title||layout)+'" data-memo-layout="'+layout+'" style="font-family:'+font+'">'+heading+body+'</svg>';
   }
-  root.ACDLSharedMemo = Object.freeze({ version, renderWritingPlanner, projectHolidayDates, resolveDailyPlan, renderDailyPlan, renderChecklist, resolveYearlyPlan, renderYearlyPlan });
+  root.ACDLSharedMemo = Object.freeze({ version, renderWritingPlanner, renderMonthlyWriting, projectHolidayDates, resolveDailyPlan, renderDailyPlan, renderChecklist, resolveYearlyPlan, renderYearlyPlan });
 })(globalThis);
 
