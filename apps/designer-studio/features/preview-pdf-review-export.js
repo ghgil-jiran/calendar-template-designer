@@ -142,6 +142,7 @@
     rendering=true;
     try{
      delete document.body.dataset.printReady;
+     delete document.body.dataset.printGeometry;
      delete document.body.dataset.printError;
      delete document.body.dataset.printErrorMessage;
      delete document.body.dataset.printPageNumber;
@@ -176,6 +177,18 @@
        const boxes=[...clone.querySelectorAll('[data-element-id]')].filter(node=>node.dataset.elementId===layer.elementId);
        if(boxes.length!==1)throw new Error('pdf_background_element_missing:'+layer.elementId);
        const rect=boxes[0].getBoundingClientRect(),actual={x:(rect.x-sheetRect.x)*factor,y:(rect.y-sheetRect.y)*factor,width:rect.width*factor,height:rect.height*factor};
+       if(query.get('printGeometry')==='1'){
+        const rect=clone.getBoundingClientRect();
+        const pageMm={x:(rect.x-sheetRect.x)*factor,y:(rect.y-sheetRect.y)*factor,width:rect.width*factor,height:rect.height*factor};
+        const snapshot=JSON.parse(document.body.dataset.printGeometry||'null')||{
+         pageNumber,mode:reuse?'reuse':'fresh',sheetCssPx:sheetRect.toJSON(),
+         sheetMm:{width:size.sheetWidth,height:size.sheetHeight},
+         expectedPageMm:{x:size.left,y:size.top,width:size.width,height:size.height},pageMm,layers:[]
+        };
+        const deltaMm=Object.fromEntries(Object.keys(actual).map(key=>[key,actual[key]-layer.frameMm[key]]));
+        snapshot.layers.push({elementId:layer.elementId,expectedMm:layer.frameMm,actualMm:actual,deltaMm});
+        document.body.dataset.printGeometry=JSON.stringify(snapshot);
+       }
        if(Object.keys(actual).some(key=>Math.abs(actual[key]-layer.frameMm[key])>.25))throw new Error('pdf_background_geometry_mismatch:'+layer.elementId);
        boxes[0].remove();
       }
