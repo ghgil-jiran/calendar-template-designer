@@ -126,40 +126,68 @@
   const fail=error=>{document.body.dataset.printError='1';document.body.dataset.printErrorMessage=String(error?.message||error);console.error('[template-editor-print]',error)};
   try{
    if(!jobId||!sha256||!Number.isInteger(pageNumber)||pageNumber<1)throw new Error('editor_print_request_invalid');
-   const response=await fetch(`/api/templates?printRenderJob=${encodeURIComponent(jobId)}&sha256=${encodeURIComponent(sha256)}&page=${pageNumber}`),source=await response.json();
+   const reuse=query.get('reuseTemplate')==='1';
+   const pageQuery=reuse?'':`&page=${pageNumber}`;
+   const response=await fetch(`/api/templates?printRenderJob=${encodeURIComponent(jobId)}&sha256=${encodeURIComponent(sha256)}${pageQuery}`),source=await response.json();
    if(!response.ok)throw new Error(source?.message||source?.error||'editor_print_source_failed');
    project=await window.ACDLTemplateProjectLoader.prepare(source.projectData,{migrate:source.projectData.productionCorrection?undefined:window.ACDLProjectDocument?.migrateProject});
    const size=workerPageSize(project);
-   const pages=window.ACDLPreviewState.pages(project),pageInfo=pages[pageNumber-1];if(!pageInfo)throw new Error('editor_print_page_not_found');
-   selectedPageId=pageInfo.id;selectedElementId=null;selectedElementScope=null;calendarEditing=false;preview=false;previewType=null;renderPage();applyThemeTokens();
-   const live=$('page');if(!live)throw new Error('editor_print_page_render_missing');
-   const clone=window.ACDLPreviewState.clonePage(live,pageInfo);clone.classList.remove('editor-bleed-visible','export-crop-marks','export-guides-visible');clone.classList.add('review-pdf-page');clone.style.setProperty('border','0','important');clone.style.width=`${size.width}mm`;clone.style.height=`${size.height}mm`;clone.style.position='absolute';clone.style.left=`${size.left}mm`;clone.style.top=`${size.top}mm`;
-   clone.querySelectorAll('.empty-frame').forEach(node=>{const element=node.closest('.free-element');if(element)element.remove();else node.remove()});
-   const pdfPlan=source.pdfBackgroundPlans?.[pageNumber-1];
-   if(!pdfPlan||pdfPlan.schemaVersion!=='pdf-background-embedding.v1'||pdfPlan.pageId!==pageInfo.id)throw new Error('pdf_background_plan_required');
-   const root=document.createElement('main');root.className='review-pdf-root editor-worker-print-root';root.dataset.rendererId=source.rendererId;const sheet=document.createElement('section');sheet.className='review-pdf-sheet';sheet.style.width=`${size.sheetWidth}mm`;sheet.style.height=`${size.sheetHeight}mm`;sheet.style.position='relative';sheet.appendChild(clone);root.appendChild(sheet);document.body.appendChild(root);if(!project.productionCorrection)normalizePrintCompositing(root);
-   const style=document.createElement('style');style.textContent=`@page{size:${size.sheetWidth}mm ${size.sheetHeight}mm;margin:0}`+`body.review-pdf-printing .editor-worker-print-root .review-pdf-sheet>.page{position:absolute!important;inset:auto!important;left:${size.left}mm!important;top:${size.top}mm!important;width:${size.width}mm!important;height:${size.height}mm!important;overflow:visible!important}`+'.editor-worker-print-root{display:block!important}.editor-worker-print-root .review-pdf-sheet{margin:0!important;break-after:auto!important;overflow:hidden!important}.editor-worker-print-root .year-month-grid .adj{opacity:1!important;color:#c7cbd2!important}';document.head.appendChild(style);
-   if(document.fonts?.ready)await document.fonts.ready;if(!project.productionCorrection)await optimizeReviewBackgrounds(root);await waitForImages(root);const failedImages=[...root.querySelectorAll('img')].filter(image=>!image.naturalWidth);if(failedImages.length)throw new Error(`editor_print_image_load_failed:${failedImages.length}`);await nextFrame();document.body.classList.add('review-pdf-printing');await nextFrame();window.ACDLSharedCalendarAnnotations?.fit(root);window.ACDLWallCalendar?.assertFits(root);await nextFrame();
-   await preparePrintFeatherMasks(root);
-   const localPlan=window.ACDLPdfBackgroundPrint.pagePlan(project,pageInfo);
-   if(JSON.stringify(localPlan)!==JSON.stringify({...pdfPlan,layers:pdfPlan.layers.map(layer=>({...layer,source:Object.fromEntries(Object.entries(layer.source).filter(([key])=>key!=='chunks'))}))}))throw new Error('pdf_background_plan_identity_mismatch');
-   window.ACDLPdfBackgroundPrint.assertWorkerContract(pdfPlan,query.get('pdfBackgroundEmbedding'));
-   if(pdfPlan.layers.length&&query.get('pdfBackgroundStage')!=='post-color-preserve-v1')throw new Error('pdf_background_worker_upgrade_required: 원본 배경 보존 Worker로 업데이트하고 새 검사를 요청해주세요.');
-   if(pdfPlan.layers.length){
-    document.documentElement.style.setProperty('background','transparent','important');document.body.style.setProperty('background','transparent','important');
-    root.style.setProperty('background','transparent','important');sheet.style.setProperty('background','transparent','important');window.ACDLPdfBackgroundPrint.prepareForeground(clone);
-    const sheetRect=sheet.getBoundingClientRect(),factor=size.sheetWidth/sheetRect.width;
-    for(const layer of pdfPlan.layers){
-     const boxes=[...clone.querySelectorAll('[data-element-id]')].filter(node=>node.dataset.elementId===layer.elementId);
-     if(boxes.length!==1)throw new Error('pdf_background_element_missing:'+layer.elementId);
-     const rect=boxes[0].getBoundingClientRect(),actual={x:(rect.x-sheetRect.x)*factor,y:(rect.y-sheetRect.y)*factor,width:rect.width*factor,height:rect.height*factor};
-     if(Object.keys(actual).some(key=>Math.abs(actual[key]-layer.frameMm[key])>.25))throw new Error('pdf_background_geometry_mismatch:'+layer.elementId);
-     boxes[0].remove();
-    }
-    await nextFrame();
+   const pages=window.ACDLPreviewState.pages(project);
+   let previousNodes=[],rendering=false;
+   const backgrounds=[document.documentElement,document.body].map(node=>({
+    node,value:node.style.getPropertyValue('background'),priority:node.style.getPropertyPriority('background')
+   }));
+   async function renderWorkerPage(pageNumber){
+    if(rendering)throw new Error('editor_print_page_busy');
+    rendering=true;
+    try{
+     delete document.body.dataset.printReady;
+     delete document.body.dataset.printError;
+     delete document.body.dataset.printErrorMessage;
+     delete document.body.dataset.printPageNumber;
+     previousNodes.forEach(node=>node.remove());
+     previousNodes=[];
+     document.body.classList.remove('review-pdf-printing');
+     for(const {node,value,priority} of backgrounds){
+      if(value)node.style.setProperty('background',value,priority);
+      else node.style.removeProperty('background');
+     }
+     const pageInfo=Number.isInteger(pageNumber)?pages[pageNumber-1]:null;
+     if(!pageInfo)throw new Error('editor_print_page_not_found');
+     selectedPageId=pageInfo.id;selectedElementId=null;selectedElementScope=null;calendarEditing=false;preview=false;previewType=null;renderPage();applyThemeTokens();
+     const live=$('page');if(!live)throw new Error('editor_print_page_render_missing');
+     const clone=window.ACDLPreviewState.clonePage(live,pageInfo);clone.classList.remove('editor-bleed-visible','export-crop-marks','export-guides-visible');clone.classList.add('review-pdf-page');clone.style.setProperty('border','0','important');clone.style.width=`${size.width}mm`;clone.style.height=`${size.height}mm`;clone.style.position='absolute';clone.style.left=`${size.left}mm`;clone.style.top=`${size.top}mm`;
+     clone.querySelectorAll('.empty-frame').forEach(node=>{const element=node.closest('.free-element');if(element)element.remove();else node.remove()});
+     const pdfPlan=source.pdfBackgroundPlans?.[pageNumber-1];
+     if(!pdfPlan||pdfPlan.schemaVersion!=='pdf-background-embedding.v1'||pdfPlan.pageId!==pageInfo.id)throw new Error('pdf_background_plan_required');
+     const root=document.createElement('main');root.className='review-pdf-root editor-worker-print-root';root.dataset.rendererId=source.rendererId;const sheet=document.createElement('section');sheet.className='review-pdf-sheet';sheet.style.width=`${size.sheetWidth}mm`;sheet.style.height=`${size.sheetHeight}mm`;sheet.style.position='relative';sheet.appendChild(clone);root.appendChild(sheet);document.body.appendChild(root);previousNodes.push(root);if(!project.productionCorrection)normalizePrintCompositing(root);
+     const style=document.createElement('style');style.textContent=`@page{size:${size.sheetWidth}mm ${size.sheetHeight}mm;margin:0}`+`body.review-pdf-printing .editor-worker-print-root .review-pdf-sheet>.page{position:absolute!important;inset:auto!important;left:${size.left}mm!important;top:${size.top}mm!important;width:${size.width}mm!important;height:${size.height}mm!important;overflow:visible!important}`+'.editor-worker-print-root{display:block!important}.editor-worker-print-root .review-pdf-sheet{margin:0!important;break-after:auto!important;overflow:hidden!important}.editor-worker-print-root .year-month-grid .adj{opacity:1!important;color:#c7cbd2!important}';document.head.appendChild(style);previousNodes.push(style);
+     if(document.fonts?.ready)await document.fonts.ready;if(!project.productionCorrection)await optimizeReviewBackgrounds(root);await waitForImages(root);const failedImages=[...root.querySelectorAll('img')].filter(image=>!image.naturalWidth);if(failedImages.length)throw new Error(`editor_print_image_load_failed:${failedImages.length}`);await nextFrame();document.body.classList.add('review-pdf-printing');await nextFrame();window.ACDLSharedCalendarAnnotations?.fit(root);window.ACDLWallCalendar?.assertFits(root);await nextFrame();
+     await preparePrintFeatherMasks(root);
+     const localPlan=window.ACDLPdfBackgroundPrint.pagePlan(project,pageInfo);
+     if(JSON.stringify(localPlan)!==JSON.stringify({...pdfPlan,layers:pdfPlan.layers.map(layer=>({...layer,source:Object.fromEntries(Object.entries(layer.source).filter(([key])=>key!=='chunks'))}))}))throw new Error('pdf_background_plan_identity_mismatch');
+     window.ACDLPdfBackgroundPrint.assertWorkerContract(pdfPlan,query.get('pdfBackgroundEmbedding'));
+     if(pdfPlan.layers.length&&query.get('pdfBackgroundStage')!=='post-color-preserve-v1')throw new Error('pdf_background_worker_upgrade_required: 원본 배경 보존 Worker로 업데이트하고 새 검사를 요청해주세요.');
+     if(pdfPlan.layers.length){
+      document.documentElement.style.setProperty('background','transparent','important');document.body.style.setProperty('background','transparent','important');
+      root.style.setProperty('background','transparent','important');sheet.style.setProperty('background','transparent','important');window.ACDLPdfBackgroundPrint.prepareForeground(clone);
+      const sheetRect=sheet.getBoundingClientRect(),factor=size.sheetWidth/sheetRect.width;
+      for(const layer of pdfPlan.layers){
+       const boxes=[...clone.querySelectorAll('[data-element-id]')].filter(node=>node.dataset.elementId===layer.elementId);
+       if(boxes.length!==1)throw new Error('pdf_background_element_missing:'+layer.elementId);
+       const rect=boxes[0].getBoundingClientRect(),actual={x:(rect.x-sheetRect.x)*factor,y:(rect.y-sheetRect.y)*factor,width:rect.width*factor,height:rect.height*factor};
+       if(Object.keys(actual).some(key=>Math.abs(actual[key]-layer.frameMm[key])>.25))throw new Error('pdf_background_geometry_mismatch:'+layer.elementId);
+       boxes[0].remove();
+      }
+      await nextFrame();
+     }
+     const planNode=document.createElement('script');planNode.type='application/json';planNode.id='pdf-background-print-plan';planNode.textContent=JSON.stringify(pdfPlan);document.body.appendChild(planNode);previousNodes.push(planNode);
+     document.body.dataset.printPageNumber=String(pageNumber);document.body.dataset.totalPages=String(pages.length);document.body.dataset.pageWidthMm=String(size.sheetWidth);document.body.dataset.pageHeightMm=String(size.sheetHeight);document.body.dataset.rendererId=source.rendererId;document.body.dataset.packageSha256=source.sha256;document.body.dataset.printReady='1';
+    }catch(error){fail(error)}
+    finally{rendering=false}
    }
-   const planNode=document.createElement('script');planNode.type='application/json';planNode.id='pdf-background-print-plan';planNode.textContent=JSON.stringify(pdfPlan);document.body.appendChild(planNode);
-   document.body.dataset.printReady='1';document.body.dataset.totalPages=String(pages.length);document.body.dataset.pageWidthMm=String(size.sheetWidth);document.body.dataset.pageHeightMm=String(size.sheetHeight);document.body.dataset.rendererId=source.rendererId;document.body.dataset.packageSha256=source.sha256;
+   if(reuse)window.ACDLWorkerPrintRenderPage=renderWorkerPage;
+   await renderWorkerPage(pageNumber);
   }catch(error){fail(error)}
   return true;
  }
