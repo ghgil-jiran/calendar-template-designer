@@ -1,0 +1,15 @@
+/* Print inspection commands and Worker status are independent of the result grid. */
+.template-preflight-worker-command,.template-preflight-worker-progress,.template-preflight-worker-version{margin:12px 0;padding:14px 16px;border:1px solid #dce5f0;border-radius:10px;background:#fff;color:#24344b}
+.template-preflight-worker-command-heading,.template-preflight-worker-version-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.template-preflight-worker-command-heading{justify-content:space-between}
+.template-preflight-worker-command-heading h4,.template-preflight-worker-command p{margin:0}
+.template-preflight-worker-command pre{margin:10px 0;padding:10px 12px;background:#f4f7fb;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.55 monospace}
+.template-preflight-worker-command p,.template-preflight-worker-progress small{color:#51627a;font-size:13px}
+.template-preflight-worker-progress{display:grid;gap:5px;background:#eff6ff}
+.template-preflight-worker-progress>span{font-size:13px;font-weight:600}
+.template-preflight-worker-progress>strong{font-size:16px}
+.template-preflight-worker-version-row{margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0}
+.template-preflight-worker-version-row label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.template-preflight-worker-version-row input{width:min(26ch,100%);padding:6px 8px}
+.template-preflight-worker-version-row code{font-size:13px;overflow-wrap:anywhere}
+.template-preflight-worker-command button,.template-preflight-worker-version button{padding:6px 10px;border:1px solid #c5d3e5;border-radius:6px;background:#f5f8fc;color:#223650;cursor:pointer}

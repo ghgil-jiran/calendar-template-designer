@@ -426,7 +426,7 @@
  function formatArtifactBytes(value){const bytes=Number(value)||0;if(!bytes)return '-';return bytes>=1024*1024?`${(bytes/1024/1024).toFixed(2)}MB`:`${Math.ceil(bytes/1024)}KB`}
  function formatArtifactTime(value){if(!value)return '-';const date=new Date(value);return Number.isNaN(date.getTime())?String(value):date.toLocaleString('ko-KR',{hour12:false})}
  function formatElapsed(startedAt){const started=new Date(startedAt).getTime();if(!Number.isFinite(started))return '-';const seconds=Math.max(0,Math.round((Date.now()-started)/1000)),minutes=Math.floor(seconds/60);return minutes?`${minutes}분 ${seconds%60}초`:`${seconds}초`}
- function progressMarkup(artifact){const progress=artifact?.progress;if(!progress||!['queued','processing'].includes(artifact?.status))return '';const current=Number(progress.current)||0,total=Number(progress.total)||0,percent=total>0?Math.min(100,Math.round(current/total*100)):null,eta=current>0&&total>current?Math.max(0,Math.round((Date.now()-new Date(progress.startedAt).getTime())/current*(total-current)/1000)):null;return `<div class="template-preflight-artifact-grid"><div class="pending"><span>현재 작업</span><strong>${escape(progress.label||progress.stage||'처리 중')}</strong><small>${total>0?`${current}/${total}${percent!==null?` · ${percent}%`:''}`:'단계 준비 중'} · 경과 ${formatElapsed(progress.startedAt)}${progress.updatedAt?` · 마지막 단계 갱신 ${formatArtifactTime(progress.updatedAt)}`:''}${eta!==null?` · 이 단계 예상 잔여 ${Math.floor(eta/60)}분 ${eta%60}초`:''}</small>${progress.fileName?`<small>${escape(progress.fileName)}${Number(progress.fileSizeBytes)>0?` · ${formatArtifactBytes(progress.fileSizeBytes)}`:''}</small>`:''}</div></div>`}
+ function progressMarkup(artifact){const progress=artifact?.progress;if(!progress||!['queued','processing'].includes(artifact?.status))return '';const current=Number(progress.current)||0,total=Number(progress.total)||0,percent=total>0?Math.min(100,Math.round(current/total*100)):null,eta=current>0&&total>current?Math.max(0,Math.round((Date.now()-new Date(progress.startedAt).getTime())/current*(total-current)/1000)):null;return `<section class="template-preflight-worker-progress" aria-label="현재 작업"><span>현재 작업</span><strong>${escape(progress.label||progress.stage||'처리 중')}</strong><small>${total>0?`${current}/${total}${percent!==null?` · ${percent}%`:''}`:'단계 준비 중'} · 경과 ${formatElapsed(progress.startedAt)}${progress.updatedAt?` · 마지막 단계 갱신 ${formatArtifactTime(progress.updatedAt)}`:''}${eta!==null?` · 이 단계 예상 잔여 ${Math.floor(eta/60)}분 ${eta%60}초`:''}</small>${progress.fileName?`<small>${escape(progress.fileName)}${Number(progress.fileSizeBytes)>0?` · ${formatArtifactBytes(progress.fileSizeBytes)}`:''}</small>`:''}</section>`}
  function artifactValue(artifact,...keys){for(const key of keys){const value=key.split('.').reduce((current,part)=>current?.[part],artifact);if(value!==undefined&&value!==null&&value!=='')return value}return null}
   function artifactCheck(artifact,key){const checks=artifact?.checks||artifact?.preflight?.checks||artifact?.details||{},aliases={pdfx4:['pdfx4','pdfX4','pdfStandard'],outputIntent:['outputIntent','icc','colorProfile'],cmyk:['cmyk','colorMode'],k100:['k100','black'],trimBox:['trimBox','trimbox'],bleedBox:['bleedBox','bleedbox'],fontOutline:['fontOutline','fontOutlined','fontsOutlined','outline']}[key]||[key];let value=null;for(const name of aliases){value=checks[name]??artifact?.[name];if(value!==undefined&&value!==null)break}if(value&&typeof value==='object'){const status=String(value.status||'').toLowerCase();return {status:status||((value.passed===true||value.valid===true)?'passed':(value.passed===false||value.valid===false)?'failed':'not_run'),message:value.message||value.reason||'',evidence:value.evidence||value.metrics||null,reviewedAt:value.reviewedAt||null,reviewType:value.reviewType||null,approvalLevel:value.approvalLevel||null}}if(value===undefined||value===null)return {status:'not_run',message:'검사 기록 없음',evidence:null,reviewedAt:null,reviewType:null,approvalLevel:null};const passed=value===true||value==='passed'||value==='valid'||value==='PDF/X-4'||value==='CMYK'||value==='K100'||value==='outline';return {status:passed?'passed':'failed',message:'',evidence:null,reviewedAt:null,reviewType:null,approvalLevel:null}}
  function artifactFilename(identity,artifact,displayName){
@@ -443,9 +443,40 @@
   return [template,artifact?.outputProfile?'297mm':'','CMYK','draft',dateStamp].filter(Boolean).join('-')+'.pdf';
  }
  function artifactDownloadUrl(value){const direct=artifactValue(value,'downloadUrl','signedUrl','url','artifact.downloadUrl','artifact.signedUrl'),filePath=artifactValue(value,'filePath','artifact.filePath');return direct||(/^https?:\/\//.test(String(filePath||''))?filePath:null)}
- function workerPowerShellCommand(artifact){const origin=String(artifact?.editorPrintOrigin||location.origin).replace(/\/$/,'').replace(/"/g,'`"'),jobId=String(artifact?.id||artifact?.jobId||''),mode=artifact?.status==='error'?'--resume-job':'--job';return `$env:TEMPLATE_EDITOR_PRINT_ORIGIN="${origin}"\r\nnpm.cmd run pdf:worker -- ${mode} "${jobId}" --once`}
- function workerCommandMarkup(artifact){const active=['queued','processing'].includes(artifact?.status),resumable=artifact?.status==='error'&&artifact?.superseded!==true&&artifact?.cancelled!==true;if(!active&&!resumable)return '';const title=resumable?'실패 단계부터 재개':'이 잡만 실행',note=resumable?'로컬 산출물에서 가장 최근의 안전한 체크포인트를 찾아 이어서 처리합니다. 체크포인트가 없으면 새 검사를 요청해야 합니다.':'사용자 서비스 코드를 최신 버전으로 갱신하고 서버를 먼저 실행한 뒤, 사용자 서비스 폴더의 다른 PowerShell 창에서 붙여넣으세요. 원본 PDF 배경은 새 합성 기능이 포함된 Worker가 필요합니다.';return `<h4>${title}</h4><div class="template-preflight-artifact-summary"><code>${escape(workerPowerShellCommand(artifact))}</code><button id="copyTemplateWorkerCommandBtn" type="button">PowerShell 명령어 복사</button></div><p class="template-preflight-artifact-wait">${note}</p>`}
- async function copyWorkerPowerShellCommand(artifact){const command=workerPowerShellCommand(artifact),label=artifact?.status==='error'?'실패 단계 재개':'이 잡 전용';try{await navigator.clipboard.writeText(command);showEditorToast(`${label} PowerShell 명령어를 복사했습니다.`)}catch{const area=document.createElement('textarea');area.value=command;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();document.execCommand('copy');area.remove();showEditorToast(`${label} PowerShell 명령어를 복사했습니다.`)}}
+ function workerRenderOrigin(artifact){
+  return artifact?.status==='error'||artifact?.outputProfile
+   ? String(artifact.editorPrintOrigin||location.origin).replace(/\/$/,'')
+   : location.origin;
+ }
+ function workerPowerShellCommand(artifact){
+  const quote=value=>"'"+String(value).replace(/'/g,"''")+"'";
+  const jobId=artifact?.id||artifact?.jobId||'';
+  const mode=artifact?.status==='error'?'--resume-job':'--job';
+  return `$env:TEMPLATE_EDITOR_PRINT_ORIGIN=${quote(workerRenderOrigin(artifact))}\r\nnpm.cmd run pdf:worker -- ${mode} ${quote(jobId)} --once`;
+ }
+ function workerCommandMarkup(artifact){
+  const active=['queued','processing'].includes(artifact?.status);
+  const resumable=artifact?.status==='error'&&artifact?.superseded!==true&&artifact?.cancelled!==true;
+  if(!active&&!resumable)return '';
+  const title=resumable?'실패 단계부터 재개':'이 잡만 실행';
+  const note=resumable?'로컬 산출물의 마지막 체크포인트에서 이어서 처리합니다. 체크포인트가 없으면 새 검사를 요청하세요.':'사용자 서비스 폴더의 PowerShell에서 실행하세요.';
+  return `<section class="template-preflight-worker-command"><div class="template-preflight-worker-command-heading"><h4>${title}</h4><button id="copyTemplateWorkerCommandBtn" type="button">PowerShell 명령어 복사</button></div><pre><code>${escape(workerPowerShellCommand(artifact))}</code></pre><p>${note}</p></section>`;
+ }
+ async function copyPreflightCommand(command,message){
+  try{await navigator.clipboard.writeText(command)}catch{
+   const area=document.createElement('textarea');
+   area.value=command;area.style.position='fixed';area.style.opacity='0';
+   document.body.appendChild(area);
+   try{
+    area.select();
+    if(!document.execCommand('copy')){showEditorToast('명령어 복사에 실패했습니다.');return}
+   }finally{area.remove()}
+  }
+  showEditorToast(message);
+ }
+ function copyWorkerPowerShellCommand(artifact){
+  return copyPreflightCommand(workerPowerShellCommand(artifact),'PowerShell 명령어를 복사했습니다.');
+ }
 
  function renderPreflightArtifact(identity,artifact){
   const host=el('templatePreflightArtifact'),button=el('downloadTemplatePrintPdfBtn');preflightArtifact=artifact||null;updateWebPrintButton();if(button)button.disabled=!artifact||artifact.status!=='done';if(!host)return;
@@ -756,8 +787,10 @@ function renderProductionPreflight(inspection){
   const stages=el('templatePreflightStages');
   let panel=el('templatePrintWorkerVersion');
   if(!panel){
-   panel=document.createElement('div');panel.id='templatePrintWorkerVersion';panel.className='template-preflight-status';
-   panel.innerHTML='<strong role="status">검사 API 버전 확인 중…</strong><label>로컬 Worker 버전 <input autocomplete="off" spellcheck="false"></label><code>node scripts/pdf-worker.mjs --print-version</code>';
+   panel=document.createElement('div');panel.id='templatePrintWorkerVersion';panel.className='template-preflight-worker-version';
+   const versionCommand='node scripts/pdf-worker.mjs --print-version';
+   panel.innerHTML=`<strong role="status">검사 API 버전 확인 중…</strong><div class="template-preflight-worker-version-row"><label>로컬 Worker 버전 <input autocomplete="off" spellcheck="false" placeholder="실행 결과 붙여넣기"></label><code>${versionCommand}</code><button type="button">버전 확인 명령어 복사</button></div>`;
+   panel.querySelector('button').addEventListener('click',()=>copyPreflightCommand(versionCommand,'Worker 버전 확인 명령어를 복사했습니다.'));
    stages.before(panel);
    panel.querySelector('input').addEventListener('input',event=>{
     confirmedWorkerVersion=event.target.value.trim();
