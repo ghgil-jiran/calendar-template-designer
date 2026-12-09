@@ -705,14 +705,14 @@
   const revision=Number(preflightRecord?.version||project?.template?.remoteVersionNumber||0);
   return [publishing.lastPrintInspectionPackage,publishing.lastReviewPackage].find(identity=>revision>0&&Number(identity?.sourceEditorRevision)===revision)||null
  }
- async function prepareDraftPrintInspectionPackage(){
+ async function prepareDraftPrintInspectionPackage(onProgress){
   const publishing=window.ACDLTemplatePublishing,remote=window.ACDLTemplateRemotePersistence;
   if(preflightRecord?.productionProject){
    if(preflightIdentity?.sha256)return preflightIdentity;
    const candidate=structuredClone(preflightProject);
    const readiness=await window.ACDLProductionEditor.inspectNativeReadiness();if(readiness.status!=='ready'){const reasons=[...readiness.blockers.map(item=>item.message),...readiness.items.slice(0,8).map(item=>`${item.pageNumber||'?'}면 · ${item.role||item.type} (${item.objectId}): ${item.message}${item.effectiveDpi!=null?' · '+item.effectiveDpi+' DPI':''}`)];throw new Error(`교정 v${readiness.revisionNumber} 출력 준비: ${readiness.counts.blocked}개 해결 필요, ${readiness.counts.pending}개 보관 필요. ${reasons.join(' / ')}${readiness.items.length>8?' / 전체 항목은 교정 에디터의 출력 준비 확인에서 조회하세요.':''}`);}
    await window.ACDLProductionEditor.inlinePrintAssets(candidate);
-   const result=await publishing.preparePrintInspection({record:{packageId:candidate.template.publishing.packageId},projectData:candidate,name:preflightRecord.name,productType:preflightRecord.type});
+   const result=await publishing.preparePrintInspection({onProgress,record:{packageId:candidate.template.publishing.packageId},projectData:candidate,name:preflightRecord.name,productType:preflightRecord.type});
    preflightProject=candidate;preflightRecord.productionProject=structuredClone(candidate);publishing.completePublication?.(result.templateId,result.version);
    return candidate.template.publishing.lastPrintInspectionPackage;
   }
@@ -720,9 +720,10 @@
   if(!remote?.isRemote?.())throw new Error('초안 인쇄검사 식별 정보를 저장하려면 원격 저장 연결이 필요합니다.');
   const candidate=window.ACDLPersistenceProject.clone(preflightProject),record=preflightRecord,state=record.state||candidate?.template?.metadata?.state||'draft';
   // Published records also need a fresh inspection package when the saved revision changed.
-  const result=await publishing.preparePrintInspection({record:{id:record.id,stableKey:record.stableKey,packageVersion:record.packageVersion,editorRevision:record.version,type:record.type},projectData:candidate,name:record.name,productType:record.type});
+  const result=await publishing.preparePrintInspection({onProgress,record:{id:record.id,stableKey:record.stableKey,packageVersion:record.packageVersion,editorRevision:record.version,type:record.type},projectData:candidate,name:record.name,productType:record.type});
   const identity=candidate?.template?.publishing?.lastPrintInspectionPackage;
   if(!identity?.templateId||!identity?.version||!identity?.sha256)throw new Error('인쇄검사용 Package 식별 정보를 만들지 못했습니다.');
+  onProgress?.({stage:'save',detail:'검사용 Package 연결을 저장하고 있습니다.'});
   const saved=await remote.save({templateId:candidate.template.remoteId||record.remoteId||record.id,stableKey:candidate.template.remoteStableKey||record.stableKey,name:record.name,description:record.description||'',edition:Number(record.edition)||2027,state,isStandard:record.isStandard===true,productType:record.type,templateKey:record.template||candidate.template?.preset||candidate.settings?.template||'school-basic',saveKind:'manual',saveNote:`${record.name} 인쇄검사용 Package 저장`,schemaVersion:'2.0',projectData:candidate},{onProgress:window.ACDLTemplateSaveProgress});
   const savedId=saved.template.id,versionNumber=Number(saved.version?.versionNumber)||Number(record.version)||1;
   candidate.template.id=savedId;candidate.template.remoteId=savedId;candidate.template.remoteStableKey=saved.template.stableKey;candidate.template.remoteVersionNumber=versionNumber;
@@ -782,6 +783,49 @@ function renderProductionPreflight(inspection){
   const state=!confirmedWorkerVersion?'로컬 Worker 미확인':expected===confirmedWorkerVersion?'버전 일치':'버전 불일치 · Worker '+confirmedWorkerVersion;
   panel.querySelector('strong').textContent='검사 API '+expected+' · '+panel.dataset.service+' · '+state;
  }
+ async function measurePrintPackage(task,status){
+  const started=performance.now(),rows=[];
+  let stage='prepare',detail='검사용 Package 준비',stageStarted=started;
+  const panel=document.createElement('div');
+  panel.id='templatePrintPackageTiming';
+  panel.className='template-preflight-status';
+  const summary=document.createElement('strong'),current=document.createElement('span');
+  panel.append(summary,current);
+  el(panel.id)?.remove();
+  status.after(panel);
+  const elapsed=()=>Math.max(0,Math.round(performance.now()-started));
+  const seconds=ms=>`${Math.floor(ms/60000)}분 ${(ms%60000/1000).toFixed(1)}초`;
+  const draw=()=>{summary.textContent=`Package 준비 경과 ${seconds(elapsed())}`;current.textContent=detail;};
+  const mark=event=>{
+   const now=performance.now();
+   if(event.stage!==stage){
+    rows.push({stage,detail,elapsedMs:Math.round(now-stageStarted)});
+    stage=event.stage;stageStarted=now;
+   }
+   detail=event.detail;draw();
+  };
+  const finish=(outcome,error)=>{
+   rows.push({stage,detail,elapsedMs:Math.round(performance.now()-stageStarted)});
+   const elapsedMs=elapsed();
+   summary.textContent=`Package 준비 ${outcome} · ${seconds(elapsedMs)}`;
+   current.textContent=error?.message||rows.map(item=>`${item.detail} ${seconds(item.elapsedMs)}`).join(' · ');
+   const result={elapsedMs,stages:rows,...(error?{error:error.message,failedStage:stage}:{})};
+   if(error)console.warn('인쇄검사 Package 준비 실패',result);
+   else console.info('인쇄검사 Package 신규 생성 완료',result);
+  };
+  draw();
+  const timer=setInterval(draw,1000);
+  try{
+   const identity=await task(mark);
+   finish('완료');
+   return identity;
+  }catch(error){
+   finish('실패',error);
+   throw error;
+  }finally{
+   clearInterval(timer);
+  }
+ }
  async function runFinalPreflight(){
   if(preflightRecord?.productionProject)return runProductionFinalPreflight();
   const versionPanel=await showPrintWorkerVersion();
@@ -789,7 +833,7 @@ function renderProductionPreflight(inspection){
    versionPanel.querySelector('input').focus();
    return;
   }
-  if(!preflightProject)await runQuickPreflight();if(!preflightProject)return;if(preflightRenderParity===undefined)await runRenderPreflight();preflightActiveGate=2;const status=el('templatePreflightStatus');stopPreflightPolling();if(!preflightIdentity?.templateId||!preflightIdentity?.version||!preflightIdentity?.sha256){setPreflightBusy('runTemplateFinalPreflightBtn',true,'Package 준비 중…');status.className='template-preflight-status working';status.innerHTML='<strong>현재 저장본 인쇄검사용 Package 준비 중</strong><span>현재 저장본과 동일한 새 Package를 만들며 게시 상태는 변경하지 않습니다.</span>';try{const started=performance.now();const identity=await prepareDraftPrintInspectionPackage();console.info('인쇄검사 Package 신규 생성 완료', {elapsedMs:Math.round(performance.now()-started),templateId:identity.templateId,version:identity.version});preflightIdentity={...identity,name:preflightRecord.name||preflightProject?.template?.metadata?.name};preflightRuntimeDocument=window.ACDLRuntimeBridge?.resolve?.(preflightProject)||null;preflightRenderParity=await captureRenderParity(preflightProject);await loadPreflightHistory()}catch(error){status.className='template-preflight-status blocked';status.innerHTML=`<strong>검사용 Package 준비 실패</strong><span>${escape(error?.message||'인쇄검사용 Package를 준비하지 못했습니다.')}</span>`;setPreflightBusy('runTemplateFinalPreflightBtn',false);return}}
+  if(!preflightProject)await runQuickPreflight();if(!preflightProject)return;if(preflightRenderParity===undefined)await runRenderPreflight();preflightActiveGate=2;const status=el('templatePreflightStatus');stopPreflightPolling();if(!preflightIdentity?.templateId||!preflightIdentity?.version||!preflightIdentity?.sha256){setPreflightBusy('runTemplateFinalPreflightBtn',true,'Package 준비 중…');status.className='template-preflight-status working';status.innerHTML='<strong>현재 저장본 인쇄검사용 Package 준비 중</strong><span>현재 저장본과 동일한 새 Package를 만들며 게시 상태는 변경하지 않습니다.</span>';try{const identity=await measurePrintPackage(prepareDraftPrintInspectionPackage,status);preflightIdentity={...identity,name:preflightRecord.name||preflightProject?.template?.metadata?.name};preflightRuntimeDocument=window.ACDLRuntimeBridge?.resolve?.(preflightProject)||null;preflightRenderParity=await captureRenderParity(preflightProject);await loadPreflightHistory()}catch(error){status.className='template-preflight-status blocked';status.innerHTML=`<strong>검사용 Package 준비 실패</strong><span>${escape(error?.message||'인쇄검사용 Package를 준비하지 못했습니다.')}</span>`;setPreflightBusy('runTemplateFinalPreflightBtn',false);return}}
   setPreflightBusy('runTemplateFinalPreflightBtn',true,'요청 중…');status.className='template-preflight-status working';status.innerHTML='<strong>최종 PDF 검사 요청 중</strong><span>기존 검사 결과는 이력으로 보존하고 새 최종 PDF 작업을 요청합니다.</span>';
   try{
    const requestedArtifact=normalizedArtifact(await window.ACDLTemplatePublishing.ensurePrintPreflight(preflightIdentity,{force:true}));
@@ -813,7 +857,7 @@ async function refreshPreflightResult(){
   if(!preflightProject)return;preflightActiveGate=2;setPreflightBusy('rerunTemplatePreflightBtn',true,'확인 중…');try{await loadPreflightHistory();renderCurrentPreflight(preflightArtifact?.status==='done'?'완료 결과를 불러왔습니다.':'현재 작업 상태를 갱신했습니다. 새 작업은 만들지 않았습니다.');syncPreflightPolling()}finally{setPreflightBusy('rerunTemplatePreflightBtn',false)}
  }
  async function openPrintPreflight(record){
-  if(!record)return;clearTimeout(outputPollTimer);outputVariant=null;outputSelection='standard';outputRequestError='';outputPollError='';preflightProductionInspection=null;templateImageProbeFeedback='';templateImageReviewFeedback='';preflightRecord=record;preflightProject=null;preflightRuntimeDocument=null;preflightRenderParity=undefined;preflightIdentity=null;preflightRequestedJob=null;preflightHistory=[];preflightReport=null;preflightArtifact=null;preflightFilter='all';preflightActiveGate=null;preflightStatusMessage='';stopPreflightPolling();const dialog=el('templatePreflightDialog'),download=el('downloadTemplatePreflightBtn'),pdfDownload=el('downloadTemplatePrintPdfBtn');dialog.classList.remove('hidden');void showPrintWorkerVersion();download&&(download.disabled=true);pdfDownload&&(pdfDownload.disabled=true);dialog.querySelectorAll('[data-preflight-filter]').forEach(button=>button.classList.toggle('active',button.dataset.preflightFilter==='all'));el('templatePreflightTitle').textContent=`${record.name} · 인쇄 품질 검사`;el('templatePreflightDescription').textContent=`${record.type} · ${record.edition} Edition · ${internalVersionLabel(record)}`;el('templatePreflightStages').innerHTML='<button class="active pending"><span>1단계</span><strong>생성 준비</strong><small>검사 준비</small></button><button class="pending"><span>2단계</span><strong>Print Document·화면</strong><small>미진행</small></button><button class="pending"><span>3단계</span><strong>핵심 자동검사</strong><small>미진행</small></button><button class="pending"><span>4단계</span><strong>템플릿 이미지 인쇄 품질 검사</strong><small>미진행</small></button><button class="pending"><span>5단계</span><strong>출력 규격·최종 확인</strong><small>미진행</small></button>';el('templatePreflightMetrics').innerHTML='';el('templatePreflightIssues').innerHTML='<p class="template-preflight-empty">생성 준비 검사를 시작합니다.</p>';el('templatePreflightInventory').innerHTML='';el('templatePreflightArtifact').classList.add('hidden');el('templatePreflightHistory').innerHTML='<h3>최근 산출물과 검사 이력</h3><p>이력을 확인합니다.</p>';await runQuickPreflight();preflightActiveGate=suggestedPreflightGate(preflightReport||composePreflightReport());renderCurrentPreflight(preflightArtifact?.status==='done'?'저장된 최종 PDF 검사 결과를 불러왔습니다.':'현재 검사 상태를 불러왔습니다.');syncPreflightPolling()
+  if(!record)return;el('templatePrintPackageTiming')?.remove();clearTimeout(outputPollTimer);outputVariant=null;outputSelection='standard';outputRequestError='';outputPollError='';preflightProductionInspection=null;templateImageProbeFeedback='';templateImageReviewFeedback='';preflightRecord=record;preflightProject=null;preflightRuntimeDocument=null;preflightRenderParity=undefined;preflightIdentity=null;preflightRequestedJob=null;preflightHistory=[];preflightReport=null;preflightArtifact=null;preflightFilter='all';preflightActiveGate=null;preflightStatusMessage='';stopPreflightPolling();const dialog=el('templatePreflightDialog'),download=el('downloadTemplatePreflightBtn'),pdfDownload=el('downloadTemplatePrintPdfBtn');dialog.classList.remove('hidden');void showPrintWorkerVersion();download&&(download.disabled=true);pdfDownload&&(pdfDownload.disabled=true);dialog.querySelectorAll('[data-preflight-filter]').forEach(button=>button.classList.toggle('active',button.dataset.preflightFilter==='all'));el('templatePreflightTitle').textContent=`${record.name} · 인쇄 품질 검사`;el('templatePreflightDescription').textContent=`${record.type} · ${record.edition} Edition · ${internalVersionLabel(record)}`;el('templatePreflightStages').innerHTML='<button class="active pending"><span>1단계</span><strong>생성 준비</strong><small>검사 준비</small></button><button class="pending"><span>2단계</span><strong>Print Document·화면</strong><small>미진행</small></button><button class="pending"><span>3단계</span><strong>핵심 자동검사</strong><small>미진행</small></button><button class="pending"><span>4단계</span><strong>템플릿 이미지 인쇄 품질 검사</strong><small>미진행</small></button><button class="pending"><span>5단계</span><strong>출력 규격·최종 확인</strong><small>미진행</small></button>';el('templatePreflightMetrics').innerHTML='';el('templatePreflightIssues').innerHTML='<p class="template-preflight-empty">생성 준비 검사를 시작합니다.</p>';el('templatePreflightInventory').innerHTML='';el('templatePreflightArtifact').classList.add('hidden');el('templatePreflightHistory').innerHTML='<h3>최근 산출물과 검사 이력</h3><p>이력을 확인합니다.</p>';await runQuickPreflight();preflightActiveGate=suggestedPreflightGate(preflightReport||composePreflightReport());renderCurrentPreflight(preflightArtifact?.status==='done'?'저장된 최종 PDF 검사 결과를 불러왔습니다.':'현재 검사 상태를 불러왔습니다.');syncPreflightPolling()
  }
  function renderUserChoices(){
   const grid=el('userTemplateChoiceGrid');if(!grid)return;const selectedType=selectedCalendarType;const list=records().filter(record=>record.type===selectedType&&record.state==='published').sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
