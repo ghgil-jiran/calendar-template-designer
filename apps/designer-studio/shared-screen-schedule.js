@@ -199,7 +199,13 @@
     const layer=page.querySelector('.range-event-layer');
     if(!layer||!layer.offsetHeight)return;
     const bounds=layer.getBoundingClientRect();
-    const sx=bounds.width/layer.offsetWidth||1,sy=bounds.height/layer.offsetHeight||1;
+    // The overlay has no padding or border. Preserve its fractional layout size
+    // when converting the scaled cell rectangles back to overlay coordinates.
+    const layout = layer.ownerDocument.defaultView.getComputedStyle(layer);
+    const width = parseFloat(layout.width) || layer.offsetWidth;
+    const layerHeight = parseFloat(layout.height) || layer.offsetHeight;
+    const sx = bounds.width / width || 1;
+    const sy = bounds.height / layerHeight || 1;
     const bottomInset=2;
     const laneGap=1.5;
     const cells=[...page.querySelectorAll('.calendar > .cell:not(.head)')];
@@ -216,7 +222,8 @@
         const dateBottom=dateLine?.getBoundingClientRect().bottom??start;
         const headerBottom=Math.max(dateBottom,belowDate?.getBoundingClientRect().bottom??start);
         const headerGap=belowDate?1.5:2;
-        const limit=part+1<blocks.length?block.nextElementSibling.getBoundingClientRect().top:box.bottom;
+        const borderBottom = parseFloat(layer.ownerDocument.defaultView.getComputedStyle(cell).borderBottomWidth) || 0;
+        const limit=part+1<blocks.length?block.nextElementSibling.getBoundingClientRect().top:box.bottom-borderBottom*sy;
         const row=Math.floor(index/7);
         const area={date:block.dataset.date,x:(box.left-bounds.left)/sx+2,width:box.width/sx-4,
           top:(headerBottom-bounds.top)/sy+headerGap,bottom:(limit-bounds.top)/sy-bottomInset,row,column:index%7};
@@ -298,6 +305,7 @@
         // Lane zero remains nearest the bottom, as in the original desk layout.
         bar.style.top=bottom-(withMarker?markerHeight:0)-(lane+1)*laneHeight-lane*gap+'px';
         bar.style.height=laneHeight+'px';
+        bar.style.boxShadow='none';
         const label=bar.querySelector('span');
         if(style.displayMode==='line'&&label){
           label.style.fontSize=fontPx+'px';

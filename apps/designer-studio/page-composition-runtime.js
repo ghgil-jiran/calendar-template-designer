@@ -39,7 +39,7 @@
   }
   function widgetValue(element, page, defaults = {}) {
     const storedValue = element?.value && typeof element.value === "object" && !Array.isArray(element.value) ? element.value : {};
-    const runtimeConfig = Object.fromEntries(Object.entries({ rows: element.rows, weekStart: element.weekStart, showWeekday: element.showWeekday, showDate: element.showDate, baseYear: element.baseYear, startMonth: element.startMonth, monthCount: element.monthCount, columns: element.columns, memoLayout: element.memoLayout, title: element.title, lineCount: element.lineCount, itemCount: element.itemCount, weekCount: element.weekCount, showMemo: element.showMemo, showAdjacentMonths: element.showAdjacentMonths, ...element.runtimeWidget }).filter(([, value]) => value !== undefined));
+    const runtimeConfig = Object.fromEntries(Object.entries({ rows: element.rows, weekStart: element.weekStart, showWeekday: element.showWeekday, showDate: element.showDate, baseYear: element.baseYear, startMonth: element.startMonth, monthCount: element.monthCount, columns: element.columns, memoLayout: element.memoLayout, habitRows: element.habitRows, hideTitle: element.hideTitle, title: element.title, lineCount: element.lineCount, itemCount: element.itemCount, weekCount: element.weekCount, showMemo: element.showMemo, showAdjacentMonths: element.showAdjacentMonths, ...element.runtimeWidget }).filter(([, value]) => value !== undefined));
     const config = { ...storedValue, ...runtimeConfig };
     const type = alias(element.type), year = Number(page?.calendarYear), month = Number(page?.calendarMonth);
     if (type === "year-calendar") return { year: Number(config.baseYear), startMonth: Number(config.startMonth || 3), monthCount: Number(config.monthCount || 12), columns: Number(config.columns || 4), weekStart: config.weekStart || "sunday" };
@@ -53,7 +53,14 @@
     if (type === "mini-calendar-next") return { ...storedValue, ...shiftedMonth(year, month, 1), rows: config.rows, weekStart: config.weekStart };
     if (type === "mini-calendar") return { year, month, rows: config.rows, weekStart: config.weekStart, showWeekday: config.showWeekday !== false, showDate: config.showDate !== false };
     if (type === "memo" && config.memoLayout === "daily-plan") return {memoLayout:"daily-plan", layout:"daily-plan", year, month, calendarYear:year, calendarMonth:month, title:config.title || "일일 자기주도 계획", dateBased:true};
-    if (type === "memo") return { layout: config.memoLayout || "lines", title: config.title || "MEMO", lineCount: Number(config.lineCount || 8), itemCount: Number(config.itemCount || 9), weekCount: Number(config.weekCount || 5), showMemo: config.showMemo !== false };
+    if (type === "memo" && ["month-writing-grid","habit-tracker"].includes(config.memoLayout)) return {
+      memoLayout: config.memoLayout, layout: config.memoLayout, calendarYear: year, calendarMonth: month,
+      weekStart: config.weekStart ?? defaults.weekStart,
+      habitRows: config.habitRows,
+      holidayDates: defaults.holidayDates ?? config.holidayDates ?? []
+    };
+    if (type === "memo") return { layout: config.memoLayout || "lines", title: config.title || "MEMO", lineCount: Number(config.lineCount ?? 8), itemCount: Number(config.itemCount || 9), weekCount: Number(config.weekCount || 5), showMemo: config.showMemo !== false,
+      ...(config.hideTitle === true ? {hideTitle:true} : {}) };
     return element.value;
   }
   // The same page object must produce the same widget DOM in authoring and user editing.

@@ -82,15 +82,17 @@
     return '<svg class="shared-daily-plan" style="font-family:'+escapeText(String(style.fontFamily||'inherit').replace(/[;{}]/g,''))+'" data-memo-layout="daily-plan" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 1000 900" preserveAspectRatio="none" role="img" aria-label="'+model.year+'년 '+model.month+'월 '+escapeText(model.title)+'"><text x="500" y="48" text-anchor="middle" fill="'+accent+'" font-size="'+(35*titleScale)+'" font-weight="700">'+model.month+'월의</text><text x="500" y="100" text-anchor="middle" fill="'+accent+'" font-size="'+(40*titleScale)+'" font-weight="700">'+escapeText(model.title)+'</text>'+rows+'<path d="M88 136V888 M500 136V888 M588 136V888" stroke="'+line+'" stroke-width=".7"/></svg>';
   }
   function renderMonthlyWriting(element, page, defaults = {}) {
-    if(!['month-writing-grid','habit-tracker'].includes(element.memoLayout))return '';
-    const year=Number(page?.calendarYear??defaults.year),month=Number(page?.calendarMonth);
+    const config={...element?.value,...element?.runtimeWidget,...element};
+    if(!['month-writing-grid','habit-tracker'].includes(config.memoLayout))return '';
+    const year=Number(page?.calendarYear??config.calendarYear??defaults.year);
+    const month=Number(page?.calendarMonth??config.calendarMonth);
     if(!Number.isInteger(year)||!Number.isInteger(month)||month<1||month>12)return '';
     const dayCount=new Date(Date.UTC(year,month,0)).getUTCDate(), weekdays=[...'일월화수목금토'];
     const text=(x,y,value,size=22,color='#24372d')=>`<text x="${x}" y="${y}" fill="${color}" font-size="${size}">${escapeText(value)}</text>`;
     const rect=(x,y,w,h,fill,stroke='none')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}"/>`;
     let content;
-    if(element.memoLayout==='habit-tracker'){
-      const rows=Array.isArray(element.habitRows)&&element.habitRows.length ? element.habitRows.slice(0,5)
+    if(config.memoLayout==='habit-tracker'){
+      const rows=Array.isArray(config.habitRows)&&config.habitRows.length ? config.habitRows.slice(0,5)
         : [{label:'운동',mode:'check'},{label:'식단 기록',mode:'check'},{label:'금주',mode:'check'},{label:'달리기 · km',mode:'write'},{label:'몸무게 · kg',mode:'write'}];
       const fills=['#dfe8d8','#dce8f3','#f5e5cd','#eadff0'];
       content=Array.from({length:4},(_,period)=>{
@@ -108,10 +110,10 @@
           }).join('');
       }).join('');
     }else{
-      const weekStart=element.weekStart==='monday'||defaults.weekStart==='monday'?1:0;
+      const weekStart=(config.weekStart??defaults.weekStart)==='monday'?1:0;
       const offset=(new Date(Date.UTC(year,month-1,1)).getUTCDay()-weekStart+7)%7;
       const rows=Math.max(5,Math.ceil((offset+dayCount)/7)), width=1000/7,height=560/rows;
-      const holidays=new Set(defaults.holidayDates??[]);
+      const holidays=new Set(defaults.holidayDates??config.holidayDates??[]);
       const color=(weekday,holiday)=>holiday||weekday===0?'#a63d39':weekday===6?'#355e80':'#24372d';
       content=Array.from({length:7},(_,i)=>text(i*width+7,29,weekdays[(i+weekStart)%7],19,color((i+weekStart)%7))).join('')
         +Array.from({length:rows*7},(_,i)=>{
