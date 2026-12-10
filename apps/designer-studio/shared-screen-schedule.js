@@ -219,7 +219,8 @@
         const dateBottom=dateLine?.getBoundingClientRect().bottom??start;
         const headerBottom=Math.max(dateBottom,belowDate?.getBoundingClientRect().bottom??start);
         const headerGap=belowDate?1.5:2;
-        const limit=part+1<blocks.length?block.nextElementSibling.getBoundingClientRect().top:box.bottom;
+        const borderBottom = parseFloat(layer.ownerDocument.defaultView.getComputedStyle(cell).borderBottomWidth) || 0;
+        const limit=part+1<blocks.length?block.nextElementSibling.getBoundingClientRect().top:box.bottom-borderBottom*sy;
         const row=Math.floor(index/7);
         const area={date:block.dataset.date,x:(box.left-bounds.left)/sx+2,width:box.width/sx-4,
           top:(headerBottom-bounds.top)/sy+headerGap,bottom:(limit-bounds.top)/sy-bottomInset,row,column:index%7};
@@ -301,6 +302,7 @@
         // Lane zero remains nearest the bottom, as in the original desk layout.
         bar.style.top=bottom-(withMarker?markerHeight:0)-(lane+1)*laneHeight-lane*gap+'px';
         bar.style.height=laneHeight+'px';
+        bar.style.boxShadow='none';
         const label=bar.querySelector('span');
         if(style.displayMode==='line'&&label){
           label.style.fontSize=fontPx+'px';
