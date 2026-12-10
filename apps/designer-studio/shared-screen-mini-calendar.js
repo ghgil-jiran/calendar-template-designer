@@ -40,6 +40,7 @@
     return {date, name: '신정', kind: 'public_holiday', category: 'public_holiday', isHoliday: true};
   }
   function holidayDisplayName(date, name) {
+    if (/^대체공휴일\s*\(\s*기독\s*탄신일\s*\)$/.test(String(name).trim())) return '대체공휴일(성탄절)';
     if (/^\d{4}-12-25$/.test(date) && /^(?:기독탄신일|성탄절)$/.test(String(name).replace(/\s+/g, ''))) return '성탄절';
     return name;
   }

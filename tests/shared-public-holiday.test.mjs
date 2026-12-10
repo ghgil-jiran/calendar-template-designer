@@ -82,3 +82,20 @@ test('KASI festival dates keep their holiday classification while only the main 
     }
   }
 });
+
+test('the Christmas substitute date uses the same name in monthly and poster calendars', () => {
+  const source = structuredClone(project);
+  source.book.calendarReference.years[2027].public_holiday.items.push({
+    date: '2027-12-27', name: '대체공휴일(기독탄신일)', kind: 'substitute_holiday', isHoliday: true
+  });
+  source.book.events = [{ startDate: '2027-12-27', title: '대체공휴일(기독탄신일)', category: 'holiday' }];
+  const sandbox = { project: source, window: { ACDLSharedMiniCalendar: calendar, ACDLSharedCalendarAnnotations: { lunarItemsForDate: () => [] } } };
+  runInNewContext(studioFile('features/calendar-rendering.js'), sandbox);
+  assert.equal(sandbox.calendarReferenceForDate('2027-12-27').holidays[0].name, '대체공휴일(성탄절)');
+  assert.ok(sandbox.isPublicReferenceEvent(source.book.events[0]));
+  assert.equal(calendar.holidayDisplayName('2027-02-09', '대체공휴일(설날)'), '대체공휴일(설날)');
+  const annual = calendar.resolveAnnualCalendar({}, {}, { year: 2027, startMonth: 1 });
+  const december = calendar.resolvePosterMonths(annual, {}, source).find(month => month.month === 12);
+  assert.deepEqual(december.items.filter(event => event.startDate === '2027-12-27').map(event => event.title), ['대체공휴일(성탄절)']);
+  assert.ok(december.holidayDates.includes('2027-12-27'));
+});
