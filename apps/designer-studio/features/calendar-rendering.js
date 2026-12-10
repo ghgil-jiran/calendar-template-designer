@@ -6,7 +6,7 @@ function calendarReferenceItems(date,category){
 }
 function calendarReferenceForDate(date){
  const options=project.settings.calendarData||{};
- const holidays=options.includeHolidays===false?[]:calendarReferenceItems(date,"public_holiday");
+ const holidays=options.includeHolidays===false?[]:window.ACDLSharedMiniCalendar.calendarHolidayItems(date,calendarReferenceItems(date,"public_holiday"));
  const anniversaries=options.includeAnniversaries===false?[]:calendarReferenceItems(date,"anniversary");
  const solarTerms=options.includeSolarTerms===false?[]:calendarReferenceItems(date,"solar_term");
  const lunars=options.includeLunar===false?[]:window.ACDLSharedCalendarAnnotations.lunarItemsForDate(date,calendarReferenceItems(date,"lunar"));
@@ -19,6 +19,7 @@ function isPublicReferenceEvent(event){
  const start=event?.startDate,end=event?.endDate||start;
  if(!start||start!==end)return false;
  const refs=calendarReferenceForDate(start),title=normalizeReferenceTitle(event.title);
+ if(refs.holidays.some(item=>item.name==="신정")&&window.ACDLSharedMiniCalendar.isNewYearDate(start)&&window.ACDLSharedMiniCalendar.isNewYearName(event.title))return true;
  return [...refs.holidays,...refs.anniversaries,...refs.solarTerms].some(item=>normalizeReferenceTitle(item.name)===title)
 }
 function weekDayHeaders(compact=false){

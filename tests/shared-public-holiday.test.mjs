@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import '../apps/designer-studio/shared-screen-mini-calendar.js';
+
+const calendar = globalThis.ACDLSharedMiniCalendar;
+const studioFile = name => readFileSync(new URL('../apps/designer-studio/' + name, import.meta.url), 'utf8');
+const project = {
+  settings: { calendarData: {} },
+  book: { calendarReference: { years: { 2027: { public_holiday: { items: [
+    { date: '2027-01-01', name: '1월1일', isHoliday: true },
+    { date: '2027-01-02', name: '공휴일 예시', isHoliday: true }
+  ] } } } } }
+};
+
+test('monthly reference normalizes stored and missing New Year labels without changing the source', () => {
+  const sandbox = { project, window: { ACDLSharedMiniCalendar: calendar, ACDLSharedCalendarAnnotations: { lunarItemsForDate: () => [] } } };
+  runInNewContext(studioFile('features/calendar-rendering.js'), sandbox);
+  assert.equal(sandbox.calendarReferenceForDate('2027-01-01').holidays.map(item => item.name).join(','), '신정');
+  assert.equal(sandbox.calendarReferenceForDate('2028-01-01').holidays[0].isHoliday, true);
+  assert.equal(project.book.calendarReference.years[2027].public_holiday.items[0].name, '1월1일');
+  assert.match(studioFile('designer-studio-core.css'), /\.page \.sat \.day-block:not\(\.public-holiday\) \.day/);
+});
+
+test('mini, annual and poster calendars give dated holidays priority over ordinary Saturdays', () => {
+  const january = { calendarYear: 2027, calendarMonth: 1 };
+  const mini = calendar.resolveMiniCalendar({}, january);
+  const options = { holidayDates: ['2027-01-02'] };
+  const miniMarkup = calendar.renderMiniCalendarMarkup(mini, options);
+  assert.match(miniMarkup, /class="holiday">1</);
+  assert.match(miniMarkup, /class="sat holiday">2</);
+  assert.match(miniMarkup, /class="sat">9</);
+  assert.match(calendar.renderCellMiniCalendarMarkup(mini, options.holidayDates), /class="sun-mini">2</);
+  const annual = calendar.resolveAnnualCalendar({}, january, { year: 2027, startMonth: 1 });
+  const annualMarkup = calendar.renderAnnualCalendarMarkup(annual, options, { project });
+  assert.match(annualMarkup, /data-date="2027-01-02" style="color:#ef3340"/);
+  assert.match(annualMarkup, /data-date="2027-01-09" style="color:#4777bd"/);
+  const [month] = calendar.resolvePosterMonths(annual, {}, project);
+  assert.equal(month.items.filter(item => item.startDate === '2027-01-01').map(item => item.title).join(','), '신정');
+  assert.ok(month.holidayDates.includes('2027-01-02'));
+  assert.ok(!month.holidayDates.includes('2027-01-09'));
+});
