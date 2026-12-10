@@ -39,8 +39,15 @@
   function newYearHoliday(date) {
     return {date, name: '신정', kind: 'public_holiday', category: 'public_holiday', isHoliday: true};
   }
+  function holidayDisplayName(date, name) {
+    if (/^\d{4}-12-25$/.test(date) && /^(?:기독탄신일|성탄절)$/.test(String(name).replace(/\s+/g, ''))) return '성탄절';
+    return name;
+  }
   function calendarHolidayItems(date, items) {
-    if (!isNewYearDate(date)) return items;
+    if (!isNewYearDate(date)) return items.map(item => {
+      const name = holidayDisplayName(date, item.name);
+      return name === item.name ? item : {...item, name};
+    });
     return [newYearHoliday(date), ...items.filter(item => !isNewYearName(item.name))];
   }
   function miniDateLabel(cell, holidays, separator) {
@@ -219,11 +226,11 @@
     const references=[];
     const newYears = new Set(annual.months.filter(month => month.month === 1).map(month => month.year + '-01-01'));
     for (const date of newYears) references.push({id:'ref.public_holiday.'+date+'.신정',startDate:date,endDate:date,title:newYearHoliday(date).name,category:'holiday',reference:true,referenceKind:'holidays'});
-    for(const year of Object.values(book.calendarReference?.years||{}))for(const key of ['public_holiday','anniversary','solar_term','lunar'])for(const item of year[key]?.items||[])if(item.date&&item.name&&!(key==='public_holiday'&&newYears.has(item.date)&&isNewYearName(item.name)))references.push({id:'ref.'+key+'.'+item.date+'.'+item.name,startDate:item.date,endDate:item.date,title:item.name,category:key==='public_holiday'&&item.isHoliday!==false?'holiday':'reference',reference:true,referenceKind:key==='public_holiday'?(item.isHoliday===false?'anniversaries':'holidays'):{anniversary:'anniversaries',solar_term:'solarTerms',lunar:'lunars'}[key]});
+    for(const year of Object.values(book.calendarReference?.years||{}))for(const key of ['public_holiday','anniversary','solar_term','lunar'])for(const item of year[key]?.items||[])if(item.date&&item.name&&!(key==='public_holiday'&&newYears.has(item.date)&&isNewYearName(item.name)))references.push({id:'ref.'+key+'.'+item.date+'.'+item.name,startDate:item.date,endDate:item.date,title:key==='public_holiday'&&item.isHoliday!==false?holidayDisplayName(item.date,item.name):item.name,category:key==='public_holiday'&&item.isHoliday!==false?'holiday':'reference',reference:true,referenceKind:key==='public_holiday'?(item.isHoliday===false?'anniversaries':'holidays'):{anniversary:'anniversaries',solar_term:'solarTerms',lunar:'lunars'}[key]});
     // Use exactly the existing calendar-reference records, including the basic calendar's lunar selection.
-    const referenceKey=e=>e.startDate+'|'+String(e.title).replace(/\s/g,''),known=new Map(references.map(e=>[referenceKey(e),e])),kindOf=e=>e.referenceKind||(e.category==='holiday'?'holidays':e.reference?'anniversaries':'school'),flag={school:'includeSchoolEvents',holidays:'includeHolidays',anniversaries:'includeAnniversaries',solarTerms:'includeSolarTerms',lunars:'includeLunar'};
+    const referenceKey=e=>e.startDate+'|'+String(holidayDisplayName(e.startDate,e.title)).replace(/\s/g,''),known=new Map(references.map(e=>[referenceKey(e),e])),kindOf=e=>e.referenceKind||(e.category==='holiday'?'holidays':e.reference?'anniversaries':'school'),flag={school:'includeSchoolEvents',holidays:'includeHolidays',anniversaries:'includeAnniversaries',solarTerms:'includeSolarTerms',lunars:'includeLunar'};
     const otherEvents=events.filter(event=>!(newYears.has(event.startDate)&&(!event.endDate||event.endDate===event.startDate)&&isNewYearName(event.title)));
-    const all=[],seen=new Set();for(const original of [...otherEvents,...references]){const e=original.endDate&&original.endDate!==original.startDate?original:{...original,...known.get(referenceKey(original))};const key=e.startDate+'|'+(e.endDate||e.startDate)+'|'+String(e.title).replace(/\s/g,'');if(seen.has(key))continue;seen.add(key);all.push({...e,endDate:e.endDate||e.startDate,color:hex(e.color||categories.get(e.category),['bar','line'].includes(options.scheduleDisplayMode)?hex(project?.template?.resources?.colorTheme?.accent,'#4777bd'):'#dce9f0')})}
+    const all=[],seen=new Set();for(const entry of [...otherEvents,...references]){const original=entry.category==='holiday'?{...entry,title:holidayDisplayName(entry.startDate,entry.title)}:entry;const e=original.endDate&&original.endDate!==original.startDate?original:{...original,...known.get(referenceKey(original))};const key=e.startDate+'|'+(e.endDate||e.startDate)+'|'+String(e.title).replace(/\s/g,'');if(seen.has(key))continue;seen.add(key);all.push({...e,endDate:e.endDate||e.startDate,color:hex(e.color||categories.get(e.category),['bar','line'].includes(options.scheduleDisplayMode)?hex(project?.template?.resources?.colorTheme?.accent,'#4777bd'):'#dce9f0')})}
     return annual.months.map(month=>{
       const monthOptions=root.ACDLWallCalendar?.resolve(element,project,month.month)||options;
       const first=`${month.year}-${String(month.month).padStart(2,'0')}-01`,last=`${month.year}-${String(month.month).padStart(2,'0')}-${new Date(Date.UTC(month.year,month.month,0)).getUTCDate()}`,items=all.filter(e=>e.startDate<=last&&e.endDate>=first&&monthOptions[flag[kindOf(e)]]!==false).sort((a,b)=>a.startDate.localeCompare(b.startDate)||a.title.localeCompare(b.title)),ranges=[];
@@ -294,7 +301,7 @@
     else inner+=annual.months.map(renderMonth).join('');
     return inner+'</div>';
   }
-  root.ACDLSharedMiniCalendar = Object.freeze({version, calendarHolidayItems, isNewYearDate, isNewYearName, resolveMiniCalendar, renderMiniCalendarMarkup, renderCellMiniCalendarMarkup, resolveAnnualCalendar, renderAnnualCalendarMarkup, resolvePosterMonths, renderPosterCalendarMarkup, normalizePosterElement, normalizePosterProject, posterDefaults, posterSchoolSymbolKey, posterPlacementKey, posterCounterparts, posterSharingState, applyPosterAppearance, posterObjectRegion, posterRegionState, applyPosterRegion, applyPosterPlacement});
+  root.ACDLSharedMiniCalendar = Object.freeze({version, calendarHolidayItems, holidayDisplayName, isNewYearDate, isNewYearName, resolveMiniCalendar, renderMiniCalendarMarkup, renderCellMiniCalendarMarkup, resolveAnnualCalendar, renderAnnualCalendarMarkup, resolvePosterMonths, renderPosterCalendarMarkup, normalizePosterElement, normalizePosterProject, posterDefaults, posterSchoolSymbolKey, posterPlacementKey, posterCounterparts, posterSharingState, applyPosterAppearance, posterObjectRegion, posterRegionState, applyPosterRegion, applyPosterPlacement});
 })(globalThis);
 
 

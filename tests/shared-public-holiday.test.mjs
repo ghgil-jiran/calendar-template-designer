@@ -41,3 +41,20 @@ test('mini, annual and poster calendars give dated holidays priority over ordina
   assert.ok(month.holidayDates.includes('2027-01-02'));
   assert.ok(!month.holidayDates.includes('2027-01-09'));
 });
+
+test('Christmas references and imported aliases display one 성탄절 in December', () => {
+  const decemberProject = structuredClone(project);
+  decemberProject.book.calendarReference.years[2027].public_holiday.items.push(
+    { date: '2027-12-25', name: '기독탄신일', isHoliday: true }
+  );
+  decemberProject.book.events = [{ startDate: '2027-12-25', title: '기독탄신일', category: 'holiday' }];
+  const sandbox = { project: decemberProject, window: { ACDLSharedMiniCalendar: calendar, ACDLSharedCalendarAnnotations: { lunarItemsForDate: () => [] } } };
+  runInNewContext(studioFile('features/calendar-rendering.js'), sandbox);
+  assert.equal(sandbox.calendarReferenceForDate('2027-12-25').holidays[0].name, '성탄절');
+  assert.ok(sandbox.isPublicReferenceEvent(decemberProject.book.events[0]));
+  assert.equal(calendar.holidayDisplayName('2027-12-24', '기독탄신일'), '기독탄신일');
+  const annual = calendar.resolveAnnualCalendar({}, {}, { year: 2027, startMonth: 1 });
+  const december = calendar.resolvePosterMonths(annual, {}, decemberProject).find(month => month.month === 12);
+  assert.equal(december.items.filter(item => item.startDate === '2027-12-25').map(item => item.title).join(','), '성탄절');
+  assert.ok(december.holidayDates.includes('2027-12-25'));
+});

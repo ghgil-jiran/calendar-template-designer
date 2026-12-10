@@ -18,7 +18,7 @@ function normalizeReferenceTitle(value){
 function isPublicReferenceEvent(event){
  const start=event?.startDate,end=event?.endDate||start;
  if(!start||start!==end)return false;
- const refs=calendarReferenceForDate(start),title=normalizeReferenceTitle(event.title);
+ const refs=calendarReferenceForDate(start),title=normalizeReferenceTitle(window.ACDLSharedMiniCalendar.holidayDisplayName(start,event.title));
  if(refs.holidays.some(item=>item.name==="신정")&&window.ACDLSharedMiniCalendar.isNewYearDate(start)&&window.ACDLSharedMiniCalendar.isNewYearName(event.title))return true;
  return [...refs.holidays,...refs.anniversaries,...refs.solarTerms].some(item=>normalizeReferenceTitle(item.name)===title)
 }
