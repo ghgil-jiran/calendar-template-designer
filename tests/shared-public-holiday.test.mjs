@@ -58,3 +58,27 @@ test('Christmas references and imported aliases display one 성탄절 in Decembe
   assert.equal(december.items.filter(item => item.startDate === '2027-12-25').map(item => item.title).join(','), '성탄절');
   assert.ok(december.holidayDates.includes('2027-12-25'));
 });
+
+test('KASI festival dates keep their holiday classification while only the main day is labeled', async () => {
+  await import('../apps/designer-studio/shared-screen-calendar-annotations.js');
+  const annotations = globalThis.ACDLSharedCalendarAnnotations;
+  const source = JSON.parse(readFileSync(new URL('../assets/sample-c/project.json', import.meta.url), 'utf8'));
+  source.settings.calendarData.includeHolidays = true;
+  const annual = calendar.resolveAnnualCalendar({}, {}, { year: 2027, startMonth: 1 });
+  const months = calendar.resolvePosterMonths(annual, {}, source);
+  const saved = source.book.calendarReference.years[2027].public_holiday.items;
+  for (const [date, expected] of [
+    ['2027-02-06', ''], ['2027-02-07', '설날'], ['2027-02-08', ''],
+    ['2027-02-09', '대체공휴일(설날)'],
+    ['2027-09-14', ''], ['2027-09-15', '추석'], ['2027-09-16', '']
+  ]) {
+    const items = calendar.calendarHolidayItems(date, saved.filter(item => item.date === date));
+    assert.ok(items.some(item => item.isHoliday));
+    assert.equal(annotations.items({ holidays: items }).holidays.join(''), expected);
+    const month = months.find(month => month.month === Number(date.slice(5, 7)));
+    assert.ok(month.holidayDates.includes(date));
+    for (const name of ['설날', '추석', '대체공휴일(설날)']) {
+      assert.equal(month.items.some(event => event.startDate === date && event.title === name), name === expected);
+    }
+  }
+});

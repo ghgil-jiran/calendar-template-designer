@@ -46,7 +46,7 @@
  }
  function entries(refs={}){
   const seen=new Set(),result=[];
-  for(const kind of ['holidays','anniversaries','solarTerms','lunars'])for(const item of refs[kind]||[]){const name=String(typeof item==='string'?item:item?.name||'').trim(),key=name.normalize('NFKC').replace(/\s+/g,'');if(!name||seen.has(key))continue;seen.add(key);result.push({name,kind:kind==='holidays'&&item?.isHoliday===false?'anniversaries':kind});}
+  for(const kind of ['holidays','anniversaries','solarTerms','lunars'])for(const item of refs[kind]||[]){const name=String(typeof item==='string'?item:item?.name||'').trim(),key=name.normalize('NFKC').replace(/\s+/g,'');if(!name||item?.hideLabel||seen.has(key))continue;seen.add(key);result.push({name,kind:kind==='holidays'&&item?.isHoliday===false?'anniversaries':kind});}
   return result;
  }
  function items(refs={}){const result={holidays:[],anniversaries:[],solarTerms:[],lunars:[]};for(const item of entries(refs))result[item.kind].push(item.name);return result;}
