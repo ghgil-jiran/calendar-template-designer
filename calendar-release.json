@@ -23,7 +23,7 @@
   },
   "integration": {
     "version": "1.0.0",
-    "candidate": 1,
+    "candidate": 2,
     "components": {
       "TE": {
         "version": "1.1.2",

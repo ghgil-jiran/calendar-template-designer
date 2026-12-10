@@ -91,7 +91,9 @@ export async function calendarBuildVersions(root,env=process.env) {
     const required=[...new Set([...target.requiredCommits,...order.filter(key=>key!=='W').map(key=>components[key].commit)])];
     if(required.some(value=>!sha.test(value||'')))throw new Error('필수 커밋은 전체 SHA여야 합니다.');
     if(git(root,['rev-parse','--is-shallow-repository'])==='true'){
-      git(root,['fetch','--unshallow','origin',env.VERCEL_GIT_COMMIT_REF || commit]);
+      const remotes=git(root,['remote']).split('\n');
+      const remote=remotes.includes('origin') ? 'origin' : 'https://github.com/ghgil-jiran/calendar-template-designer.git';
+      git(root,['fetch','--unshallow','--no-tags',remote,commit]);
     }
     for(const requiredCommit of required){
       try{git(root,['merge-base','--is-ancestor',requiredCommit,commit]);}
