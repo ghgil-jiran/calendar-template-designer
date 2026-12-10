@@ -407,10 +407,10 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
     <header class="sticky top-0 z-10 grid gap-3 border-b border-studioBorder bg-studioCard p-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 id="pageLayoutGalleryTitle" class="text-lg font-semibold">페이지별 구성 시안</h2>
-            <form method="dialog" class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3">
                 <label>비교할 달 <select id="pageLayoutGalleryMonth" class="rounded border border-studioBorder bg-studioCard px-2 py-1"></select></label>
-                <button autofocus class="rounded border border-studioBorder px-3 py-1">닫기</button>
-            </form>
+                <button type="button" id="closePageLayoutGallery" autofocus class="rounded border border-studioBorder px-3 py-1">닫기</button>
+            </div>
         </div>
         <nav id="pageLayoutGalleryNav" class="flex flex-wrap gap-2" aria-label="구성 시안 유형"></nav>
     </header>
@@ -3104,7 +3104,12 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         const pageLayoutGalleryContent = document.getElementById('pageLayoutGalleryContent');
         pageLayoutGalleryMonth.replaceChildren(...objectSample.months.map(({month}) => new Option(month+'월',month)));
 
+        const pageLayoutGalleryNav = document.getElementById('pageLayoutGalleryNav');
+        let pageLayoutSection = 'annual';
+        let pageLayoutRender = 0;
+
         function renderPageLayoutGallery() {
+            const run = ++pageLayoutRender;
             const month = Number(pageLayoutGalleryMonth.value);
             const architect = window.LayoutArchitect;
             const scheduler = window.SchedulerLayouts;
@@ -3157,34 +3162,47 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     ['월간',schedulers('month-back','월력 뒷면')]
                 ]]
             ];
-            const cardGrid = entries => `<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${entries.map(card).join('')}</div>`;
-            document.getElementById('pageLayoutGalleryNav').innerHTML = sections.map(([id,title,entries,groups]) => {
+            pageLayoutGalleryNav.innerHTML = sections.map(([id,title,entries,groups]) => {
                 const count = groups ? groups.reduce((total,[,cards]) => total+cards.length,0) : entries.length;
-                return `<button type="button" data-gallery-section="${id}" class="rounded border border-studioBorder px-3 py-1 text-sm">${title} · ${count}종</button>`;
+                return `<button type="button" data-gallery-section="${id}" aria-pressed="${id === pageLayoutSection}" class="rounded border border-studioBorder px-3 py-1 text-sm aria-pressed:border-amber-400">${title} · ${count}종</button>`;
             }).join('');
-            pageLayoutGalleryContent.innerHTML = sections.map(([id,title,entries,groups]) =>
-                `<section aria-labelledby="page-layout-${id}">
-                    <h3 id="page-layout-${id}" tabindex="-1" class="mb-3 text-base font-semibold">${title}</h3>
-                    ${groups ? groups.map(([label,cards]) => `<div class="mb-5">
-                        <h4 class="mb-2 text-sm font-semibold">${label} · ${cards.length}종</h4>
-                        ${cardGrid(cards)}
-                    </div>`).join('') : cardGrid(entries)}
-                </section>`).join('');
+            const [,title,entries,groups] = sections.find(([id]) => id === pageLayoutSection);
+            const grids = groups ?? [[null,entries]];
+            pageLayoutGalleryContent.innerHTML = `<section aria-label="${title}"><h3 class="mb-3 text-base font-semibold">${title}</h3>
+                ${grids.map(([label,cards]) => `<div class="mb-5">${label ? `<h4 class="mb-2 text-sm font-semibold">${label} · ${cards.length}종</h4>` : ''}
+                    <div data-gallery-grid class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div></div>`).join('')}
+                <p role="status" data-gallery-loading class="text-sm text-gray-300">시안을 불러오는 중입니다.</p></section>`;
+            pageLayoutGallery.scrollTop = 0;
+            const targets = pageLayoutGalleryContent.querySelectorAll('[data-gallery-grid]');
+            const queue = grids.flatMap(([,cards],index) => cards.map(entry => [targets[index],entry]));
+            let next = 0;
+            function renderBatch() {
+                if (run !== pageLayoutRender || !pageLayoutGallery.open) return;
+                const deadline = performance.now() + 8;
+                do {
+                    const [target,entry] = queue[next++];
+                    target.insertAdjacentHTML('beforeend',card(entry));
+                } while (next < queue.length && performance.now() < deadline);
+                if (next < queue.length) requestAnimationFrame(renderBatch);
+                else pageLayoutGalleryContent.querySelector('[data-gallery-loading]').remove();
+            }
+            if (queue.length) requestAnimationFrame(renderBatch);
         }
 
         document.getElementById('openPageLayoutGallery').addEventListener('click', () => {
-            renderPageLayoutGallery();
+            pageLayoutSection = 'annual';
             pageLayoutGallery.showModal();
-            pageLayoutGallery.scrollTop = 0;
+            renderPageLayoutGallery();
         });
+        document.getElementById('closePageLayoutGallery').addEventListener('click', () => pageLayoutGallery.close());
+        pageLayoutGallery.addEventListener('close', () => { pageLayoutRender++; });
         pageLayoutGalleryMonth.addEventListener('change', renderPageLayoutGallery);
-        document.getElementById('pageLayoutGalleryNav').addEventListener('click', event => {
+        pageLayoutGalleryNav.addEventListener('click', event => {
             const id = event.target.closest('[data-gallery-section]')?.dataset.gallerySection;
-            if (!id) return;
-            const heading = document.getElementById('page-layout-'+id);
-            heading.focus({preventScroll:true});
-            pageLayoutGallery.scrollTop += heading.getBoundingClientRect().top
-                - pageLayoutGallery.querySelector('header').getBoundingClientRect().bottom - 16;
+            if (!id || id === pageLayoutSection) return;
+            pageLayoutSection = id;
+            renderPageLayoutGallery();
+            pageLayoutGalleryNav.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
         });
 
         function escapeHtml(value) {
