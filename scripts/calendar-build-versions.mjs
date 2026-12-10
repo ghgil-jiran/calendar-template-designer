@@ -50,10 +50,20 @@ export async function calendarBuildVersions(root,env=process.env) {
   const commit=git(root,['rev-parse','HEAD']);
   if(env.VERCEL_GIT_COMMIT_SHA && env.VERCEL_GIT_COMMIT_SHA!==commit)
     throw new Error('Vercel 배포 커밋과 체크아웃 커밋이 다릅니다.');
-  if(git(root,['status','--porcelain','--untracked-files=no']))
-    throw new Error('버전 확인에는 커밋된 소스가 필요합니다.');
-  const manifest=JSON.parse(await readFile(resolve(root,'calendar-release.json'),'utf8'));
-  const entries=sourceEntries(root,commit);
+  const manifest=JSON.parse(git(root,['show',commit+':calendar-release.json']));
+  const changed=new Set(git(root,['diff','--name-only','--no-renames','-z',commit]).split('\0').filter(Boolean));
+  const entries=(await Promise.all(sourceEntries(root,commit).map(async entry=>{
+    const path=entry.slice(entry.indexOf('\t')+1);
+    if(!changed.has(path)||!Object.values(scopes).some(include=>include(path)))return entry;
+    try{
+      const bytes=await readFile(resolve(root,path));
+      const blob=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+      return entry.replace(/^(\d+ blob )\w+/, (_,prefix)=>prefix+blob);
+    }catch(error){
+      if(error.code==='ENOENT')return null;
+      throw error;
+    }
+  }))).filter(Boolean);
   const components={};
   for(const [key,include] of Object.entries(scopes)){
     const fingerprint=fingerprintFor(entries,include);
