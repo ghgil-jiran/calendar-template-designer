@@ -41,6 +41,27 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
  if (!button || !dialog) return;
 
  const viewer = dialog.querySelector('iframe');
+ const viewerStatus = document.getElementById('templateDesignerStatus');
+ const viewerRetry = document.getElementById('templateDesignerRetry');
+ let viewerTimer;
+ let viewerReady = false;
+ function openViewer() {
+  clearTimeout(viewerTimer);
+  viewerReady = false;
+  viewerStatus.textContent = '테마 크리에이터를 불러오는 중입니다.';
+  viewerStatus.hidden = false;
+  viewerRetry.hidden = true;
+  viewer.src = viewer.dataset.src;
+  viewerTimer = setTimeout(() => {
+   viewerStatus.textContent = '테마 크리에이터가 아직 열리지 않았습니다.';
+   viewerRetry.hidden = false;
+  }, 25000);
+ }
+ viewerRetry.addEventListener('click', openViewer);
+ dialog.addEventListener('close', () => {
+  clearTimeout(viewerTimer);
+  if (!viewerReady) viewer.removeAttribute('src');
+ });
  const reviewFrame = document.getElementById('themePagePreviewFrame');
  const resourceModal = document.getElementById('resourceModal');
  const reviewStatus = document.getElementById('themePagePreviewStatus');
@@ -132,7 +153,13 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
   if (review && !['load','load-new-theme-assets','review-ready','review-height','review-selection'].includes(data.action)) return;
 
   const reply = payload => source.postMessage({ channel: data.channel, ...payload }, '*');
-  if (data.action === 'review-ready') {
+  if (data.action === 'creator-ready') {
+   if (review) return;
+   clearTimeout(viewerTimer);
+   viewerReady = true;
+   viewerStatus.hidden = true;
+   viewerRetry.hidden = true;
+  } else if (data.action === 'review-ready') {
    if (!review) return;
    clearTimeout(reviewTimer);
    reviewFrame.style.display='';
@@ -222,7 +249,7 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
  });
 
  button.addEventListener('click', () => {
-  if (!viewer.hasAttribute('src')) viewer.src = viewer.dataset.src;
   dialog.showModal();
+  if (!viewerReady) openViewer();
  });
 })();

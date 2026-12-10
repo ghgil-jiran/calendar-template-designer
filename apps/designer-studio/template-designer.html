@@ -1369,6 +1369,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             switchViewMode('presets');
             renderPresetGallery();
             renderAllThemesGallery();
+            requestDesignerStorage('creator-ready');
             requestDesignerStorage('load');
             loadThemeProfiles();
             loadNewThemeAssets();
