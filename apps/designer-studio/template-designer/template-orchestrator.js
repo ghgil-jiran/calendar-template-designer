@@ -129,7 +129,9 @@
         if (composition.arrangement === 'family-timeline') {
             return layout.familyTimelineSlots(page).map(slot => {
                 const box = copyBoxes.find(item => item.slotId === slot.slotId);
-                return box ? {...slot,...box,role:slot.role} : slot;
+                return box ? {...slot,...box,role:slot.role} : {...slot,
+                    ...(slot.type==='text'?{textStyle:{sizeCqw:1.5,weight:400,align:'center',lineHeight:1.15,
+                        ...(slot.role==='event-year'?{color:'#ffffff',backgroundColor:'#57534e',radiusCqw:1}:{})}}:{})};
             });
         }
         const month = draft.months?.find(entry => entry.month === page.month);
@@ -182,6 +184,13 @@
                 memoLayout:tracker?'habit-tracker':'month-writing-grid',habitRows:rows,xPct:3,yPct:19,wPct:94,hPct:77}];
         }
         const scheduleSlots = layout.schedulerSlots(page,composition);
+        if(composition.arrangement==='scheduler')for(let month=1;month<=12;month++){
+            const short=new Intl.DateTimeFormat('en',{month:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2027,month-1,1))).toUpperCase();
+            slots.push({slotId:`p${page.number}.scheduler-frame.${month}`,type:'shape',role:'scheduler-frame',shapeType:'rect',zIndex:-1,
+                style:{fill:'transparent',stroke:'#d7dce5',strokeWidth:1}},
+                {slotId:`p${page.number}.scheduler-heading.${month}`,type:'text',role:'scheduler-heading',month,
+                    defaultText:`${month}월 ${short}`,textStyle:{sizeCqw:2,weight:700,align:'left'}});
+        }
         const replaced = new Set(copyBoxes.map(box => box.role === 'image-caption' ? 'caption' :
             box.role === 'month-heading' ? 'habit-prompt' : box.role));
         return [...slots.filter(slot => !replaced.has(slot.role) && !(scheduleSlots.length && slot.role==='events') && !(arrangementHasSchedulerCopy(composition,copyBoxes) && slot.role === 'theme-text')),...scheduleSlots,...copyBoxes];
@@ -219,7 +228,7 @@
     });
     function describeEditorObject(slot,page,composition,measured={}){
         const {slotId,role}=slot;
-        const type=Object.hasOwn(editorTypes,slot.type)?editorTypes[slot.type]:
+        const type=slot.type==='monthly-calendar'&&composition.elements?'mini-calendar':Object.hasOwn(editorTypes,slot.type)?editorTypes[slot.type]:
             role==='mini-current'?'mini-calendar':role==='events'||slot.type==='schedule'?'monthly-schedule':null;
         const inset=composition.arrangement==='family-timeline'?(composition.reviewInset??0):0;
         const authored={x:slot.xPct+inset,y:slot.yPct,width:(slot.wPct??slot.widthPct)*(1-inset/50),height:slot.hPct};
@@ -254,6 +263,7 @@
             ...(slot.type==='memo'?{memoLayout:slot.memoLayout,habitRows:slot.habitRows,title:slot.title,lines:slot.lines}:{}),
             ...(!input&&slot.binding?{sourceBinding:slot.binding}:{}),
             ...(slot.previewAsset?{previewAsset:slot.previewAsset}:{}),
+            ...(slot.yearArtwork?{yearArtwork:slot.yearArtwork}:{}),
             ...(type==='month-date-strip'?{settings:{monthSource:'page',showDate:true,showWeekday:false},sourceDisplay:{dateRows:composition.stripRows??1}}:{}),
             issues:[...(!type?['type']:[]),...(!placed?['bounds']:[]),...(slot.previewAsset?['artwork']:[])]};
     }
@@ -276,12 +286,17 @@
                 const span = slot.yearGroup ? (inline ? .57 : .76) : 1;
                 result.push({...slot,type:'text',wPct:slot.wPct*(inline?span:1),hPct:slot.hPct*(inline?1:span),
                     yearStyle:{treatment:tokens.yearTreatment,ink:style.coverTextInk(design),accent:tokens.accent,
-                        paper:tokens.paper,weight:expression?.yearWeight??tokens.yearWeight,align:expression?.yearAlign}});
+                        paper:tokens.paper,weight:expression?.yearWeight??tokens.yearWeight,align:expression?.yearAlign,natural:!tokens.yearTreatment}});
                 if (slot.yearGroup) result.push({...slot,slotId:slot.slotId+'.calendar',role:'calendar-label',type:'text',
                     defaultText:'CALENDAR',xPct:slot.xPct+(inline?slot.wPct*span:0),yPct:slot.yPct+(inline?0:slot.hPct*span),
                     wPct:slot.wPct*(inline?1-span:1),hPct:slot.hPct*(inline?1:1-span),
                     textStyle:{sizeCqw:Math.min(3*(expression?.calendarScale??1),slot.wPct*(inline?.075:.19),slot.hPct*(inline?.42:.21)),
                         weight:expression?.calendarWeight??650,align:'center',color:style.coverTextInk(design)}});
+                continue;
+            }
+            if(slot.role==='line'){
+                result.push({...slot,type:'shape',role:'cover-rule',shapeType:'rect',hPct:Math.min(.22,slot.hPct),
+                    style:{fill:style.coverTextInk(design),strokeWidth:0}});
                 continue;
             }
             if(slot.role==='photo'){
@@ -323,7 +338,9 @@
             const composition = layout.reviewComposition(page, draft);
             const baseStyle=style.describePageStyle(draft,page);
             const surface=surfaceStyles[page.number];
-            const pageStyle=surface?{...baseStyle,accent:surface.accent,background:{...baseStyle.background,color:surface.paper}}:baseStyle;
+            const savedCss=originalPages.find(face=>face.pageIndex===page.number)?.style?.background?.css;
+            const pageStyle={...baseStyle,accent:surface?.accent??baseStyle.accent,background:{...baseStyle.background,
+                color:surface?.paper??baseStyle.background.color,css:surface?.backgroundCss??savedCss}};
             const yearLibrary = window.DesignerYearAssets;
             const yearImage = yearLibrary.describe(yearLibrary.forPage(draft,page,composition));
             const slots = pageSlots(draft,page,composition).map(slot => {
@@ -394,6 +411,18 @@
                         xPct:0,yPct:0,wPct:100,hPct:20,zIndex:-1,shapeType:'rect',style:{fill,strokeWidth:0}});
                 }
             }
+            const coverTokens=draft.cover?.cover_design?.coverStyleTokens;
+            if(page.role==='cover'&&coverTokens?.backgroundType==='blocks'&&coverTokens.backgroundDesign&&
+                [coverTokens.paper,coverTokens.accent].every(color=>/^#[a-f0-9]{6}$/i.test(color))){
+                const {boundary=53,intensity=18}=coverTokens.backgroundDesign;
+                const split=Math.min(76,Math.max(28,Number(boundary)||53));
+                const mix=amount=>'#'+[1,3,5].map(i=>Math.round(parseInt(coverTokens.paper.slice(i,i+2),16)*(1-amount)
+                    +parseInt(coverTokens.accent.slice(i,i+2),16)*amount).toString(16).padStart(2,'0')).join('');
+                editorSlots.unshift({slotId:'p1.background.block-left',type:'shape',role:'background-decoration',shapeType:'rect',
+                    zIndex:-3,xPct:0,yPct:0,wPct:split,hPct:100,style:{fill:mix(Math.min(32,Math.max(15,Number(intensity)||18))/100),strokeWidth:0}},
+                    {slotId:'p1.background.block-bottom',type:'shape',role:'background-decoration',shapeType:'rect',
+                    zIndex:-2,xPct:split,yPct:70,wPct:100-split,hPct:30,style:{fill:mix(.23),strokeWidth:0}});
+            }
             const unmappedPreviewObjects=Object.keys(positions).filter(id=>!editorSlots.some(slot=>slot.slotId===id));
             for(const object of Array.isArray(originalObjects)?originalObjects:[]){
                 if(object.bounds&&typeof object.slotId==='string'&&
@@ -417,7 +446,11 @@
                     ? {calendarSpec:layout.monthGrid(2027, page.month)} : {}),
                 ...(page.role === 'cover' ? {coverYearFormat:draft.cover?.cover_design?.yearFormat ?? curator.coverYearFormat(draft)} : {}),
                 slots, unmappedPreviewObjects, style:pageStyle,
-                editorObjects:editorSlots.map(slot=>describeEditorObject({...slot,...presentations[page.number]?.[slot.slotId]},page,composition,positions)),
+                editorObjects:editorSlots.map(slot=>{
+                    const saved=originalObjects.find(object=>object.slotId===slot.slotId);
+                    return describeEditorObject({...slot,...(saved?.yearArtwork?{yearArtwork:saved.yearArtwork}:{}),
+                        ...presentations[page.number]?.[slot.slotId]},page,composition,positions);
+                }),
                 ...(page.role==='cover' && draft.cover?.cover_design?.coverStyleTokens?.backgroundAssetId
                     ? {coverBackgroundAssetId:draft.cover.cover_design.coverStyleTokens.backgroundAssetId} : {})
 

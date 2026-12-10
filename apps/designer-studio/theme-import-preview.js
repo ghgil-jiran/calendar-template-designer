@@ -24,11 +24,11 @@
             if (!validBounds) report('source', '페이지 기준 좌표 누락 또는 오류');
             else if (bounds.x < -0.01 || bounds.y < -0.01 || bounds.x + bounds.width > 100.01
                 || bounds.y + bounds.height > 100.01) report('source', '페이지 영역 밖 좌표');
-            const type = role==='background-decoration'&&object.type==='shape'?'shape':Object.hasOwn(types, object.type) ? types[object.type] : null;
+            const type = ['background-decoration','scheduler-frame','cover-rule'].includes(role)&&object.type==='shape'?'shape':Object.hasOwn(types, object.type) ? types[object.type] : null;
             if (!object.type && object.sourceType) report('editor', '시안 개체를 에디터 유형에 매핑하지 못함');
             else if (!object.type) report('source', '개체 유형 정보 누락');
             else if (!type) report('editor', '에디터 개체 변환 미지원');
-            if (object.previewAsset) report('editor', '연도 이미지 개체 변환 미지원');
+            if (object.previewAsset && !object.yearArtwork) report('editor', '연도 이미지 개체 변환 미지원');
             let payload = object.valueSource === 'template-year' ? String(year) : object.text ?? '';
             let image = null;
             if (type === 'image' || type === 'image-frame') {
@@ -69,7 +69,7 @@
             };
             if (type === 'text' && !payload && object.valueSource !== 'editable-input') report('source', '텍스트 내용 누락');
             if (validBounds && type) objects.push({id: slotId, type, editorType:object.type, role, frame: bounds, payload, zIndex: object.zIndex ?? 0,
-                style:object.style, textStyle: object.textStyle, exampleText:object.exampleText, yearStyle:object.yearStyle, valueSource: object.valueSource, image});
+                style:object.style, yearArtwork:object.yearArtwork, textStyle: object.textStyle, exampleText:object.exampleText, yearStyle:object.yearStyle, valueSource: object.valueSource, image});
         }
         if (!page.editorObjects?.length) issues.push({source:'source', message:'개체 정보 없음'});
         return {objects, issues};

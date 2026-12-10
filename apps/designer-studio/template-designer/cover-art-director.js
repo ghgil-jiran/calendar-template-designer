@@ -653,8 +653,8 @@
             bubble:slot => `<div class="h-full rounded-full border border-current bg-white">${renderCopy(slot)}</div>`,
             rules:() => `<div class="h-full" style="background:repeating-linear-gradient(to bottom,${accent}80 0 1px,transparent 1px 16.6%)"></div>`,
             card:() => '<div class="h-full border-4 border-double border-current bg-white/75"></div>',
-            year:slot => window.VisualStylist.renderCoverYearGroup(slot,renderYear(slot),onPhoto,expression),
-            line:() => '<div class="border-t border-current"></div>',
+            year:slot => window.VisualStylist.renderCoverYearGroup(slot,renderYear(slot),onPhoto,expression,slotKey(slot)),
+            line:slot => `<div data-import-object="${slotKey(slot)}" class="border-t border-current" style="height:1px"></div>`,
             blank:slot => {
                 const image = planFor(slot)?.[0]?.selection ?? presetImage;
                 return `<div class="design-object-frame grid h-full ${image?.matched ? 'grid-cols-[2fr_1fr]' : ''} place-items-center rounded border border-dashed border-current">${renderObjectHint('shape')}${image?.matched ? `<div data-import-object="${slotKey(slot)}" class="relative h-full w-full">${preview.renderSelection(image)}</div>` : ''}</div>`;
@@ -666,7 +666,7 @@
             },
             scatter:() => `<div class="grid grid-cols-12 gap-1">${tiles(true)}</div>`
         };
-        return `<div data-cover-archetype="${layout.archetype}" class="relative h-full overflow-hidden" style="container-type:inline-size;background:${background[backgroundType] ?? paper};color:${ink};font-size:3cqw">${layer}${layout.slots.filter(slot => !design.yearOnly || slot.role === 'year').map(slot =>
+        return `<div data-theme-page-background data-cover-archetype="${layout.archetype}" class="relative h-full overflow-hidden" style="container-type:inline-size;background:${background[backgroundType] ?? paper};color:${ink};font-size:3cqw">${layer}${layout.slots.filter(slot => !design.yearOnly || slot.role === 'year').map(slot =>
             `<div class="absolute overflow-hidden" style="left:${slot.xPct}%;top:${slot.yPct}%;width:${slot.wPct}%;height:${slot.hPct}%;color:${onPhoto && ['title','year','caption'].includes(slot.role) ? yearInk : 'inherit'};${onPhoto && slot.role==='year' ? 'filter:drop-shadow(0 1px 1px #171717);' : ''}z-index:${layout.archetype==='full_bleed_overlay' && ['title','year','caption'].includes(slot.role) ? 100+slot.zIndex : slot.zIndex}">${content[slot.role](slot)}</div>`).join('')}</div>`;
     }
 

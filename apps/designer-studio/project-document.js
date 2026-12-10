@@ -866,7 +866,7 @@
           lineHeight: text.lineHeight ?? 1.22, padding: 0, verticalAlign: 'middle',
           textAlign: heading ? text.align ?? 'left' : 'center',
           color: year ? '#ffffff' : text.color ?? source.style?.ink ?? '#292524',
-          ...(year ? { background: true, backgroundColor: '#57534e' } : {})
+          ...(year ? { background: true, backgroundColor: '#57534e', themeBadgeRadius:1 } : {})
         }
       };
     });
@@ -927,6 +927,9 @@
     const warnings = [];
     for (const { source, target } of mapping) {
       if (timeline && target.role === 'cover-back') continue;
+      const backgroundCss=source.style?.background?.css;
+      if(typeof backgroundCss==='string'&&backgroundCss.length<2048&&/^[a-z0-9 ,.()%#/+\-]+$/i.test(backgroundCss)&&!/url\s*\(/i.test(backgroundCss))
+        target.overrides.themeBackgroundCss=backgroundCss;
       const schedulerId=source.composition?.schedulerLayout;
       if(schedulerId&&root.ACDLSchedulerTemplateLayouts?.roleFor(target)){
         root.ACDLSchedulerTemplateLayouts.apply(draft,target,schedulerId,resolvedPhotos);
@@ -955,9 +958,9 @@
       }
       for(const object of objects.values()){
         const bounds=themeBounds(object);
-        if(bounds&&object.type==='shape'&&object.role==='background-decoration'&&/^#[a-f0-9]{6}$/i.test(object.style?.fill)){
+        if(bounds&&object.type==='shape'&&['background-decoration','scheduler-frame','cover-rule'].includes(object.role)){
           add('shape',object.role,bounds,{themeOrigin:{slotId:object.slotId,placement:'transferred'},
-            shapeType:'rect',zIndex:0,style:{fill:object.style.fill,stroke:'transparent',strokeWidth:0}});
+            shapeType:'rect',zIndex:object.role==='cover-rule'?1:0,style:{fill:/^#[a-f0-9]{6}$/i.test(object.style?.fill)?object.style.fill:'transparent',stroke:/^#[a-f0-9]{6}$/i.test(object.style?.stroke)?object.style.stroke:'transparent',strokeWidth:object.role==='scheduler-frame'?1:0,borderRadius:object.role==='scheduler-frame'?3:0}});
         }
       }
       const columns = Math.min(6, Math.max(2, Number(source.composition?.columns) || 4));
@@ -1012,7 +1015,7 @@
         months.forEach((page, index) => {
           const x = cardX(index);
           const y = cardY(index);
-          text('scheduler-month', `${page.calendarMonth}월`, [x, y, cardWidth - 1, cardHeight * 0.22], { fontWeight: 700 });
+          if(!slots.some(slot=>slot.role==='scheduler-heading'&&slot.month===page.calendarMonth&&themeBounds(objects.get(slot.slotId))))text('scheduler-month', `${page.calendarMonth}월`, [x, y, cardWidth - 1, cardHeight * 0.22], { fontWeight: 700 });
           if(!entries.some(entry=>entry.month===page.calendarMonth))add('memo', 'scheduler-memo', [x, y + cardHeight * 0.48, cardWidth - 1, cardHeight * 0.48],
             { memoLayout: 'lines', title: '', lineCount: 3 });
         });
@@ -1065,6 +1068,7 @@
         ? source.editorObjects.filter(object=>object.type==='text') : slots.filter(slot=>slot.type==='text'||slot.role==='year');
       textSlots.forEach(slot => {
         if(source.arrangement==='number-month'&&['month-label','month-watermark'].includes(slot.role))return;
+        if(slot.role==='scheduler-heading'&&!themeBounds(objects.get(slot.slotId)))return;
         if (slot.role === 'scheduler-card') {
           const index = months.findIndex(page => page.calendarMonth === slot.month);
           if (index < 0) return;
@@ -1097,8 +1101,9 @@
           ...(slot.textStyle?.family ? { fontFamily: slot.textStyle.family } : {}),
           ...(Number.isFinite(slot.textStyle?.lineHeight)?{lineHeight:slot.textStyle.lineHeight}:{}),
           ...(Number.isFinite(slot.textStyle?.letterSpacing)?{letterSpacingEm:slot.textStyle.letterSpacing}:{}),
-          ...(slot.textStyle?.onPhoto?{themeOnPhoto:true}:{})
-        }, {...origin(slot), ...(boundYear ? {binding:'calendar.year'} : {}),...(slot.yearStyle?{themeYearStyle:{...slot.yearStyle}}:{})});
+          ...(slot.textStyle?.onPhoto?{themeOnPhoto:true}:{}),
+          ...(['month-label','calendar-label'].includes(slot.role)?{whiteSpace:'nowrap'}:{})
+        }, {...origin(slot), ...(boundYear ? {binding:'calendar.year'} : {}),...(slot.yearStyle?{themeYearStyle:{...slot.yearStyle}}:{}),...(slot.yearArtwork?{themeYearArtwork:slot.yearArtwork}:{})});
       });
       if (source.style?.background?.color) target.overrides.pageBackgroundColor = source.style.background.color;
       draft.book.elementsByPage[target.id] = elements;

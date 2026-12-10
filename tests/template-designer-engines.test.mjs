@@ -1684,3 +1684,53 @@ test('family theme preserves transferred grid, band, schedule lines and cover ty
     const result=globalThis.ACDLSharedSchedule.resolveScheduleEvents(events,{type:'monthly-schedule',scheduleMonth:1,scheduleEntry:2},null,{year:2027,startMonth:3});
     assert.equal(result.items[0].title,'둘째');
 });
+
+test('theme handoff retains cover artwork, scheduler cards, timeline badges and page backgrounds', async () => {
+    await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/calendar-domain-bridge.js');
+    await import('../apps/designer-studio/theme-import-preview.js');
+    await import('../apps/designer-studio/desk-academic-shadow-renderer.js');
+    const {DesignerThemePresets2027: gallery, ACDLDesignerOrchestrator: engine} = engines(null);
+    const presets=gallery.create([],rows=>rows??[]);
+    const cases=['theme-preset-2027-pet-care','theme-preset-2027-family-home','theme-preset-2027-couple-anniversary','theme-preset-2027-school-class'];
+    const artwork='data:image/webp;base64,UklGRg==';
+    const css='repeating-linear-gradient(115deg, transparent 0px, rgb(120, 110, 80) 4px), rgb(245, 238, 227)';
+    let lineCount=0, badgeCount=0, schedulerCount=0, miniCount=0;
+    for(const id of cases){
+        const initial=engine.withDesignSpec(presets.find(preset=>preset.set_id===id));
+        const coverYear=initial.design_spec.pages[0].editorObjects.find(object=>object.role==='year');
+        const measured=Object.fromEntries(initial.design_spec.pages.map(page=>[page.pageIndex,Object.fromEntries(page.editorObjects.filter(object=>!object.bounds).map((object,index)=>[object.slotId,{x:5,y:10+index,width:50,height:4}]))]));
+        const design=structuredClone(engine.withDesignSpec(initial,{keepImagePlan:true,measured,
+            presentations:{1:{[coverYear.slotId]:{yearArtwork:artwork}}},surfaceStyles:{4:{backgroundCss:css}}}));
+        const document=globalThis.ACDLProjectDocument;
+        const draft=document.createThemeDeskDraft(design,{sizePresetId:'desk-standard'},{
+            sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},
+            buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths
+        },{},{allowMissingOriginals:true});
+        for(const {source,target} of document.mapDeskThemePages(draft,design.design_spec)){
+            const result=globalThis.ACDLThemeImportPreview.build(source,2027,()=>null);
+            const elements=draft.book.elementsByPage[target.id];
+            const bySlot=slot=>elements.find(element=>element.themeOrigin?.slotId===slot);
+            if(source.pageIndex===4)assert.equal(target.overrides.themeBackgroundCss,css);
+            for(const object of result.objects){
+                if(source.pageRole==='cover'&&object.id===coverYear.slotId){
+                    assert.equal(object.yearArtwork,artwork);
+                    assert.equal(bySlot(object.id).themeYearArtwork,artwork);
+                    assert.match(globalThis.ACDLDeskAcademicShadowRenderer.renderObject(object),/object-fit:contain/);
+                }else if(['scheduler-heading','scheduler-frame','cover-rule'].includes(object.role)){
+                    assert.ok(bySlot(object.id),object.id);
+                    if(object.role==='cover-rule')lineCount++;
+                    else schedulerCount++;
+                }else if(object.role==='event-year'){
+                    assert.equal(object.textStyle.backgroundColor,'#57534e');
+                    assert.equal(bySlot(object.id).style.backgroundColor,'#57534e');
+                    badgeCount++;
+                }else if(object.editorType==='mini-calendar'&&source.pageRole==='month-back')miniCount++;
+            }
+        }
+    }
+    assert.ok(lineCount>0);
+    assert.ok(badgeCount>0);
+    assert.ok(schedulerCount>=24);
+    assert.ok(miniCount>0);
+});

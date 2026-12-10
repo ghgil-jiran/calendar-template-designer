@@ -181,15 +181,16 @@
         return design.archetype==='full_bleed_overlay' ? coverExpressionFor(design)?.photoInk ?? '#FFFFFF' : design.coverStyleTokens.ink ?? design.ink;
     }
 
-    function renderCoverYearGroup(slot, yearMarkup, onPhoto, expression) {
-        if (!slot.yearGroup) return yearMarkup;
+    function renderCoverYearGroup(slot, yearMarkup, onPhoto, expression, slotId) {
+        const marker=slotId?` data-import-object="${slotId}"`:'';
+        if (!slot.yearGroup) return `<div${marker} class="h-full w-full">${yearMarkup}</div>`;
         const inline = expression?.calendarPlacement === 'inline' ? slot.wPct >= 2.2 * slot.hPct
             : slot.wPct >= 2.8 * slot.hPct && !(expression?.calendarPlacement === 'stacked' && slot.hPct >= 8);
         const labelSize = Math.min(3 * (expression?.calendarScale ?? 1), slot.wPct * (inline ? .075 : .19), slot.hPct * (inline ? .42 : .21));
         const grid = inline ? 'grid-template-columns:minmax(0,57%) minmax(0,43%)' : 'grid-template-rows:minmax(0,76%) minmax(0,24%)';
         return `<div data-cover-year-group class="grid h-full w-full items-center text-center" style="${grid}">
-            <div class="relative h-full min-h-0 overflow-hidden">${yearMarkup}</div>
-            <span data-cover-calendar-label style="font:${expression?.calendarWeight ?? (onPhoto ? 800 : 650)} ${labelSize}cqw/1 system-ui,sans-serif;letter-spacing:.08em;${onPhoto ? 'text-shadow:0 0 2px #171717,0 1px 3px #171717' : ''}">CALENDAR</span>
+            <div${marker} class="relative h-full min-h-0 overflow-hidden">${yearMarkup}</div>
+            <span data-cover-calendar-label${slotId?` data-import-object="${slotId}.calendar"`: ""} style="font:${expression?.calendarWeight ?? (onPhoto ? 800 : 650)} ${labelSize}cqw/1 system-ui,sans-serif;letter-spacing:.08em;${onPhoto ? 'text-shadow:0 0 2px #171717,0 1px 3px #171717' : ''}">CALENDAR</span>
         </div>`;
     }
 

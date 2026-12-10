@@ -116,6 +116,10 @@
     const ink=color(style.ink,'#23211e'),accent=color(style.accent,ink),paper=color(style.paper,'#fff');
     const year=escapeHtml(object.payload);
     const treatment=style.treatment;
+    if(style.natural){
+      const family=treatment==='serif'?'Georgia, serif':'system-ui, sans-serif';
+      return `<svg viewBox="0 0 160 58" width="100%" height="100%" role="img" aria-label="${year}"><text x="80" y="44" text-anchor="middle" font-family="${family}" font-size="48" font-weight="${Number(style.weight)||800}" fill="${ink}">${year}</text></svg>`;
+    }
     const align=style.align==='left'?'start':style.align==='right'?'end':'middle';
     const x=align==='start'?1:align==='end'?99:50;
     const weight=Number(style.weight)|| (treatment==='light'?300:800);
@@ -128,6 +132,9 @@
 
   function renderObject(object) {
     if (object.exampleText && object.valueSource==='editable-input' && object.type==='text') return `<div class="shadow-object" title="입력용 예시">${escapeHtml(object.exampleText)}</div>`;
+    if(/^data:image\/webp;base64,[a-z0-9+/=]+$/i.test(object.yearArtwork??'')&&String(object.payload)==='2027'){
+      return `<img class="shadow-image" style="object-fit:contain" alt="2027" src="${object.yearArtwork}">`;
+    }
     if (object.yearStyle) return renderCoverYear(object);
     if (object.type==='memo' && object.valueSource) {
       const memo=object.payload;
@@ -136,9 +143,10 @@
       const lines=Array.from({length:Math.max(0,Math.min(20,Number(memo?.lines)||0))},()=>'<span style="flex:1;border-bottom:1px solid #c3cbd0"></span>').join('');
       return `<div class="theme-import-memo" aria-label="메모 영역" style="height:100%;display:flex;flex-direction:column;background:${fill}">${memo?.title?`<b>${escapeHtml(memo.title)}</b>`:''}${lines}</div>`;
     }
-    if(object.type==='shape'&&object.role==='background-decoration'){
+    if(object.type==='shape'&&['background-decoration','scheduler-frame','cover-rule'].includes(object.role)){
       const fill=/^#[a-f0-9]{6}$/i.test(object.style?.fill)?object.style.fill:'transparent';
-      return `<div style="width:100%;height:100%;background:${fill}"></div>`;
+      const stroke=/^#[a-f0-9]{6}$/i.test(object.style?.stroke)?object.style.stroke:'transparent';
+      return `<div style="width:100%;height:100%;background:${fill};border:${Number(object.style?.strokeWidth)||0}px solid ${stroke};border-radius:${object.role==='scheduler-frame'?'.6cqw':'0'}"></div>`;
     }
     if (object.type === 'monthly-schedule') {
       if(Number.isInteger(object.payload.entry))return '<div class="shadow-object" style="border-bottom:1px solid #cbd4c8;height:100%"></div>';
@@ -149,6 +157,9 @@
     if (object.type === 'year-calendar') return renderYearCalendar(object);
     if (object.type === 'composite-master') return renderPhotoMemo(object);
     if (object.type === 'contact-card') return renderContactCard(object);
+    if(object.type==='image-frame'&&object.valueSource==='editable-input'&&!object.payload){
+      return '<div class="shadow-object" style="display:grid;place-content:center;text-align:center;background:#e8e4de;border:1px dashed #a8a29e;border-radius:.4cqw;font-size:1.5cqw"><span aria-hidden="true">▣</span><span>사진</span></div>';
+    }
     if (object.type === 'image' || object.type === 'image-frame') return renderImage(object, object.role || '');
     const value = typeof object.payload === 'object'
       ? object.payload?.name || object.payload?.description || ''
