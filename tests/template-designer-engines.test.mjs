@@ -1633,3 +1633,54 @@ test('monthly back writing layouts preserve lines, titles and widgets when impor
         }
     }
 });
+
+test('family theme preserves transferred grid, band, schedule lines and cover typography in the draft', async () => {
+    await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/calendar-domain-bridge.js');
+    await import('../apps/designer-studio/theme-import-preview.js');
+    await import('../apps/designer-studio/shared-screen-schedule.js');
+    const {DesignerThemePresets2027: gallery, ACDLDesignerOrchestrator: engine} = engines(null);
+    const family = gallery.create([], rows => rows ?? []).find(draft => draft.set_id === 'theme-preset-2027-family-home');
+    const initial = engine.withDesignSpec(family);
+    const measured = Object.fromEntries(initial.design_spec.pages.map(page => [page.pageIndex,
+        Object.fromEntries(page.editorObjects.filter(object => ['calendar-grid','monthly-schedule'].includes(object.type))
+            .map((object,index) => [object.slotId,{x:9+(page.month??0),y:12+index,width:52,height:5}]))]));
+    const design = structuredClone(engine.withDesignSpec(initial,{measured,keepImagePlan:true}));
+    const document = globalThis.ACDLProjectDocument;
+    const draft = document.createThemeDeskDraft(design,{sizePresetId:'desk-standard'},{
+        sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},
+        buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths
+    },{},{allowMissingOriginals:true});
+    let entries = 0;
+    for(const {source,target} of document.mapDeskThemePages(draft,design.design_spec)){
+        const review = globalThis.ACDLThemeImportPreview.build(source,2027,()=>null);
+        const elements = draft.book.elementsByPage[target.id];
+        const bySlot = slotId => elements.find(element=>element.themeOrigin?.slotId===slotId);
+        for(const object of review.objects){
+            if(object.editorType==='calendar-grid'){
+                assert.deepEqual(target.overrides.calendarRegion,object.frame);
+            }else if(object.role==='background-decoration'||object.role==='schedule-entry'){
+                const element=bySlot(object.id);
+                assert.ok(element,object.id);
+                assert.deepEqual([element.x,element.y,element.width,element.height],Object.values(object.frame),object.id);
+                if(object.role==='schedule-entry'){
+                    assert.equal(element.scheduleEntry,object.payload.entry);
+                    assert.equal(element.scheduleMonth,object.payload.month);
+                    entries++;
+                }else assert.equal(element.style.fill,object.style.fill);
+            }else if(source.pageRole==='cover'&&object.role==='year'){
+                assert.deepEqual(bySlot(object.id).themeYearStyle,object.yearStyle);
+            }else if(source.pageRole==='cover'&&object.role==='title'){
+                const style=bySlot(object.id).style;
+                assert.equal(style.fontFamily,object.textStyle.family);
+                assert.equal(style.lineHeight,object.textStyle.lineHeight);
+                assert.equal(style.letterSpacingEm,object.textStyle.letterSpacing);
+                assert.equal(style.themeOnPhoto,object.textStyle.onPhoto);
+            }
+        }
+    }
+    assert.equal(entries,36);
+    const events=[{startDate:'2028-01-03',title:'첫째'},{startDate:'2028-01-07',title:'둘째'}];
+    const result=globalThis.ACDLSharedSchedule.resolveScheduleEvents(events,{type:'monthly-schedule',scheduleMonth:1,scheduleEntry:2},null,{year:2027,startMonth:3});
+    assert.equal(result.items[0].title,'둘째');
+});

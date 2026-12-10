@@ -40,6 +40,11 @@
     return '<div class="widget-event-list academic-year-schedule '+layout+'" data-event-fit="manual" style="'+outer+'"><div class="academic-year-grid">'+content+'</div></div>';
   }
   function renderScheduleMarkup(schedule, element, page = {}) {
+    if(element?.scheduleEntry){
+      const event=schedule?.items?.[0];
+      return '<div style="height:100%;border-bottom:1px solid #cbd4c8;overflow:hidden;font-size:inherit">'+
+        (event?escape(String(event.startDate||'').slice(5).replace('-','.')+' '+(event.title||'')):'')+'</div>';
+    }
     const s = element?.style || {}, monthly = element?.type === 'monthly-schedule';
     const num = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;
     const color = (value, fallback) => typeof value === 'string' && /^(#[0-9a-f]{3,8}|transparent)$/i.test(value) ? value : fallback;
@@ -83,8 +88,10 @@
     const events = Array.isArray(inputEvents) ? inputEvents.filter(item => item && /^\d{4}-\d{2}-\d{2}$/.test(item.startDate || "")) : [];
     const type = element?.type === "monthly-schedule" ? "monthly-schedule" : "event-list";
     const mode = type === "monthly-schedule" ? "month" : element?.displayMode || "limit";
-    const year = Number(mode === "month" ? page?.calendarYear || defaults.year : defaults.year || page?.calendarYear);
-    const startMonth = Number(mode === "month" ? page?.calendarMonth || defaults.startMonth || 1 : element?.startMonth || defaults.startMonth || 1);
+    const entry=Number(element?.scheduleEntry), entryMonth=Number(element?.scheduleMonth);
+    const singleEntry=type==='monthly-schedule'&&Number.isInteger(entry)&&entry>0&&Number.isInteger(entryMonth)&&entryMonth>=1&&entryMonth<=12;
+    const year = singleEntry?Number(defaults.year)+Number(entryMonth<Number(defaults.startMonth||1)):Number(mode === "month" ? page?.calendarYear || defaults.year : defaults.year || page?.calendarYear);
+    const startMonth = singleEntry?entryMonth:Number(mode === "month" ? page?.calendarMonth || defaults.startMonth || 1 : element?.startMonth || defaults.startMonth || 1);
     if (!Number.isInteger(year) || !Number.isInteger(startMonth) || startMonth < 1 || startMonth > 12) return { mode, groups: [], items: [] };
     const count = mode === "month" ? 1 : mode === "year-by-month" ? 12 : Math.max(1, Math.min(12, Number(element?.monthCount || 12)));
     const group = offset => {
@@ -101,7 +108,7 @@
       const day=Number(element?.schedulerDay);
       const date=Number.isInteger(day)&&day>=1&&day<=31?groups[0].key+'-'+String(day).padStart(2,'0'):null;
       const matches=date?groups[0].items.filter(item=>item.startDate<=date&&(item.endDate||item.startDate)>=date):groups[0].items;
-      const items = matches.slice(0, Number(element?.maxItems || 10));
+      const items = singleEntry?matches.slice(entry-1,entry):matches.slice(0, Number(element?.maxItems || 10));
       return { mode, groups: [{ ...groups[0], items }], items };
     }
     const first = groups[0].key + "-01", lastGroup = groups[groups.length - 1];

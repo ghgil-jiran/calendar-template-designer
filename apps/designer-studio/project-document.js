@@ -949,6 +949,17 @@
       });
       const slots = source.slots;
       const objects = new Map((source.editorObjects ?? []).map(object => [object.slotId, object]));
+      if(target.role==='monthly-front'&&source.arrangement!=='number-month'){
+        const grid=source.editorObjects?.find(object=>object.type==='calendar-grid');
+        if(themeBounds(grid))target.overrides.calendarRegion={...grid.bounds};
+      }
+      for(const object of objects.values()){
+        const bounds=themeBounds(object);
+        if(bounds&&object.type==='shape'&&object.role==='background-decoration'&&/^#[a-f0-9]{6}$/i.test(object.style?.fill)){
+          add('shape',object.role,bounds,{themeOrigin:{slotId:object.slotId,placement:'transferred'},
+            shapeType:'rect',zIndex:0,style:{fill:object.style.fill,stroke:'transparent',strokeWidth:0}});
+        }
+      }
       const columns = Math.min(6, Math.max(2, Number(source.composition?.columns) || 4));
       const cardWidth = 92 / columns;
       const cardHeight = 79 / Math.ceil(12 / columns);
@@ -993,11 +1004,16 @@
           startMonth, monthCount: 12, rowsMode: 'inherit', showWeekdayHeader: true });
       }
       if (['scheduler', 'scheduler-layout'].includes(source.arrangement)) {
+        const entries=[...objects.values()].filter(object=>object.role==='schedule-entry'&&themeBounds(object)&&
+          Number.isInteger(object.month)&&Number.isInteger(object.entry));
+        for(const entry of entries)add('monthly-schedule','schedule-entry',themeBounds(entry),{
+          ...origin(entry),scheduleMonth:entry.month,scheduleEntry:entry.entry,maxItems:1,hideTitle:true,showEmptyMessage:false
+        });
         months.forEach((page, index) => {
           const x = cardX(index);
           const y = cardY(index);
           text('scheduler-month', `${page.calendarMonth}월`, [x, y, cardWidth - 1, cardHeight * 0.22], { fontWeight: 700 });
-          add('memo', 'scheduler-memo', [x, y + cardHeight * 0.48, cardWidth - 1, cardHeight * 0.48],
+          if(!entries.some(entry=>entry.month===page.calendarMonth))add('memo', 'scheduler-memo', [x, y + cardHeight * 0.48, cardWidth - 1, cardHeight * 0.48],
             { memoLayout: 'lines', title: '', lineCount: 3 });
         });
       }
@@ -1052,8 +1068,8 @@
         if (slot.role === 'scheduler-card') {
           const index = months.findIndex(page => page.calendarMonth === slot.month);
           if (index < 0) return;
-          text(slot.role, slot.defaultText ?? '', [cardX(index), cardY(index) + cardHeight * 0.23,
-            cardWidth - 1, cardHeight * 0.24], { fontSize: 13 });
+          text(slot.role, slot.defaultText ?? '', boundsFor(slot,[cardX(index), cardY(index) + cardHeight * 0.23,
+            cardWidth - 1, cardHeight * 0.24]), { fontSize: 13 },origin(slot));
           return;
         }
         const object = objects.get(slot.slotId);
@@ -1078,8 +1094,11 @@
           fontSize,
           fontWeight: slot.textStyle?.weight ?? 500, textAlign: slot.textStyle?.align ?? 'left',
           ...(slot.textStyle?.color?{color:slot.textStyle.color}:{}),
-          ...(slot.textStyle?.family ? { fontFamily: slot.textStyle.family } : {})
-        }, {...origin(slot), ...(boundYear ? {binding:'calendar.year'} : {})});
+          ...(slot.textStyle?.family ? { fontFamily: slot.textStyle.family } : {}),
+          ...(Number.isFinite(slot.textStyle?.lineHeight)?{lineHeight:slot.textStyle.lineHeight}:{}),
+          ...(Number.isFinite(slot.textStyle?.letterSpacing)?{letterSpacingEm:slot.textStyle.letterSpacing}:{}),
+          ...(slot.textStyle?.onPhoto?{themeOnPhoto:true}:{})
+        }, {...origin(slot), ...(boundYear ? {binding:'calendar.year'} : {}),...(slot.yearStyle?{themeYearStyle:{...slot.yearStyle}}:{})});
       });
       if (source.style?.background?.color) target.overrides.pageBackgroundColor = source.style.background.color;
       draft.book.elementsByPage[target.id] = elements;

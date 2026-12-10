@@ -964,7 +964,10 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 try {
                 const {x,y,width,height}=object.frame;
                 const text=object.textStyle;
-                const textCss=text? `--import-accent:${color(text.color,'inherit')};font-size:${Number(text.sizeCqw)||2.65}cqw;font-weight:${Number(text.weight)||500};color:${color(text.color,'inherit')};--import-text-align:${text.align==='center'?'center':text.align==='right'?'flex-end':'flex-start'}`:'';
+                const fontFamily=/^[a-z0-9 ,'-]+$/i.test(text?.family??'')?text.family:'inherit';
+                const lineHeight=Number(text?.lineHeight)||1.2;
+                const letterSpacing=Number(text?.letterSpacing)||0;
+                const textCss=text? `--import-accent:${color(text.color,'inherit')};font-family:${escapeHtml(fontFamily)};line-height:${lineHeight};letter-spacing:${letterSpacing}em;${text.onPhoto?'text-shadow:0 0 2px #171717,0 1px 3px #171717;':''}font-size:${Number(text.sizeCqw)||2.65}cqw;font-weight:${Number(text.weight)||500};color:${color(text.color,'inherit')};--import-text-align:${text.align==='center'?'center':text.align==='right'?'flex-end':'flex-start'}`:'';
                 return `<div class="shadow-positioned-object" data-import-result="${escapeHtml(object.id)}" style="left:${x}%;top:${y}%;width:${width}%;height:${height}%;z-index:${object.zIndex+1};${textCss}">${ACDLDeskAcademicShadowRenderer.renderObject(object)}</div>`;
                 } catch (error) {
                     console.warn('가져온 개체 렌더링 실패', object.id, error);
@@ -3003,7 +3006,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                         return `<div class="${box} grid overflow-hidden" style="font-size:2cqw;grid-template-rows:auto auto repeat(${composition.entriesPerMonth},minmax(0,1fr))"><b>${i+1}월 ${name.toUpperCase()}</b>${topic('scheduler-card',monthItem)}${scheduleSlots.filter(slot=>slot.month===i+1).map(slot=>{
                             const event = dates[slot.entry-1];
                             const label = typeof event === 'string' ? event : [event?.date,event?.title].filter(Boolean).join(' ');
-                            return '<div data-slot-id="'+slot.slotId+'" class="truncate border-b border-current/20">' + escapeHtml(label) + '</div>';
+                            return '<div data-import-object="'+slot.slotId+'" class="truncate border-b border-current/20">' + escapeHtml(label) + '</div>';
                         }).join('')}</div>`;
                     }).join('')}</div>`;
                     break;

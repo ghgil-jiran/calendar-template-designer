@@ -136,7 +136,12 @@
       const lines=Array.from({length:Math.max(0,Math.min(20,Number(memo?.lines)||0))},()=>'<span style="flex:1;border-bottom:1px solid #c3cbd0"></span>').join('');
       return `<div class="theme-import-memo" aria-label="메모 영역" style="height:100%;display:flex;flex-direction:column;background:${fill}">${memo?.title?`<b>${escapeHtml(memo.title)}</b>`:''}${lines}</div>`;
     }
+    if(object.type==='shape'&&object.role==='background-decoration'){
+      const fill=/^#[a-f0-9]{6}$/i.test(object.style?.fill)?object.style.fill:'transparent';
+      return `<div style="width:100%;height:100%;background:${fill}"></div>`;
+    }
     if (object.type === 'monthly-schedule') {
+      if(Number.isInteger(object.payload.entry))return '<div class="shadow-object" style="border-bottom:1px solid #cbd4c8;height:100%"></div>';
       return `<div class="shadow-object" data-role="monthly-schedule">${escapeHtml(object.payload.month)}월 일정 · 등록된 일정 없음</div>`;
     }
     if (object.type === 'month-date-strip') return renderDateStrip(object);

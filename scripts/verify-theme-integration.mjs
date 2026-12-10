@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const cases = [
+  ['tests/template-designer-engines.test.mjs', 'family theme preserves transferred grid, band, schedule lines and cover typography in the draft'],
   ['tests/calendar-type-platform-ui.test.mjs', 'theme review stays in template settings and editing becomes available after confirmation'],
   ['tests/template-designer-engines.test.mjs', 'family theme cover reverse becomes editable objects in a standard 28-face desk draft'],
   ['tests/template-designer-engines.test.mjs', 'all revised annual scheduler designs round-trip into editable desk drafts'],

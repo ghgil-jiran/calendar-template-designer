@@ -239,6 +239,7 @@
         return {slotId,role,type,valueSource,sourceType:slot.type??null,bounds:placed?bounds:null,assetRefs,
             ...(Number.isInteger(slot.month)?{month:slot.month}:{}),
             ...(Number.isInteger(slot.monthOffset)?{monthOffset:slot.monthOffset}:{}),
+            ...(Number.isInteger(slot.entry)?{entry:slot.entry}:{}),
             assetMode:assetRefs.length?'linked':(slot.previewBindings?.length?'unresolved':
                 type==='image-frame'&&['family-timeline','scheduler-layout'].includes(composition.arrangement)?'empty-frame':null),
             ...(Number.isFinite(slot.zIndex)?{zIndex:slot.zIndex}:{}),
@@ -385,6 +386,14 @@
                 slot.role==='adjacent-months'?[-1,1].map(offset=>({...slot,
                     slotId:slot.slotId+(offset<0?'.previous':'.next'), monthOffset:offset
                 })):slot);
+            if(page.role==='month-back'&&pageStyle.background?.pattern==='band'&&pageStyle.background.zone==='header'){
+                const paper=pageStyle.background.color, accent=pageStyle.accent;
+                if([paper,accent].every(color=>/^#[a-f0-9]{6}$/i.test(color))){
+                    const fill='#'+[1,3,5].map(i=>Math.round((parseInt(paper.slice(i,i+2),16)*219+parseInt(accent.slice(i,i+2),16)*36)/255).toString(16).padStart(2,'0')).join('');
+                    editorSlots.unshift({slotId:`p${page.number}.header-band`,role:'background-decoration',type:'shape',
+                        xPct:0,yPct:0,wPct:100,hPct:20,zIndex:-1,shapeType:'rect',style:{fill,strokeWidth:0}});
+                }
+            }
             const unmappedPreviewObjects=Object.keys(positions).filter(id=>!editorSlots.some(slot=>slot.slotId===id));
             for(const object of Array.isArray(originalObjects)?originalObjects:[]){
                 if(object.bounds&&typeof object.slotId==='string'&&
