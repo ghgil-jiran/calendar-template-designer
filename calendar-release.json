@@ -1,9 +1,9 @@
 {
   "components": {
     "TE": {
-      "version": "1.1.6",
-      "commit": "1ac650f426b28a053c2cd7afb0887d9f208bb191",
-      "fingerprint": "6afc8311170261f1f4e35533d1c8e2bc1ebe49ce07e3365c64ff1896fca5f5c5"
+      "version": "1.1.7",
+      "commit": "b453edd8e2bea1fc5c6694bb1aad671a838fca14",
+      "fingerprint": "db934fad0403750edf5218d63ff35027c5fe3fe875db5123f40e1b748e319663"
     },
     "RT": {
       "version": "1.0.4",
@@ -16,19 +16,19 @@
       "fingerprint": "e19706880546406c11559a49cc21680f2b07ae7a22b797e6c19a77867218a484"
     },
     "TC": {
-      "version": "1.1.1",
-      "commit": "7b0b32024370e180ea04daf68b0718f4106e0d4d",
-      "fingerprint": "8b534b08e3772096aa7b4e226c65934518562fdecf33645b905d500fa4714776"
+      "version": "1.1.2",
+      "commit": "b453edd8e2bea1fc5c6694bb1aad671a838fca14",
+      "fingerprint": "b9ffbd9b9100d474af16518b29bea59bc1982067b1d97038a91e83f1157caafa"
     }
   },
   "integration": {
     "version": "1.0.0",
-    "candidate": 7,
+    "candidate": 8,
     "components": {
       "TE": {
-        "version": "1.1.6",
-        "commit": "1ac650f426b28a053c2cd7afb0887d9f208bb191",
-        "fingerprint": "6afc8311170261f1f4e35533d1c8e2bc1ebe49ce07e3365c64ff1896fca5f5c5"
+        "version": "1.1.7",
+        "commit": "b453edd8e2bea1fc5c6694bb1aad671a838fca14",
+        "fingerprint": "db934fad0403750edf5218d63ff35027c5fe3fe875db5123f40e1b748e319663"
       },
       "RT": {
         "version": "1.0.4",
@@ -41,9 +41,9 @@
         "fingerprint": "e19706880546406c11559a49cc21680f2b07ae7a22b797e6c19a77867218a484"
       },
       "TC": {
-        "version": "1.1.1",
-        "commit": "7b0b32024370e180ea04daf68b0718f4106e0d4d",
-        "fingerprint": "8b534b08e3772096aa7b4e226c65934518562fdecf33645b905d500fa4714776"
+        "version": "1.1.2",
+        "commit": "b453edd8e2bea1fc5c6694bb1aad671a838fca14",
+        "fingerprint": "b9ffbd9b9100d474af16518b29bea59bc1982067b1d97038a91e83f1157caafa"
       },
       "W": {
         "version": "8",
@@ -62,7 +62,8 @@
       "651d4da82b1f78219d08b682549bef0de7e515a0",
       "69baaff5d45b6a6ff61bc4cee792efb7fb99699d",
       "1e10972c4a82c03b02987af9eee1d3c54ba52752",
-      "1ac650f426b28a053c2cd7afb0887d9f208bb191"
+      "1ac650f426b28a053c2cd7afb0887d9f208bb191",
+      "b453edd8e2bea1fc5c6694bb1aad671a838fca14"
     ]
   }
 }
