@@ -22,5 +22,6 @@ export async function verifyThemeIntegration(root) {
   const names = cases.map(([,name]) => name).join('|');
   const files = [...new Set(cases.map(([path]) => path))];
   execFileSync(process.execPath, ['--test', '--test-name-pattern', names, ...files], { cwd: root, stdio: 'inherit' });
+  execFileSync(process.execPath, ['--experimental-strip-types', '--test', 'apps/customer-workspace/test/month-back-runtime.test.mjs'], { cwd: root, stdio: 'inherit' });
   console.log('THEME_INTEGRATION_OK');
 }

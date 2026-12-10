@@ -1,4 +1,64 @@
 {
-  "components": {},
-  "integration": null
+  "components": {
+    "TE": {
+      "version": "1.1.2",
+      "commit": "7b0b32024370e180ea04daf68b0718f4106e0d4d",
+      "fingerprint": "f3e47d73e2a9213b6d1fce714188a5ac543cb6d2ff85b4d722c823c6b0d3507b"
+    },
+    "RT": {
+      "version": "1.0.0",
+      "commit": "7b0b32024370e180ea04daf68b0718f4106e0d4d",
+      "fingerprint": "6676c4a75f7b09b957872374828b4b15fb4557bc7e7c754c5e1ab584c1f0b17e"
+    },
+    "UE": {
+      "version": "0.1.0",
+      "commit": "7b0b32024370e180ea04daf68b0718f4106e0d4d",
+      "fingerprint": "95dba97dd6cfe832ce961472e73228ba2d50fcf518b33de6e8e33eb245788bf6"
+    },
+    "TC": {
+      "version": "1.1.1",
+      "commit": "7b0b32024370e180ea04daf68b0718f4106e0d4d",
+      "fingerprint": "8b534b08e3772096aa7b4e226c65934518562fdecf33645b905d500fa4714776"
+    }
+  },
+  "integration": {
+    "version": "1.0.0",
+    "candidate": 1,
+    "components": {
+      "TE": {
+        "version": "1.1.2",
+        "commit": "7b0b32024370e180ea04daf68b0718f4106e0d4d",
+        "fingerprint": "f3e47d73e2a9213b6d1fce714188a5ac543cb6d2ff85b4d722c823c6b0d3507b"
+      },
+      "RT": {
+        "version": "1.0.0",
+        "commit": "7b0b32024370e180ea04daf68b0718f4106e0d4d",
+        "fingerprint": "6676c4a75f7b09b957872374828b4b15fb4557bc7e7c754c5e1ab584c1f0b17e"
+      },
+      "UE": {
+        "version": "0.1.0",
+        "commit": "7b0b32024370e180ea04daf68b0718f4106e0d4d",
+        "fingerprint": "95dba97dd6cfe832ce961472e73228ba2d50fcf518b33de6e8e33eb245788bf6"
+      },
+      "TC": {
+        "version": "1.1.1",
+        "commit": "7b0b32024370e180ea04daf68b0718f4106e0d4d",
+        "fingerprint": "8b534b08e3772096aa7b4e226c65934518562fdecf33645b905d500fa4714776"
+      },
+      "W": {
+        "version": "8",
+        "commit": "90258078034b6ccc0c353d73ef940c4a87b9b33a",
+        "pipelineVersion": "2026-12-08-cmyk-photo-adaptive-v8"
+      }
+    },
+    "requiredCommits": [
+      "b36db1440040b8fffde8a9f722719797054367d5",
+      "78cee9b1c12025e08947823f0250fdc6da85b02b",
+      "b212f4d447c505436a3d342f7fc5d29edeabbbc9",
+      "3bccd55054a78db27e7a29ed3226ca56e5d154c3",
+      "437c4fe137a6d9398cd0f974f079e88e72f40061",
+      "04a426512ef4ff504cf52c8b039847345be5cdef",
+      "7b0b32024370e180ea04daf68b0718f4106e0d4d"
+    ]
+  }
 }
