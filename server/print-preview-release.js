@@ -10,6 +10,6 @@ export const release = Object.freeze({
   summary: '테마 시안 기록표 미리보기 복원',
 });
 
-export const releaseTitle = `TE ${release.editor} · W ${release.worker} — ${release.scope} ${release.summary}`;
+export const releaseTitle = `TE${release.editor} · W${release.worker} — ${release.scope} ${release.summary}`;
 export const isPrintReleasePreview = (env = process.env) =>
   env.VERCEL_ENV === 'preview' && env.VERCEL_GIT_COMMIT_REF === release.branch;

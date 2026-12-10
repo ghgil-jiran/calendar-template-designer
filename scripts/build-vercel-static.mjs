@@ -3,6 +3,7 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {calendarBuildVersions} from './calendar-build-versions.mjs';
 import {verifyThemeIntegration} from './verify-theme-integration.mjs';
 import {verifyProductionPrintRelease} from './verify-production-print-release.mjs';
 import {isPrintReleasePreview,releaseTitle,release} from '../server/print-preview-release.js';
@@ -14,6 +15,7 @@ if(isPrintReleasePreview()){
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = resolve(process.cwd(), 'public');
+const versions=process.env.VERCEL_ENV ? await calendarBuildVersions(root) : null;
 if(process.env.VERCEL_ENV==='production'){
   if(process.env.VERCEL_GIT_COMMIT_REF!==release.branch)throw new Error('TE 운영 빌드는 '+release.branch+' 브랜치에서 실행해야 합니다.');
   await verifyProductionPrintRelease(root);
@@ -32,6 +34,19 @@ for (const entry of await readdir(studioSource, { withFileTypes: true })) {
   const source = resolve(studioSource, entry.name);
   await cp(source, resolve(output, entry.name), { recursive: entry.isDirectory() });
   await cp(source, resolve(studioOutput, entry.name), { recursive: entry.isDirectory() });
+}
+
+if(versions){
+  const badge='<small><a href="/calendar-versions.json">'+versions.label+'</a></small>';
+  await Promise.all([output,studioOutput].map(async directory=>{
+    const index=resolve(directory,'index.html');
+    const html=await readFile(index,'utf8');
+    await writeFile(index,html.replace('</footer>',badge+'</footer>').replace(
+      /(<nav id="workspaceMenubar"[^>]*>)/,'$1'+badge
+    ));
+  }));
+  await writeFile(resolve(output,'calendar-versions.json'),JSON.stringify(versions,null,2)+'\n');
+  console.log('CALENDAR_BUILD_VERSIONS '+versions.label);
 }
 
 // The designer runs inside a sandboxed iframe. Bundle its local modules so
