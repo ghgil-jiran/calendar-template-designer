@@ -97,12 +97,26 @@
     const interiorProfiles={
         'theme-preset-2027-family-home':{
             colors:['#496573','#4e6c45','#4e6c45','#4e6c45','#4e6c45','#426e65','#426e65','#426e65','#8c513b','#8c513b','#8c513b','#496573'],
-            decorations:['prev_32','prev_41'], motif:'album'
+            decorations:['prev_32','prev_41']
         },
         'theme-bundle-korea-small-cities':{
             colors:['#2f667a','#656080','#8b4e64','#93583f','#477650','#326e6a','#366783','#24756e','#5a723f','#77594a','#89553f','#4a6678'],
-            decorations:['prev_32','prev_42','prev_43'], motif:'route'
+            decorations:['prev_32','prev_42','prev_43']
         }
+    };
+    const themeDecorations={
+        'child-growth':['prev_04','prev_05','prev_06'],
+        'couple-anniversary':['prev_02','prev_28','prev_40'],
+        'pet-care':['prev_07','prev_08','prev_11','prev_12'],
+        'seasonal-travel':['prev_31','prev_28','prev_29','prev_30'],
+        'home-cafe':['prev_32','prev_34','prev_31'],
+        'modern-office':['prev_41','prev_44','prev_46'],
+        'lucky-characters':['prev_34','prev_47','prev_49'],
+        'school-class':['prev_50','prev_51','prev_52'],
+        'color-grid':['prev_13','prev_14','prev_15'],
+        'plant-observation':['prev_38','prev_39','prev_40'],
+        'indoor-plants':['prev_38','prev_39','prev_40'],
+        'youth-daily':['prev_03','prev_25','prev_42']
     };
     const hex=value=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value);
     const tint=(paper,color,opacity)=>'#'+[1,3,5].map(i=>Math.round(
@@ -147,7 +161,9 @@
         else if(photoPanel)shapes=[shape(1,1,98,composition.arrangement==='rows'?82:98,tintPaper)];
         else if(annualTreatment)shapes=[shape(0,0,20,3,tintPaper),shape(93,94,7,6,tintPaper)];
         else if(page.role!=='month-front')shapes=corners;
-        const decorations=profile?.decorations??['prev_32','prev_41','prev_42','prev_43'];
+        const presetKey=draft.set_id?.replace(/^theme-(?:preset-2027|bundle)-/,'');
+        const decorations=profile?.decorations??themeDecorations[presetKey]??themeDecorations[draft.theme_classification?.key]
+            ??['prev_32','prev_41','prev_42','prev_43'];
         const assetId=override.decoration??decorations[(page.month-1)%decorations.length];
         const decoration=back&&override.decoration!==false&&config.decoration!==false&&
             (planner||photoPage||profile||typeof override.decoration==='string')
@@ -168,23 +184,12 @@
         if(config.enabled===false||!['inside-front','inside-back','month-front','month-back'].includes(page.role))return null;
         const override=config.pages?.[page.number]??{};
         if(override.enabled===false)return null;
-        if(config.version===2)return automaticInterior(draft,page,profile,config,override);
-        if(!profile||(!page.month&&!['annual','scheduler'].includes(page.layout)))return null;
-        const tokens=draft.cover?.cover_design?.coverStyleTokens??draft.cover?.cover_design??{};
-        const paper=hex(tokens.paper)?tokens.paper:'#faf6ed';
-        const sharedAccent=hex(tokens.accent)?tokens.accent:profile.colors[0];
-        const accent=hex(override.accent)?override.accent:(page.month?profile.colors[page.month-1]:sharedAccent);
-        const color=hex(override.paper)?override.paper:tint('#ffffff',page.month?accent:paper,page.month?0.09:0.68);
-        const fill=tint(color,accent,.28);
-        const shapes=config.motif===false||override.motif===false?[]:profile.motif==='route'
-            ? [{x:0,y:0,width:100,height:1.5,fill},{x:0,y:1.5,width:24,height:.8,fill:accent}]
-            : [{x:0,y:0,width:100,height:1.25,fill},{x:90,y:0,width:10,height:1.25,fill:accent}];
-        const decoration=page.role==='month-back'&&override.decoration!==false&&config.decoration!==false
-            ? {assetId:override.decoration??profile.decorations[(page.month-1)%profile.decorations.length],x:79,y:2,width:6,height:6} : null;
-        return {accent,color,weekdayFill:page.role==='month-front'?tint(color,accent,.18):null,shapes,decoration};
+        return automaticInterior(draft,page,profile,config,override);
     }
     function withInteriorStyle(draft){
-        return !draft.interior_style&&interiorProfiles[draft.set_id]?{...draft,interior_style:{version:1}}:draft;
+        const current=draft.interior_style;
+        if(!draft.draft_layout?.pages?.length||(current?.version??0)>=2)return draft;
+        return {...draft,interior_style:{...current,version:2}};
     }
     function reviewFaceStyle(draft,page) {
         const authored=monthBackStyle(draft,page) ?? (page.role !== 'cover' ? reviewFaceStyles[draft.face_designs?.[page.role]?.style] : null);
@@ -192,10 +197,9 @@
         if(!interior)return authored;
         const explicit=draft.face_designs?.[page.role]?.style!=null||
             (page.role==='month-back'&&draft.month_back_design?.style_locked===true);
-        if(explicit&&draft.interior_style?.version===2)return authored;
-        return {...authored,ink:authored?.ink??'#23211e',accent:explicit?(authored?.accent??interior.accent):interior.accent,
-            background:{pattern:'solid',...authored?.background,color:explicit||(draft.interior_style?.version!==2&&authored?.background?.texture)
-                ?(authored?.background?.color??interior.color):interior.color},interior};
+        if(explicit)return authored;
+        return {...authored,ink:authored?.ink??'#23211e',accent:interior.accent,
+            background:{pattern:'solid',...authored?.background,color:interior.color},interior};
     }
 
     function describePageStyle(draft, page) {

@@ -1838,3 +1838,34 @@ test('cover background refreshes automatic interiors while preserving manual sel
     if(back.image_count>0)assert.ok(styleFor(photoModel,back).decoration);
 
 });
+
+test('all bundled presets apply interior defaults when reopened with existing layouts', () => {
+    const {ACDLDesignerOrchestrator:engine,DesignerThemePresets2027:gallery,DesignerPreviewAssets:assets}=engines(null);
+    const presets=gallery.create([],rows=>rows??[]);
+    const rows=presets.map(preset=>{
+        const original=engine.withDesignSpec(preset);
+        const saved=JSON.parse(JSON.stringify(original));
+        delete saved.interior_style;
+        const restored=engine.withDesignSpec(saved,{keepImagePlan:true});
+        assert.equal(restored.interior_style.version,2,preset.title);
+        assert.equal(restored.design_spec.pages.length,28,preset.title);
+        const pages=restored.design_spec.pages;
+        const fronts=pages.filter(page=>page.pageRole==='month-front');
+        const backs=pages.filter(page=>page.pageRole==='month-back');
+        const annual=pages.filter(page=>['annual','number-annual','habit-annual','scheduler','scheduler-layout'].includes(page.arrangement));
+        const colors=faces=>new Set(faces.map(page=>page.style.interior?.color).filter(Boolean)).size;
+        const decorations=backs.flatMap(page=>page.editorObjects.filter(object=>object.role==='page-decoration'));
+        assert.ok(decorations.every(object=>assets.importPreviewSource(object.assetRefs[0])?.src),preset.title);
+        const minis=pages.flatMap(page=>page.editorObjects.filter(object=>object.type==='mini-calendar'));
+        assert.equal(fronts.filter(page=>page.style.interior).length,12,preset.title);
+        assert.equal(backs.filter(page=>page.style.interior).length,12,preset.title);
+        assert.ok(colors(fronts)>1&&colors(backs)>1,preset.title);
+        assert.ok(annual.every(page=>page.style.interior?.shapes.length),preset.title);
+        assert.equal(JSON.stringify(restored.draft_layout),JSON.stringify(saved.draft_layout),preset.title);
+        const geometry=model=>model.design_spec.pages.flatMap(page=>page.editorObjects.filter(object=>object.type==='mini-calendar')
+            .map(object=>[object.slotId,object.monthOffset,object.bounds]));
+        assert.deepEqual(JSON.parse(JSON.stringify(geometry(restored))),JSON.parse(JSON.stringify(geometry(original))),preset.title);
+        return [preset.title,colors(fronts),colors(backs),annual.length,decorations.length,minis.length].join(' | ');
+    });
+    if(process.env.CALENDAR_PRINT_STYLE_AUDIT==='1')console.log(rows.join('\n'));
+});

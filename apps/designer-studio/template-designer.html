@@ -4161,7 +4161,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     return normalizePage(months.find(item => item.month === month) ?? {}, month, title.slice(0, 3), title);
                 })
             };
-            return keepImagePlan&&Array.isArray(normalized.image_plan)?normalized:designer.prepareDraft(normalized);
+            return keepImagePlan&&Array.isArray(normalized.image_plan)?window.VisualStylist.withInteriorStyle(normalized):designer.prepareDraft(normalized);
         }
 
         function submitImportedJson() {
