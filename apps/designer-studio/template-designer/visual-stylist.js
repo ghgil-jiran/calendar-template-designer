@@ -113,6 +113,11 @@
         const tokens=design.coverStyleTokens ?? design;
         const asset=window.CoverBackgroundCatalog?.get(tokens.backgroundAssetId);
         const palette=asset?.activePalette?.colors?.filter(hex) ?? [];
+        const fullPhoto=design.archetype==='full_bleed_overlay'&&design.type!=='illustration';
+        if(fullPhoto){
+            const paper=draft.global_style_lock?.paper_bg;
+            return {paper:hex(paper)?paper:'#faf6ed',accent:monthPrimary(draft,0),type:'paper',key:'full-photo'};
+        }
         return {
             paper:palette[0] ?? (hex(tokens.paper)?tokens.paper:'#faf6ed'),
             accent:palette[1] ?? (hex(tokens.accent)?tokens.accent:'#45645a'),
@@ -126,7 +131,7 @@
         const composition=window.LayoutArchitect.reviewComposition(page,draft);
         const monthly=page.role.startsWith('month-')&&page.month>=1&&page.month<=12;
         if(!monthly&&!['annual','scheduler','habit-annual','number-annual','scheduler-layout'].includes(composition.arrangement))return null;
-        const seasonal=monthly?(profile?.colors[page.month-1]??monthPrimary(draft,page.month-1)):cover.accent;
+        const seasonal=monthly?(profile?.colors[page.month-1]??tint(monthPrimary(draft,page.month-1),numberPalette[page.month-1],.62)):cover.accent;
         const accent=hex(override.accent)?override.accent:tint(tint(seasonal,cover.accent,.55),'#23211e',.27);
         const paper=tint('#ffffff',cover.paper,.45);
         const tintPaper=tint(paper,accent,.10);
@@ -134,7 +139,8 @@
         const corners=[shape(0,0,14,3,tintPaper),shape(91,0,9,6,tint(paper,accent,.34)),shape(0,97,18,3,tintPaper)];
         const back=page.role==='month-back';
         const planner=back&&['monthly-planner','habit-tracker','number-memo'].includes(composition.arrangement);
-        const photoPanel=back&&!planner&&['paper','none','solid','texture'].includes(cover.type);
+        const photoPage=back&&!planner&&composition.main?.includes('images');
+        const photoPanel=photoPage&&['paper','none','solid','texture'].includes(cover.type);
         const annualTreatment=!monthly&&['paper','texture','pattern','illustration','organic'].includes(cover.type);
         let shapes=[];
         if(planner)shapes=[shape(2,2,96,96,'#ffffff')];
@@ -144,9 +150,9 @@
         const decorations=profile?.decorations??['prev_32','prev_41','prev_42','prev_43'];
         const assetId=override.decoration??decorations[(page.month-1)%decorations.length];
         const decoration=back&&override.decoration!==false&&config.decoration!==false&&
-            (planner||profile||typeof override.decoration==='string')
-            ? {assetId,x:planner?92:79,y:2,width:planner?4:6,height:planner?4:6}:null;
-        const color=hex(override.paper)?override.paper:planner||page.role==='month-front'?tintPaper:paper;
+            (planner||photoPage||profile||typeof override.decoration==='string')
+            ? {assetId,x:92,y:2,width:4,height:4}:null;
+        const color=hex(override.paper)?override.paper:photoPage?tint(paper,accent,.20):planner||page.role==='month-front'?tintPaper:paper;
         return {accent,color,weekdayFill:page.role==='month-front'?tint(color,accent,.18):null,
             shapes:config.motif===false||override.motif===false?[]:shapes,decoration};
     }
@@ -188,7 +194,7 @@
             (page.role==='month-back'&&draft.month_back_design?.style_locked===true);
         if(explicit&&draft.interior_style?.version===2)return authored;
         return {...authored,ink:authored?.ink??'#23211e',accent:explicit?(authored?.accent??interior.accent):interior.accent,
-            background:{pattern:'solid',...authored?.background,color:explicit||authored?.background?.texture
+            background:{pattern:'solid',...authored?.background,color:explicit||(draft.interior_style?.version!==2&&authored?.background?.texture)
                 ?(authored?.background?.color??interior.color):interior.color},interior};
     }
 

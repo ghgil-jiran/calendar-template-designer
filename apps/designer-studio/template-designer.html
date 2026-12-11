@@ -43,9 +43,11 @@ html[data-import-review] body > :not(#themeImportPanel) { display:none !importan
     <style>
 .scheduler-thumbnail{display:block;aspect-ratio:2;background:url('./template-designer/scheduler-layout-thumbnails.webp') no-repeat;background-size:300% 600%}
 /* Theme Creator preview: keep mini-calendar dates legible in narrow side panels. */
-#pageLayoutGallery .gallery-mini-days,.theme-import-preview .gallery-mini-days,.theme-import-rebuilt .theme-import-mini .shadow-calendar-grid{container-type:size;overflow:hidden}
-#pageLayoutGallery .gallery-mini-days > *,.theme-import-preview .gallery-mini-days > *,.theme-import-rebuilt .theme-import-mini .shadow-calendar-grid > *{display:grid;place-items:center;height:100%;min-height:0;box-sizing:border-box;white-space:nowrap;font-size:min(12cqw,12cqh);line-height:1}
-#pageLayoutGallery .gallery-mini-calendar > b{white-space:nowrap;overflow:hidden}
+.gallery-mini-calendar{display:grid;grid-template-rows:auto minmax(0,1fr);width:100%;height:100%;overflow:hidden}
+.gallery-mini-calendar > b{white-space:nowrap;overflow:hidden;font-size:clamp(4px,1.45cqw,14px);line-height:1.1}
+.gallery-mini-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(7,minmax(0,1fr));min-height:0;container-type:size;overflow:hidden}
+.gallery-mini-days > *, .theme-import-rebuilt .theme-import-mini .shadow-calendar-grid > *{display:grid;place-items:center;min-width:0;height:100%;min-height:0;box-sizing:border-box;white-space:nowrap;overflow:hidden;font-size:min(10cqw,11cqh);line-height:1}
+.theme-import-rebuilt .theme-import-mini .shadow-calendar-grid{container-type:size;overflow:hidden}
 .cell-mini-calendar{padding:5px!important}
 .cell-mini-calendar strong{font-size:10px!important;line-height:1.1!important;margin-bottom:4px!important}
 .cell-mini-grid{font-size:clamp(6.5px,1cqw,8.5px)!important;line-height:1.12!important;gap:1px}
@@ -3042,7 +3044,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 const date = new Date(Date.UTC(year, m - 1, 1));
                 const offset = date.getUTCDay();
                 const count = new Date(Date.UTC(year, m, 0)).getUTCDate();
-                return `<div class="${box} h-full min-h-0 grid content-stretch${tiny ? ' gallery-mini-calendar' : ''}" style="font-size:${tiny ? '2.05' : '2.65'}cqw;grid-template-rows:${tiny ? 'auto minmax(0,1fr)' : 'minmax(0,1fr)'}">${tiny ? '<b style="font-size:2.25cqw;line-height:1.1;color:var(--page-accent)">' + (date.getUTCMonth()+1) + '월</b>' : ''}<div class="grid min-h-0 grid-cols-7 text-center items-center tabular-nums${tiny ? ' gallery-mini-days' : ''}" style="grid-template-rows:repeat(7,minmax(0,1fr));line-height:1.05">${[...'일월화수목금토'].map((d,i) => '<b class="min-w-0 overflow-hidden'+(!tiny?' theme-interior-weekday':'')+'" style="color:'+(i===0?'#a63d39':i===6?'#355e80':'inherit')+'">' + d + '</b>').join('')}${Array.from({length: 42}, (_, i) => '<span class="min-w-0 overflow-hidden border-t border-current/10" style="color:'+(i%7===0?'#a63d39':i%7===6?'#355e80':'inherit')+'">' + (i < offset || i >= offset+count ? '&nbsp;' : i - offset + 1) + '</span>').join('')}</div></div>`;
+                return `<div class="${box} h-full min-h-0 grid content-stretch${tiny ? ' gallery-mini-calendar' : ''}" style="font-size:${tiny ? '2.05' : '2.65'}cqw;grid-template-rows:${tiny ? 'auto minmax(0,1fr)' : 'minmax(0,1fr)'}">${tiny ? '<b style="color:var(--page-accent)">' + (date.getUTCMonth()+1) + '월</b>' : ''}<div class="grid min-h-0 grid-cols-7 text-center items-center tabular-nums${tiny ? ' gallery-mini-days' : ''}" style="grid-template-rows:repeat(7,minmax(0,1fr));line-height:1.05">${[...'일월화수목금토'].map((d,i) => '<b class="min-w-0 overflow-hidden'+(!tiny?' theme-interior-weekday':'')+'" style="color:'+(i===0?'#a63d39':i===6?'#355e80':'inherit')+'">' + d + '</b>').join('')}${Array.from({length: 42}, (_, i) => '<span class="min-w-0 overflow-hidden border-t border-current/10" style="color:'+(i%7===0?'#a63d39':i%7===6?'#355e80':'inherit')+'">' + (i < offset || i >= offset+count ? '&nbsp;' : i - offset + 1) + '</span>').join('')}</div></div>`;
             };
             const framePosition = frame => `position:absolute;left:calc(${frame.xPct}% + 1px);top:calc(${frame.yPct}% + 1px);width:calc(${frame.wPct}% - 2px);height:calc(${frame.hPct}% - 2px);`;
             const imageFrames = n => {
@@ -3055,7 +3057,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 return `<div class="grid min-h-0 h-full gap-1" style="position:relative;display:grid;height:100%;min-height:0;gap:4px;grid-template-columns:repeat(${columns},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr))">`+
                     `${Array.from({length:n},(_,i)=>`<div data-import-object="p${page.number}.images.${i+1}" class="design-object-frame relative min-h-0 overflow-hidden grid place-items-center border border-dashed border-current/30 rounded ${(n===3 || composition?.imageTreatment === 'feature' && n>1)&&i===0?'row-span-2':''}" style="${composition.imageFrames ? framePosition(composition.imageFrames[i]) : ''}background:color-mix(in srgb,var(--page-accent) 12%,white)">${i === 0 && illustrationSource(item.illustration_image) ? `<img class="absolute inset-0 w-full h-full object-cover" src="${escapeHtml(item.illustration_image)}" alt="${escapeHtml(item.title)} 일러스트">` : i === 0 && item.svgType && !dataset.cover?.cover_design?.wireframe ? generateSVGVisual({...item,photo_slots:0},dataset) : preview.renderSelection(selections[i - Number(customFirst)] ?? {})}</div>`).join('')}</div>`;
             };
-            const minis = () => `<div class="grid grid-cols-2 min-h-0 gap-1">${[-1,1].map(offset=>
+            const minis = () => `<div class="grid grid-cols-2 min-h-0 gap-1" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)">${[-1,1].map(offset=>
                 `<div class="h-full min-h-0" data-import-object="p${page.number}.adjacent-months.${offset<0?'previous':'next'}">${grid(month+offset,true)}</div>`).join('')}</div>`;
             let body, label;
             switch (page.role) {

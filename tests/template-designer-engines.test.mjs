@@ -1812,7 +1812,7 @@ test('cover background refreshes automatic interiors while preserving manual sel
     const design=source.cover.cover_design;
     const tokens=design.coverStyleTokens??design;
     const old=engine.withDesignSpec(source);
-    const changed=engine.selectCoverCandidate(old,{...design,coverStyleTokens:{...tokens,backgroundAssetId:undefined,
+    const changed=engine.selectCoverCandidate(old,{...design,archetype:'photo_album_grid',coverStyleTokens:{...tokens,backgroundAssetId:undefined,
         backgroundType:'geometric',paper:'#f9caaa',accent:'#a13b42'}});
     assert.equal(changed.draft_layout,source.draft_layout);
     assert.equal(changed.interior_style.version,2);
@@ -1828,4 +1828,13 @@ test('cover background refreshes automatic interiors while preserving manual sel
     assert.equal(textOnly.interior_style,model.interior_style);
     const manuallyStyled=engine.withDesignSpec({...changed,month_back_design:{style:1,style_locked:true}});
     assert.equal(styleFor(manuallyStyled,back),undefined);
+    const general={...changed,set_id:'existing-photo-album',theme_classification:null};
+    const photo=engine.selectCoverCandidate(general,{...changed.cover.cover_design,type:'photo',archetype:'full_bleed_overlay'});
+    const imageSwap=engine.selectCoverCandidate(photo,{...photo.cover.cover_design,
+        coverAssetBindings:[{assetId:'new-photo'}],coverStyleTokens:{paper:'#000000',accent:'#ffffff'}});
+    const photoModel=engine.withDesignSpec(photo);
+    const swapModel=engine.withDesignSpec(imageSwap);
+    assert.deepEqual(JSON.parse(JSON.stringify(styleFor(photoModel,back))),JSON.parse(JSON.stringify(styleFor(swapModel,back))));
+    if(back.image_count>0)assert.ok(styleFor(photoModel,back).decoration);
+
 });
