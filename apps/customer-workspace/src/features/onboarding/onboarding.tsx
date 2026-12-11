@@ -1,4 +1,5 @@
 'use client';
+import {SchoolCalendarBrandMark, SchoolCalendarCaption} from '@/components/school-calendar-brand';
 import {templateCalendarDisplay,resolveCalendarDisplay} from '@/lib/materials/calendar-display';
 import {BindingPreview} from '@/features/materials/binding-preview';
 import {SchoolFieldSections} from '@/features/materials/school-field-sections';
@@ -6,7 +7,7 @@ import {createSaveQueue} from '@/lib/editor/save-queue';
 import {largePreviewUrl} from '@/lib/materials/template-preview';
 import {normalizeSchoolVisibility} from '@/lib/api/school-visibility';
 import {updateSchoolField,stageSchoolImages} from '@/lib/editor/materials';
-import {compatibleTemplate,templateChangeDraft} from '@/lib/editor/template-change';
+import {compatibleCatalogTemplates,compatibleTemplate,templateChangeDraft} from '@/lib/editor/template-change';
 import {requestProductionReceipt} from '@/lib/projects/production-receipt';
 import {PhotoEditor} from '@/features/editor/photo-editor';
 import {applyEditor,type EditorState} from '@/lib/editor/session';
@@ -65,6 +66,7 @@ export function Onboarding() {
   const [visiblePreview,setVisiblePreview]=useState<CatalogPreviewPage|null>(null);
   const [previewIndex, setPreviewIndex] = useState(0);
   const [previewSource,setPreviewSource]=useState<NativeProject|null>(null);
+  const [previewSourceFailed,setPreviewSourceFailed]=useState(false);
   const [previewTemplate, setPreviewTemplate] = useState<TemplateCard|null>(null);
   const [kindFilter,setKindFilter]=useState<'all'|'desk'|'poster'>('desk');
   const [editorState,setEditorState]=useState<EditorState|undefined>();
@@ -89,10 +91,11 @@ export function Onboarding() {
   const previewRef = useRef<HTMLDialogElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const started = useRef(false);
+  const [paperEdits,setPaperEdits]=useState<ProjectDraft['paperEdits']>();
   const selected = workingTemplate || catalog?.templates.find(template => template.id === selectedId) || null;
   if(['school','schedule','photos','input-review','editor'].includes(step))resumeStep.current=step as ResumeStep;
   const displayName=projectName.trim()||(school.values.name?.trim()?school.values.name.trim()+' 달력':selected?.name||'우리 학교 달력');
-  const draft:ProjectDraft|null=selected?{id:activeProject?.id,revision:activeProject?.revision,name:displayName,template:selected,source:nativeSource,editorState,school,events,photos,assignments,photoMode,photoPageId,photoSelections,step:resumeStep.current}:null;
+  const draft:ProjectDraft|null=selected?{id:activeProject?.id,revision:activeProject?.revision,name:displayName,template:selected,source:nativeSource,editorState,paperEdits,school,events,photos,assignments,photoMode,photoPageId,photoSelections,step:resumeStep.current}:null;
   const draftLatest=useRef(draft),activeLatest=useRef(activeProject);draftLatest.current=draft;activeLatest.current=activeProject;
   const currentSignature=draft?draftSignature(draft):'';
   const dirty=Boolean(draft)&&currentSignature!==savedSignature;
@@ -132,7 +135,7 @@ export function Onboarding() {
   useEffect(()=>{
     if(!previewTemplate?.sourceUrl)return;
     let active=true;
-    void fetchTemplateSource(previewTemplate).then(source=>{if(active)setPreviewSource(source);}).catch(()=>{});
+    void fetchTemplateSource(previewTemplate).then(source=>{if(active)setPreviewSource(source);}).catch(()=>{if(active)setPreviewSourceFailed(true);});
     return ()=>{active=false;};
   },[previewTemplate]);
 
@@ -156,7 +159,7 @@ export function Onboarding() {
     const requestId=++selectionRequest.current;
     if(selectedId!==template.id){
       templateUrls.current.forEach(url=>URL.revokeObjectURL(url));templateUrls.current=[];setActiveProject(null);setSavedSignature('');setProjectName(template.name);setSaveNotice('');setSaveError('');resumeStep.current='editor';
-      photos.forEach(p=>URL.revokeObjectURL(p.url));setSchool(emptySchoolInput(template.fields));setErrors({});setEditorState(undefined);setEvents([]);setPhotos([]);setAssignments({});setPhotoMode('collect');setPhotoSelections({});setPhotoPageId('');setMaterialPage(0);setNativeSource(null);
+      photos.forEach(p=>URL.revokeObjectURL(p.url));setSchool(emptySchoolInput(template.fields));setErrors({});setEditorState(undefined);setPaperEdits(undefined);setEvents([]);setPhotos([]);setAssignments({});setPhotoMode('collect');setPhotoSelections({});setPhotoPageId('');setMaterialPage(0);setNativeSource(null);
     }
     setWorkingTemplate(template);setSelectedId(template.id);setNativeFailure('');
     if(!template.sourceUrl){setNativeFailure('편집용 템플릿을 아직 준비 중이에요.');return;}
@@ -172,7 +175,7 @@ export function Onboarding() {
   }
   function resetToCatalog(){
     photos.forEach(p=>URL.revokeObjectURL(p.url));templateUrls.current.forEach(url=>URL.revokeObjectURL(url));templateUrls.current=[];
-    ++selectionRequest.current;setNativeLoading(false);setNativeFailure('');setPreviewTemplate(null);setWorkingTemplate(null);setSelectedId(null);setActiveProject(null);setSavedSignature('');setProjectName('');setSchool({values:{},hidden:[]});setEditorState(undefined);setEvents([]);setPhotos([]);setAssignments({});setPhotoMode('collect');setPhotoSelections({});setPhotoPageId('');setNativeSource(null);setSaveNotice('');setSaveError('');setStep('catalog');
+    ++selectionRequest.current;setNativeLoading(false);setNativeFailure('');setPreviewTemplate(null);setWorkingTemplate(null);setSelectedId(null);setActiveProject(null);setSavedSignature('');setProjectName('');setSchool({values:{},hidden:[]});setEditorState(undefined);setPaperEdits(undefined);setEvents([]);setPhotos([]);setAssignments({});setPhotoMode('collect');setPhotoSelections({});setPhotoPageId('');setNativeSource(null);setSaveNotice('');setSaveError('');setStep('catalog');
   }
   async function clearTemporary(){
     const draft=temporary.current;
@@ -216,7 +219,7 @@ export function Onboarding() {
     setActiveProject(null);
     setWorkingTemplate(next.template);setSelectedId(template.id);setProjectName(next.name);setNativeSource(source);
     setSchool(next.school);setEvents(next.events);setPhotos(next.photos);setAssignments(next.assignments);
-    setEditorState(next.editorState);setPhotoSelections({});setPhotoMode('collect');setPhotoPageId('');
+    setEditorState(next.editorState);setPaperEdits(undefined);setPhotoSelections({});setPhotoMode('collect');setPhotoPageId('');
     setSavedSignature('');setSaveError('');setStep('editor');
   }
   const autoSaveLatest=useRef<()=>Promise<boolean>>(async()=>false);autoSaveLatest.current=()=>saveWorking(undefined,{},false,true);
@@ -229,8 +232,8 @@ export function Onboarding() {
     if(!recovery&&dirty&&hasInput&&!window.confirm('저장하지 않은 변경사항이 있어요. 저장본은 유지하고 선택한 프로젝트를 열까요?'))return;
     const snapshot=await readSnapshot(id),restored=hydrateSnapshot(snapshot),r=restored.record;if(restored.source)restored.template={...restored.template,fields:fieldsForProject(restored.source),photoSlots:photoSlotsForProject(restored.source)};
     photos.forEach(p=>URL.revokeObjectURL(p.url));templateUrls.current.forEach(url=>URL.revokeObjectURL(url));templateUrls.current=restored.urls;
-    ++selectionRequest.current;setWorkingTemplate(restored.template);setSelectedId(restored.template.id);setActiveProject(recovery?recovery.saved:{id:r.id,revision:r.revision});setProjectName(r.name);setSchool(normalizeSchoolVisibility(restored.template.fields,r.school));setEditorState(r.editorState);setEvents(r.events);setPhotos(restored.photos);setAssignments(restored.assignments);setPhotoMode(r.photoMode||'assign');setPhotoSelections(restored.photoSelections);setPhotoPageId(r.photoPageId||'');setNativeSource(restored.source);setNativeLoading(false);setNativeFailure('');setErrors({});setMaterialPage(0);setSaveError('');setSaveNotice('저장한 프로젝트를 다시 열었어요.');resumeStep.current=r.step;
-    const state:ProjectDraft={id:r.id,revision:r.revision,name:r.name,template:restored.template,source:restored.source,editorState:r.editorState,school:normalizeSchoolVisibility(restored.template.fields,r.school),events:r.events,photos:restored.photos,assignments:restored.assignments,photoMode:r.photoMode||'assign',photoPageId:r.photoPageId||'',photoSelections:restored.photoSelections,step:r.step};
+    ++selectionRequest.current;setWorkingTemplate(restored.template);setSelectedId(restored.template.id);setActiveProject(recovery?recovery.saved:{id:r.id,revision:r.revision});setProjectName(r.name);setSchool(normalizeSchoolVisibility(restored.template.fields,r.school));setEditorState(r.editorState);setPaperEdits(r.paperEdits);setEvents(r.events);setPhotos(restored.photos);setAssignments(restored.assignments);setPhotoMode(r.photoMode||'assign');setPhotoSelections(restored.photoSelections);setPhotoPageId(r.photoPageId||'');setNativeSource(restored.source);setNativeLoading(false);setNativeFailure('');setErrors({});setMaterialPage(0);setSaveError('');setSaveNotice('저장한 프로젝트를 다시 열었어요.');resumeStep.current=r.step;
+    const state:ProjectDraft={id:r.id,revision:r.revision,name:r.name,template:restored.template,source:restored.source,editorState:r.editorState,paperEdits:r.paperEdits,school:normalizeSchoolVisibility(restored.template.fields,r.school),events:r.events,photos:restored.photos,assignments:restored.assignments,photoMode:r.photoMode||'assign',photoPageId:r.photoPageId||'',photoSelections:restored.photoSelections,step:r.step};
     if(recovery){temporary.current={id:r.id,revision:r.revision,signature:draftSignature(state)};setSavedSignature('');}
     else setSavedSignature(draftSignature(state));
     setStep(['school','schedule','photos','input-review'].includes(r.step)?'editor':r.step);setPhotoMode('collect');
@@ -246,7 +249,7 @@ export function Onboarding() {
       });
     }catch{}
   },[]);
-  function openPreview(template: TemplateCard,index=0) {if(nativeLoading)return;setNativeFailure('');setVisiblePreview(null);setPreviewIndex(Math.max(0,index));setPreviewSource(null);setPreviewTemplate(template);}
+  function openPreview(template: TemplateCard,index=0) {if(nativeLoading)return;setNativeFailure('');setVisiblePreview(null);setPreviewIndex(Math.max(0,index));setPreviewSource(null);setPreviewSourceFailed(false);setPreviewTemplate(template);}
   function continueSchool(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected) return;
@@ -260,7 +263,9 @@ export function Onboarding() {
 
   const previewPage=previewTemplate?.pages[previewIndex];
   const previewPageId=previewSource?.book.pageInstances[previewIndex]?.id;
-  const requestedPreview=previewTemplate?{
+  // Poster previews wait for the edited page so a stored image cannot flash first.
+  const waitingForPoster=previewTemplate?.calendarKind==='poster'&&previewTemplate.sourceUrl&&!previewSource&&!previewSourceFailed;
+  const requestedPreview=previewTemplate&&!waitingForPoster?{
     key:JSON.stringify([previewTemplate.id,previewIndex,previewPageId]),
     index:previewIndex,
     project:previewSource,
@@ -270,9 +275,9 @@ export function Onboarding() {
   }:null;
   const displayedIndex=visiblePreview?.index??previewIndex;
   const previewLayers=[visiblePreview,requestedPreview?.key===visiblePreview?.key?null:requestedPreview];
-  if(step==='editor'&&materialProject)return <PhotoEditor onOrder={orderProject} calendarDefaults={templateCalendarDisplay(nativeSource)} key={selected!.id} onTemplateChange={changeTemplate} templateName={selected!.name} templates={(catalog?.templates||[]).filter(t=>compatibleTemplate(selected!,t))} currentTemplateId={selected!.id} onNavigationPause={setNavigationPaused} onHome={(save,name)=>leaveEditor('catalog',save,name)} commonPhotoIds={Object.fromEntries((nativeSource?photoSlotsForProject(nativeSource):[]).flatMap(slot=>assignments[slot.id]?[[slot.binding||'',assignments[slot.id].photoId]]:[]))} assignedPhotoIds={Object.values(assignments).map(a=>a.photoId)} project={materialProject} photos={photos} onPhotos={next=>{setPhotos(next);setAssignments(current=>Object.fromEntries(Object.entries(current).filter(([,a])=>next.some(p=>p.id===a.photoId))));setEditorState(current=>current?{...current,edits:current.edits.filter(e=>!e.photoId||next.some(p=>p.id===e.photoId))}:current);}} initialState={editorState} onChange={setEditorState} saveFailure={saveError} onProjects={(save,name)=>leaveEditor('projects',save,name)} name={displayName} saving={saving} onSave={()=>saveWorking(undefined,{},false,true)} school={school} events={events} fields={selected!.fields} onFieldChange={(key,value)=>setSchool(p=>updateSchoolField(p,key,value))} onFieldHide={(key,hidden)=>setSchool(p=>({...p,hidden:hidden?[...new Set([...p.hidden,key])]:p.hidden.filter(k=>k!==key)}))} onSchoolPhoto={(binding,photo)=>{const slots=photoSlotsForProject(nativeSource!).filter(s=>s.binding===binding);setAssignments(p=>({...p,...Object.fromEntries(slots.map(s=>[s.id,{photoId:photo.id,url:photo.url}]))}));}} onMaterialsSave={async(nextSchool,nextEvents,images=[])=>{const staged=stageSchoolImages(photos,assignments,photoSlotsForProject(nativeSource!),editorState,images);const nextPhotos=staged.photos,nextAssignments=staged.assignments,nextEditor=staged.editorState;if(!await saveWorking('editor',{school:nextSchool,events:nextEvents,photos:nextPhotos,assignments:nextAssignments,editorState:nextEditor},true,true))return false;setSchool(nextSchool);setEvents(nextEvents);setPhotos(nextPhotos);setAssignments(nextAssignments);setEditorState(nextEditor);return true;}}/>;
+  if(step==='editor'&&materialProject)return <PhotoEditor onOrder={orderProject} calendarDefaults={templateCalendarDisplay(nativeSource)} key={selected!.id} paperOptions={catalog?.paperPairs?.find(pair=>pair.some(item=>item.id===selected!.id))} onTemplateChange={changeTemplate} templateName={selected!.name} templates={compatibleCatalogTemplates(selected!,catalog?.templates||[],catalog?.paperPairs)} currentTemplateId={selected!.id} onNavigationPause={setNavigationPaused} onHome={(save,name)=>leaveEditor('catalog',save,name)} commonPhotoIds={Object.fromEntries((nativeSource?photoSlotsForProject(nativeSource):[]).flatMap(slot=>assignments[slot.id]?[[slot.binding||'',assignments[slot.id].photoId]]:[]))} assignedPhotoIds={Object.values(assignments).map(a=>a.photoId)} project={materialProject} photos={photos} onPhotos={next=>{setPhotos(next);setAssignments(current=>Object.fromEntries(Object.entries(current).filter(([,a])=>next.some(p=>p.id===a.photoId))));setEditorState(current=>current?{...current,edits:current.edits.filter(e=>!e.photoId||next.some(p=>p.id===e.photoId))}:current);}} initialState={editorState} onChange={setEditorState} saveFailure={saveError} onProjects={(save,name)=>leaveEditor('projects',save,name)} name={displayName} saving={saving} onSave={()=>saveWorking(undefined,{},false,true)} school={school} events={events} fields={selected!.fields} onFieldChange={(key,value)=>setSchool(p=>updateSchoolField(p,key,value))} onFieldHide={(key,hidden)=>setSchool(p=>({...p,hidden:hidden?[...new Set([...p.hidden,key])]:p.hidden.filter(k=>k!==key)}))} onSchoolPhoto={(binding,photo)=>{const slots=photoSlotsForProject(nativeSource!).filter(s=>s.binding===binding);setAssignments(p=>({...p,...Object.fromEntries(slots.map(s=>[s.id,{photoId:photo.id,url:photo.url}]))}));}} onMaterialsSave={async(nextSchool,nextEvents,images=[])=>{const staged=stageSchoolImages(photos,assignments,photoSlotsForProject(nativeSource!),editorState,images);const nextPhotos=staged.photos,nextAssignments=staged.assignments,nextEditor=staged.editorState;if(!await saveWorking('editor',{school:nextSchool,events:nextEvents,photos:nextPhotos,assignments:nextAssignments,editorState:nextEditor},true,true))return false;setSchool(nextSchool);setEvents(nextEvents);setPhotos(nextPhotos);setAssignments(nextAssignments);setEditorState(nextEditor);return true;}}/>;
   return <div className="workspace">
-    <header className="site-header"><div className="header-inner"><Button variant="quiet" className="brand" onClick={catalogHome} aria-label="우리학교달력 첫 화면으로 이동"><img className="school-calendar-logo" src="/school-calendar-logo.png" alt="우리학교달력" width="120" height="36"/></Button><p className="header-caption">우리 학교의 일 년을 담아요</p><div className="site-header-actions">{step==='projects'?<><a className="button button-secondary" href="https://schoolp.co.kr/" target="_blank" rel="noopener noreferrer">우리학교인쇄</a><a className="button button-secondary" href="https://schoolp.co.kr/me/cart/" target="_blank" rel="noopener noreferrer">장바구니</a></>:<Button disabled={saving||nativeLoading} onClick={() => setStep('projects')}>내 프로젝트</Button>}</div></div></header>
+    <header className="site-header"><div className="header-inner"><Button variant="quiet" className="brand" onClick={catalogHome} aria-label="우리학교달력 BETA 첫 화면으로 이동"><SchoolCalendarBrandMark/></Button><SchoolCalendarCaption showInvitation/><div className="site-header-actions">{step==='projects'?<><a className="button button-secondary" href="https://schoolp.co.kr/" target="_blank" rel="noopener noreferrer">우리학교인쇄</a><a className="button button-secondary" href="https://schoolp.co.kr/me/cart/" target="_blank" rel="noopener noreferrer">장바구니</a></>:<Button disabled={saving||nativeLoading} onClick={() => setStep('projects')}>내 프로젝트</Button>}</div></div></header>
     <main className={`main ${step==='catalog'?'catalog-main':step==='projects'?'projects-main':''}`} data-motion={playing ? 'playing' : 'paused'}>
       {selected&&['school','schedule','photos','input-review','editor'].includes(step)&&<SavePanel name={projectName} onName={setProjectName} dirty={dirty} saved={Boolean(activeProject)} busy={saving||nativeLoading} notice={dirty&&activeProject?'저장하지 않은 변경사항이 있어요.':saveNotice} error={saveError} onSave={()=>void saveWorking()}/>}
       {appLoading && <Panel className="state-panel"><h1>디자인을 준비하고 있어요</h1><p className="muted" role="status">잠시만 기다려 주세요.</p></Panel>}
@@ -285,7 +290,7 @@ export function Onboarding() {
         </section>
         <section aria-labelledby="catalog-title"><div className="catalog-heading"><div><h2 id="catalog-title">마음에 드는 디자인을 골라보세요</h2><p className="muted">탁상형·벽보형 달력의 전체 구성을 먼저 살펴볼 수 있어요.</p></div><span className="badge">{catalog.templates.length}종 {catalog.mode==='review'?'선택 구성 검토':'템플릿'}</span></div>
           {!catalog.templates.length ? <Panel><h3>공개된 디자인을 준비 중이에요</h3><p className="muted">준비가 끝나면 이곳에서 고를 수 있어요.</p></Panel> : <><div className="catalog-filters" role="group" aria-label="달력 유형">{([["desk","탁상형 달력"],["poster","벽보형 달력"],["all","전체 달력"]] as const).map(([key,label])=><Button key={key} aria-pressed={kindFilter===key} onClick={()=>setKindFilter(key)}>{label}</Button>)}</div>{!catalog.templates.some(t=>kindFilter==='all'||(t.calendarKind||'desk')===kindFilter)&&<Panel>선택한 유형의 디자인을 준비 중이에요.</Panel>}<div className="catalog-grid">{catalog.templates.filter(t=>kindFilter==='all'||(t.calendarKind||'desk')===kindFilter).map(template => <article className="template-card" key={template.id}>
-            <TemplateCardArtwork template={template} onPreview={number=>openPreview(template,template.pages.findIndex(page=>page.number===number))}/>
+            <TemplateCardArtwork key={template.version} template={template} onPreview={number=>openPreview(template,template.pages.findIndex(page=>page.number===number))}/>
             <div className="template-copy">
               <h3>{template.name}</h3>
               <p className="muted">{template.calendarKind==='poster'?'벽보형':'탁상형'} · {template.widthMm} × {template.heightMm} mm · {template.pageCount}면{template.period&&` · ${template.period}`}</p>
@@ -326,7 +331,8 @@ export function Onboarding() {
         <ProjectLibrary onDeleted={id=>{if(activeProject?.id===id){setActiveProject(null);setSavedSignature('');setSaveNotice('저장본을 삭제했어요. 열어 둔 입력 내용은 새 프로젝트로 저장할 수 있어요.');}}} onOpen={openWorking} refresh={libraryVersion}/>
       </>}
     </main>
-    <footer className="site-footer"><span>학교 자료만 준비하세요. 디자인은 이미 완성되어 있어요.</span><span>개발 검토용 · 실제 주문 서비스 아님</span></footer>
+    {step==='catalog' ? <SchoolPrintFooter /> :
+      <footer className="site-footer"><span>학교 자료만 준비하세요. 디자인은 이미 완성되어 있어요.</span><span>개발 검토용 · 실제 주문 서비스 아님</span></footer>}
 
     <dialog ref={previewRef} className="preview-dialog" onCancel={()=>setPreviewTemplate(null)} onClose={()=>setPreviewTemplate(null)} aria-labelledby="preview-title" onKeyDown={event=>{
       if(!previewTemplate)return;
@@ -390,27 +396,68 @@ function PreviewImage({url, label, className = '', decorative = false, eager = f
 
 function MaterialStage({active}:{active:1|2|3}){return <div className="input-stage">{["학교 정보","학사일정","사진"].map((label,index)=><span className={index+1===active?"input-stage-current":""} key={label} aria-current={index+1===active?"step":undefined}>{label}</span>)}</div>;}
 
-function CardPreviewPage({template,number,decorative=false}:{template:TemplateCard;number:number;decorative?:boolean}) {
+function CardPreviewPage({template,number,decorative=false,project,loading=false}:{template:TemplateCard;number:number;decorative?:boolean;project?:NativeProject|null;loading?:boolean}) {
   const frame=useRef<HTMLDivElement>(null);
   useEffect(()=>{frame.current?.style.setProperty('--preview-ratio',String(template.widthMm/template.heightMm));},[template.widthMm,template.heightMm]);
   const page=template.pages.find(page=>page.number===number);
   const url=page?.imageUrl||(number===1?template.coverUrl:null);
-  return <div ref={frame} className="card-preview-page" aria-hidden={decorative||undefined}><div className="card-preview-content">{url?<PreviewImage url={url} label={page?.label||`${number}면`} decorative={decorative}/>:<div className="preview-placeholder" role="img" aria-label="저장된 미리보기 준비 중"><strong>미리보기 준비 중</strong><span>미리 보기에서 확인해 주세요.</span></div>}</div></div>;
+  const pageId=project?.book.pageInstances[number-1]?.id;
+  return <div ref={frame} className="card-preview-page" aria-hidden={decorative||undefined}><div className="card-preview-content">{project&&pageId?<NativePreview project={project} pageId={pageId} compact showAssetWarning={false}/>:loading?<div className="preview-placeholder" role="status">미리보기를 준비하고 있어요.</div>:url?<PreviewImage url={url} label={page?.label||`${number}면`} decorative={decorative}/>:<div className="preview-placeholder" role="img" aria-label="저장된 미리보기 준비 중"><strong>미리보기 준비 중</strong><span>미리 보기에서 확인해 주세요.</span></div>}</div></div>;
 }
 
 function TemplateCardArtwork({template,onPreview}:{template:TemplateCard;onPreview:(number:number)=>void}) {
   const poster=template.calendarKind==='poster';
+  const artwork=useRef<HTMLDivElement>(null);
+  const [source,setSource]=useState<NativeProject|null>(null);
+  const [sourceFailed,setSourceFailed]=useState(false);
+  const livePoster=poster&&Boolean(template.sourceUrl);
+  const loading=livePoster&&!source&&!sourceFailed;
+  useEffect(()=>{
+    if(!livePoster||!artwork.current)return;
+    let active=true;
+    const load=()=>void fetchTemplateSource(template).then(project=>{if(active)setSource(project);}).catch(()=>{if(active)setSourceFailed(true);});
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();load();}
+    });
+    observer.observe(artwork.current);
+    return ()=>{active=false;observer.disconnect();};
+  },[livePoster,template]);
   const topPages=poster&&template.pageCount===2?[1,2]:[1];
   const smallPages=poster?template.pages.map(page=>page.number):template.representativePages;
-  return <div className="template-art">
+  return <div className="template-art" ref={artwork}>
     <div className={`card-main-preview${topPages.length===2?' card-main-pair':''}`}>
-      {topPages.map(number=><button type="button" className="card-preview-trigger" key={number} onClick={()=>onPreview(number)} disabled={!template.pages.some(page=>page.number===number)}><CardPreviewPage template={template} number={number}/></button>)}
+      {topPages.map(number=><button type="button" className="card-preview-trigger" key={number} onClick={()=>onPreview(number)} disabled={!template.pages.some(page=>page.number===number)}><CardPreviewPage template={template} number={number} project={source} loading={loading}/></button>)}
     </div>
     {poster?<div className="poster-mini-previews" aria-label={`${template.name} 전체 ${template.pageCount}면`}>
-      {smallPages.map(number=><button type="button" className="card-preview-trigger" key={number} onClick={()=>onPreview(number)} disabled={!template.pages.some(page=>page.number===number)}><CardPreviewPage template={template} number={number}/></button>)}
+      {smallPages.map(number=><button type="button" className="card-preview-trigger" key={number} onClick={()=>onPreview(number)} disabled={!template.pages.some(page=>page.number===number)}><CardPreviewPage template={template} number={number} project={source} loading={loading}/></button>)}
     </div>:<div className="mini-previews" tabIndex={0} aria-label={`${template.name} 대표 ${smallPages.length}면 · 마우스를 올리거나 초점을 두면 멈춥니다`}><div className="mini-track">
       {[...smallPages,...smallPages].map((number,index)=><div className="card-mini-slot" key={index}>{index<smallPages.length?<button type="button" className="card-preview-trigger" onClick={()=>onPreview(number)} disabled={!template.pages.some(page=>page.number===number)}><CardPreviewPage template={template} number={number}/></button>:<CardPreviewPage template={template} number={number} decorative/>}</div>)}
     </div></div>}
   </div>;
 }
 
+function SchoolPrintFooter() {
+  return (
+    <footer className="border-t border-[hsl(var(--border))] bg-[hsl(var(--canvas))] text-[13px] leading-[22px] text-[hsl(var(--muted-foreground))]">
+      <div className="mx-auto grid max-w-[980px] gap-x-9 gap-y-5 px-6 py-9 [&_p]:mb-0 md:grid-cols-[1fr_1.55fr_1.3fr]">
+        <a className="w-fit self-start" href="https://www.jirantech.com/">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="https://schoolp.co.kr/95866aee35a49cc091fdf38a4f505c33.png" alt="JIRANTECH" width={135} className="h-auto" />
+        </a>
+        <div>
+          <p>상호명 : (주)지란지교테크 | 대표이사 : 길기현</p>
+          <p>사업자등록번호 : 120-87-92843</p>
+          <p>통신판매업신고번호 : 제2016-서울강남-00117호</p>
+          <p>주소 : 경기도 성남시 금토로80번길 37 인피니티타워 WEST 3층</p>
+          <p>문의 : <a className="hover:underline" href="tel:031-608-9735">031-608-9735</a> | <a className="hover:underline" href="mailto:schoolp@jiran.com">schoolp@jiran.com</a></p>
+        </div>
+        <div>
+          <a className="text-[hsl(var(--foreground))] hover:underline" href="https://schoolp.co.kr/contact/privacy">개인정보처리방침</a>
+          <p>JIRANTECH All rights reserved.</p>
+          <p className="mt-5">본 사이트는 Chrome 브라우저에 최적화 되어있습니다.</p>
+          <a className="text-[hsl(var(--foreground))] hover:underline" href="https://www.google.com/intl/ko/chrome/">[Chrome 브라우저 다운로드]</a>
+        </div>
+      </div>
+    </footer>
+  );
+}
