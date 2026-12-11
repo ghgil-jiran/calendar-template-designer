@@ -9,7 +9,10 @@
             document.documentElement.setAttribute('data-import-review','');
         }
     </script>
-    <style>html[data-import-review] body > :not(#themeImportPanel) { display:none !important; }</style>
+    <style>
+.theme-interior-face > :first-child{background-color:var(--theme-interior-paper)!important}
+.theme-interior-face .theme-interior-weekday{background-color:var(--theme-weekday)}
+html[data-import-review] body > :not(#themeImportPanel) { display:none !important; }</style>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts -->
@@ -2902,6 +2905,21 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         }
 
         function renderDraftFace(item, backFace, dataset = calendarDataset, selectedPage) {
+            const markup=renderDraftFaceContent(item,backFace,dataset,selectedPage);
+            const page=selectedPage??dataset.draft_layout?.pages?.find(face=>face.month===item?.month&&face.role===(backFace?'month-back':'month-front'));
+            if(!page)return markup;
+            const surface=window.VisualStylist.describePageStyle(dataset,page);
+            const interior=surface.interior;
+            if(!interior)return markup;
+            const rect=frame=>`left:${frame.x}%;top:${frame.y}%;width:${frame.width}%;height:${frame.height}%`;
+            const decor=interior.decoration;
+            const image=decor&&window.DesignerPreviewAssets.importPreviewSource({assetId:decor.assetId,ratio:1});
+            return `<div data-theme-page-background class="relative h-full w-full overflow-hidden theme-interior-face" style="height:100%;width:100%;position:relative;background-color:${surface.background.color};--theme-interior-paper:${surface.background.color};--theme-weekday:${interior.weekdayFill??'transparent'}">${markup}
+                ${interior.shapes.map(shape=>`<i aria-hidden="true" style="position:absolute;pointer-events:none;${rect(shape)};background:${shape.fill}"></i>`).join('')}
+                ${image?`<img alt="" style="position:absolute;pointer-events:none;object-fit:contain;${rect(decor)}" src="${escapeHtml(image.src)}">`:''}</div>`;
+        }
+
+        function renderDraftFaceContent(item, backFace, dataset = calendarDataset, selectedPage) {
             const month = item.month;
             const index = month === 0 ? 0 : month === 13 ? 26 : month * 2;
             const page = selectedPage ?? dataset.draft_layout.pages[index + Number(backFace)];
@@ -3007,7 +3025,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 const date = new Date(Date.UTC(year, m - 1, 1));
                 const offset = date.getUTCDay();
                 const count = new Date(Date.UTC(year, m, 0)).getUTCDate();
-                return `<div class="${box} h-full min-h-0 grid content-stretch${tiny ? ' gallery-mini-calendar' : ''}" style="font-size:${tiny ? '2.05' : '2.65'}cqw;grid-template-rows:${tiny ? 'auto minmax(0,1fr)' : 'minmax(0,1fr)'}">${tiny ? '<b style="font-size:2.25cqw;line-height:1.1;color:var(--page-accent)">' + (date.getUTCMonth()+1) + '월</b>' : ''}<div class="grid min-h-0 grid-cols-7 text-center items-center tabular-nums${tiny ? ' gallery-mini-days' : ''}" style="grid-template-rows:repeat(7,minmax(0,1fr));line-height:1.05">${[...'일월화수목금토'].map((d,i) => '<b class="min-w-0 overflow-hidden" style="color:'+(i===0?'#a63d39':i===6?'#355e80':'inherit')+'">' + d + '</b>').join('')}${Array.from({length: 42}, (_, i) => '<span class="min-w-0 overflow-hidden border-t border-current/10" style="color:'+(i%7===0?'#a63d39':i%7===6?'#355e80':'inherit')+'">' + (i < offset || i >= offset+count ? '&nbsp;' : i - offset + 1) + '</span>').join('')}</div></div>`;
+                return `<div class="${box} h-full min-h-0 grid content-stretch${tiny ? ' gallery-mini-calendar' : ''}" style="font-size:${tiny ? '2.05' : '2.65'}cqw;grid-template-rows:${tiny ? 'auto minmax(0,1fr)' : 'minmax(0,1fr)'}">${tiny ? '<b style="font-size:2.25cqw;line-height:1.1;color:var(--page-accent)">' + (date.getUTCMonth()+1) + '월</b>' : ''}<div class="grid min-h-0 grid-cols-7 text-center items-center tabular-nums${tiny ? ' gallery-mini-days' : ''}" style="grid-template-rows:repeat(7,minmax(0,1fr));line-height:1.05">${[...'일월화수목금토'].map((d,i) => '<b class="min-w-0 overflow-hidden'+(!tiny?' theme-interior-weekday':'')+'" style="color:'+(i===0?'#a63d39':i===6?'#355e80':'inherit')+'">' + d + '</b>').join('')}${Array.from({length: 42}, (_, i) => '<span class="min-w-0 overflow-hidden border-t border-current/10" style="color:'+(i%7===0?'#a63d39':i%7===6?'#355e80':'inherit')+'">' + (i < offset || i >= offset+count ? '&nbsp;' : i - offset + 1) + '</span>').join('')}</div></div>`;
             };
             const framePosition = frame => `position:absolute;left:calc(${frame.xPct}% + 1px);top:calc(${frame.yPct}% + 1px);width:calc(${frame.wPct}% - 2px);height:calc(${frame.hPct}% - 2px);`;
             const imageFrames = n => {

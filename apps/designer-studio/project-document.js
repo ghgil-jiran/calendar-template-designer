@@ -927,7 +927,10 @@
     const warnings = [];
     for (const { source, target } of mapping) {
       if (timeline && target.role === 'cover-back') continue;
-      const backgroundCss=source.style?.background?.css;
+      if(/^#[a-f0-9]{6}$/i.test(source.style?.interior?.weekdayFill??''))
+        target.overrides.themeWeekdayFill=source.style.interior.weekdayFill;
+      const interiorPaper=source.style?.interior&&source.style?.background?.color;
+      const backgroundCss=source.style?.background?.css??(/^#[a-f0-9]{6}$/i.test(interiorPaper??'')?interiorPaper:null);
       if(typeof backgroundCss==='string'&&backgroundCss.length<2048&&/^[a-z0-9 ,.()%#/+\-]+$/i.test(backgroundCss)&&!/url\s*\(/i.test(backgroundCss))
         target.overrides.themeBackgroundCss=backgroundCss;
       const schedulerId=source.composition?.schedulerLayout;
@@ -990,7 +993,7 @@
         const fit = (slot.fit??asset?.fit) === 'contain' ? 'contain' : 'cover';
         const isBackground=slot.role==='cover-background';
         if(isBackground && !original)return;
-        add(isBackground?'image':'image-frame',isBackground?'graphic-library-background':slot.role,boundsFor(slot,fallback),{
+        add(isBackground||slot.role==='page-decoration'?'image':'image-frame',isBackground?'graphic-library-background':slot.role,boundsFor(slot,fallback),{
           ...origin(slot),...(isBackground?{zIndex:0}:{}),fit,
           themeAssetStatus:original?(asset.status??'original'):(slot.assetMode==='empty-frame'?'empty-frame':'unresolved'),image: { ...(original ? { src: original } : {}), fit, focalPoint: { x: 0.5, y: 0.5 } }
         });

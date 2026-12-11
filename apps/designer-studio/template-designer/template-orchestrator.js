@@ -7,7 +7,7 @@
     const copy = window.ThemeCopywriter;
     const style = window.VisualStylist;
     const engineVersions = Object.freeze({CoverArtDirector:cover.version, ThemeCopywriter:'4.1', LayoutArchitect:layout.version, VisualStylist:style.version, ThemeCurator:'2.6'});
-    const prepareDraft = draft => draft.draft_layout?.pages ? {...draft,image_plan:layout.planImages(draft)} : draft;
+    const prepareDraft = draft => draft.draft_layout?.pages ? {...style.withInteriorStyle(draft),image_plan:layout.planImages(draft)} : draft;
 
     function presetRebuildInput(source) {
         return {
@@ -332,6 +332,7 @@
     function withDesignSpec(draft,{keepImagePlan=false,measured={},presentations={},surfaceStyles={}}={}) {
         if (!draft.draft_layout?.pages) return draft;
         if (!keepImagePlan || !Array.isArray(draft.image_plan)) draft = prepareDraft(draft);
+        else draft=style.withInteriorStyle(draft);
         const originalPages=keepImagePlan&&draft.design_spec?.editorObjectsVersion===1&&Array.isArray(draft.design_spec.pages)
             ? draft.design_spec.pages : [];
         const pages = draft.draft_layout.pages.map(page=>{
@@ -422,6 +423,18 @@
                     zIndex:-3,xPct:0,yPct:0,wPct:split,hPct:100,style:{fill:mix(Math.min(32,Math.max(15,Number(intensity)||18))/100),strokeWidth:0}},
                     {slotId:'p1.background.block-bottom',type:'shape',role:'background-decoration',shapeType:'rect',
                     zIndex:-2,xPct:split,yPct:70,wPct:100-split,hPct:30,style:{fill:mix(.23),strokeWidth:0}});
+            }
+            const interior=pageStyle.interior;
+            if(interior){
+                const {shapes,decoration}=interior;
+                shapes.forEach((shape,index)=>editorSlots.push({slotId:`p${page.number}.interior.${index}`,role:'background-decoration',
+                    type:'shape',shapeType:'rect',zIndex:-1,xPct:shape.x,yPct:shape.y,wPct:shape.width,hPct:shape.height,
+                    style:{fill:shape.fill,strokeWidth:0}}));
+                if(decoration&&window.DesignerPreviewAssets.importPreviewSource({assetId:decoration.assetId,ratio:1})){
+                    editorSlots.push({slotId:`p${page.number}.interior-art`,role:'page-decoration',type:'illustration',
+                        xPct:decoration.x,yPct:decoration.y,wPct:decoration.width,hPct:decoration.height,fit:'contain',
+                        previewBindings:[{assetId:decoration.assetId,usage:'page-decoration',ratio:1}]});
+                }
             }
             const unmappedPreviewObjects=Object.keys(positions).filter(id=>!editorSlots.some(slot=>slot.slotId===id));
             for(const object of Array.isArray(originalObjects)?originalObjects:[]){

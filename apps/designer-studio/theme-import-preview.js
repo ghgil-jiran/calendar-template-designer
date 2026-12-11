@@ -59,7 +59,7 @@
                 payload = {year:date?.getUTCFullYear()??year,month:date?.getUTCMonth()+1||month,
                     startMonth, gridRows: 6, dateRows: object.sourceDisplay?.dateRows};
                 if(Number.isInteger(object.entry))payload.entry=object.entry;
-                if(type==='calendar')Object.assign(payload,{importGrid:true, mini:object.type==='mini-calendar',
+                if(type==='calendar')Object.assign(payload,{importGrid:true, mini:object.type==='mini-calendar',weekdayFill:page.style?.interior?.weekdayFill,
                     ...(object.gridStyle==='number-led'?{numberLed:true}:{})});
             }
             if(type==='memo'&&(object.lines||object.memoLayout))payload={

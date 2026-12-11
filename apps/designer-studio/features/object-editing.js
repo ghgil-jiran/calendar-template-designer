@@ -960,7 +960,9 @@ function renderPage({deferDeskSchedule=false}={}){
   const dayHeaders=presentation.gridStyle==='number-led'
    ? ['SUN','MON','TUE','WED','THU','FRI','SAT'].map((_,index,days)=>days[(index+(project.settings.weekStart==='monday'?1:0))%7])
    : weekDayHeaders();
-  dayHeaders.forEach(h=>html+=`<div class="cell head">${h}</div>`);
+  const weekdayFill=p.overrides?.themeWeekdayFill;
+  const weekdayPaint=/^#[a-f0-9]{6}$/i.test(weekdayFill??'')?` style="background-color:${weekdayFill}"`:"";
+  dayHeaders.forEach(h=>html+=`<div class="cell head"${weekdayPaint}>${h}</div>`);
   const miniCells=project.settings.showAdjacentMiniCalendars?selectAdjacentMiniCells(grid,p.calendarMonth):[];
   const vacationRules=window.ACDLSharedSchedule;
   const vacationStyle=project.template.masters.calendar.rangeEventStyle;

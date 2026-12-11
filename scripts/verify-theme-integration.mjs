@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const cases = [
+  ['tests/template-designer-engines.test.mjs', 'interior pilot styles reopen consistently and reach editable drafts'],
   ['tests/template-designer-engines.test.mjs', 'front memo carries the measured card and four rules into review and draft'],
   ['tests/template-designer-engines.test.mjs', 'theme handoff retains cover artwork, scheduler cards, timeline badges and page backgrounds'],
   ['tests/template-designer-engines.test.mjs', 'family theme preserves transferred grid, band, schedule lines and cover typography in the draft'],

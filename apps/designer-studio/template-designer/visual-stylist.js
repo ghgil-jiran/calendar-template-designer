@@ -94,8 +94,50 @@
         {background:{pattern:'solid',color:'#EAF1FA'},ink:'#20334F',accent:'#325F91'},
         {background:{pattern:'solid',color:'#EDF4EC'},ink:'#243B2B',accent:'#416D50'}
     ];
+    const interiorProfiles={
+        'theme-preset-2027-family-home':{
+            colors:['#496573','#4e6c45','#4e6c45','#4e6c45','#4e6c45','#426e65','#426e65','#426e65','#8c513b','#8c513b','#8c513b','#496573'],
+            decorations:['prev_32','prev_41'], motif:'album'
+        },
+        'theme-bundle-korea-small-cities':{
+            colors:['#2f667a','#656080','#8b4e64','#93583f','#477650','#326e6a','#366783','#24756e','#5a723f','#77594a','#89553f','#4a6678'],
+            decorations:['prev_32','prev_42','prev_43'], motif:'route'
+        }
+    };
+    const hex=value=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value);
+    const tint=(paper,color,opacity)=>'#'+[1,3,5].map(i=>Math.round(
+        parseInt(paper.slice(i,i+2),16)*(1-opacity)+parseInt(color.slice(i,i+2),16)*opacity
+    ).toString(16).padStart(2,'0')).join('');
+    function interiorStyle(draft,page){
+        const config=draft.interior_style??{};
+        const profile=interiorProfiles[draft.set_id]??interiorProfiles[draft.theme_classification?.profileId];
+        if(!profile||config.enabled===false||!['inside-front','inside-back','month-front','month-back'].includes(page.role))return null;
+        if(!page.month&&!['annual','scheduler'].includes(page.layout))return null;
+        const tokens=draft.cover?.cover_design?.coverStyleTokens??draft.cover?.cover_design??{};
+        const paper=hex(tokens.paper)?tokens.paper:'#faf6ed';
+        const sharedAccent=hex(tokens.accent)?tokens.accent:profile.colors[0];
+        const override=config.pages?.[page.number]??{};
+        const accent=hex(override.accent)?override.accent:(page.month?profile.colors[page.month-1]:sharedAccent);
+        const color=hex(override.paper)?override.paper:tint('#ffffff',page.month?accent:paper,page.month?0.09:0.68);
+        const fill=tint(color,accent,.28);
+        const shapes=config.motif===false||override.motif===false?[]:profile.motif==='route'
+            ? [{x:0,y:0,width:100,height:1.5,fill},{x:0,y:1.5,width:24,height:.8,fill:accent}]
+            : [{x:0,y:0,width:100,height:1.25,fill},{x:90,y:0,width:10,height:1.25,fill:accent}];
+        const decoration=page.role==='month-back'&&override.decoration!==false&&config.decoration!==false
+            ? {assetId:override.decoration??profile.decorations[(page.month-1)%profile.decorations.length],x:79,y:2,width:6,height:6} : null;
+        return {accent,color,weekdayFill:page.role==='month-front'?tint(color,accent,.18):null,shapes,decoration};
+    }
+    function withInteriorStyle(draft){
+        return !draft.interior_style&&interiorProfiles[draft.set_id]?{...draft,interior_style:{version:1}}:draft;
+    }
     function reviewFaceStyle(draft,page) {
-        return monthBackStyle(draft,page) ?? (page.role !== 'cover' ? reviewFaceStyles[draft.face_designs?.[page.role]?.style] : null);
+        const authored=monthBackStyle(draft,page) ?? (page.role !== 'cover' ? reviewFaceStyles[draft.face_designs?.[page.role]?.style] : null);
+        const interior=interiorStyle(draft,page);
+        if(!interior)return authored;
+        const explicit=draft.face_designs?.[page.role]?.style!=null||draft.month_back_design?.style_locked===true;
+        return {...authored,ink:authored?.ink??'#23211e',accent:explicit?(authored?.accent??interior.accent):interior.accent,
+            background:{pattern:'solid',...authored?.background,color:explicit||authored?.background?.texture
+                ?(authored?.background?.color??interior.color):interior.color},interior};
     }
 
     function describePageStyle(draft, page) {
@@ -241,6 +283,6 @@
         return `<div data-copy-box="${escapeHtml(box.slotId)}"${box.textStyle.fit ? ` data-copy-fit="${box.textStyle.fit}"` : ''} style="font-family:${family};font-size:${sizeCqw}cqw;font-weight:${weight};line-height:${lineHeight};letter-spacing:${letterSpacing}em;color:${color};${box.textStyle.onPhoto ? 'text-shadow:0 0 2px #171717,0 1px 3px #171717;' : ''}text-align:${align};white-space:${box.role === 'design-quote' || box.defaultText.includes('\n') ? 'pre-line' : 'normal'};overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${box.maxLines};overflow:hidden">${escapeHtml(box.defaultText)}</div>`;
     }
 
-    window.VisualStylist = Object.freeze({version,coverExpressionFor,recommendCoverExpressions,coverTextInk,renderCoverYearGroup,typographyFor,coverTypographyCandidates,styleCopyBox, renderCopyBox, reviewFaceStyles, reviewFaceStyle, monthBackStyles, monthBackStyle, defaultPaperStyle, monthAccent, monthPrimary, coverStyle, describeBookStyle, describePageStyle,
+    window.VisualStylist = Object.freeze({version,interiorStyle,withInteriorStyle,coverExpressionFor,recommendCoverExpressions,coverTextInk,renderCoverYearGroup,typographyFor,coverTypographyCandidates,styleCopyBox, renderCopyBox, reviewFaceStyles, reviewFaceStyle, monthBackStyles, monthBackStyle, defaultPaperStyle, monthAccent, monthPrimary, coverStyle, describeBookStyle, describePageStyle,
         recommendYearVector:window.ACDLDesignerYearStyle.recommendVectorYearStyle});
 })();

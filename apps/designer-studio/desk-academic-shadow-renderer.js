@@ -34,7 +34,9 @@
     const { year, month, gridRows = 5, importGrid, mini, numberLed } = object.payload || {};
     const cells = root.ACDLCalendarDomain.buildCalendarGrid(year, month, 'sunday', gridRows);
     const headers=numberLed?['SUN','MON','TUE','WED','THU','FRI','SAT']:WEEKDAYS;
-    const heads = headers.map((name, index) => `<div class="shadow-calendar-head day-${index}">${name}</div>`).join('');
+    const weekdayFill=object.payload?.weekdayFill;
+    const weekdayPaint=/^#[a-f0-9]{6}$/i.test(weekdayFill??'')?` style="background-color:${weekdayFill}"`:'';
+    const heads = headers.map((name, index) => `<div class="shadow-calendar-head day-${index}"${weekdayPaint}>${name}</div>`).join('');
     const body = cells.map(cell => {
       const extra = cell.extra ? `<span class="shadow-calendar-extra">${cell.extra.day}</span>` : '';
       const adjacent = cell.month === Number(month) ? '' : ' is-adjacent';

@@ -1769,3 +1769,35 @@ test('front memo carries the measured card and four rules into review and draft'
     assert.equal(hasImportedTitle([{...monthLabel,themeOrigin:undefined}]),false);
     assert.equal(globalThis.ACDLDeskAcademicShadowRenderer.renderObject(imported),globalThis.ACDLDeskAcademicShadowRenderer.renderObject(reviewed));
 });
+
+test('interior pilot styles reopen consistently and reach editable drafts', async () => {
+    await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/calendar-domain-bridge.js');
+    await import('../apps/designer-studio/theme-import-preview.js');
+    const {DesignerThemePresets2027:gallery,ACDLDesignerOrchestrator:engine,DesignerPreviewAssets:assets} = engines(null);
+    for(const id of ['theme-preset-2027-family-home','theme-bundle-korea-small-cities']){
+        const preset=gallery.create([],rows=>rows??[]).find(item=>item.set_id===id);
+        const design=engine.withDesignSpec(preset);
+        const reopened=engine.withDesignSpec(JSON.parse(JSON.stringify(design)),{keepImagePlan:true});
+        const style=page=>page.style.interior;
+        const front=month=>design.design_spec.pages.find(page=>page.month===month&&page.pageRole==='month-front');
+        const back=month=>design.design_spec.pages.find(page=>page.month===month&&page.pageRole==='month-back');
+        assert.notEqual(style(front(1)).accent,style(front(4)).accent);
+        assert.equal(style(front(1)).accent,style(back(1)).accent);
+        assert.equal(JSON.stringify(reopened.design_spec.pages.map(style)),JSON.stringify(design.design_spec.pages.map(style)));
+        const january=back(1);
+        const checked=globalThis.ACDLThemeImportPreview.build(january,2027,()=>null,ref=>assets.importPreviewSource(ref));
+        const decoration=checked.objects.find(object=>object.role==='page-decoration');
+        assert.ok(decoration?.payload);
+        const projectDocument=globalThis.ACDLProjectDocument;
+        const draft=projectDocument.createThemeDeskDraft(design,{sizePresetId:'desk-standard'},{
+            sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths
+        },{[decoration.id]:{src:decoration.payload,status:'preview',fit:'contain'}},{allowMissingOriginals:true});
+        const mapping=projectDocument.mapDeskThemePages(draft,design.design_spec);
+        const target=mapping.find(({source})=>source===january).target;
+        assert.ok(draft.book.elementsByPage[target.id].some(item=>item.type==='image'&&item.role==='page-decoration'));
+        assert.equal(mapping.find(({source})=>source===front(1)).target.overrides.themeWeekdayFill,style(front(1)).weekdayFill);
+        const optedOut=engine.withDesignSpec({...preset,interior_style:{version:1,pages:{[january.pageIndex]:{decoration:false}}}});
+        assert.ok(!optedOut.design_spec.pages.find(page=>page.pageIndex===january.pageIndex).editorObjects.some(item=>item.role==='page-decoration'));
+    }
+});
