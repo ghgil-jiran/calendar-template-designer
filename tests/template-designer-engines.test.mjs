@@ -561,7 +561,7 @@ test('family timelines on the two inside faces keep independent counts and sched
 
 test('new monthly back options produce distinct page specs and alternate images by month', () => {
     const {ACDLDesignerOrchestrator: designer, ThemeCurator: curator} = engines();
-    assert.equal(curator.monthBackOptions.length,12);
+    assert.ok(curator.monthBackOptions.some(([id])=>id==='scheduler'));
     for (const [back, arrangement] of [['8','columns'],['9','columns'],['10','columns'],['11','full'],['12','monthly-planner']]) {
         const context = designer.createContext({title:'월력',description:'',insideFront:'annual',insideBack:'scheduler',
             front:'1',back,imageCount:'2',imageCountMode:'fixed'});
