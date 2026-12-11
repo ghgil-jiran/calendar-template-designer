@@ -52,6 +52,7 @@
             back_cover:{title},
             months:months.map((month, index) => ({...month, accent:style.monthAccent(index), photo_slots:imageCounts[index]})),
             draft_layout:draftLayout,
+            interior_style:{version:2},
             scheduler_layouts:Object.fromEntries(Object.entries(window.SchedulerLayouts.fields)
                 .map(([role,key])=>[key,options[key]==='auto' || window.SchedulerLayouts.get(options[key],role) ? options[key] : ''])),
             face_preferences:Object.fromEntries(['insideFront','insideBack','front','back'].map(key=>[key,options[key] ?? 'auto'])),
@@ -197,7 +198,7 @@
     }
 
     function selectCoverCandidate(draft, candidate) {
-        return {...draft, cover:{...draft.cover, cover_design:candidate, photo_slots:candidate.photos}};
+        return style.followCover({...draft, cover:{...draft.cover, cover_design:candidate, photo_slots:candidate.photos}},draft);
     }
 
     function recommendCoverYear(draft, brief, variation) {

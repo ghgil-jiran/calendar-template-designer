@@ -1801,3 +1801,31 @@ test('interior pilot styles reopen consistently and reach editable drafts', asyn
         assert.ok(!optedOut.design_spec.pages.find(page=>page.pageIndex===january.pageIndex).editorObjects.some(item=>item.role==='page-decoration'));
     }
 });
+
+test('cover background refreshes automatic interiors while preserving manual selections', () => {
+    const {ACDLDesignerOrchestrator:engine,DesignerThemePresets2027:gallery}=engines(null);
+    const preset=gallery.create([],rows=>rows??[]).find(item=>item.set_id==='theme-preset-2027-family-home');
+    const annual=preset.draft_layout.pages.find(page=>page.layout==='annual'||page.layout==='scheduler');
+    const front=preset.draft_layout.pages.find(page=>page.role==='month-front');
+    const back=preset.draft_layout.pages.find(page=>page.role==='month-back');
+    const source={...preset,interior_style:{version:1,pages:{[front.number]:{paper:'#fff0aa'},[back.number]:{decoration:false}}}};
+    const design=source.cover.cover_design;
+    const tokens=design.coverStyleTokens??design;
+    const old=engine.withDesignSpec(source);
+    const changed=engine.selectCoverCandidate(old,{...design,coverStyleTokens:{...tokens,backgroundAssetId:undefined,
+        backgroundType:'geometric',paper:'#f9caaa',accent:'#a13b42'}});
+    assert.equal(changed.draft_layout,source.draft_layout);
+    assert.equal(changed.interior_style.version,2);
+    const model=engine.withDesignSpec(changed);
+    const styleFor=(draft,page)=>draft.design_spec.pages.find(face=>face.pageIndex===page.number).style.interior;
+    assert.equal(styleFor(model,front).color,'#fff0aa');
+    assert.equal(styleFor(model,back).decoration,null);
+    assert.notEqual(styleFor(model,back).accent,styleFor(old,back).accent);
+    assert.notDeepEqual(styleFor(model,annual).shapes,styleFor(old,annual).shapes);
+    const again=engine.withDesignSpec(JSON.parse(JSON.stringify(model)),{keepImagePlan:true});
+    assert.deepEqual(JSON.parse(JSON.stringify(styleFor(model,back))),JSON.parse(JSON.stringify(styleFor(again,back))));
+    const textOnly=engine.selectCoverCandidate(model,{...changed.cover.cover_design,titleStyle:'editorial'});
+    assert.equal(textOnly.interior_style,model.interior_style);
+    const manuallyStyled=engine.withDesignSpec({...changed,month_back_design:{style:1,style_locked:true}});
+    assert.equal(styleFor(manuallyStyled,back),undefined);
+});

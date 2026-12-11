@@ -10,7 +10,8 @@
         }
     </script>
     <style>
-.theme-interior-face > :first-child{background-color:var(--theme-interior-paper)!important}
+.theme-interior-content{position:absolute;inset:0}
+.theme-interior-content > :first-child{background-color:transparent!important}
 .theme-interior-face .theme-interior-weekday{background-color:var(--theme-weekday)}
 html[data-import-review] body > :not(#themeImportPanel) { display:none !important; }</style>
     <!-- Tailwind CSS -->
@@ -1935,6 +1936,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             const previousMonths = new Map(source.months.map(month => [month.month, month]));
             return {
                 ...source, ...draft,
+                interior_style:source.interior_style,
                 theme_brief: draft.theme_classification?.key === source.theme_classification?.key
                     ? {...source.theme_brief,...draft.theme_brief} : draft.theme_brief,
                 preset_category:draft.preset_category,
@@ -2025,13 +2027,14 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     referenceThemeMode:values.themeProfile || presetSource ? 'selected' : sameInput ? 'selected' : 'current',
                     imageCountMax:keepLegacyCap ? 4 : 10,habitRows:source?.habit_rows,
                     monthBackImageRotation:values.back === savedLayout?.month_back ? savedLayout.image_count_rotation : undefined}, id);
-                const draft = source ? rebuildCurrentDesign(source,next,values) : next;
+                let draft = source ? rebuildCurrentDesign(source,next,values) : next;
                 if (rebuildingPreset) draft.preset_registered = true;
                 else if (presetSource) draft.preset_registered = editedDesign ? isDesignPreset(editedDesign) : false;
                 const cover = draft.cover.cover_design;
                 if ((editedDesign || presetSource || values.preset) && cover && !cover.wireframe) {
                     draft.cover.cover_design = window.CoverArtDirector.composeCover(values,cover);
                 }
+                if(source) draft = window.VisualStylist.followCover(draft,source);
                 let usedDefaultCopy = false;
                 if (values.preset === 'habits' && values.coverPresetType !== 'typo_design_element' && !values.userPreference && values.language === 'auto' && values.backPagePurpose === 'free_memo') {
                     applyHabitCopy(draft,editedDesign?.design_preset === 'habits' ? editedDesign : null);
@@ -2262,6 +2265,19 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     </button>`;
                 }).join('')}</div>
             </fieldset>`;
+        }
+
+        function renderCoverInteriorPreview(draft) {
+            const pages=draft.draft_layout.pages.filter(page=>window.VisualStylist.interiorStyle(draft,page)
+                && (!page.month||page.month===1));
+            if(!pages.length)return '';
+            return `<details class="mt-3 rounded border border-zinc-600 p-2" data-cover-interior${document.querySelector("[data-cover-interior]")?.open?" open":""}>
+                <summary>선택한 표지와 내지 미리보기</summary>
+                <div class="cover-review-candidates mt-2">${pages.map(page=>{
+                    const item=page.month?draft.months[page.month-1]:{...draft.cover,month:page.number>=27?13:0};
+                    return `<figure><figcaption>${page.month?'1월 · ':''}${profilePageLabels[page.role]}</figcaption>
+                        <div class="cover-review-card-image aspect-[4/3] overflow-hidden rounded">${renderDraftFace(item,page.role==='month-back',draft,page)}</div></figure>`;
+                }).join('')}</div></details>`;
         }
 
         function renderCoverTypographyComparison(cover,draft){
@@ -2723,7 +2739,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     ${draft.theme_brief?.curatorFeedback ? `<p class="mt-3 rounded bg-emerald-950/40 p-2 text-xs text-emerald-100">추가 요청 반영 · ${escapeHtml(draft.theme_brief.curatorFeedback)}</p>` : ''}
                     <div class="mt-4 grid gap-2 border-t border-zinc-700 pt-3"><label for="curatorAdditionalRequest" class="font-semibold">테마 큐레이터에게 추가 요청</label><textarea id="curatorAdditionalRequest" rows="3" maxlength="600" class="w-full rounded border border-zinc-600 bg-zinc-900 p-2 text-sm" placeholder="예: 실제 사진 중심으로 구성하고, 월별로 계절 변화가 잘 드러나게 해줘."></textarea><div class="flex flex-wrap items-center gap-2"><button type="button" data-refine-theme class="rounded bg-amber-800 px-3 py-2 text-xs font-semibold">추가 요청 반영하기</button><span id="curatorRefineStatus" role="status" class="text-xs text-amber-200"></span></div></div>
                 </section>`;
-            const coverPanel = coverComparison + (draft.cover.cover_design ? renderCoverReview(draft.cover,draft) + renderCoverCandidates(draft) + renderCoverTypographyComparison(draft.cover,draft) : '');
+            const coverPanel = coverComparison + (draft.cover.cover_design ? renderCoverReview(draft.cover,draft) + renderCoverCandidates(draft) + renderCoverInteriorPreview(draft) + renderCoverTypographyComparison(draft.cover,draft) : '');
             const layoutPanel = `
                 <section class="rounded border border-zinc-600 p-3">
                     <h3 class="font-semibold text-amber-200">레이아웃 아키텍트 · 28면 구성</h3>
@@ -2914,8 +2930,9 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             const rect=frame=>`left:${frame.x}%;top:${frame.y}%;width:${frame.width}%;height:${frame.height}%`;
             const decor=interior.decoration;
             const image=decor&&window.DesignerPreviewAssets.importPreviewSource({assetId:decor.assetId,ratio:1});
-            return `<div data-theme-page-background class="relative h-full w-full overflow-hidden theme-interior-face" style="height:100%;width:100%;position:relative;background-color:${surface.background.color};--theme-interior-paper:${surface.background.color};--theme-weekday:${interior.weekdayFill??'transparent'}">${markup}
+            return `<div data-theme-page-background class="relative h-full w-full overflow-hidden theme-interior-face" style="height:100%;width:100%;position:relative;background-color:${surface.background.color};--theme-weekday:${interior.weekdayFill??'transparent'}">
                 ${interior.shapes.map(shape=>`<i aria-hidden="true" style="position:absolute;pointer-events:none;${rect(shape)};background:${shape.fill}"></i>`).join('')}
+                <div class="theme-interior-content">${markup}</div>
                 ${image?`<img alt="" style="position:absolute;pointer-events:none;object-fit:contain;${rect(decor)}" src="${escapeHtml(image.src)}">`:''}</div>`;
         }
 

@@ -108,15 +108,65 @@
     const tint=(paper,color,opacity)=>'#'+[1,3,5].map(i=>Math.round(
         parseInt(paper.slice(i,i+2),16)*(1-opacity)+parseInt(color.slice(i,i+2),16)*opacity
     ).toString(16).padStart(2,'0')).join('');
+    function coverBackground(draft) {
+        const design=draft.cover?.cover_design ?? {};
+        const tokens=design.coverStyleTokens ?? design;
+        const asset=window.CoverBackgroundCatalog?.get(tokens.backgroundAssetId);
+        const palette=asset?.activePalette?.colors?.filter(hex) ?? [];
+        return {
+            paper:palette[0] ?? (hex(tokens.paper)?tokens.paper:'#faf6ed'),
+            accent:palette[1] ?? (hex(tokens.accent)?tokens.accent:'#45645a'),
+            type:asset?.category ?? tokens.backgroundType ?? 'solid',
+            key:JSON.stringify([tokens.paper,tokens.accent,tokens.backgroundType,tokens.backgroundAssetId,tokens.backgroundDesign])
+        };
+    }
+
+    function automaticInterior(draft,page,profile,config,override) {
+        const cover=coverBackground(draft);
+        const composition=window.LayoutArchitect.reviewComposition(page,draft);
+        const monthly=page.role.startsWith('month-')&&page.month>=1&&page.month<=12;
+        if(!monthly&&!['annual','scheduler','habit-annual','number-annual','scheduler-layout'].includes(composition.arrangement))return null;
+        const seasonal=monthly?(profile?.colors[page.month-1]??monthPrimary(draft,page.month-1)):cover.accent;
+        const accent=hex(override.accent)?override.accent:tint(tint(seasonal,cover.accent,.55),'#23211e',.27);
+        const paper=tint('#ffffff',cover.paper,.45);
+        const tintPaper=tint(paper,accent,.10);
+        const shape=(x,y,width,height,fill)=>({x,y,width,height,fill});
+        const corners=[shape(0,0,14,3,tintPaper),shape(91,0,9,6,tint(paper,accent,.34)),shape(0,97,18,3,tintPaper)];
+        const back=page.role==='month-back';
+        const planner=back&&['monthly-planner','habit-tracker','number-memo'].includes(composition.arrangement);
+        const photoPanel=back&&!planner&&['paper','none','solid','texture'].includes(cover.type);
+        const annualTreatment=!monthly&&['paper','texture','pattern','illustration','organic'].includes(cover.type);
+        let shapes=[];
+        if(planner)shapes=[shape(2,2,96,96,'#ffffff')];
+        else if(photoPanel)shapes=[shape(1,1,98,composition.arrangement==='rows'?82:98,tintPaper)];
+        else if(annualTreatment)shapes=[shape(0,0,20,3,tintPaper),shape(93,94,7,6,tintPaper)];
+        else if(page.role!=='month-front')shapes=corners;
+        const decorations=profile?.decorations??['prev_32','prev_41','prev_42','prev_43'];
+        const assetId=override.decoration??decorations[(page.month-1)%decorations.length];
+        const decoration=back&&override.decoration!==false&&config.decoration!==false&&
+            (planner||profile||typeof override.decoration==='string')
+            ? {assetId,x:planner?92:79,y:2,width:planner?4:6,height:planner?4:6}:null;
+        const color=hex(override.paper)?override.paper:planner||page.role==='month-front'?tintPaper:paper;
+        return {accent,color,weekdayFill:page.role==='month-front'?tint(color,accent,.18):null,
+            shapes:config.motif===false||override.motif===false?[]:shapes,decoration};
+    }
+
+    function followCover(draft,previous) {
+        if(previous&&coverBackground(draft).key===coverBackground(previous).key)return draft;
+        return {...draft,interior_style:{...draft.interior_style,version:2}};
+    }
+
     function interiorStyle(draft,page){
         const config=draft.interior_style??{};
         const profile=interiorProfiles[draft.set_id]??interiorProfiles[draft.theme_classification?.profileId];
-        if(!profile||config.enabled===false||!['inside-front','inside-back','month-front','month-back'].includes(page.role))return null;
-        if(!page.month&&!['annual','scheduler'].includes(page.layout))return null;
+        if(config.enabled===false||!['inside-front','inside-back','month-front','month-back'].includes(page.role))return null;
+        const override=config.pages?.[page.number]??{};
+        if(override.enabled===false)return null;
+        if(config.version===2)return automaticInterior(draft,page,profile,config,override);
+        if(!profile||(!page.month&&!['annual','scheduler'].includes(page.layout)))return null;
         const tokens=draft.cover?.cover_design?.coverStyleTokens??draft.cover?.cover_design??{};
         const paper=hex(tokens.paper)?tokens.paper:'#faf6ed';
         const sharedAccent=hex(tokens.accent)?tokens.accent:profile.colors[0];
-        const override=config.pages?.[page.number]??{};
         const accent=hex(override.accent)?override.accent:(page.month?profile.colors[page.month-1]:sharedAccent);
         const color=hex(override.paper)?override.paper:tint('#ffffff',page.month?accent:paper,page.month?0.09:0.68);
         const fill=tint(color,accent,.28);
@@ -134,7 +184,9 @@
         const authored=monthBackStyle(draft,page) ?? (page.role !== 'cover' ? reviewFaceStyles[draft.face_designs?.[page.role]?.style] : null);
         const interior=interiorStyle(draft,page);
         if(!interior)return authored;
-        const explicit=draft.face_designs?.[page.role]?.style!=null||draft.month_back_design?.style_locked===true;
+        const explicit=draft.face_designs?.[page.role]?.style!=null||
+            (page.role==='month-back'&&draft.month_back_design?.style_locked===true);
+        if(explicit&&draft.interior_style?.version===2)return authored;
         return {...authored,ink:authored?.ink??'#23211e',accent:explicit?(authored?.accent??interior.accent):interior.accent,
             background:{pattern:'solid',...authored?.background,color:explicit||authored?.background?.texture
                 ?(authored?.background?.color??interior.color):interior.color},interior};
@@ -156,7 +208,7 @@
         };
     }
 
-    const version = '1.5';
+    const version = '1.6';
     const typographyPresets = Object.freeze({
         'album-type': {label:'앨범 명조 · 활자 연도',font:'serif',yearMode:'type',titleWeight:700,titleScale:1.18,copyScale:1.02,monthFormat:'number-month'},
         'album-art': {label:'간결한 고딕 · 일러스트 연도',font:'sans',yearMode:'artwork',titleWeight:650,titleScale:1.08,copyScale:1.07,monthFormat:'english-month'}
@@ -283,6 +335,6 @@
         return `<div data-copy-box="${escapeHtml(box.slotId)}"${box.textStyle.fit ? ` data-copy-fit="${box.textStyle.fit}"` : ''} style="font-family:${family};font-size:${sizeCqw}cqw;font-weight:${weight};line-height:${lineHeight};letter-spacing:${letterSpacing}em;color:${color};${box.textStyle.onPhoto ? 'text-shadow:0 0 2px #171717,0 1px 3px #171717;' : ''}text-align:${align};white-space:${box.role === 'design-quote' || box.defaultText.includes('\n') ? 'pre-line' : 'normal'};overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${box.maxLines};overflow:hidden">${escapeHtml(box.defaultText)}</div>`;
     }
 
-    window.VisualStylist = Object.freeze({version,interiorStyle,withInteriorStyle,coverExpressionFor,recommendCoverExpressions,coverTextInk,renderCoverYearGroup,typographyFor,coverTypographyCandidates,styleCopyBox, renderCopyBox, reviewFaceStyles, reviewFaceStyle, monthBackStyles, monthBackStyle, defaultPaperStyle, monthAccent, monthPrimary, coverStyle, describeBookStyle, describePageStyle,
+    window.VisualStylist = Object.freeze({version,interiorStyle,followCover,withInteriorStyle,coverExpressionFor,recommendCoverExpressions,coverTextInk,renderCoverYearGroup,typographyFor,coverTypographyCandidates,styleCopyBox, renderCopyBox, reviewFaceStyles, reviewFaceStyle, monthBackStyles, monthBackStyle, defaultPaperStyle, monthAccent, monthPrimary, coverStyle, describeBookStyle, describePageStyle,
         recommendYearVector:window.ACDLDesignerYearStyle.recommendVectorYearStyle});
 })();
