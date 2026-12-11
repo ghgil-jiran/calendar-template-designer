@@ -260,7 +260,7 @@
             ...(slot.shapeType?{shapeType:slot.shapeType}:{}),
             ...(slot.style?{style:slot.style}:{}),
             ...(slot.fit?{fit:slot.fit}:{}),
-            ...(slot.type==='memo'?{memoLayout:slot.memoLayout,habitRows:slot.habitRows,title:slot.title,lines:slot.lines}:{}),
+            ...(slot.type==='memo'?{memoLayout:slot.memoLayout,habitRows:slot.habitRows,title:slot.title,lines:slot.lines,themeMemo:slot.themeMemo}:{}),
             ...(!input&&slot.binding?{sourceBinding:slot.binding}:{}),
             ...(slot.previewAsset?{previewAsset:slot.previewAsset}:{}),
             ...(slot.yearArtwork?{yearArtwork:slot.yearArtwork}:{}),

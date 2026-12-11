@@ -171,6 +171,7 @@ function renderWidgetContent(view,p){
   return window.ACDLPageCompositionRuntime.renderMonthDateStripMarkup(strip,view.style?.background===false)
  }
  if(view.type==="memo"){
+  if(view.themeMemo&&window.ACDLDeskAcademicShadowRenderer)return window.ACDLDeskAcademicShadowRenderer.renderObject(view);
   if(["month-writing-grid","habit-tracker"].includes(view.memoLayout))return window.ACDLSharedMemo.renderMonthlyWriting(view,p,{year:project.settings.year,weekStart:project.settings.weekStart,holidayDates:window.ACDLSharedMemo.projectHolidayDates(project)});
   if(["weekly-columns","striped-checklist","split-notes"].includes(view.memoLayout))return window.ACDLSharedMemo.renderWritingPlanner(view);
   if(view.memoLayout==="daily-plan")return window.ACDLSharedMemo.renderDailyPlan(window.ACDLSharedMemo.resolveDailyPlan(view,p,{year:project.settings.year,startMonth:project.settings.startMonth,holidayDates:window.ACDLSharedMemo.projectHolidayDates(project)}),view.style);

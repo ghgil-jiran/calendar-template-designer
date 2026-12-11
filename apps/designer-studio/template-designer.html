@@ -39,8 +39,8 @@
     <style>
 .scheduler-thumbnail{display:block;aspect-ratio:2;background:url('./template-designer/scheduler-layout-thumbnails.webp') no-repeat;background-size:300% 600%}
 /* Theme Creator preview: keep mini-calendar dates legible in narrow side panels. */
-#pageLayoutGallery .gallery-mini-days{container-type:size;overflow:hidden}
-#pageLayoutGallery .gallery-mini-days > *{display:grid;place-items:center;height:100%;min-height:0;box-sizing:border-box;white-space:nowrap;font-size:min(12cqw,12cqh);line-height:1}
+#pageLayoutGallery .gallery-mini-days,.theme-import-preview .gallery-mini-days,.theme-import-rebuilt .theme-import-mini .shadow-calendar-grid{container-type:size;overflow:hidden}
+#pageLayoutGallery .gallery-mini-days > *,.theme-import-preview .gallery-mini-days > *,.theme-import-rebuilt .theme-import-mini .shadow-calendar-grid > *{display:grid;place-items:center;height:100%;min-height:0;box-sizing:border-box;white-space:nowrap;font-size:min(12cqw,12cqh);line-height:1}
 #pageLayoutGallery .gallery-mini-calendar > b{white-space:nowrap;overflow:hidden}
 .cell-mini-calendar{padding:5px!important}
 .cell-mini-calendar strong{font-size:10px!important;line-height:1.1!important;margin-bottom:4px!important}
@@ -204,7 +204,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
 .theme-import-month-watermark{position:absolute;inset:0;display:grid;place-items:center;font:900 64cqh/1 system-ui,sans-serif;opacity:.10;pointer-events:none}
 .theme-import-number-grid .shadow-calendar-grid{position:relative}
 .theme-import-mini h2{font-size:2.25cqw;color:var(--import-accent)}
-.theme-import-rebuilt .theme-import-mini .shadow-calendar-cell,.theme-import-rebuilt .theme-import-mini .shadow-calendar-head{font-size:1.55cqw}
+.theme-import-rebuilt .theme-import-mini .shadow-calendar-grid > *{font-size:min(12cqw,12cqh);line-height:1}
 .theme-import-rebuilt .shadow-image{display:block}
 .theme-import-memo{height:100%;border:1px solid #dce4ef;background:repeating-linear-gradient(transparent 0 15%,#dce4ef 15% 15.5%)}
 .theme-import-rebuilt .shadow-object{font-size:inherit;justify-content:var(--import-text-align,flex-start);line-height:1.15}
@@ -936,6 +936,15 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                                 presentations[number][id]={...presentations[number][id],yearStyle:{
                                     treatment:font.includes('Georgia')?'serif':undefined,ink:text.getAttribute('fill'),
                                     weight:Number(text.getAttribute('font-weight')),align:'center',natural:true}};
+                            }
+                            if(node.hasAttribute('data-theme-note')){
+                                const rules=[...node.querySelectorAll('[data-theme-note-rule]')];
+                                const css=getComputedStyle(node);
+                                presentations[number][id]={...presentations[number][id],lines:rules.length,themeMemo:{
+                                    background:css.backgroundColor,border:css.borderTopColor,
+                                    rule:rules[0]?getComputedStyle(rules[0]).borderBottomColor:null,
+                                    positions:rules.map(rule=>pct(rule.getBoundingClientRect().bottom-inner.top,inner.height))
+                                }};
                             }
                             if(id.endsWith('.month-label')){
                                 const label=[...node.childNodes].map(part=>part.textContent.trim()).filter(Boolean).join(' ');
@@ -2993,7 +3002,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             const topic = (area, monthItem) => renderTextBox(area,monthItem?.month) +
                 (['memo-heading','text-box','image-caption'].includes(area) ? renderTextBox('proverb') : '');
             const writing = window.LayoutArchitect.monthBackWriting(page,composition);
-            const memo = `<div class="${box} grid content-start gap-[2cqw]" style="background:color-mix(in srgb,var(--page-accent) 10%,white)">${topic('memo-heading')}${Array.from({length: 4}, () => '<div class="border-b border-current/20"></div>').join('')}</div>`;
+            const memo = `<div data-import-object="p${page.number}.memo" data-theme-note class="${box} grid content-start gap-[2cqw]" style="background:color-mix(in srgb,var(--page-accent) 10%,white)">${topic('memo-heading')}${Array.from({length: 4}, () => '<div data-theme-note-rule class="border-b border-current/20"></div>').join('')}</div>`;
             const grid = (m, tiny = false) => {
                 const date = new Date(Date.UTC(year, m - 1, 1));
                 const offset = date.getUTCDay();
@@ -3049,7 +3058,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     const renderElement = element => ({
                         calendar: () => `<div data-import-object="p${page.number}.calendar" class="h-full min-h-0">${grid(month)}</div>`,
                         images: () => imageFrames(composition.imageCount),
-                        memo: () => `<div data-import-object="p${page.number}.memo" class="h-full min-h-0">${memo}</div>`,
+                        memo: () => `<div class="h-full min-h-0">${memo}</div>`,
                         'text-box': () => `<div class="${box} grid place-content-center break-words p-[2cqw]">${topic('text-box')}</div>`,
                         'adjacent-months': minis,
                         'mini-current': () => `<div data-import-object="p${page.number}.mini-current" class="h-full min-h-0">${grid(month,true)}</div>`,

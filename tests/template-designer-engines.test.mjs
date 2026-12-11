@@ -1734,3 +1734,32 @@ test('theme handoff retains cover artwork, scheduler cards, timeline badges and 
     assert.ok(schedulerCount>=24);
     assert.ok(miniCount>0);
 });
+
+test('front memo carries the measured card and four rules into review and draft', async () => {
+    await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/calendar-domain-bridge.js');
+    await import('../apps/designer-studio/theme-import-preview.js');
+    await import('../apps/designer-studio/desk-academic-shadow-renderer.js');
+    const {DesignerThemePresets2027: gallery, ACDLDesignerOrchestrator: engine} = engines(null);
+    const preset=gallery.create([], rows=>rows??[]).find(item=>item.set_id==='theme-bundle-korea-small-cities');
+    const initial=engine.withDesignSpec(preset);
+    const page=initial.design_spec.pages.find(item=>item.pageRole==='month-front');
+    const note=page.editorObjects.find(item=>item.type==='memo');
+    const bounds={x:66,y:16,width:30,height:24};
+    const themeMemo={background:'rgb(234, 239, 239)',rule:'rgba(35, 33, 30, 0.2)',positions:[51,65,79,93]};
+    const design=structuredClone(engine.withDesignSpec(initial,{keepImagePlan:true,
+        measured:{[page.pageIndex]:{[note.slotId]:bounds}},
+        presentations:{[page.pageIndex]:{[note.slotId]:{themeMemo,lines:4}}}}));
+    const document=globalThis.ACDLProjectDocument;
+    const draft=document.createThemeDeskDraft(design,{sizePresetId:'desk-standard'},{
+        sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},
+        buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths
+    },{},{allowMissingOriginals:true});
+    const {source,target}=document.mapDeskThemePages(draft,design.design_spec).find(item=>item.source.pageIndex===page.pageIndex);
+    const reviewed=globalThis.ACDLThemeImportPreview.build(source,2027,()=>null).objects.find(item=>item.id===note.slotId);
+    const imported=draft.book.elementsByPage[target.id].find(item=>item.themeOrigin?.slotId===note.slotId);
+    assert.deepEqual(reviewed.frame,bounds);
+    assert.deepEqual([imported.x,imported.y,imported.width,imported.height],Object.values(bounds));
+    assert.equal(imported.lineCount,4);
+    assert.equal(globalThis.ACDLDeskAcademicShadowRenderer.renderObject(imported),globalThis.ACDLDeskAcademicShadowRenderer.renderObject(reviewed));
+});

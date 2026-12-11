@@ -136,6 +136,14 @@
       return `<img class="shadow-image" style="object-fit:contain" alt="2027" src="${object.yearArtwork}">`;
     }
     if (object.yearStyle) return renderCoverYear(object);
+    if(object.type==='memo'&&object.themeMemo){
+      const memo=object.themeMemo;
+      const color=(value,fallback)=>typeof value==='string'&&/^(?:#[0-9a-f]{3,8}|(?:rgb|rgba|color)\([a-z0-9 .,%/+-]+\))$/i.test(value)?value:fallback;
+      const saved=Array.isArray(memo.positions)?memo.positions.slice(0,20).filter(value=>Number.isFinite(value)&&value>=0&&value<=100):[];
+      const count=Math.min(20,Math.max(1,Number(object.lineCount)||saved.length||4));
+      const positions=saved.length===count?saved:Array.from({length:count},(_,i)=>40+55*(i+1)/count);
+      return `<div class="theme-import-memo" style="position:relative;width:100%;height:100%;box-sizing:border-box;border:1px solid ${color(memo.border,'#d7dce5')};border-radius:.6cqw;background:${color(memo.background,'transparent')}">${positions.map(top=>`<i data-print-rule="true" style="position:absolute;left:4%;right:4%;top:${top}%;border-bottom:1px solid ${color(memo.rule,'#c3cbd0')}"></i>`).join('')}</div>`;
+    }
     if (object.type==='memo' && object.valueSource) {
       const memo=object.payload;
       if(memo?.memoLayout)return globalThis.ACDLSharedMemo?.renderMonthlyWriting(memo,memo,{holidayDates:memo.holidayDates})??'';

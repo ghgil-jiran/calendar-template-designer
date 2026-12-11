@@ -1043,7 +1043,10 @@
           add('memo','memo',[x+.6,y+band+.6,w-1.2,h-band-1.2],{memoLayout:'lines',hideTitle:true,lineCount:memoSlot.lines,...origin(memoSlot)});
           continue;
         }
-        add('memo','memo',bounds,{memoLayout:'lines',title:'',hideTitle:Number.isInteger(memoSlot.lines),lineCount:memoSlot.lines??6,...origin(memoSlot)});
+        const received=objects.get(memoSlot.slotId);
+        const lines=received?.lines??memoSlot.lines;
+        add('memo','memo',bounds,{memoLayout:'lines',title:'',hideTitle:Number.isInteger(lines),lineCount:lines??6,
+          ...(received?.themeMemo?{themeMemo:received.themeMemo}:{}),...origin(memoSlot)});
       }
       const strip = slots.find(slot => slot.role === 'date-strip');
       if (strip) {
