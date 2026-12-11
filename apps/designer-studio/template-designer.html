@@ -1498,6 +1498,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         let layoutVariation = -1;
         let coverCandidates = [];
         let coverStyleCandidates = null;
+        let pendingCoverTitle = null;
         let recentCoverExpressions = [];
         let selectedCoverStyleId = null;
         const refinementSteps = {layout:0,expression:0,background:0};
@@ -1749,6 +1750,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             draftRevision++;
             generatedDraft = null;
             pendingReviewCopy = null;
+            pendingCoverTitle = null;
             copyAttempts = [];
             evaluationSummary = null;
             generateDraft.disabled = false;
@@ -2034,22 +2036,24 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 const referenceThemeKey = switchedToAuto ? undefined : (values.themeProfile || source?.theme_classification?.key) ??
                     (source?.set_id?.startsWith('theme-preset-2027-') ? source.set_id.slice('theme-preset-2027-'.length) : undefined);
                 const sameInput = source && ['title','description'].every(key=>values[key]===initialDraftValues[key]);
-                const next = buildDesignerDraft({...values,referenceThemeKey,
+                const textEdit = !rebuildingPreset && source === editedDesign
+                    ? designer.editCoverTextOnly(source,initialDraftValues,values) : null;
+                const next = textEdit ?? buildDesignerDraft({...values,referenceThemeKey,
                     referenceThemeMode:values.themeProfile || presetSource ? 'selected' : sameInput ? 'selected' : 'current',
                     imageCountMax:keepLegacyCap ? 4 : 10,habitRows:source?.habit_rows,
                     monthBackImageRotation:values.back === savedLayout?.month_back ? savedLayout.image_count_rotation : undefined}, id);
-                let draft = source ? rebuildCurrentDesign(source,next,values) : next;
+                let draft = textEdit ?? (source ? rebuildCurrentDesign(source,next,values) : next);
                 if (rebuildingPreset) draft.preset_registered = true;
                 else if (presetSource) draft.preset_registered = editedDesign ? isDesignPreset(editedDesign) : false;
                 const cover = draft.cover.cover_design;
-                if ((editedDesign || presetSource || values.preset) && cover && !cover.wireframe) {
+                if (!textEdit && (editedDesign || presetSource || values.preset) && cover && !cover.wireframe) {
                     draft.cover.cover_design = window.CoverArtDirector.composeCover(values,cover);
                 }
                 if(source) draft = window.VisualStylist.followCover(draft,source);
                 let usedDefaultCopy = false;
-                if (values.preset === 'habits' && values.coverPresetType !== 'typo_design_element' && !values.userPreference && values.language === 'auto' && values.backPagePurpose === 'free_memo') {
+                if (!textEdit && values.preset === 'habits' && values.coverPresetType !== 'typo_design_element' && !values.userPreference && values.language === 'auto' && values.backPagePurpose === 'free_memo') {
                     applyHabitCopy(draft,editedDesign?.design_preset === 'habits' ? editedDesign : null);
-                } else if (!(source &&
+                } else if (!textEdit && !(source &&
                     ['title','description','language','userPreference','coverPresetType','backPagePurpose'].every(key => values[key] === initialDraftValues[key]))) {
                     const copy = window.parent === window ? null : await requestReviewCopy(draft, values).catch(() => null);
                     if (revision !== draftRevision) return;
@@ -2071,8 +2075,8 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 coverVariation = 0;
                 for (const key of Object.keys(refinementSteps)) refinementSteps[key] = 0;
                 layoutVariation = -1;
-                const json = JSON.stringify(designer.withDesignSpec(draft), null, 2);
-                generatedDraft = normalizeImportedSet(JSON.parse(json));
+                const json = JSON.stringify(designer.withDesignSpec(draft,{keepImagePlan:Boolean(textEdit)}), null, 2);
+                generatedDraft = normalizeImportedSet(JSON.parse(json),{keepImagePlan:Boolean(textEdit)});
                 numericCoverHistory = [];
                 refreshCoverCandidates();
                 draftOutput.value = json;
@@ -2220,21 +2224,9 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             const fullMedia=selected.archetype==='full_bleed_overlay' ||
                 selected.wireframe?.slots.some(slot=>['art','photo'].includes(slot.role)&&slot.wPct>=85&&slot.hPct>=80);
             if (mode==='background' && fullMedia) {
-                const bundle=window.ThemeCreatorAssetBundles2027?.[generatedDraft.theme_brief?.sourceAssetBundle ?? input.themeKey];
-                const bundleCovers=(bundle?.cover ?? []).map(path=>assets.sourceThemeAsset(bundle,path,'full_bleed')?.assetId).filter(Boolean);
-                const illustration=selected.type==='illustration';
-                const query={...architect.imageQuery(reviewed,reviewed.cover),
-                    ...(illustration ? {requiredMedia:'illustration'} : {})};
-                const ranked=[...bundleCovers,...assets.alternativeCoverAssets(query,'full_bleed')];
-                const available=[...new Set(ranked)].filter(id=>id!==bindings[0]?.assetId);
-                alternatives=Array.from({length:Math.min(3,available.length)},(_,index)=>({
-                    ...selected,coverAssetBindings:[{assetId:available[(step+index)%available.length],assetUsage:'full_bleed'},...bindings.slice(1)],
-                    useRecommendedCoverAsset:true,
-                    wireframe:{...selected.wireframe,label:'전면 이미지 변경 '+(index+1)}
-                }));
+                alternatives=designer.recommendCoverMedia(generatedDraft,reviewed,input,step);
             } else if (mode==='new') {
-                const {coverType,coverCount,coverArchetype,coverPresetType,preset,...flexible}=input;
-                alternatives=director.reviseCover({...flexible,forceNewConcept:true},selected,mode,step,numericCoverHistory,3)
+                alternatives=director.reviseCover(input,selected,mode,step,numericCoverHistory,3)
                     .map(design=>({...design,useRecommendedCoverAsset:true}));
             } else {
                 alternatives=director.reviseCover(input,selected,mode,step,numericCoverHistory,mode==='layout' ? 4 : mode ? 3 : 2);
@@ -2269,10 +2261,14 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 <div class="cover-review-candidates">${coverCandidates.map((candidate, index) => {
                     const selected = index === selectedCoverIndex;
                     const cover = {...draft.cover, cover_design:candidate};
+                    const asset = candidate.coverStyleTokens?.backgroundAssetId;
+                    const media = window.LayoutArchitect.imageSelections(draft,1,cover).map(slot=>slot.assetId).filter(Boolean);
+                    const assets = [...new Set([asset,...media].filter(Boolean))].map(id=>window.CoverBackgroundCatalog.get(id)?.title ?? window.DesignerPreviewAssets.describeAsset(id)?.subject ?? id.split('/').pop());
                     return `<button type="button" data-cover-candidate="${index}" aria-pressed="${selected}"
                         class="rounded border p-2 ${selected ? 'border-amber-400' : 'border-zinc-600'}">
                         <div class="cover-review-card-image aspect-[4/3] w-full overflow-hidden rounded" aria-hidden="true">${renderDraftFace(cover,false,draft,draft.draft_layout.pages[0])}</div>
                         <span>${escapeHtml((coverTypes[candidate.type] ?? '표지')+' · '+(candidate.wireframe?.label ?? '후보 '+(index+1))+' · 사진 '+candidate.photos+'장')}${selected ? ' · 선택됨' : ''}</span>
+                        ${assets.length ? `<span class="block text-xs">사용 에셋 · ${escapeHtml(assets.join(' · '))}</span>` : ''}
                     </button>`;
                 }).join('')}</div>
             </fieldset>`;
@@ -2343,6 +2339,10 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     ${actions.map(([mode,label]) => `<button type="button" data-next-cover="${mode}" class="rounded border border-zinc-600 px-3 py-1">${label}</button>`).join('')}
                 </div>
                 <p id="coverChange" role="status" class="mt-2 text-sm text-amber-200"></p>
+                ${pendingCoverTitle?.source===draft ? `<div class="mt-2 rounded border border-zinc-600 p-2">
+                    <p>제목 후보 · ${escapeHtml(pendingCoverTitle.title)}</p>
+                    <button type="button" data-apply-cover-title class="mt-1 rounded border border-zinc-600 px-2 py-1">이 제목 적용</button>
+                </div>` : ''}
                 ${coverYearControls(cover,yearImage)}
                 ${numericCoverControls(design)}
                 </div>
@@ -2350,6 +2350,18 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 </section>`;
         }
         document.getElementById('draftReviewSummary').addEventListener('click', async event => {
+            if (event.target.closest('[data-apply-cover-title]') && pendingCoverTitle?.source === generatedDraft) {
+                const previous = generatedDraft.cover.title;
+                const {title} = pendingCoverTitle;
+                pendingCoverTitle = null;
+                generatedDraft = {...generatedDraft,cover:{...generatedDraft.cover,title,show_numeric_title:true}};
+                if (pendingReviewCopy?.cover===previous) pendingReviewCopy.cover=title;
+                draftOutput.value=JSON.stringify(designer.withDesignSpec(generatedDraft,{keepImagePlan:true}),null,2);
+                showDraftReview(generatedDraft);
+                document.getElementById('coverChange').textContent='제목 후보를 적용했습니다.';
+                document.querySelector('[data-next-cover="title"]')?.focus();
+                return;
+            }
             const refineButton = event.target.closest('[data-refine-theme]');
             if(refineButton && generatedDraft){
                 const feedback=document.getElementById('curatorAdditionalRequest')?.value.trim();
@@ -2484,12 +2496,9 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             let message;
             if (mode==='title') {
                 const reviewed=direction ? window.ThemeCurator.refineDraft(generatedDraft,direction) : generatedDraft;
-                const previous=generatedDraft.cover.title;
                 const title=window.ThemeCopywriter.recommendCoverTitle(reviewed,coverInput.language,direction);
-                generatedDraft={...generatedDraft,cover:{...generatedDraft.cover,title,show_numeric_title:true}};
-                if(pendingReviewCopy?.cover===previous)pendingReviewCopy.cover=title;
-                draftOutput.value=JSON.stringify(designer.withDesignSpec(generatedDraft),null,2);
-                message='모든 표지 미리보기의 제목을 갱신했습니다.';
+                pendingCoverTitle={source:generatedDraft,title};
+                message='제목 후보를 준비했습니다. 선택하면 현재 표지에 적용됩니다.';
             } else {
                 const count=refreshCoverCandidates({direction,numericOptions,mode});
                 message=count ? ({
