@@ -9,6 +9,35 @@
     const engineVersions = Object.freeze({CoverArtDirector:cover.version, ThemeCopywriter:'4.1', LayoutArchitect:layout.version, VisualStylist:style.version, ThemeCurator:'2.6'});
     const prepareDraft = draft => draft.draft_layout?.pages ? {...style.withInteriorStyle(draft),image_plan:layout.planImages(draft)} : draft;
 
+    function editCoverTextOnly(source,initial,current) {
+        if(!source?.draft_layout?.pages || !source.cover?.cover_design || !initial)return null;
+        const changed=[...new Set([...Object.keys(initial),...Object.keys(current)])].filter(key=>initial[key]!==current[key]);
+        if(!changed.length || changed.some(key=>!['title','coverSubtitle'].includes(key)))return null;
+        const title=changed.includes('title')?current.title:source.title;
+        const cover={...source.cover,
+            ...(changed.includes('title')?{title}:{}),
+            ...(changed.includes('coverSubtitle')?{cover_subtitle:current.coverSubtitle}:{})};
+        return {...source,title,cover};
+    }
+
+    function recommendCoverMedia(draft,reviewed,input,step) {
+        const selected=draft.cover.cover_design;
+        const assets=window.DesignerPreviewAssets;
+        const bindings=draft.image_plan?.find(page=>page.pageNumber===1)?.slots
+            .map(({assetId,assetUsage})=>({assetId,assetUsage}))??[];
+        const bundle=window.ThemeCreatorAssetBundles2027?.[draft.theme_brief?.sourceAssetBundle ?? input.themeKey];
+        const bundleCovers=(bundle?.cover??[]).map(path=>assets.sourceThemeAsset(bundle,path,'full_bleed')?.assetId).filter(Boolean);
+        const query={...layout.imageQuery(reviewed,reviewed.cover),
+            ...(selected.type==='illustration'?{requiredMedia:'illustration'}:{})};
+        const ranked=[...bundleCovers,...assets.alternativeCoverAssets(query,'full_bleed')];
+        const available=[...new Set(ranked)].filter(id=>id!==bindings[0]?.assetId);
+        return Array.from({length:Math.min(3,available.length)},(_,index)=>({
+            ...selected,coverAssetBindings:[{assetId:available[(step+index)%available.length],assetUsage:'full_bleed'},...bindings.slice(1)],
+            useRecommendedCoverAsset:true,
+            wireframe:{...selected.wireframe,label:'전면 이미지 변경 '+(index+1)}
+        }));
+    }
+
     function presetRebuildInput(source) {
         return {
             title:source.title,description:source.description ?? '',
@@ -506,5 +535,5 @@
         }};
     }
 
-    window.ACDLDesignerOrchestrator = Object.freeze({pageCopyBoxes, presetRebuildInput, createContext:curator.createBrief, generateDraft, selectCoverCandidate, recommendCoverYear, prepareDraft, withDesignSpec});
+    window.ACDLDesignerOrchestrator = Object.freeze({pageCopyBoxes, editCoverTextOnly, recommendCoverMedia, presetRebuildInput, createContext:curator.createBrief, generateDraft, selectCoverCandidate, recommendCoverYear, prepareDraft, withDesignSpec});
 })();
