@@ -89,7 +89,13 @@
     }
     return { style: kind, markup };
   }
-  const api = Object.freeze({ version, title, normalizeTypography, rootStyle });
+  function hasImportedTitle(elements) {
+    return elements.some(element => element.type === "text" && element.role === "month-label"
+      && typeof element.themeOrigin?.slotId === "string" && element.visible !== false
+      && element.hidden !== true && Number(element.opacity ?? 1) !== 0
+      && String(element.content ?? "").trim().length > 0);
+  }
+  const api = Object.freeze({ version, title, normalizeTypography, rootStyle, hasImportedTitle });
   root.ACDLSharedMonthTitle = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

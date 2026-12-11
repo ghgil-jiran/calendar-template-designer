@@ -1737,6 +1737,7 @@ test('theme handoff retains cover artwork, scheduler cards, timeline badges and 
 
 test('front memo carries the measured card and four rules into review and draft', async () => {
     await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/shared-screen-month-title.js');
     await import('../apps/designer-studio/calendar-domain-bridge.js');
     await import('../apps/designer-studio/theme-import-preview.js');
     await import('../apps/designer-studio/desk-academic-shadow-renderer.js');
@@ -1748,7 +1749,7 @@ test('front memo carries the measured card and four rules into review and draft'
     const bounds={x:66,y:16,width:30,height:24};
     const themeMemo={background:'rgb(234, 239, 239)',rule:'rgba(35, 33, 30, 0.2)',positions:[51,65,79,93]};
     const design=structuredClone(engine.withDesignSpec(initial,{keepImagePlan:true,
-        measured:{[page.pageIndex]:{[note.slotId]:bounds}},
+        measured:{[page.pageIndex]:{[note.slotId]:bounds,[`p${page.pageIndex}.month-label`]:{x:4,y:3,width:24,height:8}}},
         presentations:{[page.pageIndex]:{[note.slotId]:{themeMemo,lines:4}}}}));
     const document=globalThis.ACDLProjectDocument;
     const draft=document.createThemeDeskDraft(design,{sizePresetId:'desk-standard'},{
@@ -1761,5 +1762,10 @@ test('front memo carries the measured card and four rules into review and draft'
     assert.deepEqual(reviewed.frame,bounds);
     assert.deepEqual([imported.x,imported.y,imported.width,imported.height],Object.values(bounds));
     assert.equal(imported.lineCount,4);
+    const {hasImportedTitle}=globalThis.ACDLSharedMonthTitle;
+    const monthLabel=draft.book.elementsByPage[target.id].find(item=>item.role==='month-label');
+    assert.ok(hasImportedTitle([monthLabel]));
+    assert.equal(hasImportedTitle([{...monthLabel,visible:false}]),false);
+    assert.equal(hasImportedTitle([{...monthLabel,themeOrigin:undefined}]),false);
     assert.equal(globalThis.ACDLDeskAcademicShadowRenderer.renderObject(imported),globalThis.ACDLDeskAcademicShadowRenderer.renderObject(reviewed));
 });
