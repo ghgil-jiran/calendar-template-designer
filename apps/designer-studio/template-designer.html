@@ -12,6 +12,8 @@
     <style>
 #newDraftForm [hidden]{display:none!important}
 .theme-interior-content{position:absolute;inset:0}
+.theme-interior-decoration{position:absolute;overflow:hidden;pointer-events:none;z-index:1}
+.theme-interior-decoration > img{display:block;width:100%;height:100%;object-fit:contain}
 .theme-interior-content > :first-child{background-color:transparent!important}
 .theme-interior-face .theme-interior-weekday{background-color:var(--theme-weekday)}
 html[data-import-review] body > :not(#themeImportPanel) { display:none !important; }</style>
@@ -44,10 +46,10 @@ html[data-import-review] body > :not(#themeImportPanel) { display:none !importan
     <style>
 .scheduler-thumbnail{display:block;aspect-ratio:2;background:url('./template-designer/scheduler-layout-thumbnails.webp') no-repeat;background-size:300% 600%}
 /* Theme Creator preview: keep mini-calendar dates legible in narrow side panels. */
-.gallery-mini-calendar{display:grid;grid-template-rows:auto minmax(0,1fr);width:100%;height:100%;overflow:hidden}
+.gallery-mini-calendar{display:grid;grid-template-rows:auto minmax(0,1fr);width:100%;height:100%;min-height:0;padding:2px!important;box-sizing:border-box;overflow:hidden}
 .gallery-mini-calendar > b{white-space:nowrap;overflow:hidden;font-size:clamp(4px,1.45cqw,14px);line-height:1.1}
 .gallery-mini-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(7,minmax(0,1fr));min-height:0;container-type:size;overflow:hidden}
-.gallery-mini-days > *, .theme-import-rebuilt .theme-import-mini .shadow-calendar-grid > *{display:grid;place-items:center;min-width:0;height:100%;min-height:0;box-sizing:border-box;white-space:nowrap;overflow:hidden;font-size:min(10cqw,11cqh);line-height:1}
+.gallery-mini-days > *, .theme-import-rebuilt .theme-import-mini .shadow-calendar-grid > *{display:grid;place-items:center;min-width:0;height:100%;min-height:0;box-sizing:border-box;white-space:nowrap;overflow:hidden;font-size:min(12.5cqw,12.5cqh);line-height:1;font-variant-numeric:tabular-nums}
 .theme-import-rebuilt .theme-import-mini .shadow-calendar-grid{container-type:size;overflow:hidden}
 .cell-mini-calendar{padding:5px!important}
 .cell-mini-calendar strong{font-size:10px!important;line-height:1.1!important;margin-bottom:4px!important}
@@ -2942,7 +2944,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             return `<div data-theme-page-background class="relative h-full w-full overflow-hidden theme-interior-face" style="height:100%;width:100%;position:relative;background-color:${surface.background.color};--theme-weekday:${interior.weekdayFill??'transparent'}">
                 ${interior.shapes.map(shape=>`<i aria-hidden="true" style="position:absolute;pointer-events:none;${rect(shape)};background:${shape.fill}"></i>`).join('')}
                 <div class="theme-interior-content">${markup}</div>
-                ${image?`<img alt="" style="position:absolute;pointer-events:none;object-fit:contain;${rect(decor)}" src="${escapeHtml(image.src)}">`:''}</div>`;
+                ${image?`<span class="theme-interior-decoration" aria-hidden="true" style="${rect(decor)}"><img alt="" src="${escapeHtml(image.src)}"></span>`:''}</div>`;
         }
 
         function renderDraftFaceContent(item, backFace, dataset = calendarDataset, selectedPage) {
@@ -3149,7 +3151,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                         body = `<div class="grid gap-2 h-full" style="display:grid;height:100%;min-height:0;grid-template-rows:${rows}">${renderElement(composition.main[0])}<div class="border-t border-current/30 pt-1"><div data-import-object="p${page.number}.date-strip">${dateRows.map(row=>`<div class="flex justify-between tabular-nums" style="font-size:2.1cqw">${row.join('')}</div>`).join('')}</div></div></div>`;
                     } else {
                         const sideRows = composition.side.length > 1 ? 'grid-rows-[1fr_1fr]' : '';
-                        const writingSide = writing.memo ? `<div class="grid h-full min-h-0 gap-1" style="grid-template-rows:15% minmax(0,1fr)${writing.memo.lines===7?' 40%':''}">
+                        const writingSide = writing.memo ? `<div class="grid h-full min-h-0 gap-1" style="grid-template-rows:15% minmax(0,1fr)${writing.memo.lines===7?' minmax(0,46%)':''}">
                             <div class="self-end overflow-hidden">${topic('memo-heading')}</div>
                             <div data-import-object="p${page.number}.memo" class="${box} grid min-h-0" style="grid-template-rows:repeat(${writing.memo.lines},minmax(0,1fr))">${'<span class="border-b border-current/20"></span>'.repeat(writing.memo.lines)}</div>
                             ${writing.memo.lines===7?minis():''}
