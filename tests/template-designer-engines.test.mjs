@@ -1209,7 +1209,7 @@ test('face refinement keeps type for composition and changes only an automatic t
 
 test('scheduler catalog resolves all 18 layouts with page-specific live elements and stable export', () => {
     const {SchedulerLayouts:scheduler,LayoutArchitect:architect,ACDLDesignerOrchestrator:designer} = engines();
-    const values = {title:'학교 학사 일정',description:'학사 일정 표시',insideFront:'annual',insideBack:'annual',front:'1',back:'1',
+    const values = {title:'학교 학사 일정',description:'학사 일정 표시',insideFront:'scheduler',insideBack:'scheduler',front:'1',back:'scheduler',
         annualFrontScheduler:'auto',annualBackScheduler:'sched_annual_03',monthlyScheduler:'sched_monthly_12'};
     const draft = designer.generateDraft(designer.createContext(values),'scheduler-test',[],()=>[]);
     draft.months.find(item=>item.month===2).events = [{date:'2027-02-11',title:'졸업식'}];
@@ -1236,6 +1236,15 @@ test('scheduler catalog resolves all 18 layouts with page-specific live elements
     const sixWeeks = draft.draft_layout.pages.find(page=>page.role==='month-back' && architect.monthGrid(2027,page.month).weekRows===6);
     const weekly = architect.reviewComposition(sixWeeks,{...draft,scheduler_layouts:{monthlyScheduler:'sched_monthly_10'}});
     assert.equal(weekly.elements.filter(slot=>slot.label==='주간 일정').length,6);
+    for(const back of ['9','12']){
+        const changed=designer.generateDraft(designer.createContext({...values,insideFront:'annual',back,imageCount:'2'}),'scheduler-switch',[],()=>[]);
+        const pages=designer.withDesignSpec(changed).design_spec.pages;
+        assert.equal(pages[1].arrangement,'annual');
+        assert.equal(pages[26].composition.schedulerLayout,'sched_annual_03');
+        assert.ok(pages.filter(page=>page.pageRole==='month-back').every(page=>
+            page.arrangement===(back==='12'?'monthly-planner':'columns')&&!page.composition.schedulerLayout));
+    }
+
 });
 
 test('theme creator entry and integrated copy output preserve the configured scheduler and inside pages', () => {
@@ -1571,7 +1580,9 @@ test('all revised annual scheduler designs round-trip into editable desk drafts'
         const dependencies={sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},
             buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths};
         for(const layout of catalog.choices('inside-front')){
-            const design=engine.withDesignSpec({...base,year:2027,scheduler_layouts:{annualFrontScheduler:layout.id}});
+            const draft_layout={...base.draft_layout,inside_front:'scheduler',pages:base.draft_layout.pages.map(page=>
+                page.role==='inside-front'?{...page,layout:'scheduler'}:page)};
+            const design=engine.withDesignSpec({...base,draft_layout,year:2027,scheduler_layouts:{annualFrontScheduler:layout.id}});
             const saved=JSON.parse(JSON.stringify(design));
             const source=saved.design_spec.pages[1];
             assert.equal(source.composition.schedulerLayout,layout.id);

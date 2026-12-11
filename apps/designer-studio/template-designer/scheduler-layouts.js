@@ -216,8 +216,10 @@
     }
 
     function selection(draft,page) {
+        if (page.layout !== 'scheduler' || !Object.hasOwn(fields,page.role)) return undefined;
         const id = draft.scheduler_layouts?.[fields[page.role]];
-        return id === 'auto' ? recommend(page.role,draft)[0] : get(id,page.role);
+        const chosen = get(id,page.role);
+        return chosen ?? (id === 'auto' || page.role === 'month-back' ? recommend(page.role,draft)[0] : undefined);
     }
 
     function elements(draft,page,entry,monthGrid) {

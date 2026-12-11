@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const cases = [
+  ['tests/template-designer-engines.test.mjs', 'scheduler catalog resolves all 18 layouts with page-specific live elements and stable export'],
   ['tests/template-designer-engines.test.mjs', 'interior pilot styles reopen consistently and reach editable drafts'],
   ['tests/template-designer-engines.test.mjs', 'cover background refreshes automatic interiors while preserving manual selections'],
   ['tests/template-designer-engines.test.mjs', 'all bundled presets apply interior defaults when reopened with existing layouts'],

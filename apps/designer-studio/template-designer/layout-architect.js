@@ -41,6 +41,7 @@
         if (role !== 'month-back') return null;
         if (layout === '4') return {arrangement:'number-memo', main:['calendar-with-daily-memo']};
         if (layout === '5') return {arrangement:'habit-tracker', main:['habit-tracker']};
+        if (layout === 'scheduler') return {arrangement:'scheduler',main:[]};
         if (layout === '12') return {arrangement:'monthly-planner', main:['month','events','memo']};
         if (layout === '11') return {arrangement:'full', main:['images'], imageCount};
         if (layout === '10') return {arrangement:'columns', tracks:[2,1], main:['images'], side:['text-box'], imageCount};

@@ -20,10 +20,11 @@
         ['10','이미지 + 텍스트 박스'],
         ['11','이미지'],
         ['12','월간 플래너'],
+        ['scheduler','월별 스케줄러'],
         ['4','프리셋 구성 1 · 숫자 중심 + 일 메모'],
         ['5','프리셋 구성 2 · 일일 기록표']
     ]);
-    const monthBackUsesImages = layout => !['4','5','12'].includes(layout);
+    const monthBackUsesImages = layout => !['4','5','12','scheduler'].includes(layout);
 
     function planPages(values, id) {
         const preset = designerPresets[values.preset]?.layout ?? {};

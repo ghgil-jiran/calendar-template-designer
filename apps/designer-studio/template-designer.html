@@ -10,6 +10,7 @@
         }
     </script>
     <style>
+#newDraftForm [hidden]{display:none!important}
 .theme-interior-content{position:absolute;inset:0}
 .theme-interior-content > :first-child{background-color:transparent!important}
 .theme-interior-face .theme-interior-weekday{background-color:var(--theme-weekday)}
@@ -448,13 +449,13 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
 <label class="grid gap-1">표지 구성<select name="coverType" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="">테마에 맞게 추천</option><option value="full">전면 사진형</option><option value="split">사진·제목 분할형</option><option value="center">여백 있는 중앙 사진형</option><option value="multi">여러 사진 배열형</option><option value="graphic">사진 + 그래픽형</option><option value="illustration">일러스트·도형 중심형</option><option value="type">타이포그래피·라벨형</option><option value="numeric">숫자형 · 연도 그래픽</option></select></label>
 <label class="grid gap-1">표지 사진 수<select name="coverCount" class="rounded bg-zinc-900 border border-zinc-600 p-2"><option value="">자동</option><option value="0">0컷</option><option value="1">1컷</option><option value="2">2컷</option><option value="3">3컷</option><option value="4">4컷</option><option value="8">8컷</option></select></label>
 <p id="draftCoverCountHint" class="draft-wide draft-note"></p></fieldset><fieldset class="draft-two"><legend>안쪽 면 <small>28면 구성</small></legend><label>2면 · 표지 뒷면<select name="insideFront"><option value="auto">자동</option><option value="annual">연력</option><option value="scheduler">스케줄러</option><option value="photo">사진 중심</option><option value="family-timeline">가족 연대기</option></select></label><label>27면 · 뒷표지 앞면<select name="insideBack"><option value="auto">자동</option><option value="annual">연력</option><option value="scheduler">스케줄러</option><option value="photo">사진 중심</option><option value="family-timeline">가족 연대기</option></select></label></fieldset>
-<fieldset class="draft-two"><legend>스케줄러 구성안</legend>
-<label>2면 · 표지 뒷면<select name="annualFrontScheduler"><option value="">기존 면 구성 사용</option></select></label>
-<label>27면 · 뒷표지 앞면<select name="annualBackScheduler"><option value="">기존 면 구성 사용</option></select></label>
-<label>월력 뒷면 12장<select name="monthlyScheduler"><option value="">기존 면 구성 사용</option></select></label>
+<fieldset class="draft-two" id="annualSchedulerSettings" hidden><legend>연간 스케줄러 구성안</legend>
+<label hidden>2면 · 표지 뒷면<select name="annualFrontScheduler"><option value="">기존 면 구성 사용</option></select></label>
+<label hidden>27면 · 뒷표지 앞면<select name="annualBackScheduler"><option value="">기존 면 구성 사용</option></select></label>
 </fieldset>
 <fieldset class="draft-two"><legend>월별 페이지</legend><label>월력 앞면 구성<select name="front"><option value="auto">자동</option><option value="1">월력</option><option value="2">월력 + 메모</option><option value="3">월력 + 메모 + 이미지</option><option value="4">월력 + 메모 + 미니 월력</option><option value="5">프리셋 구성 1 · 숫자 중심</option></select></label>
 <label>월력 뒷면 구성<select name="back"><option value="auto">자동</option></select></label>
+<label hidden>월별 스케줄러 구성안<select name="monthlyScheduler"><option value="auto">테마에 맞게 자동 추천</option></select></label>
 <label>뒷면 이미지 수<select name="imageCount"><option value="auto">자동</option><option value="1">1장</option><option value="2">2장</option><option value="3">3장</option><option value="4">4장</option><option value="5">5장</option><option value="6">6장</option><option value="7">7장</option><option value="8">8장</option><option value="9">9장</option><option value="10">10장</option></select></label>
 <label>월별 적용 방식<select name="imageCountMode"><option value="auto">자동</option><option value="fixed">선택한 수로 고정</option><option value="random-plus">선택한 수 이상으로 섞기</option></select></label>
 <p id="draftImageCountHint" class="draft-wide draft-note"></p></fieldset>
@@ -1762,6 +1763,12 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
 
         function syncDraftControls() {
             const {coverType,coverCount,back,imageCount,imageCountMode} = draftForm.elements;
+            const fields = draftForm.elements;
+            fields.annualFrontScheduler.closest('label').hidden = fields.insideFront.value !== 'scheduler';
+            fields.annualBackScheduler.closest('label').hidden = fields.insideBack.value !== 'scheduler';
+            document.getElementById('annualSchedulerSettings').hidden =
+                fields.insideFront.value !== 'scheduler' && fields.insideBack.value !== 'scheduler';
+            fields.monthlyScheduler.closest('label').hidden = back.value !== 'scheduler';
             const type = coverType.value;
             const fixedCover = type && type !== 'multi';
             coverCount.disabled = Boolean(fixedCover);
@@ -1867,9 +1874,9 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             for (const [role,key] of Object.entries(scheduler.fields)) {
                 const select = draftForm.elements.namedItem(key);
                 if (!select?.replaceChildren) continue;
-                select.replaceChildren(new Option('기존 면 구성 사용',''),new Option('테마에 맞게 자동 추천','auto'),
+                select.replaceChildren(...(role==='month-back'?[]:[new Option('기존 면 구성 사용','')]),new Option('테마에 맞게 자동 추천','auto'),
                     ...scheduler.recommend(role,source ?? {}).map(entry=>new Option(entry.title,entry.id)));
-                select.value = source?.scheduler_layouts?.[key] ?? '';
+                select.value = source?.scheduler_layouts?.[key] || (role==='month-back'?'auto':'');
             }
             const layout = source?.draft_layout;
             const coverDesign = source?.cover.cover_design;
@@ -2662,7 +2669,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         function renderSchedulerChoices(draft, page) {
             const scheduler = window.SchedulerLayouts;
             const key = scheduler.fields[page.role];
-            if (!key) return '';
+            if (!key || page.layout!=='scheduler') return '';
             const choices = scheduler.recommend(page.role,draft);
             const current = scheduler.selection(draft,page);
             return `<details class="mt-2">
@@ -2674,7 +2681,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                         : `<span class="scheduler-thumbnail" aria-hidden="true" style="background-position:${entry.index%3*50}% ${Math.floor(entry.index/3)*20}%"></span>`}
                     <span>${escapeHtml(entry.title)}${index===0 ? ' · 추천' : ''}</span>
                 </button>`).join('')}</div>
-                <button type="button" class="mt-2 rounded border border-zinc-600 px-2 py-1" data-scheduler-role="${page.role}" data-scheduler-choice="">기존 면 구성 사용</button>
+                ${page.role==='month-back'?'':`<button type="button" class="mt-2 rounded border border-zinc-600 px-2 py-1" data-scheduler-role="${page.role}" data-scheduler-choice="">기존 면 구성 사용</button>`}
             </details>`;
         }
 
