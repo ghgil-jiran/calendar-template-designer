@@ -39,6 +39,9 @@
     <style>
 .scheduler-thumbnail{display:block;aspect-ratio:2;background:url('./template-designer/scheduler-layout-thumbnails.webp') no-repeat;background-size:300% 600%}
 /* Theme Creator preview: keep mini-calendar dates legible in narrow side panels. */
+#pageLayoutGallery .gallery-mini-days{container-type:size;overflow:hidden}
+#pageLayoutGallery .gallery-mini-days > *{display:grid;place-items:center;height:100%;min-height:0;box-sizing:border-box;white-space:nowrap;font-size:min(12cqw,12cqh);line-height:1}
+#pageLayoutGallery .gallery-mini-calendar > b{white-space:nowrap;overflow:hidden}
 .cell-mini-calendar{padding:5px!important}
 .cell-mini-calendar strong{font-size:10px!important;line-height:1.1!important;margin-bottom:4px!important}
 .cell-mini-grid{font-size:clamp(6.5px,1cqw,8.5px)!important;line-height:1.12!important;gap:1px}
@@ -2995,7 +2998,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 const date = new Date(Date.UTC(year, m - 1, 1));
                 const offset = date.getUTCDay();
                 const count = new Date(Date.UTC(year, m, 0)).getUTCDate();
-                return `<div class="${box} h-full min-h-0 grid content-stretch" style="font-size:${tiny ? '2.05' : '2.65'}cqw;grid-template-rows:${tiny ? 'auto minmax(0,1fr)' : 'minmax(0,1fr)'}">${tiny ? '<b style="font-size:2.25cqw;line-height:1.1;color:var(--page-accent)">' + (date.getUTCMonth()+1) + '월</b>' : ''}<div class="grid min-h-0 grid-cols-7 text-center items-center tabular-nums" style="grid-template-rows:repeat(7,minmax(0,1fr));line-height:1.05">${[...'일월화수목금토'].map((d,i) => '<b class="min-w-0 overflow-hidden" style="color:'+(i===0?'#a63d39':i===6?'#355e80':'inherit')+'">' + d + '</b>').join('')}${Array.from({length: 42}, (_, i) => '<span class="min-w-0 overflow-hidden border-t border-current/10" style="color:'+(i%7===0?'#a63d39':i%7===6?'#355e80':'inherit')+'">' + (i < offset || i >= offset+count ? '&nbsp;' : i - offset + 1) + '</span>').join('')}</div></div>`;
+                return `<div class="${box} h-full min-h-0 grid content-stretch${tiny ? ' gallery-mini-calendar' : ''}" style="font-size:${tiny ? '2.05' : '2.65'}cqw;grid-template-rows:${tiny ? 'auto minmax(0,1fr)' : 'minmax(0,1fr)'}">${tiny ? '<b style="font-size:2.25cqw;line-height:1.1;color:var(--page-accent)">' + (date.getUTCMonth()+1) + '월</b>' : ''}<div class="grid min-h-0 grid-cols-7 text-center items-center tabular-nums${tiny ? ' gallery-mini-days' : ''}" style="grid-template-rows:repeat(7,minmax(0,1fr));line-height:1.05">${[...'일월화수목금토'].map((d,i) => '<b class="min-w-0 overflow-hidden" style="color:'+(i===0?'#a63d39':i===6?'#355e80':'inherit')+'">' + d + '</b>').join('')}${Array.from({length: 42}, (_, i) => '<span class="min-w-0 overflow-hidden border-t border-current/10" style="color:'+(i%7===0?'#a63d39':i%7===6?'#355e80':'inherit')+'">' + (i < offset || i >= offset+count ? '&nbsp;' : i - offset + 1) + '</span>').join('')}</div></div>`;
             };
             const framePosition = frame => `position:absolute;left:calc(${frame.xPct}% + 1px);top:calc(${frame.yPct}% + 1px);width:calc(${frame.wPct}% - 2px);height:calc(${frame.hPct}% - 2px);`;
             const imageFrames = n => {
