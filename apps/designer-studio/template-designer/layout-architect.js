@@ -234,6 +234,43 @@
         return {...base,reviewInset:variant*2};
     }
 
+    function placeStyleBackground(composition, treatment, source, paint) {
+        const box=(x,y,width,height,fill)=>({x,y,width,height,fill});
+        const {elements}=composition;
+        if(treatment==='planner'&&elements?.length){
+            const left=Math.min(...elements.map(slot=>slot.xPct));
+            const top=Math.min(...elements.map(slot=>slot.yPct));
+            const right=Math.max(...elements.map(slot=>slot.xPct+slot.wPct));
+            const bottom=Math.max(...elements.map(slot=>slot.yPct+slot.hPct));
+            if([left,top,right,bottom].every(Number.isFinite)&&right>left&&bottom>top){
+                const x=Math.max(0,left-1), y=Math.max(0,top-1);
+                return [box(x,y,Math.min(100,right+1)-x,Math.min(100,bottom+1)-y,paint.panel)];
+            }
+        }
+        const accents=source==='cover-geometry'
+            ? [box(0,0,12,3,paint.corner),box(88,97,12,3,paint.secondary)]
+            : source==='cover-special'?[box(0,0,100,3,paint.secondary)]:[];
+        if(treatment==='photos-with-strip'){
+            return [...accents,box(1,15,98,70,paint.panel),box(1,86,98,12,paint.secondary)];
+        }
+        if(['photo-collage','single-photo','planner'].includes(treatment)){
+            const columns=composition.arrangement==='columns'&&composition.side?.length;
+            const tracks=composition.tracks??[2,1];
+            const width=columns?96*tracks[0]/(tracks[0]+tracks[1]):98;
+            const x=columns&&composition.imageSide==='right'?99-width:1;
+            return [...accents,box(x,15,width,82,paint.panel)];
+        }
+        if(treatment==='family-timeline')return [box(2,25,96,69,paint.secondary)];
+        if(treatment==='calendar-with-memo')return [...accents,box(69,16,29,81,paint.secondary)];
+        if(treatment==='habit-tracker')return [box(2,15,96,7,paint.secondary)];
+        if(treatment==='closing'&&source!=='basic')return [box(0,83,100,17,paint.secondary)];
+        if(treatment==='calendar-grid')return accents;
+        if(['cover-geometry','cover-special'].includes(source)){
+            return placeInsideOrnaments(composition,[box(2,90,12,6,paint.corner),box(86,90,12,6,paint.secondary)]);
+        }
+        return [];
+    }
+
     function placeInsideOrnaments(composition, candidates) {
         // Grid-based inside pages do not expose measured content bounds here.
         // Treat their space as occupied rather than putting ornaments over content.
@@ -633,5 +670,5 @@
         return page?.slots.map(slot=>({...slot, selection:assets.restoreAsset(slot.assetId,slot.ratio,slot.assetUsage ?? slot.usage) ?? {}})) ?? [];
     }
 
-    window.LayoutArchitect = Object.freeze({version,contractVersion,placeInsideOrnaments,schedulerSlots,describeHandoff,planImages,imageSelections,imageQuery,imageRatio,copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, canRecommendFaceType, recommendFaceType, refineFace, monthBackVariants, monthBackComposition, monthBackWriting, familyTimelineSlots, monthGrid, coverLayoutFor,planCoverYear, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
+    window.LayoutArchitect = Object.freeze({version,contractVersion,placeStyleBackground,placeInsideOrnaments,schedulerSlots,describeHandoff,planImages,imageSelections,imageQuery,imageRatio,copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, canRecommendFaceType, recommendFaceType, refineFace, monthBackVariants, monthBackComposition, monthBackWriting, familyTimelineSlots, monthGrid, coverLayoutFor,planCoverYear, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
 })();

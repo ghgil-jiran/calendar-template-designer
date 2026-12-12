@@ -130,28 +130,62 @@
         const fullPhoto=design.archetype==='full_bleed_overlay'&&design.type!=='illustration';
         if(fullPhoto){
             const paper=draft.global_style_lock?.paper_bg;
-            return {paper:hex(paper)?paper:'#faf6ed',accent:monthPrimary(draft,0),type:'paper',key:'full-photo'};
+            return {paper:hex(paper)?paper:'#faf6ed',accent:monthPrimary(draft,0),type:'photo',key:'full-photo'};
         }
         return {
             palette,
             paper:palette[0] ?? (hex(tokens.paper)?tokens.paper:'#faf6ed'),
             accent:palette[1] ?? (hex(tokens.accent)?tokens.accent:'#45645a'),
             type:asset?.category ?? tokens.backgroundType ?? 'solid',
+            assetId:tokens.backgroundAssetId ?? null,
             key:JSON.stringify([tokens.paper,tokens.accent,tokens.backgroundType,tokens.backgroundAssetId,tokens.backgroundDesign])
         };
     }
 
+    const interiorVersion=4;
+    const basePalette=['#3d5a80','#b25548','#57744d','#a1782d'];
+    const coverCases={
+        split:'cover-palette', geometric:'cover-geometry', illustration:'cover-special',
+        pattern:'cover-special', shadow:'cover-special', texture:'cover-special'
+    };
+
     function monthlyColors(cover, profile) {
-        if (profile) return profile.colors.map(color=>tint(color,cover.accent,.12));
-        const chromatic=(cover.palette ?? []).filter(color=>{
+        const unique=[...new Set((cover.palette ?? []).map(color=>color.toLowerCase()))];
+        const chromatic=unique.filter(color=>{
             const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));
             return Math.max(...rgb)-Math.min(...rgb)>=35;
         });
-        const palette=chromatic.length>=3?chromatic:[
-            '#3d5a80','#b25548','#b38932','#426c60'
-        ].map(color=>tint(color,cover.accent,.15));
-        return Array.from({length:12},(_,i)=>tint(palette[Math.floor(i*palette.length/12)],
-            i%3===1?'#ffffff':'#23211e',[0,.13,.16][i%3]));
+        const fallback=basePalette.map(color=>tint(color,cover.accent,.12));
+        const palette=chromatic.length>=3?chromatic:profile
+            ? [profile.colors[0],profile.colors[2],profile.colors[6],profile.colors[9]]
+            : fallback;
+        const distinct=[...new Set(palette)];
+        const choices=distinct.length>=3?distinct:fallback;
+        const used=new Set();
+        return Array.from({length:12},(_,index)=>{
+            const source=choices[index%choices.length];
+            const round=Math.floor(index/choices.length);
+            let accent=tint(source,'#23211e',.32+round*.095);
+            for(let step=1;used.has(accent);step++){
+                accent=tint(source,'#23211e',.32+round*.095+step*.015);
+            }
+            used.add(accent);
+            return {accent,base:tint(source,round%2?'#ffffff':'#23211e',round*.08)};
+        });
+    }
+
+    function faceCase(page,composition) {
+        const {arrangement,main,side}=composition;
+        if(page.role==='back-cover')return 'closing';
+        if(arrangement==='family-timeline')return 'family-timeline';
+        if(arrangement==='habit-annual'||arrangement==='habit-month'||arrangement==='habit-tracker')return 'habit-tracker';
+        if(arrangement==='number-annual')return 'year-watermark';
+        if(arrangement==='annual')return 'annual-grid';
+        if(['monthly-planner','number-memo','scheduler','scheduler-layout'].includes(arrangement))return 'planner';
+        if(page.role==='month-front')return side?.includes('memo')?'calendar-with-memo':'calendar-grid';
+        if(main?.includes('images'))return main.includes('date-strip')?'photos-with-strip'
+            : composition.imageCount>1?'photo-collage':'single-photo';
+        return 'basic';
     }
 
     function automaticInterior(draft,page,profile,config,override) {
@@ -159,17 +193,17 @@
         const architect=window.LayoutArchitect;
         const composition=architect.reviewComposition(page,draft);
         const monthly=page.role.startsWith('month-')&&page.month>=1&&page.month<=12;
-        const base=monthly?monthlyColors(cover,profile)[page.month-1]:cover.accent;
-        const accent=hex(override.accent)?override.accent:tint(base,'#23211e',.40);
+        const monthColor=monthly?monthlyColors(cover,profile)[page.month-1]:null;
+        const base=monthColor?.base??cover.accent;
+        const accent=hex(override.accent)?override.accent:monthColor?.accent??tint(base,'#23211e',.40);
         const paper=tint('#ffffff',cover.paper,.45);
         const front=page.role==='month-front';
         const back=page.role==='month-back';
-        const planner=back&&['monthly-planner','habit-tracker','number-memo'].includes(composition.arrangement);
-        const photo=back&&!planner&&composition.main?.includes('images');
-        const shape=(x,y,width,height,fill)=>({x,y,width,height,fill});
-        const shapes=planner||photo?[shape(1,14,98,composition.arrangement==='rows'?74:84,tint(paper,base,.43))]
-            : !monthly?architect.placeInsideOrnaments(composition,[shape(1,87,20,10,tint(paper,base,.35)),
-                shape(79,87,20,10,tint(paper,base,.35))]):[];
+        const sourceCase=coverCases[cover.type]??'basic';
+        const treatment=faceCase(page,composition);
+        const shapes=architect.placeStyleBackground(composition,treatment,sourceCase,{
+            panel:tint(paper,base,.42),secondary:tint(paper,base,.23),corner:tint(paper,base,.55)
+        });
         const presetKey=draft.set_id?.replace(/^theme-(?:preset-2027|bundle)-/,'');
         const assets=profile?.decorations??themeDecorations[presetKey]??themeDecorations[draft.theme_classification?.key]??[];
         const assetId=override.decoration??assets[(page.month-1)%assets.length];
@@ -179,14 +213,16 @@
                 {assetId,x:81,y:76,width:15,height:17},
                 {assetId,x:4,y:76,width:15,height:17}
             ])[0]??null:null;
-        return {accent,color:hex(override.paper)?override.paper:tint(paper,base,front ? .17 : back ? .23 : .14),
+        return {
+            designCase:{version:interiorVersion,source:sourceCase,face:treatment,coverAssetId:cover.assetId??null},
+            accent,color:hex(override.paper)?override.paper:tint(paper,base,front ? .22 : back ? .29 : .14),
             weekdayFill:front?tint(paper,base,.33):null,
             shapes:config.motif===false||override.motif===false?[]:shapes,decoration};
     }
 
     function followCover(draft,previous) {
         if(previous&&coverBackground(draft).key===coverBackground(previous).key)return draft;
-        return {...draft,interior_style:{...draft.interior_style,version:3}};
+        return {...draft,interior_style:{...draft.interior_style,version:interiorVersion}};
     }
 
     function interiorStyle(draft,page){
@@ -199,8 +235,8 @@
     }
     function withInteriorStyle(draft){
         const current=draft.interior_style;
-        if(!draft.draft_layout?.pages?.length||(current?.version??0)>=3)return draft;
-        return {...draft,interior_style:{...current,version:3}};
+        if(!draft.draft_layout?.pages?.length||(current?.version??0)>=interiorVersion)return draft;
+        return {...draft,interior_style:{...current,version:interiorVersion}};
     }
     function reviewFaceStyle(draft,page) {
         const authored=monthBackStyle(draft,page) ?? (page.role !== 'cover' ? reviewFaceStyles[draft.face_designs?.[page.role]?.style] : null);
@@ -229,7 +265,7 @@
         };
     }
 
-    const version = '1.6';
+    const version = '1.7';
     const typographyPresets = Object.freeze({
         'album-type': {label:'앨범 명조 · 활자 연도',font:'serif',yearMode:'type',titleWeight:700,titleScale:1.18,copyScale:1.02,monthFormat:'number-month'},
         'album-art': {label:'간결한 고딕 · 일러스트 연도',font:'sans',yearMode:'artwork',titleWeight:650,titleScale:1.08,copyScale:1.07,monthFormat:'english-month'}

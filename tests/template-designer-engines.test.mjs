@@ -1826,12 +1826,12 @@ test('cover background refreshes automatic interiors while preserving manual sel
     const changed=engine.selectCoverCandidate(old,{...design,archetype:'photo_album_grid',coverStyleTokens:{...tokens,backgroundAssetId:undefined,
         backgroundType:'geometric',paper:'#f9caaa',accent:'#a13b42'}});
     assert.equal(changed.draft_layout,source.draft_layout);
-    assert.equal(changed.interior_style.version,3);
+    assert.equal(changed.interior_style.version,4);
     const model=engine.withDesignSpec(changed);
     const styleFor=(draft,page)=>draft.design_spec.pages.find(face=>face.pageIndex===page.number).style.interior;
     assert.equal(styleFor(model,front).color,'#fff0aa');
     assert.equal(styleFor(model,back).decoration,null);
-    assert.notEqual(styleFor(model,back).accent,styleFor(old,back).accent);
+    assert.notEqual(styleFor(model,back).color,styleFor(old,back).color);
     assert.notEqual(styleFor(model,annual).accent,styleFor(old,annual).accent);
     const again=engine.withDesignSpec(JSON.parse(JSON.stringify(model)),{keepImagePlan:true});
     assert.deepEqual(JSON.parse(JSON.stringify(styleFor(model,back))),JSON.parse(JSON.stringify(styleFor(again,back))));
@@ -1840,6 +1840,12 @@ test('cover background refreshes automatic interiors while preserving manual sel
     const manuallyStyled=engine.withDesignSpec({...changed,month_back_design:{style:1,style_locked:true}});
     assert.equal(styleFor(manuallyStyled,back),undefined);
     const general={...changed,set_id:'existing-photo-album',theme_classification:null};
+    const geometric=engine.withDesignSpec(engine.selectCoverCandidate(general,{...changed.cover.cover_design,
+        coverStyleTokens:{...tokens,backgroundAssetId:'bg_geo_02'}}));
+    const titleColors=geometric.design_spec.pages.filter(page=>page.pageRole==='month-front').map(page=>page.style.accent);
+    assert.equal(new Set(titleColors).size,12);
+    assert.equal(styleFor(geometric,front).designCase.source,'cover-geometry');
+    assert.equal(styleFor(geometric,front).designCase.coverAssetId,'bg_geo_02');
     const photo=engine.selectCoverCandidate(general,{...changed.cover.cover_design,type:'photo',archetype:'full_bleed_overlay'});
     const imageSwap=engine.selectCoverCandidate(photo,{...photo.cover.cover_design,
         coverAssetBindings:[{assetId:'new-photo'}],coverStyleTokens:{paper:'#000000',accent:'#ffffff'}});
@@ -1858,7 +1864,7 @@ test('all bundled presets apply interior defaults when reopened with existing la
         const saved=JSON.parse(JSON.stringify(original));
         delete saved.interior_style;
         const restored=engine.withDesignSpec(saved,{keepImagePlan:true});
-        assert.equal(restored.interior_style.version,3,preset.title);
+        assert.equal(restored.interior_style.version,4,preset.title);
         assert.equal(restored.design_spec.pages.length,28,preset.title);
         const pages=restored.design_spec.pages;
         const fronts=pages.filter(page=>page.pageRole==='month-front');
@@ -1871,8 +1877,10 @@ test('all bundled presets apply interior defaults when reopened with existing la
         assert.equal(fronts.filter(page=>page.style.interior).length,12,preset.title);
         assert.equal(backs.filter(page=>page.style.interior).length,12,preset.title);
         assert.ok(colors(fronts)>1&&colors(backs)>1,preset.title);
+        assert.equal(new Set(fronts.map(page=>page.style.interior?.accent)).size,12,preset.title);
+        assert.ok(fronts.every(page=>page.style.interior?.designCase?.version===4),preset.title);
         assert.ok(annual.every(page=>page.style.interior?.color),preset.title);
-        assert.ok(annual.filter(page=>page.arrangement!=='scheduler-layout').every(page=>!page.style.interior?.shapes.length),preset.title);
+        assert.ok(annual.every(page=>page.style.interior.shapes.every(({x,y,width,height})=>x>=0&&y>=0&&x+width<=100&&y+height<=100)),preset.title);
         assert.equal(JSON.stringify(restored.draft_layout),JSON.stringify(saved.draft_layout),preset.title);
         const geometry=model=>model.design_spec.pages.flatMap(page=>page.editorObjects.filter(object=>object.type==='mini-calendar')
             .map(object=>[object.slotId,object.monthOffset,object.bounds]));
