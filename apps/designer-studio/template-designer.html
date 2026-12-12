@@ -46,11 +46,15 @@ html[data-import-review] body > :not(#themeImportPanel) { display:none !importan
     <style>
 .scheduler-thumbnail{display:block;aspect-ratio:2;background:url('./template-designer/scheduler-layout-thumbnails.webp') no-repeat;background-size:300% 600%}
 /* Theme Creator preview: keep mini-calendar dates legible in narrow side panels. */
-.gallery-mini-calendar{display:grid;grid-template-rows:auto minmax(0,1fr);width:100%;height:100%;min-height:0;padding:2px!important;box-sizing:border-box;overflow:hidden}
-.gallery-mini-calendar > b{white-space:nowrap;overflow:hidden;font-size:clamp(4px,1.45cqw,14px);line-height:1.1}
-.gallery-mini-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(7,minmax(0,1fr));min-height:0;container-type:size;overflow:hidden}
-.gallery-mini-days > *, .theme-import-rebuilt .theme-import-mini .shadow-calendar-grid > *{display:grid;place-items:center;min-width:0;height:100%;min-height:0;box-sizing:border-box;white-space:nowrap;overflow:hidden;font-size:min(12.5cqw,12.5cqh);line-height:1;font-variant-numeric:tabular-nums}
-.theme-import-rebuilt .theme-import-mini .shadow-calendar-grid{container-type:size;overflow:hidden}
+/* Keep spacing between two-digit dates at the size of each individual calendar. */
+.gallery-mini-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0;min-height:0}
+.gallery-mini-pair > *{min-width:0;min-height:0}
+.gallery-mini-calendar{display:grid;grid-template-rows:auto minmax(0,1fr);width:100%;height:100%;min-width:0;min-height:0;padding:3px!important;box-sizing:border-box;overflow:hidden;background:color-mix(in srgb,white 40%,transparent)}
+.gallery-mini-calendar > b{white-space:nowrap;overflow:hidden;font:700 clamp(5px,1.55cqw,14px)/1.15 system-ui,sans-serif;margin-bottom:2px}
+.gallery-mini-days,.theme-import-rebuilt .theme-import-mini .shadow-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(7,minmax(0,1fr));column-gap:1px;row-gap:1px;min-width:0;min-height:0;container-type:size;overflow:hidden}
+.gallery-mini-days > *, .theme-import-rebuilt .theme-import-mini .shadow-calendar-grid > *{display:grid;place-items:center;min-width:0;min-height:0;height:100%;padding:0;box-sizing:border-box;white-space:nowrap;overflow:hidden;font:500 min(9.8cqw,11.2cqh)/1 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.gallery-mini-days > b,.theme-import-rebuilt .theme-import-mini .shadow-calendar-grid > b{font-weight:650}
+.gallery-mini-days > span{border-top:0}
 .cell-mini-calendar{padding:5px!important}
 .cell-mini-calendar strong{font-size:10px!important;line-height:1.1!important;margin-bottom:4px!important}
 .cell-mini-grid{font-size:clamp(6.5px,1cqw,8.5px)!important;line-height:1.12!important;gap:1px}
@@ -213,7 +217,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
 .theme-import-month-watermark{position:absolute;inset:0;display:grid;place-items:center;font:900 64cqh/1 system-ui,sans-serif;opacity:.10;pointer-events:none}
 .theme-import-number-grid .shadow-calendar-grid{position:relative}
 .theme-import-mini h2{font-size:2.25cqw;color:var(--import-accent)}
-.theme-import-rebuilt .theme-import-mini .shadow-calendar-grid > *{font-size:min(12cqw,12cqh);line-height:1}
+.theme-import-rebuilt .theme-import-mini .shadow-calendar-grid > *{font-size:min(9.8cqw,11.2cqh);line-height:1}
 .theme-import-rebuilt .shadow-image{display:block}
 .theme-import-memo{height:100%;border:1px solid #dce4ef;background:repeating-linear-gradient(transparent 0 15%,#dce4ef 15% 15.5%)}
 .theme-import-rebuilt .shadow-object{font-size:inherit;justify-content:var(--import-text-align,flex-start);line-height:1.15}
@@ -3169,7 +3173,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 return `<div class="grid min-h-0 h-full gap-1" style="position:relative;display:grid;height:100%;min-height:0;gap:4px;grid-template-columns:repeat(${columns},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr))">`+
                     `${Array.from({length:n},(_,i)=>`<div data-import-object="p${page.number}.images.${i+1}" class="design-object-frame relative min-h-0 overflow-hidden grid place-items-center border border-dashed border-current/30 rounded ${(n===3 || composition?.imageTreatment === 'feature' && n>1)&&i===0?'row-span-2':''}" style="${composition.imageFrames ? framePosition(composition.imageFrames[i]) : ''}background:color-mix(in srgb,var(--page-accent) 12%,white)">${i === 0 && illustrationSource(item.illustration_image) ? `<img class="absolute inset-0 w-full h-full object-cover" src="${escapeHtml(item.illustration_image)}" alt="${escapeHtml(item.title)} 일러스트">` : i === 0 && item.svgType && !dataset.cover?.cover_design?.wireframe ? generateSVGVisual({...item,photo_slots:0},dataset) : preview.renderSelection(selections[i - Number(customFirst)] ?? {})}</div>`).join('')}</div>`;
             };
-            const minis = () => `<div class="grid grid-cols-2 min-h-0 gap-1" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)">${[-1,1].map(offset=>
+            const minis = () => `<div class="gallery-mini-pair">${[-1,1].map(offset=>
                 `<div class="h-full min-h-0" data-import-object="p${page.number}.adjacent-months.${offset<0?'previous':'next'}">${grid(month+offset,true)}</div>`).join('')}</div>`;
             let body, label;
             switch (page.role) {
