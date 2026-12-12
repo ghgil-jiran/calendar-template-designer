@@ -1335,7 +1335,10 @@ test('family theme cover reverse becomes editable objects in a standard 28-face 
     const original = {src: '/test/family-original.webp'};
     assert.equal(applyFamilyTimeline(draft, spec, {[photo.slotId]: original}), reverse);
     const elements = draft.book.elementsByPage[reverse.id];
-    assert.equal(elements.length, source.slots.length);
+    const background = elements.filter(item => item.role === 'background-decoration');
+    assert.equal(elements.length - background.length, source.slots.length);
+    assert.deepEqual(background.map(item=>item.themeOrigin.slotId),
+        source.editorObjects.filter(item=>item.role==='background-decoration').map(item=>item.slotId));
     const frame = elements.find(item => item.type === 'image-frame');
     assert.equal(frame.image.src, original.src);
     const sampleYear = elements.find(item => item.role === 'event-year');
