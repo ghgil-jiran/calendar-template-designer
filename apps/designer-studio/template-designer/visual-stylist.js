@@ -168,6 +168,7 @@
         const decoration=back&&override.decoration!==false&&config.decoration!==false&&
             (planner||photoPage||profile||typeof override.decoration==='string')
             ? {assetId,x:92,y:2,width:4,height:4}:null;
+        if(!monthly)shapes=window.LayoutArchitect.placeInsideOrnaments(composition,shapes);
         const color=hex(override.paper)?override.paper:photoPage?tint(paper,accent,.20):planner||page.role==='month-front'?tintPaper:paper;
         return {accent,color,weekdayFill:page.role==='month-front'?tint(color,accent,.18):null,
             shapes:config.motif===false||override.motif===false?[]:shapes,decoration};
