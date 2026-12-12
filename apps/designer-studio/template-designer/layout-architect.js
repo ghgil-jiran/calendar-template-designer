@@ -234,6 +234,33 @@
         return {...base,reviewInset:variant*2};
     }
 
+    function placeInsideOrnaments(composition, candidates) {
+        // Grid-based inside pages do not expose measured content bounds here.
+        // Treat their space as occupied rather than putting ornaments over content.
+        if (!composition.elements?.length) return [];
+        const occupied = [{x:0,y:0,width:100,height:14}];
+        for (const element of composition.elements) {
+            const {xPct:x,yPct:y,wPct:width,hPct:height}=element;
+            if (![x,y,width,height].every(Number.isFinite) || width<=0 || height<=0) return [];
+            occupied.push({x,y,width,height});
+        }
+        const placed=[];
+        const clearance=1;
+        for (const candidate of candidates) {
+            const {width,height}=candidate;
+            if (!(width>0 && height>0 && width<=98 && height<=98)) continue;
+            const x=Math.max(1,Math.min(candidate.x,99-width));
+            const y=Math.max(1,Math.min(candidate.y,99-height));
+            if (!Number.isFinite(x)||!Number.isFinite(y)) continue;
+            if (occupied.some(box=> x < box.x+box.width+clearance && x+width+clearance > box.x &&
+                y < box.y+box.height+clearance && y+height+clearance > box.y)) continue;
+            const ornament={...candidate,x,y};
+            placed.push(ornament);
+            occupied.push(ornament);
+        }
+        return placed;
+    }
+
     function schedulerSlots(page,composition) {
         if (composition.arrangement !== 'scheduler') return [];
         return Array.from({length:scheduler.months},(_,monthIndex)=>
@@ -606,5 +633,5 @@
         return page?.slots.map(slot=>({...slot, selection:assets.restoreAsset(slot.assetId,slot.ratio,slot.assetUsage ?? slot.usage) ?? {}})) ?? [];
     }
 
-    window.LayoutArchitect = Object.freeze({version,contractVersion,schedulerSlots,describeHandoff,planImages,imageSelections,imageQuery,imageRatio,copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, canRecommendFaceType, recommendFaceType, refineFace, monthBackVariants, monthBackComposition, monthBackWriting, familyTimelineSlots, monthGrid, coverLayoutFor,planCoverYear, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
+    window.LayoutArchitect = Object.freeze({version,contractVersion,placeInsideOrnaments,schedulerSlots,describeHandoff,planImages,imageSelections,imageQuery,imageRatio,copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, canRecommendFaceType, recommendFaceType, refineFace, monthBackVariants, monthBackComposition, monthBackWriting, familyTimelineSlots, monthGrid, coverLayoutFor,planCoverYear, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
 })();
