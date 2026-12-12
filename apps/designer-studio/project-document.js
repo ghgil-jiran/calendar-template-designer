@@ -810,6 +810,17 @@
       ? [x,y,width,height] : null;
   }
 
+  function themeBackgroundDecorations(source, prefix) {
+    return (source.editorObjects ?? []).flatMap(object => {
+      const bounds = themeBounds(object);
+      if (!bounds || object.type !== 'shape' || object.role !== 'background-decoration') return [];
+      const [x,y,width,height] = bounds;
+      return [{id:`${prefix}.${object.slotId}`,type:'shape',role:object.role,shapeType:'rect',
+        x,y,width,height,zIndex:0,themeOrigin:{slotId:object.slotId,placement:'transferred'},
+        style:{fill:/^#[a-f0-9]{6}$/i.test(object.style?.fill)?object.style.fill:'transparent',strokeWidth:0}}];
+    });
+  }
+
   // Convert the editable source slots, including intentionally empty photo frames.
   function prepareFamilyTimeline(spec, resolvedPhotos = {}) {
     if (spec?.schemaVersion !== 'designer-slots.v1' || !Array.isArray(spec.pages)) {
@@ -871,7 +882,7 @@
       };
     });
     return {
-      elements, pendingPhotos,
+      elements:[...themeBackgroundDecorations(source,'theme.family-background'),...elements], pendingPhotos,
       backgroundColor: source.style?.background?.color ?? '#fafaf9'
     };
   }
@@ -936,6 +947,7 @@
       const schedulerId=source.composition?.schedulerLayout;
       if(schedulerId&&root.ACDLSchedulerTemplateLayouts?.roleFor(target)){
         root.ACDLSchedulerTemplateLayouts.apply(draft,target,schedulerId,resolvedPhotos);
+        draft.book.elementsByPage[target.id].unshift(...themeBackgroundDecorations(source,`theme.${target.id}.background`));
         for(const slot of source.slots.filter(slot=>slot.type==='image'&&slot.previewBindings?.length)){
           const asset=resolvedPhotos[slot.slotId];
           if(!asset?.src||asset.status==='preview')warnings.push({pageIndex:source.pageIndex,slotId:slot.slotId});
