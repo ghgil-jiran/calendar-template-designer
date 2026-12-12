@@ -369,9 +369,10 @@
             const composition = layout.reviewComposition(page, draft);
             const baseStyle=style.describePageStyle(draft,page);
             const surface=surfaceStyles[page.number];
-            const savedCss=originalPages.find(face=>face.pageIndex===page.number)?.style?.background?.css;
+            const savedStyle=originalPages.find(face=>face.pageIndex===page.number)?.style;
+            const savedCss=savedStyle?.interior?.designCase?.source==='cover-dot-pattern' ? undefined : savedStyle?.background?.css;
             const pageStyle={...baseStyle,accent:surface?.accent??baseStyle.accent,background:{...baseStyle.background,
-                color:surface?.paper??baseStyle.background.color,css:surface?.backgroundCss??savedCss}};
+                color:surface?.paper??baseStyle.background.color,css:baseStyle.background.css??surface?.backgroundCss??savedCss}};
             const yearLibrary = window.DesignerYearAssets;
             const yearImage = yearLibrary.describe(yearLibrary.forPage(draft,page,composition));
             const slots = pageSlots(draft,page,composition).map(slot => {

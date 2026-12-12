@@ -702,20 +702,20 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
     <script src="./template-designer/preview-asset-catalog.js?v=408"></script>
     <script src="./template-designer/preview-assets.js?v=cover-photo-layer1"></script>
     <script src="./template-designer/year-assets.js?v=visual-typography1"></script>
-    <script src="./template-designer/cover-background-catalog.js?v=2027-assets2"></script>
+    <script src="./template-designer/cover-background-catalog.js?v=ink-dot1"></script>
     <script src="./template-designer/cover-art-director.js?v=cover-photo-layer1"></script>
     <script src="./template-designer/theme-profiles.js?v=theme-registration1"></script>
     <script src="./template-designer/theme-curator.js?v=cover-year-calendar1"></script>
     <script src="./template-designer/scheduler-layouts.js?v=annual2"></script>
-    <script src="./template-designer/layout-architect.js?v=interior-cases4"></script>
+    <script src="./template-designer/layout-architect.js?v=ink-dot1"></script>
     <script src="./template-designer/theme-copywriter.js?v=cover-review-actions1"></script>
-    <script src="./template-designer/visual-stylist.js?v=interior-cases4"></script>
+    <script src="./template-designer/visual-stylist.js?v=ink-dot1"></script>
     <script src="./shared-screen-memo.js?v=month-back4"></script>
     <link rel="stylesheet" href="./desk-academic-shadow-renderer.css">
     <script src="./calendar-domain-bridge.js"></script>
     <script src="./desk-academic-shadow-renderer.js?v=month-back3"></script>
     <script src="./theme-import-preview.js?v=month-back3"></script>
-    <script src="./template-designer/template-orchestrator.js?v=month-back3"></script>
+    <script src="./template-designer/template-orchestrator.js?v=ink-dot1"></script>
     <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
     <script src="./template-designer/theme-curator-asset-bundles-2027.js?v=theme-catalog1"></script>
     <script src="./template-designer/theme-curator-bundle-presets.js?v=20261206.bundle-presets1"></script>
@@ -3048,7 +3048,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             const rect=frame=>`left:${frame.x}%;top:${frame.y}%;width:${frame.width}%;height:${frame.height}%`;
             const decor=interior.decoration;
             const image=decor&&window.DesignerPreviewAssets.importPreviewSource({assetId:decor.assetId,ratio:1});
-            return `<div data-theme-page-background class="relative h-full w-full overflow-hidden theme-interior-face" style="height:100%;width:100%;position:relative;background-color:${surface.background.color};--theme-weekday:${interior.weekdayFill??'transparent'}">
+            return `<div data-theme-page-background class="relative h-full w-full overflow-hidden theme-interior-face" style="height:100%;width:100%;position:relative;background:${interior.patternCss??surface.background.color};--theme-weekday:${interior.weekdayFill??'transparent'}">
                 ${interior.shapes.map(shape=>`<i aria-hidden="true" style="position:absolute;pointer-events:none;${rect(shape)};background:${shape.fill}"></i>`).join('')}
                 <div class="theme-interior-content">${markup}</div>
                 ${image?`<span class="theme-interior-decoration" aria-hidden="true" style="${rect(decor)}"><img alt="" src="${escapeHtml(image.src)}"></span>`:''}</div>`;

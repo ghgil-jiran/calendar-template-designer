@@ -1892,3 +1892,30 @@ test('all bundled presets apply interior defaults when reopened with existing la
     });
     if(process.env.CALENDAR_PRINT_STYLE_AUDIT==='1')console.log(rows.join('\n'));
 });
+
+test('ink dot background is recommended and carries the same monthly color across both faces', () => {
+    const {CoverBackgroundCatalog:catalog,DesignerThemePresets2027:gallery,ACDLDesignerOrchestrator:engine}=engines(null);
+    const asset=catalog.get('bg_pattern_ink_dot');
+    assert.ok(asset);
+    assert.equal(catalog.recommend({title:'잉크 도트'},null,0,3)[0].id,asset.id);
+    assert.ok(readFileSync(new URL('template-designer/preview-assets/cover-backgrounds/'+asset.fileName,studio)).length>0);
+    const draft=gallery.create([],rows=>rows??[]).find(item=>item.set_id==='theme-preset-2027-family-home');
+    const cover=draft.cover.cover_design;
+    const selected=engine.selectCoverCandidate(draft,{...cover,
+        coverStyleTokens:{...cover.coverStyleTokens,backgroundAssetId:asset.id}});
+    const spec=engine.withDesignSpec(selected).design_spec;
+    const monthlyStyles=spec.pages.filter(page=>page.month).map(page=>page.style);
+    assert.equal(spec.pages[0].coverBackgroundAssetId,asset.id);
+    assert.equal(new Set(monthlyStyles.map(style=>style.accent)).size,12);
+    for(const month of [3,4,5]){
+        const [front,back]=spec.pages.filter(page=>page.month===month).map(page=>page.style);
+        assert.equal(front.accent,back.accent);
+        assert.equal(front.interior.designCase.source,'cover-dot-pattern');
+        assert.match(front.background.css,/radial-gradient/);
+        assert.ok(back.background.css.includes(front.accent));
+        assert.ok(back.background.css.includes(asset.interiorTreatment.fixedDotInk));
+        assert.ok(front.background.css.length<2048&&back.background.css.length<2048);
+    }
+    const restored=engine.withDesignSpec(engine.selectCoverCandidate({...selected,design_spec:spec},cover),{keepImagePlan:true});
+    assert.ok(restored.design_spec.pages.filter(page=>page.month).every(page=>!page.style.background.css?.includes('radial-gradient')));
+});

@@ -4,7 +4,7 @@
     "libraryMeta": {
         "title": "2027 탁상달력 표지 순수 배경 라이브러리",
         "filterApplied": "all",
-        "totalItems": 35,
+        "totalItems": 36,
         "resolutionPx": {
             "width": 650,
             "height": 450
@@ -19,6 +19,26 @@
         "pureBackgroundPolicy": "연도·타이틀·사진 프레임이 포함되지 않은 순수 배경 이미지 에셋"
     },
     "backgrounds": [
+        {
+            "id": "bg_pattern_ink_dot",
+            "fileName": "ink-dot.webp",
+            "category": "pattern",
+            "categoryLabel": "반복 패턴형",
+            "title": "잉크 도트",
+            "description": "아이보리 바탕에 작은 잉크 점을 왼쪽 아래와 오른쪽 위에 배치한 배경",
+            "tags": ["잉크 도트", "도트", "점무늬", "패턴", "인쇄 질감"],
+            "activePalette": {"paletteName": "아이보리와 잉크", "colors": ["#FAF5E9", "#274763", "#A96A37"]},
+            "recommendedTextContrast": "dark",
+            "resolutionPx": {"width":1536,"height":1024},
+            "safeAreaGuide": {"topSpiralMarginPx":30,"bleedMarginPx":8},
+            "interiorTreatment": {
+                "pattern": "edge-dots",
+                "placement": "outside-content",
+                "accentByMonth": ["#344C73","#805775","#496653","#9C5264","#365E83","#2C6966",
+                    "#865237","#68507B","#875D35","#904838","#5B643D","#46576D"],
+                "fixedDotInk": "#A96A37"
+            }
+        },
         {
             "id": "bg_split_01",
             "fileName": "01_split_wave_bands.png",

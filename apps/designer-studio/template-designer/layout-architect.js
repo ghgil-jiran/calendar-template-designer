@@ -234,6 +234,20 @@
         return {...base,reviewInset:variant*2};
     }
 
+    function placeEdgeDots(page, composition, ink, fixedInk) {
+        const planned=['scheduler','scheduler-layout','monthly-planner','habit-tracker','number-memo']
+            .includes(composition.arrangement);
+        const subdued=page.role==='month-front'||planned||page.role.startsWith('inside-');
+        const left=[[1,94],[2,97],[3,92],[4,96],[6,98],[8,96],[10,98]];
+        const upper=[[92,2],[95,3],[97,1],[98,4]];
+        const dots=subdued?[...left.slice(0,4),...upper.slice(1,3)]:[...left,...upper];
+        return dots.map(([x,y],index)=>{
+            const color=index===2?fixedInk:ink;
+            const radius=subdued ? .24 : index%3===0 ? .44 : .30;
+            return `radial-gradient(circle at ${x}% ${y}%,${color} ${radius}%,transparent ${radius+.08}%)`;
+        }).join(',');
+    }
+
     function placeStyleBackground(composition, treatment, source, paint) {
         const box=(x,y,width,height,fill)=>({x,y,width,height,fill});
         const {elements}=composition;
@@ -670,5 +684,5 @@
         return page?.slots.map(slot=>({...slot, selection:assets.restoreAsset(slot.assetId,slot.ratio,slot.assetUsage ?? slot.usage) ?? {}})) ?? [];
     }
 
-    window.LayoutArchitect = Object.freeze({version,contractVersion,placeStyleBackground,placeInsideOrnaments,schedulerSlots,describeHandoff,planImages,imageSelections,imageQuery,imageRatio,copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, canRecommendFaceType, recommendFaceType, refineFace, monthBackVariants, monthBackComposition, monthBackWriting, familyTimelineSlots, monthGrid, coverLayoutFor,planCoverYear, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
+    window.LayoutArchitect = Object.freeze({version,contractVersion,placeEdgeDots,placeStyleBackground,placeInsideOrnaments,schedulerSlots,describeHandoff,planImages,imageSelections,imageQuery,imageRatio,copyBoxPlacement, nextMonthBackImageLayout, reviewComposition, canRecommendFaceType, recommendFaceType, refineFace, monthBackVariants, monthBackComposition, monthBackWriting, familyTimelineSlots, monthGrid, coverLayoutFor,planCoverYear, recommendCoverArchetypes, recommendYearCoverArchetypes, recommendPageLayout, frontThemeAreas, backThemeAreas, draftRecommendations, generatePageLayout, pageComposition, designerPresets:curator.designerPresets});
 })();
