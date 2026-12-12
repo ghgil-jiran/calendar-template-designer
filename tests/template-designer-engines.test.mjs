@@ -1832,7 +1832,7 @@ test('cover background refreshes automatic interiors while preserving manual sel
     assert.equal(styleFor(model,front).color,'#fff0aa');
     assert.equal(styleFor(model,back).decoration,null);
     assert.notEqual(styleFor(model,back).accent,styleFor(old,back).accent);
-    assert.notDeepEqual(styleFor(model,annual).shapes,styleFor(old,annual).shapes);
+    assert.notEqual(styleFor(model,annual).accent,styleFor(old,annual).accent);
     const again=engine.withDesignSpec(JSON.parse(JSON.stringify(model)),{keepImagePlan:true});
     assert.deepEqual(JSON.parse(JSON.stringify(styleFor(model,back))),JSON.parse(JSON.stringify(styleFor(again,back))));
     const textOnly=engine.selectCoverCandidate(model,{...changed.cover.cover_design,titleStyle:'editorial'});
@@ -1871,7 +1871,8 @@ test('all bundled presets apply interior defaults when reopened with existing la
         assert.equal(fronts.filter(page=>page.style.interior).length,12,preset.title);
         assert.equal(backs.filter(page=>page.style.interior).length,12,preset.title);
         assert.ok(colors(fronts)>1&&colors(backs)>1,preset.title);
-        assert.ok(annual.every(page=>page.style.interior?.shapes.length),preset.title);
+        assert.ok(annual.every(page=>page.style.interior?.color),preset.title);
+        assert.ok(annual.filter(page=>page.arrangement!=='scheduler-layout').every(page=>!page.style.interior?.shapes.length),preset.title);
         assert.equal(JSON.stringify(restored.draft_layout),JSON.stringify(saved.draft_layout),preset.title);
         const geometry=model=>model.design_spec.pages.flatMap(page=>page.editorObjects.filter(object=>object.type==='mini-calendar')
             .map(object=>[object.slotId,object.monthOffset,object.bounds]));
