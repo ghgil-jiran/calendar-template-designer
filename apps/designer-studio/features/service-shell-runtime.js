@@ -216,12 +216,22 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
     const result = await queueStorage(async () => {
      let migrationFailed = false;
      if (!review) { try { await migrateBrowserDesigns(); } catch { migrationFailed = true; } }
-     const { designs } = await request();
-     return { designs, migrationFailed };
+     const { designs,revisions } = await request();
+     return { designs,revisions,migrationFailed };
     });
     reply({ action: 'loaded', ...result });
    } catch {
     reply({ action: 'loaded', ok: false });
+   }
+  } else if (data.action === 'restyle-save') {
+   const {requestId,design,revision} = data.design ?? {};
+   try {
+    const result = await queueStorage(() => request({
+     method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({design,revision})
+    }));
+    reply({action:'restyle-saved',requestId,revision:result.revision});
+   } catch {
+    reply({action:'restyle-saved',requestId,error:'저장 실패 또는 다른 편집에서 변경됨'});
    }
   } else if (data.action === 'save') {
    try {

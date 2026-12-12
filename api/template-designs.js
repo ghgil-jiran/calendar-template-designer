@@ -17,11 +17,13 @@ function designRow(design) {
 
 async function listDesigns() {
   const designs = [];
+  const revisions = Object.create(null);
   const pageSize = 100;
   for (let offset = 0; ; offset += pageSize) {
-    const rows = await supabaseRequest(`${table}?select=design&order=set_id.asc&limit=${pageSize}&offset=${offset}`);
+    const rows = await supabaseRequest(`${table}?select=design,updated_at&order=set_id.asc&limit=${pageSize}&offset=${offset}`);
     designs.push(...rows.map(row => row.design));
-    if (rows.length < pageSize) return designs;
+    for (const row of rows) revisions[row.design.set_id] = row.updated_at;
+    if (rows.length < pageSize) return {designs,revisions};
   }
 }
 
@@ -29,7 +31,20 @@ export default async function handler(request, response) {
   try {
     await assertInternalAccess(request);
     if (request.method === 'GET') {
-      return sendJson(response, 200, { designs: await listDesigns() });
+      return sendJson(response, 200, await listDesigns());
+    }
+    if (request.method === 'PATCH') {
+      const {design,revision} = await readJson(request) ?? {};
+      const row = designRow(design);
+      if (!nonempty(revision) || !Number.isFinite(Date.parse(revision))) {
+        return sendJson(response, 400, {error:'INVALID_DESIGN_REVISION'});
+      }
+      const rows = await supabaseRequest(
+        `${table}?set_id=eq.${encodeURIComponent(row.set_id)}&updated_at=eq.${encodeURIComponent(revision)}&select=updated_at`,
+        {method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(row)}
+      );
+      if (!rows.length) return sendJson(response, 409, {error:'DESIGN_CHANGED'});
+      return sendJson(response, 200, {revision:rows[0].updated_at});
     }
     if (request.method === 'POST') {
       const body = await readJson(request);
@@ -53,7 +68,7 @@ export default async function handler(request, response) {
       });
       return sendJson(response, 200, { ok: true });
     }
-    response.setHeader('Allow', 'GET, POST, DELETE');
+    response.setHeader('Allow', 'GET, PATCH, POST, DELETE');
     return sendJson(response, 405, { error: 'METHOD_NOT_ALLOWED' });
   } catch (error) {
     return sendError(response, error);

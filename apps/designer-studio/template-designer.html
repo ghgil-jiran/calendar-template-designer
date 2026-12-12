@@ -400,6 +400,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 <div class="flex items-center gap-2">
                     <button type="button" id="openNewDraft" class="px-3 py-1.5 rounded-md bg-amber-900 text-amber-100 text-xs font-semibold">새 시안 만들기</button>
                     <button type="button" id="openEditDraft" class="px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-gray-100 text-xs font-semibold">현재 시안 변경하기</button>
+                    <button type="button" id="restyleSavedDesigns" disabled class="px-3 py-1.5 rounded-md border border-amber-800 text-amber-200 text-xs font-semibold">저장 시안 디자인 일괄 적용</button>
                     <button type="button" id="evaluateCurrentDesign" class="px-3 py-1.5 rounded-md border border-amber-800 text-amber-200 text-xs font-semibold">시안 평가하기</button>
                     <button type="button" id="deleteCurrentDesign" disabled class="px-3 py-1.5 rounded-md border border-red-800 text-red-200 text-xs font-semibold hover:bg-red-950 disabled:opacity-40">현재 시안 삭제하기</button>
                     <button onclick="openImportModal()" class="px-3 py-1.5 rounded-md bg-emerald-950/70 hover:bg-emerald-900 text-emerald-200 border border-emerald-700/60 text-xs font-semibold flex items-center gap-1">
@@ -415,6 +416,12 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             </div>
         </div>
     </header>
+<dialog id="restyleReport" class="max-h-[85vh] max-w-[95vw] rounded-xl bg-studioCard p-4 text-gray-100">
+    <form method="dialog"><button id="closeRestyleReport">닫기</button></form>
+    <h2>저장 시안 디자인 일괄 적용 결과</h2>
+    <p id="restyleProgress" role="status"></p>
+    <table class="border-separate border-spacing-2 text-left"><thead><tr><th>시안</th><th>저장 결과</th><th>표지 뒷면</th><th>월력 앞면</th><th>월력 뒷면</th><th>뒷표지 앞면</th><th>뒷표지</th></tr></thead><tbody id="restyleRows"></tbody></table>
+</dialog>
 <dialog id="pageLayoutGallery" aria-labelledby="pageLayoutGalleryTitle" class="w-[min(92rem,96vw)] max-h-[92vh] rounded-xl border border-studioBorder bg-studioCard p-0 text-gray-100 backdrop:bg-black/70">
     <header class="sticky top-0 z-10 grid gap-3 border-b border-studioBorder bg-studioCard p-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -698,7 +705,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
     <script src="./template-designer/scheduler-layouts.js?v=annual2"></script>
     <script src="./template-designer/layout-architect.js?v=month-back3"></script>
     <script src="./template-designer/theme-copywriter.js?v=cover-review-actions1"></script>
-    <script src="./template-designer/visual-stylist.js?v=cover-expression-variants1"></script>
+    <script src="./template-designer/visual-stylist.js?v=monthly-style3"></script>
     <script src="./shared-screen-memo.js?v=month-back4"></script>
     <link rel="stylesheet" href="./desk-academic-shadow-renderer.css">
     <script src="./calendar-domain-bridge.js"></script>
@@ -1343,18 +1350,102 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             });
         }
 
+        const restyleButton=document.getElementById('restyleSavedDesigns');
+        const storedDesigns=new Map();
+        let restyleReply;
+        let restyleSequence=0;
+
+        function saveRestyledDesign(design,revision){
+            return new Promise((resolve,reject)=>{
+                const requestId=++restyleSequence;
+                const timeout=setTimeout(()=>{
+                    restyleReply=undefined;
+                    reject(new Error('저장 응답 시간 초과'));
+                },30000);
+                restyleReply=data=>{
+                    if(data.requestId!==requestId)return;
+                    clearTimeout(timeout);
+                    restyleReply=undefined;
+                    if(data.error)reject(new Error(data.error));
+                    else resolve(data.revision);
+                };
+                requestDesignerStorage('restyle-save',{design,revision,requestId});
+            });
+        }
+
+        function describeRestyledFaces(design,role){
+            return design.design_spec.pages.filter(face=>face.pageRole===role).map(face=>{
+                const {interior,background,accent}=face.style;
+                const month=face.month && face.month+'월';
+                if(!interior)return [month,'기존 스타일 적용'].filter(Boolean).join(' · ');
+                return [month,background.color,'제목 '+accent,
+                    interior.weekdayFill && '요일 '+interior.weekdayFill,
+                    interior.shapes.length && '색면 '+interior.shapes.map(shape=>shape.fill).join(', '),
+                    interior.decoration && '일러스트 '+interior.decoration.assetId].filter(Boolean).join(' · ');
+            }).join('\n') || '해당 면 없음';
+        }
+
+        restyleButton.addEventListener('click',async ()=>{
+            const entries=[...storedDesigns.values()];
+            const dialog=document.getElementById('restyleReport');
+            const close=document.getElementById('closeRestyleReport');
+            const rows=document.getElementById('restyleRows');
+            const progress=document.getElementById('restyleProgress');
+            const blockClose=event=>event.preventDefault();
+            rows.replaceChildren();
+            restyleButton.disabled=close.disabled=true;
+            dialog.addEventListener('cancel',blockClose);
+            dialog.showModal();
+            let saved=0;
+            try {
+                for(const [index,entry] of entries.entries()){
+                    const {design,revision}=entry;
+                    progress.textContent=`저장 중 ${index+1}/${entries.length}`;
+                    const row=rows.insertRow();
+                    row.insertCell().textContent=[design.title,design.cover?.cover_design?.wireframe?.label,design.set_id].filter(Boolean).join(' · ');
+                    const status=row.insertCell();
+                    try{
+                        if(!revision || !design.draft_layout?.pages?.length)throw new Error('저장 버전 또는 페이지 구성 없음');
+                        const updated=await collectImportSpec(window.VisualStylist.withInteriorStyle(design),{keepImagePlan:true});
+                        const summaries=Object.keys(importRoleNames).slice(1).map(role=>describeRestyledFaces(updated,role));
+                        entry.revision=await saveRestyledDesign(updated,revision);
+                        entry.design=updated;
+                        const registryIndex=CALENDAR_SETS_REGISTRY.findIndex((set,i)=>i>=builtInCount&&set.set_id===updated.set_id);
+                        if(registryIndex!==-1)CALENDAR_SETS_REGISTRY[registryIndex]=updated;
+                        saved++;
+                        status.textContent='저장 완료';
+                        for(const summary of summaries){
+                            const cell=row.insertCell();
+                            cell.className='whitespace-pre-line align-top';
+                            cell.textContent=summary;
+                        }
+                    } catch(error){status.textContent=error.message;}
+                }
+                progress.textContent=`${entries.length}건 중 ${saved}건 저장 · ${entries.length-saved}건 확인 필요`;
+                loadActiveSet(currentSetIndex);
+                renderPresetGallery();
+                renderAllThemesGallery();
+            } finally {
+                dialog.removeEventListener('cancel',blockClose);
+                close.disabled=false;
+                restyleButton.disabled=false;
+            }
+        });
+
         window.addEventListener('message', ({ source, origin, data }) => {
             if (source !== window.parent || (editorOrigin !== '*' && origin !== editorOrigin) ||
                 data?.channel !== storageChannel) return;
 
-            if (data.action === 'theme-profiles-result') {
+            if (data.action === 'restyle-saved') {
+                restyleReply?.(data);
+            } else if (data.action === 'theme-profiles-result') {
                 profileRequests.get(data.requestId)?.(data);
             } else if (data.action === 'copy-result') {
                 pendingCopy.get(data.requestId)?.(data);
             } else if (data.action === 'loaded' && Array.isArray(data.designs)) {
                 for (const design of data.designs) {
                     try {
-                        const normalized = normalizeImportedSet(design,{keepImagePlan:importReviewMode});
+                        const normalized = normalizeImportedSet(design,{keepImagePlan:true});
                         if (!CALENDAR_SETS_REGISTRY.slice(builtInCount).some(set => set.set_id === normalized.set_id)) {
                             CALENDAR_SETS_REGISTRY.push(normalized);
                         }
@@ -1363,6 +1454,8 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     }
                 }
                 if(importReviewMode){populateImportPresets();return;}
+                for(const design of data.designs)storedDesigns.set(design.set_id,{design,revision:data.revisions?.[design.set_id]});
+                restyleButton.disabled=!storedDesigns.size;
                 currentSetIndex = activeDesignIndex(currentSetIndex);
                 populateTemplateSetSelector();
                 document.getElementById('templateSetSelect').value = currentSetIndex;
@@ -3187,8 +3280,8 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             const monthType = typography?.monthFormat==='number-month'
                 ? `<b style="font: ${typography.titleWeight} 6cqw ${font};color:var(--page-accent)">${page.month}월</b>`
                 : typography?.monthFormat==='english-month'
-                    ? `<b style="font:${typography.titleWeight} 8cqw ${font};color:var(--page-accent)">${monthNumber}</b> <span style="font:500 3cqw ${font}">${monthName.toUpperCase()}</span>` : '';
-            const heading = monthName ? monthType || `<b style="font-size:${backStyle?.headingStyle?.emphasis === 'large' ? 9 : 7}cqw;line-height:1;color:var(--page-accent);${headingFont}">${monthNumber}</b> <span style="font-size:4cqw">${monthName.toUpperCase()}</span>` : `${renderTextBox('page-heading') || `<b style="font-size:4cqw">${escapeHtml(yearBadge ? label : label + ' · ' + year)}</b>`} ${page.role.startsWith('inside-')&&yearBadge ? `<span data-import-object="p${page.number}.year" style="display:inline-block;width:14cqw;height:7cqw">${yearBadge}</span>` : ''}`;
+                    ? `<b style="font:${typography.titleWeight} 8cqw ${font};color:var(--page-accent)">${monthNumber}</b> <span style="font:500 3cqw ${font};color:var(--page-accent)">${monthName.toUpperCase()}</span>` : '';
+            const heading = monthName ? monthType || `<b style="font-size:${backStyle?.headingStyle?.emphasis === 'large' ? 9 : 7}cqw;line-height:1;color:var(--page-accent);${headingFont}">${monthNumber}</b> <span style="font-size:4cqw;color:var(--page-accent)">${monthName.toUpperCase()}</span>` : `${renderTextBox('page-heading') || `<b style="font-size:4cqw">${escapeHtml(yearBadge ? label : label + ' · ' + year)}</b>`} ${page.role.startsWith('inside-')&&yearBadge ? `<span data-import-object="p${page.number}.year" style="display:inline-block;width:14cqw;height:7cqw">${yearBadge}</span>` : ''}`;
             return `<div class="h-full w-full overflow-hidden" style="height:100%;width:100%;container-type:inline-size;--page-accent:${accent};background:${background};color:${ink}"><div class="h-full grid grid-rows-[auto_minmax(0,1fr)] gap-[1cqw] p-[3cqw]" style="height:100%;box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr);gap:1cqw;padding:3cqw;font-size:2.65cqw"><header class="flex items-baseline justify-between border-b border-current/20 pb-1"><div class="flex min-w-0 items-baseline gap-[2cqw]"><span class="whitespace-nowrap"${page.month ? ` data-import-object="p${page.number}.month-label"` : ''}>${heading}</span>${writing.headerCopy ? topic(composition.arrangement==='rows'?'image-caption':'memo-heading') : themeArea === 'month-heading' ? topic(themeArea) : ''}</div><span>${motif ? `<span aria-hidden="true" style="color:var(--page-accent);margin-right:1cqw">${motif}</span>` : ''}${page.number}면 · ${label}</span></header><div class="min-h-0" style="min-height:0;padding:${composition.reviewInset ?? 0}cqw">${body}</div></div></div>`;
         }
 

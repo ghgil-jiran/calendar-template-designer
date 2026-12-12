@@ -133,6 +133,7 @@
             return {paper:hex(paper)?paper:'#faf6ed',accent:monthPrimary(draft,0),type:'paper',key:'full-photo'};
         }
         return {
+            palette,
             paper:palette[0] ?? (hex(tokens.paper)?tokens.paper:'#faf6ed'),
             accent:palette[1] ?? (hex(tokens.accent)?tokens.accent:'#45645a'),
             type:asset?.category ?? tokens.backgroundType ?? 'solid',
@@ -140,57 +141,66 @@
         };
     }
 
+    function monthlyColors(cover, profile) {
+        if (profile) return profile.colors.map(color=>tint(color,cover.accent,.12));
+        const chromatic=(cover.palette ?? []).filter(color=>{
+            const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));
+            return Math.max(...rgb)-Math.min(...rgb)>=35;
+        });
+        const palette=chromatic.length>=3?chromatic:[
+            '#3d5a80','#b25548','#b38932','#426c60'
+        ].map(color=>tint(color,cover.accent,.15));
+        return Array.from({length:12},(_,i)=>tint(palette[Math.floor(i*palette.length/12)],
+            i%3===1?'#ffffff':'#23211e',[0,.13,.16][i%3]));
+    }
+
     function automaticInterior(draft,page,profile,config,override) {
         const cover=coverBackground(draft);
-        const composition=window.LayoutArchitect.reviewComposition(page,draft);
+        const architect=window.LayoutArchitect;
+        const composition=architect.reviewComposition(page,draft);
         const monthly=page.role.startsWith('month-')&&page.month>=1&&page.month<=12;
-        if(!monthly&&!['annual','scheduler','habit-annual','number-annual','scheduler-layout'].includes(composition.arrangement))return null;
-        const seasonal=monthly?(profile?.colors[page.month-1]??tint(monthPrimary(draft,page.month-1),numberPalette[page.month-1],.62)):cover.accent;
-        const accent=hex(override.accent)?override.accent:tint(tint(seasonal,cover.accent,.55),'#23211e',.27);
+        const base=monthly?monthlyColors(cover,profile)[page.month-1]:cover.accent;
+        const accent=hex(override.accent)?override.accent:tint(base,'#23211e',.40);
         const paper=tint('#ffffff',cover.paper,.45);
-        const tintPaper=tint(paper,accent,.10);
-        const shape=(x,y,width,height,fill)=>({x,y,width,height,fill});
-        const corners=[shape(0,0,14,3,tintPaper),shape(91,0,9,6,tint(paper,accent,.34)),shape(0,97,18,3,tintPaper)];
+        const front=page.role==='month-front';
         const back=page.role==='month-back';
         const planner=back&&['monthly-planner','habit-tracker','number-memo'].includes(composition.arrangement);
-        const photoPage=back&&!planner&&composition.main?.includes('images');
-        const photoPanel=photoPage&&['paper','none','solid','texture'].includes(cover.type);
-        const annualTreatment=!monthly&&['paper','texture','pattern','illustration','organic'].includes(cover.type);
-        let shapes=[];
-        if(planner)shapes=[shape(2,2,96,96,'#ffffff')];
-        else if(photoPanel)shapes=[shape(1,1,98,composition.arrangement==='rows'?82:98,tintPaper)];
-        else if(annualTreatment)shapes=[shape(0,0,20,3,tintPaper),shape(93,94,7,6,tintPaper)];
-        else if(page.role!=='month-front')shapes=corners;
+        const photo=back&&!planner&&composition.main?.includes('images');
+        const shape=(x,y,width,height,fill)=>({x,y,width,height,fill});
+        const shapes=planner||photo?[shape(1,14,98,composition.arrangement==='rows'?74:84,tint(paper,base,.43))]
+            : !monthly?architect.placeInsideOrnaments(composition,[shape(1,87,20,10,tint(paper,base,.35)),
+                shape(79,87,20,10,tint(paper,base,.35))]):[];
         const presetKey=draft.set_id?.replace(/^theme-(?:preset-2027|bundle)-/,'');
-        const decorations=profile?.decorations??themeDecorations[presetKey]??themeDecorations[draft.theme_classification?.key]
-            ??['prev_32','prev_41','prev_42','prev_43'];
-        const assetId=override.decoration??decorations[(page.month-1)%decorations.length];
-        const decoration=back&&override.decoration!==false&&config.decoration!==false&&
-            (planner||photoPage||profile||typeof override.decoration==='string')
-            ? {assetId,x:92,y:2,width:4,height:4}:null;
-        if(!monthly)shapes=window.LayoutArchitect.placeInsideOrnaments(composition,shapes);
-        const color=hex(override.paper)?override.paper:photoPage?tint(paper,accent,.20):planner||page.role==='month-front'?tintPaper:paper;
-        return {accent,color,weekdayFill:page.role==='month-front'?tint(color,accent,.18):null,
+        const assets=profile?.decorations??themeDecorations[presetKey]??themeDecorations[draft.theme_classification?.key]??[];
+        const assetId=override.decoration??assets[(page.month-1)%assets.length];
+        const decoration=back&&typeof assetId==='string'&&config.decoration!==false
+            &&window.DesignerPreviewAssets.importPreviewSource({assetId,ratio:1})
+            ? architect.placeInsideOrnaments(composition,[
+                {assetId,x:81,y:76,width:15,height:17},
+                {assetId,x:4,y:76,width:15,height:17}
+            ])[0]??null:null;
+        return {accent,color:hex(override.paper)?override.paper:tint(paper,base,front ? .17 : back ? .23 : .14),
+            weekdayFill:front?tint(paper,base,.33):null,
             shapes:config.motif===false||override.motif===false?[]:shapes,decoration};
     }
 
     function followCover(draft,previous) {
         if(previous&&coverBackground(draft).key===coverBackground(previous).key)return draft;
-        return {...draft,interior_style:{...draft.interior_style,version:2}};
+        return {...draft,interior_style:{...draft.interior_style,version:3}};
     }
 
     function interiorStyle(draft,page){
         const config=draft.interior_style??{};
         const profile=interiorProfiles[draft.set_id]??interiorProfiles[draft.theme_classification?.profileId];
-        if(config.enabled===false||!['inside-front','inside-back','month-front','month-back'].includes(page.role))return null;
+        if(config.enabled===false||!['inside-front','inside-back','month-front','month-back','back-cover'].includes(page.role))return null;
         const override=config.pages?.[page.number]??{};
         if(override.enabled===false)return null;
         return automaticInterior(draft,page,profile,config,override);
     }
     function withInteriorStyle(draft){
         const current=draft.interior_style;
-        if(!draft.draft_layout?.pages?.length||(current?.version??0)>=2)return draft;
-        return {...draft,interior_style:{...current,version:2}};
+        if(!draft.draft_layout?.pages?.length||(current?.version??0)>=3)return draft;
+        return {...draft,interior_style:{...current,version:3}};
     }
     function reviewFaceStyle(draft,page) {
         const authored=monthBackStyle(draft,page) ?? (page.role !== 'cover' ? reviewFaceStyles[draft.face_designs?.[page.role]?.style] : null);

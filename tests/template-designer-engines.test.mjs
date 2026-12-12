@@ -1799,14 +1799,14 @@ test('interior pilot styles reopen consistently and reach editable drafts', asyn
         const january=back(1);
         const checked=globalThis.ACDLThemeImportPreview.build(january,2027,()=>null,ref=>assets.importPreviewSource(ref));
         const decoration=checked.objects.find(object=>object.role==='page-decoration');
-        assert.ok(decoration?.payload);
+        assert.equal(decoration,undefined);
         const projectDocument=globalThis.ACDLProjectDocument;
         const draft=projectDocument.createThemeDeskDraft(design,{sizePresetId:'desk-standard'},{
             sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths
-        },{[decoration.id]:{src:decoration.payload,status:'preview',fit:'contain'}},{allowMissingOriginals:true});
+        },{},{allowMissingOriginals:true});
         const mapping=projectDocument.mapDeskThemePages(draft,design.design_spec);
         const target=mapping.find(({source})=>source===january).target;
-        assert.ok(draft.book.elementsByPage[target.id].some(item=>item.type==='image'&&item.role==='page-decoration'));
+        assert.ok(!draft.book.elementsByPage[target.id].some(item=>item.role==='page-decoration'));
         assert.equal(mapping.find(({source})=>source===front(1)).target.overrides.themeWeekdayFill,style(front(1)).weekdayFill);
         const optedOut=engine.withDesignSpec({...preset,interior_style:{version:1,pages:{[january.pageIndex]:{decoration:false}}}});
         assert.ok(!optedOut.design_spec.pages.find(page=>page.pageIndex===january.pageIndex).editorObjects.some(item=>item.role==='page-decoration'));
@@ -1826,7 +1826,7 @@ test('cover background refreshes automatic interiors while preserving manual sel
     const changed=engine.selectCoverCandidate(old,{...design,archetype:'photo_album_grid',coverStyleTokens:{...tokens,backgroundAssetId:undefined,
         backgroundType:'geometric',paper:'#f9caaa',accent:'#a13b42'}});
     assert.equal(changed.draft_layout,source.draft_layout);
-    assert.equal(changed.interior_style.version,2);
+    assert.equal(changed.interior_style.version,3);
     const model=engine.withDesignSpec(changed);
     const styleFor=(draft,page)=>draft.design_spec.pages.find(face=>face.pageIndex===page.number).style.interior;
     assert.equal(styleFor(model,front).color,'#fff0aa');
@@ -1846,7 +1846,7 @@ test('cover background refreshes automatic interiors while preserving manual sel
     const photoModel=engine.withDesignSpec(photo);
     const swapModel=engine.withDesignSpec(imageSwap);
     assert.deepEqual(JSON.parse(JSON.stringify(styleFor(photoModel,back))),JSON.parse(JSON.stringify(styleFor(swapModel,back))));
-    if(back.image_count>0)assert.ok(styleFor(photoModel,back).decoration);
+    assert.equal(styleFor(photoModel,back).decoration,null);
 
 });
 
@@ -1858,7 +1858,7 @@ test('all bundled presets apply interior defaults when reopened with existing la
         const saved=JSON.parse(JSON.stringify(original));
         delete saved.interior_style;
         const restored=engine.withDesignSpec(saved,{keepImagePlan:true});
-        assert.equal(restored.interior_style.version,2,preset.title);
+        assert.equal(restored.interior_style.version,3,preset.title);
         assert.equal(restored.design_spec.pages.length,28,preset.title);
         const pages=restored.design_spec.pages;
         const fronts=pages.filter(page=>page.pageRole==='month-front');
