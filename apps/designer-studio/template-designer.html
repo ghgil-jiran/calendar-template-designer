@@ -884,6 +884,11 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         const importPageTitle = page => `${page.number}면 · ${page.month ? page.month+'월 ' : ''}${importRoleNames[page.role]??page.role}`;
         let importDraft=null, importPageIndex=null, importAssetsReady=false;
         let importResults=new Map();
+        let importAudit=null;
+        const importAssetPayload=()=>[...importResults.values()].flatMap(result=>result.objects
+            .filter(object=>object.image&&object.payload).map(object=>({
+                slotId:object.id,src:object.payload,fit:object.image.fit,status:object.image.rendition
+            })));
         const valueSourceLabels={'literal':'고정 콘텐츠','editable-input':'사용자 입력',
             'template-year':'템플릿 연도','page-month':'현재 페이지 월','project-schedule':'프로젝트 일정',
             'template-period':'템플릿 기간','asset':'등록 이미지'};
@@ -1064,9 +1069,24 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     const category=issue.source==='source'?'시안 전달':renderIssues.includes(issue)?'표시 실패':'에디터 변환';
                     return `<li>${category} · ${escapeHtml(issue.message)}</li>`;
                 }).join('');
-                return `<tr data-import-status="${index}"><td>${escapeHtml(id??'페이지')}</td><td data-result-type>${matchedIds.has(id)?'표시 확인 필요':'TE 매칭 없음'}</td>
+                return `<tr data-import-status="${index}"><td>${escapeHtml(id??'페이지')}</td><td data-result-type>${matchedIds.has(id)?'표시 확인 필요':'미리보기 미표시'}</td>
                     <td data-result-frame>—</td><td data-result-image>—</td><td>${details?`<ul>${details}</ul>`:'—'}</td></tr>`;
             }).join('');
+            const audited=importAudit?.pages?.find(face=>face.pageIndex===page.number);
+            const matches=new Map();
+            for(const object of audited?.output??[]){
+                if(!object.sourceId)continue;
+                if(!matches.has(object.sourceId))matches.set(object.sourceId,[]);
+                matches.get(object.sourceId).push(object);
+            }
+            const auditRows=audited?[...new Set([...objects.map(object=>object.slotId),...(spec.unmappedPreviewObjects??[])])].map(id=>{
+                const found=matches.get(id)??[];
+                return `<tr><td>${escapeHtml(id)}</td><td>${found.length?'매칭':'매칭 없음'}</td><td>${found.map(object=>
+                    escapeHtml([object.type,object.id,formatFrame(object.bounds),object.assetStatus].filter(Boolean).join(' · '))).join('<br>')||'—'}</td></tr>`;
+            }).join(''):'';
+            const auditHtml=audited
+                ? table('3. 실제 TE 초안 생성 결과',['시안 개체 ID','매칭','생성된 TE 개체 / 위치 (%)'],auditRows)
+                : `<p role="status">${escapeHtml(importAudit?.error??'실제 TE 초안 생성 결과를 확인하는 중입니다.')}</p>`;
             target.innerHTML=`<h4><strong>${escapeHtml(importPageTitle(page))}</strong>${spec?.arrangement==='family-timeline'?' · 가족 연대기':''}</h4>
                 <div class="theme-import-comparison">
                     <section><strong>원본 시안</strong><div class="theme-import-preview">${preview||'<p>시안 미리보기를 표시할 수 없습니다.</p>'}</div></section>
@@ -1074,7 +1094,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 </div>
                 ${spec?.coverBackgroundAssetId?'<p>전달된 표지 배경 ID · '+escapeHtml(spec.coverBackgroundAssetId)+'</p>':''}
                 ${table('1. 테마 큐레이터 전달 정보',['개체 / ID','X / Y / 폭 / 높이 (%)','내용·달력 설정','연결 이미지'],transferred)}
-                ${table('2. TE 개체 매칭 확인',['개체 ID','매칭 / 에디터 유형','미리보기 표시 위치 (%)','이미지 표시 / 제작 원본','확인 사항'],resultRows)}`;
+                ${table('2. 전달 데이터 미리보기',['개체 ID','매칭 / 에디터 유형','미리보기 표시 위치 (%)','이미지 표시 / 제작 원본','확인 사항'],resultRows)}${auditHtml}`;
             const canvas=target.querySelector('.theme-import-rebuilt');
             const elements=new Map([...canvas.querySelectorAll('[data-import-result]')].map(node=>[node.dataset.importResult,node]));
             const reconstructed=new Map((rebuilt?.objects??[]).map(object=>[object.id,object]));
@@ -1130,7 +1150,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         let importSelectionRun=0;
         async function selectImportPreset() {
             const run=++importSelectionRun;
-            importDraft=null;importPageIndex=null;importResults=new Map();
+            importDraft=null;importPageIndex=null;importResults=new Map();importAudit=null;
             importPost('review-selection',null);
             importEl('themeImportConfirm').disabled=true;
             importEl('themeImportConfirmStatus').textContent='';
@@ -1190,7 +1210,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 }
                 importPageIndex=pages[0].number;
                 renderImportPage();
-                importEl('themeImportConfirm').disabled=!importAssetsReady;
+                if(importAssetsReady)importPost('review-audit',{requestId:run,source:importDraft,assets:importAssetPayload()});
             }catch(error){
                 if(run!==importSelectionRun)return;
                 importDraft=null;
@@ -1475,6 +1495,19 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 renderPresetGallery();
                 renderAllThemesGallery();
                 if (data.migrationFailed) showToast('기존 시안은 브라우저에 남아 있습니다.');
+            } else if(data.action==='review-audit-result'&&importReviewMode){
+                if(data.requestId!==importSelectionRun||!importDraft)return;
+                importAudit=data;
+                for(const button of importEl('themeImportPages').querySelectorAll('[data-face]')){
+                    const spec=importDraft.design_spec.pages.find(face=>face.pageIndex===Number(button.dataset.face));
+                    const audited=data.pages?.find(face=>face.pageIndex===spec?.pageIndex);
+                    if(!audited)continue;
+                    const matched=new Set(audited.output.map(object=>object.sourceId));
+                    const missing=new Set([...(spec.editorObjects??[]).map(object=>object.slotId),...(spec.unmappedPreviewObjects??[])].filter(id=>!matched.has(id)));
+                    if(missing.size)button.textContent+=` · 매칭 없음 ${missing.size}`;
+                }
+                importEl('themeImportConfirm').disabled=!data.pages;
+                renderImportPage();
             } else if (data.action === 'review-accepted' && importReviewMode) {
                 importEl('themeImportConfirmStatus').textContent=data.ok?
                     '시안을 확정했습니다. 템플릿 설정의 마지막 단계에서 편집을 시작할 수 있습니다.':'시안을 확정할 수 없습니다.';
@@ -1507,9 +1540,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     importPost('review-selection',{
                         setId:importDraft.set_id,title:importDraft.title,
                         pages:importDraft.design_spec.pages,source:importDraft,
-                        assets:[...importResults.values()].flatMap(result=>result.objects.filter(object=>object.image&&object.payload).map(object=>({
-                            slotId:object.id,src:object.payload,fit:object.image.fit,status:object.image.rendition
-                        })))
+                        assets:importAssetPayload()
                     });
                 };
                 new ResizeObserver(()=>window.parent.postMessage({channel:storageChannel,action:'review-height',

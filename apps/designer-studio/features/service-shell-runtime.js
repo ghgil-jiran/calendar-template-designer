@@ -150,7 +150,7 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
   const review = source === reviewFrame?.contentWindow && reviewFrame.hasAttribute('src') &&
    resourceModal?.hasAttribute('data-theme-creation');
   if (!review && (source !== viewer.contentWindow || !dialog.open)) return;
-  if (review && !['load','load-new-theme-assets','review-ready','review-height','review-selection'].includes(data.action)) return;
+  if (review && !['load','load-new-theme-assets','review-ready','review-height','review-selection','review-audit'].includes(data.action)) return;
 
   const reply = payload => source.postMessage({ channel: data.channel, ...payload }, '*');
   if (data.action === 'creator-ready') {
@@ -167,6 +167,19 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
    reviewRetry.hidden=true;
   } else if (data.action === 'review-height') {
    if (review && Number.isFinite(data.height)) reviewFrame.style.height=`${Math.max(160,Math.min(6000,Math.ceil(data.height)))}px`;
+  } else if (data.action === 'review-audit') {
+   if (!review || !Number.isSafeInteger(data.design?.requestId)) return;
+   const {requestId,source:theme,assets}=data.design;
+   if (theme?.design_spec?.pages?.length!==28 || !Array.isArray(assets)) {
+    reply({action:'review-audit-result',requestId,error:'시안의 28면 또는 에셋 정보를 확인할 수 없습니다.'});
+    return;
+   }
+   try {
+    const draft=await buildThemeImportDraft({source:theme,title:theme.title,assets},project);
+    reply({action:'review-audit-result',requestId,pages:window.ACDLProjectDocument.describeThemeImportMatches(draft,theme.design_spec)});
+   } catch (error) {
+    reply({action:'review-audit-result',requestId,error:error.message});
+   }
   } else if (data.action === 'review-selection') {
    if (!review) return;
    const candidate=data.design;

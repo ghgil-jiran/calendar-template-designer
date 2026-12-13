@@ -180,14 +180,7 @@ async function regenerateFailedAIDesignTargets(selected,targets){
  return {attempted:unique.length,completed:completed.length,targets:completed,completedAt:new Date().toISOString()}
 }
 async function finishNewTemplateSetup(){if(!newTemplateSetupInProgress||!window.ACDLAIDesignSettings.canEnterEditor(aiDesignMockSession))return;const enter=el("newTemplateEnterEditorBtn");try{enter.disabled=true;await expandSelectedAIDesignMonths();project.template.aiDesignDraft=window.ACDLAIDesignSettings.createDraft(aiDesignMockSession);project.template.aiDesignDraft.neutralBase=prepareNeutralAIDesignBase(aiDesignMockSession);project.template.aiDesignDraft.application=applyAIDesignSampleDraft(aiDesignMockSession);const designSpec=window.ACDLDesignSpec.read(project,window.ACDLDesignTypeCatalog);project.template.aiDesignDraft.designSpec=designSpec;project.template.aiDesignDraft.layoutApplication=window.ACDLDesignLayoutApplication.apply(project,designSpec);project.template.aiDesignDraft.monthBackApplication=applyAIMonthBackLayout(aiDesignMockSession);project.template.aiDesignDraft.objectStyleApplication=window.ACDLDesignObjectStylePresets.apply(project,designSpec);const selected=aiDesignMockSession.variants.find(item=>item.id===aiDesignMockSession.selectedVariantId);project.template.aiDesignDraft.coverageRepair=repairAIDesignPageCoverage(selected,aiDesignMockSession);project.template.aiDesignDraft.setExpansion=window.ACDLDesignSetExpansion.createReport(project,selected);if(selected.generated&&project.template.aiDesignDraft.setExpansion.status!=="complete")throw new Error(aiExpansionFailureMessage(project.template.aiDesignDraft.setExpansion));let qualityReport=window.ACDLDesignQuality.createReport(project,selected),regeneration={attempted:0,completed:0,targets:[]};if(selected.generated&&qualityReport.regenerationTargets.length){regeneration=await regenerateFailedAIDesignTargets(selected,qualityReport.regenerationTargets);qualityReport=window.ACDLDesignQuality.createReport(project,selected)}project.template.aiDesignDraft.quality={...qualityReport,regeneration};project.template.aiDesignDraft.status=qualityReport.status==='failed'?"quality-review-required":"sample-applied";project.template.metadata={...(project.template.metadata||{}),state:"draft",isStandard:false};newTemplateSetupInProgress=false;document.body.classList.remove("resource-modal-open");el("resourceModal").classList.add("hidden");updateNewTemplateSettingsActions();setEditorContext("새 템플릿 만들기 · AI 디자인 적용 초안");stable();render();window.ACDLReturnToLibraryOnSaveCancel=true;const monthly=project.template.aiDesignDraft.application?.monthlyAppliedPages||0,layoutPages=project.template.aiDesignDraft.layoutApplication?.pages?.length||0,expandedPages=project.template.aiDesignDraft.setExpansion?.appliedPageCount||0,qualityMessage=qualityReport.status==='passed'?"자동 품질 검사 통과":qualityReport.status==='review-required'?`자동 검사 완료 · 출력 전 확인 ${qualityReport.reviewPageCount}면`:`자동 검사 완료 · 편집 확인 ${qualityReport.failedPageCount}면`;showEditorToast(`12개월 ${monthly}면과 전체 ${expandedPages}면에 AI 디자인을 적용했습니다. ${layoutPages}면의 편집 개체 · ${qualityMessage}.`)}catch(error){aiDesignGenerationState="failed";renderAIDesignGenerationState({message:error.message||"월별 디자인 생성에 실패했습니다."});showEditorToast(error.message||"월별 디자인 생성에 실패했습니다.")}finally{if(newTemplateSetupInProgress)updateNewTemplateSettingsActions()}}
-async function startTemplateEditorAfterGeneration(){
- if(isThemeTemplateSetup()){
-  const selection=window.ACDLThemeImportReview?.selection();
-  if(!selection)return;
-  const enter=el("newTemplateEnterEditorBtn");
-  enter.disabled=true;
-  try{
-   const setupProject=project;
+async function buildThemeImportDraft(selection,setupProject){
    const {year,startMonth,sizePreset}=setupProject.settings;
    const incoming=(selection.assets??[]).filter(asset=>
     typeof asset.slotId==="string"&&typeof asset.src==="string"&&
@@ -204,10 +197,20 @@ async function startTemplateEditorAfterGeneration(){
      if(src&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(src))assets[asset.slotId]={...asset,src};
     }));
    }
-   if(project!==setupProject||!isThemeTemplateSetup())return;
-   const draft=window.ACDLProjectDocument.createThemeDeskDraft(
-    {...selection.source,title:selection.title,year,start_month:startMonth},{...project.settings,sizePresetId:sizePreset.id},
+   return window.ACDLProjectDocument.createThemeDeskDraft(
+    {...selection.source,title:selection.title,year,start_month:startMonth},{...setupProject.settings,sizePresetId:sizePreset.id},
     {sizePresets:{...SIZE_PRESETS,desk:[sizePreset]},buildMonths:monthSequence},assets,{allowMissingOriginals:true});
+}
+async function startTemplateEditorAfterGeneration(){
+ if(isThemeTemplateSetup()){
+  const selection=window.ACDLThemeImportReview?.selection();
+  if(!selection)return;
+  const enter=el("newTemplateEnterEditorBtn");
+  enter.disabled=true;
+  try{
+   const setupProject=project;
+   const draft=await buildThemeImportDraft(selection,setupProject);
+   if(project!==setupProject||!isThemeTemplateSetup())return;
    draft.template.calendarTypeSnapshot=project.template.calendarTypeSnapshot;
    draft.template.resources={...draft.template.resources,...project.template.resources};
    draft.book.events=project.book.events;

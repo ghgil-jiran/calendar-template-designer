@@ -1019,7 +1019,7 @@
       if (source.arrangement === 'annual') {
         const annual=slots.find(slot=>slot.role==='monthly-calendars');
         add('year-calendar', 'year-calendar', annual?boundsFor(annual,[4,8,92,87]):[4,8,92,87], { columns: source.composition?.columns ?? 4,
-          startMonth, monthCount: 12, rowsMode: 'inherit', showWeekdayHeader: true });
+          startMonth, monthCount: 12, rowsMode: 'inherit', showWeekdayHeader: true, ...origin(annual) });
       }
       if (['scheduler', 'scheduler-layout'].includes(source.arrangement)) {
         const entries=[...objects.values()].filter(object=>object.role==='schedule-entry'&&themeBounds(object)&&
@@ -1137,6 +1137,26 @@
     return draft;
   }
 
+  function describeThemeImportMatches(draft,spec) {
+    return mapDeskThemePages(draft,spec).map(({source,target})=>{
+      const elements=draft.book.elementsByPage[target.id]??[];
+      const schedulerPrefix=`scheduler.${target.id}.`;
+      const schedulerIds=(source.editorObjects??[]).map(object=>object.slotId).sort((a,b)=>b.length-a.length);
+      const schedulerSource=element=>source.composition?.schedulerLayout&&element.id.startsWith(schedulerPrefix)
+        ? schedulerIds.find(id=>element.id.startsWith(schedulerPrefix+id.replace(/^p\d+\./,`p${target.number}.`)+'.'))
+        : undefined;
+      const output=elements.map(element=>({
+        sourceId:element.themeOrigin?.slotId??schedulerSource(element), id:element.id,type:element.type,role:element.role,
+        bounds:{x:element.x,y:element.y,width:element.width,height:element.height},
+        assetStatus:element.themeAssetStatus
+      }));
+      const gridId=target.role==='monthly-front'?(source.editorObjects??[]).find(object=>object.type==='calendar-grid')?.slotId:null;
+      if(gridId)output.push({sourceId:gridId,id:target.id+'.calendar-grid',type:'calendar-grid',
+        role:'calendar',bounds:target.overrides?.calendarRegion??draft.template.masters.calendar.calendarRegion});
+      return {pageIndex:source.pageIndex, targetPageId:target.id, output};
+    });
+  }
+
   function createPrintReadyProject(options,dependencies){const project=createProject(options,dependencies);return root.ACDLNativePrintAuthoring?.initializeProject(project)??project}
-  root.ACDLProjectDocument = Object.freeze({ createProject, createPrintReadyProject, mapDeskThemePages, prepareFamilyTimeline, applyFamilyTimeline, createThemeDeskDraft, migrateProject, isDeskPlannerStandardDocument, isDeskSampleThreeDocument });
+  root.ACDLProjectDocument = Object.freeze({ createProject, createPrintReadyProject, mapDeskThemePages, prepareFamilyTimeline, applyFamilyTimeline, createThemeDeskDraft, describeThemeImportMatches, migrateProject, isDeskPlannerStandardDocument, isDeskSampleThreeDocument });
 })(typeof window !== 'undefined' ? window : globalThis);
