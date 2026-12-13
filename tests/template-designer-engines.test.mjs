@@ -2081,3 +2081,51 @@ test('import audit checks native memo, mini calendar direction and editable stri
     assert.equal(page.rules['audit.previous'].expectedType,'mini-calendar-prev');
     assert.equal(page.rules['audit.previous'].status,'missing');
 });
+
+test('catalog color blocks and native cover shapes survive the TE draft save format', async () => {
+    await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/calendar-domain-bridge.js');
+    await import('../apps/designer-studio/persistence-project.js');
+    const {DesignerThemePresets2027:gallery,ACDLDesignerOrchestrator:engine}=engines(null);
+    const designs=gallery.create([],rows=>rows??[]).filter(draft=>draft.cover?.cover_design?.coverStyleTokens);
+    assert.ok(designs.length>=2);
+    for(const [index,draft] of designs.slice(0,2).entries()){
+        const source=structuredClone(draft);
+        const tokens=source.cover.cover_design.coverStyleTokens;
+        tokens.backgroundAssetId=index===0?'bg_split_04':undefined;
+        tokens.backgroundType=index===0?'blocks':'arc';
+        tokens.backgroundDesign={boundary:48,intensity:22};
+        if(source.cover.cover_design.archetype==='full_bleed_overlay')source.cover.cover_design.type='illustration';
+        const design=engine.withDesignSpec(source,{keepImagePlan:true});
+        const spec=design.design_spec;
+        const cover=spec.pages[0];
+        cover.editorObjects.push({
+            slotId:'p1.independent',role:'background-decoration',type:'shape',shapeType:'triangle',
+            bounds:{x:2,y:3,width:6,height:7},rotation:25,opacity:.5,style:{fill:'#246648'}
+        },{
+            slotId:'p1.unsupported',role:'background-decoration',type:'shape',shapeType:'custom-path',
+            bounds:{x:2,y:3,width:6,height:7}
+        });
+        const doc=globalThis.ACDLProjectDocument;
+        const project=doc.createThemeDeskDraft(design,{sizePresetId:'desk-standard'},{
+            sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},
+            buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths
+        },{},{allowMissingOriginals:true});
+        const persistence=globalThis.ACDLPersistenceProject;
+        const restored=persistence.deserialize(persistence.serialize(project));
+        const shapes=restored.book.elementsByPage[restored.book.pageInstances[0].id].filter(object=>object.type==='shape');
+        const backgrounds=shapes.filter(object=>object.themeOrigin.slotId.startsWith('p1.background.'));
+        assert.deepEqual(backgrounds.map(object=>object.shapeType),index===0?['rect','rect','rect','rect']:['ellipse']);
+        if(index===0){
+            assert.deepEqual(backgrounds.map(({x,y,width,height})=>[x,y,width,height]),[[0,0,56,48],[56,0,44,48],[0,48,56,52],[56,48,44,52]]);
+            assert.deepEqual(backgrounds.map(object=>object.style.fill),['#F9F6F0','#E3ECE6','#F4E3D7','#E4E8F0']);
+            assert.ok(!cover.editorObjects.some(object=>object.slotId==='p1.background'));
+        }
+        const triangle=shapes.find(object=>object.themeOrigin.slotId==='p1.independent');
+        assert.deepEqual([triangle.shapeType,triangle.rotation,triangle.opacity],['triangle',25,.5]);
+        const audit=doc.describeThemeImportMatches(restored,spec)[0];
+        assert.equal(audit.rules['p1.independent'].status,'matched');
+        assert.equal(audit.rules['p1.unsupported'].status,'missing');
+        assert.match(audit.rules['p1.unsupported'].notes[0],/대응 도형 없음/);
+    }
+});
