@@ -1945,3 +1945,17 @@ test('lavender coast is one catalog choice with the five supplied page backgroun
         }
     }
 });
+
+test('bamboo ink wash is recommended as a cover background with its own palette', () => {
+    const {CoverBackgroundCatalog:catalog,DesignerThemePresets2027:gallery,ACDLDesignerOrchestrator:engine}=engines(null);
+    const id='bg_ink_wash_bamboo';
+    const asset=catalog.get(id);
+    assert.equal(catalog.recommend({title:'대나무 수묵화'},null,0,3)[0].id,id);
+    assert.ok(readFileSync(new URL('template-designer/preview-assets/cover-backgrounds/'+asset.fileName,studio)).length);
+    const draft=gallery.create([],rows=>rows??[]).find(item=>item.set_id==='theme-preset-2027-family-home');
+    const cover=draft.cover.cover_design;
+    const source=engine.selectCoverCandidate(draft,{...cover,coverStyleTokens:{...cover.coverStyleTokens,backgroundAssetId:id}});
+    const pages=engine.withDesignSpec(source).design_spec.pages;
+    assert.equal(pages[0].coverBackgroundAssetId,id);
+    assert.ok(pages.slice(1).every(page=>!page.style.interior?.backgroundAsset));
+});

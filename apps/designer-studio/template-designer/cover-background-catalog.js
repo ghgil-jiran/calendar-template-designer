@@ -4,7 +4,7 @@
     "libraryMeta": {
         "title": "2027 탁상달력 표지 순수 배경 라이브러리",
         "filterApplied": "all",
-        "totalItems": 37,
+        "totalItems": 38,
         "resolutionPx": {
             "width": 650,
             "height": 450
@@ -19,6 +19,41 @@
         "pureBackgroundPolicy": "연도·타이틀·사진 프레임이 포함되지 않은 순수 배경 이미지 에셋"
     },
     "backgrounds": [
+        {
+            "id": "bg_ink_wash_bamboo",
+            "fileName": "bamboo-ink-wash.webp",
+            "category": "ink-wash",
+            "categoryLabel": "수묵화 표지 배경",
+            "title": "대나무 수묵화",
+            "description": "양옆과 상단의 대숲, 중앙의 한지 여백이 살아 있는 수묵화 표지 배경",
+            "tags": [
+                "대나무 수묵화",
+                "대나무",
+                "대숲",
+                "수묵화",
+                "한지",
+                "동양화"
+            ],
+            "activePalette": {
+                "paletteName": "한지·먹·이끼",
+                "colors": [
+                    "#F2EFE5",
+                    "#363832",
+                    "#656B45"
+                ]
+            },
+            "recommendedTextContrast": "dark",
+            "resolutionPx": {
+                "width": 2048,
+                "height": 1417
+            },
+            "contentSafeAreaPx": {
+                "x": 800,
+                "y": 570,
+                "w": 440,
+                "h": 475
+            }
+        },
 {
             "id": "bg_watercolor_lavender_coast",
             "fileName": "lavender-coast-cover.webp",
