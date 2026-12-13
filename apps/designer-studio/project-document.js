@@ -1137,6 +1137,33 @@
     return draft;
   }
 
+  // A source slot can generate several objects. Validate the native calendar or
+  // memo among them, rather than counting a decorative object as a match.
+  function reviewThemeImportRule(source, matches) {
+    let expectedType;
+    switch(source.type) {
+      case 'month-date-strip': expectedType='month-date-strip'; break;
+      case 'memo': expectedType='memo'; break;
+      case 'mini-calendar':
+        expectedType=({'-1':'mini-calendar-prev',0:'mini-calendar',1:'mini-calendar-next'})[source.monthOffset??0];
+        break;
+      default: return null;
+    }
+    const native=matches.find(object=>object.type===expectedType);
+    const notes=[];
+    if(native){
+      if(expectedType==='month-date-strip'){
+        if(native.monthSource!=='page')notes.push('현재 면의 월과 연결되지 않았습니다.');
+        if([1,2].includes(native.style?.dateRows))notes.push('시안에서 가져온 줄 수가 TE 띠력 스타일보다 먼저 적용됩니다.');
+      }
+      if(expectedType==='memo'&&Number.isInteger(source.lines)&&native.lineCount!==source.lines)
+        notes.push(`메모 줄 수가 다릅니다 (${source.lines} → ${native.lineCount??'미지정'}).`);
+    }
+    return {
+      expectedType, status:!native?'missing':notes.length?'review':'matched',notes
+    };
+  }
+
   function describeThemeImportMatches(draft,spec) {
     return mapDeskThemePages(draft,spec).map(({source,target})=>{
       const elements=draft.book.elementsByPage[target.id]??[];
@@ -1153,7 +1180,18 @@
       const gridId=target.role==='monthly-front'?(source.editorObjects??[]).find(object=>object.type==='calendar-grid')?.slotId:null;
       if(gridId)output.push({sourceId:gridId,id:target.id+'.calendar-grid',type:'calendar-grid',
         role:'calendar',bounds:target.overrides?.calendarRegion??draft.template.masters.calendar.calendarRegion});
-      return {pageIndex:source.pageIndex, targetPageId:target.id, output};
+      const nativeById=new Map(elements.map(element=>[element.id,element]));
+      const matchesBySlot=new Map();
+      for(const object of output){
+        if(!object.sourceId||!nativeById.has(object.id))continue;
+        if(!matchesBySlot.has(object.sourceId))matchesBySlot.set(object.sourceId,[]);
+        matchesBySlot.get(object.sourceId).push(nativeById.get(object.id));
+      }
+      const rules=Object.fromEntries((source.editorObjects??[]).flatMap(object=>{
+        const result=reviewThemeImportRule(object,matchesBySlot.get(object.slotId)??[]);
+        return result?[[object.slotId,result]]:[];
+      }));
+      return {pageIndex:source.pageIndex, targetPageId:target.id, output, rules};
     });
   }
 
