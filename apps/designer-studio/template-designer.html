@@ -932,6 +932,11 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     const backdrop=face.querySelector('[data-theme-page-background]')??face.firstElementChild;
                     if(backdrop){
                         const css=getComputedStyle(backdrop), image=css.backgroundImage;
+                        const rgb=/^rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)$/.exec(css.backgroundColor);
+                        if(rgb){
+                            const paper='#'+rgb.slice(1).map(channel=>Number(channel).toString(16).padStart(2,'0')).join('');
+                            surfaceStyles[number]={...surfaceStyles[number],paper};
+                        }
                         if(image!=='none'&&/^[a-z0-9 ,.()%#/+\-]+$/i.test(image)&&!/url\s*\(/i.test(image)){
                             surfaceStyles[number]={...surfaceStyles[number],backgroundCss:image+', '+css.backgroundColor};
                         }
