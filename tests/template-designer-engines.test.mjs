@@ -1312,6 +1312,12 @@ test('family theme cover reverse becomes editable objects in a standard 28-face 
     assert.throws(() => createThemeDeskDraft(design, options, dependencies), /사진 원본/);
     const imported = createThemeDeskDraft(design, options, dependencies,
         {[photo.slotId]: {src: '/test/family-original.webp'}}, {allowMissingOriginals: true});
+    const secondImport = createThemeDeskDraft(design, options, dependencies, {}, {allowMissingOriginals: true});
+    assert.match(imported.template.id, /^tpl-[0-9a-f-]{36}$/);
+    assert.notEqual(imported.template.id, secondImport.template.id);
+    assert.equal(imported.template.themeSource.setId, secondImport.template.themeSource.setId);
+    assert.equal(imported.template.remoteId, undefined);
+    assert.equal(imported.template.remoteStableKey, undefined);
     assert.equal(imported.template.metadata.name, family.title);
     assert.equal(imported.template.metadata.state, 'draft');
     assert.equal(Object.keys(imported.book.elementsByPage).length, 28);
