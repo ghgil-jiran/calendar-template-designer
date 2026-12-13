@@ -1,9 +1,9 @@
 {
   "components": {
     "TE": {
-      "version": "1.1.19",
-      "commit": "d0ea572fc00073ea1e7522ea49b1b2889a5b8316",
-      "fingerprint": "704ec46467389447fb7a58e7679ef17439744e17e488471f55f42b223d1a629d"
+      "version": "1.1.20",
+      "commit": "ace56b756d7cb37fb6f300769cf060d24e2b9807",
+      "fingerprint": "fe86cc6c1b35e7ea851f1fc4bac5d2082aefc27661a18749cc9c62b3924c86c1"
     },
     "RT": {
       "version": "1.0.11",
@@ -16,19 +16,19 @@
       "fingerprint": "667b5a1a41f5a402dbdb157bcb9773efacf6d0c3398ce09249443886e59f28b7"
     },
     "TC": {
-      "version": "1.1.21",
-      "commit": "d0ea572fc00073ea1e7522ea49b1b2889a5b8316",
-      "fingerprint": "79267d5e0fa07b5e1cf003aa9a27635f619b00e9296838e15f0d83fcba5e159e"
+      "version": "1.1.22",
+      "commit": "ace56b756d7cb37fb6f300769cf060d24e2b9807",
+      "fingerprint": "20b5f479148f191ef236d7a0dd747cd7967ea8a87f950ae2b72deaa4b05e9090"
     }
   },
   "integration": {
     "version": "1.0.1",
-    "candidate": 16,
+    "candidate": 17,
     "components": {
       "TE": {
-        "version": "1.1.19",
-        "commit": "d0ea572fc00073ea1e7522ea49b1b2889a5b8316",
-        "fingerprint": "704ec46467389447fb7a58e7679ef17439744e17e488471f55f42b223d1a629d"
+        "version": "1.1.20",
+        "commit": "ace56b756d7cb37fb6f300769cf060d24e2b9807",
+        "fingerprint": "fe86cc6c1b35e7ea851f1fc4bac5d2082aefc27661a18749cc9c62b3924c86c1"
       },
       "RT": {
         "version": "1.0.11",
@@ -41,9 +41,9 @@
         "fingerprint": "667b5a1a41f5a402dbdb157bcb9773efacf6d0c3398ce09249443886e59f28b7"
       },
       "TC": {
-        "version": "1.1.21",
-        "commit": "d0ea572fc00073ea1e7522ea49b1b2889a5b8316",
-        "fingerprint": "79267d5e0fa07b5e1cf003aa9a27635f619b00e9296838e15f0d83fcba5e159e"
+        "version": "1.1.22",
+        "commit": "ace56b756d7cb37fb6f300769cf060d24e2b9807",
+        "fingerprint": "20b5f479148f191ef236d7a0dd747cd7967ea8a87f950ae2b72deaa4b05e9090"
       },
       "W": {
         "version": "8",
@@ -86,7 +86,8 @@
       "e416e9a2b93fd6e1a6007c72924ca6afca262662",
       "1788681da06fd76e6944b2b9a2d5320c0fbf9169",
       "f693e43953d670cd58057d17623b6af795b0c48b",
-      "d0ea572fc00073ea1e7522ea49b1b2889a5b8316"
+      "d0ea572fc00073ea1e7522ea49b1b2889a5b8316",
+      "ace56b756d7cb37fb6f300769cf060d24e2b9807"
     ]
   }
 }
