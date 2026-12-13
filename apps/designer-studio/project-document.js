@@ -810,15 +810,41 @@
       ? [x,y,width,height] : null;
   }
 
+  const themeShapeTypes = new Set(['line','rect','rounded','circle','ellipse','triangle','diamond',
+    'pentagon','hexagon','octagon','star','heart','cross','speech','ribbon','cloud','arch']);
+
+  function themeShapeValues(object) {
+    const shapeType = object.shapeType ?? 'rect';
+    if (!themeShapeTypes.has(shapeType)) return null;
+    const color = value => /^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(value ?? '') ? value : 'transparent';
+    return {
+      shapeType, zIndex:object.role==='cover-rule'?1:0,
+      ...(Number.isFinite(object.rotation)?{rotation:object.rotation}:{}),
+      ...(Number.isFinite(object.opacity)?{opacity:Math.max(0,Math.min(1,object.opacity))}:{}),
+      themeOrigin:{slotId:object.slotId,placement:'transferred'},
+      style:{
+        fill:color(object.style?.fill),stroke:color(object.style?.stroke),
+        strokeWidth:Number.isFinite(object.style?.strokeWidth)?Math.max(0,object.style.strokeWidth):object.role==='scheduler-frame'?1:0,
+        ...(object.role==='scheduler-frame'?{borderRadius:3}:{})
+      }
+    };
+  }
+
+  function themeShapes(source) {
+    return (source.editorObjects ?? []).filter(object => object.type==='shape')
+      .sort((a,b)=>(a.zIndex??0)-(b.zIndex??0))
+      .flatMap(object=>{
+        const bounds=themeBounds(object);
+        const values=themeShapeValues(object);
+        return bounds&&values?[{object,bounds,values}]:[];
+      });
+  }
+
   function themeBackgroundDecorations(source, prefix) {
-    return (source.editorObjects ?? []).flatMap(object => {
-      const bounds = themeBounds(object);
-      if (!bounds || object.type !== 'shape' || object.role !== 'background-decoration') return [];
-      const [x,y,width,height] = bounds;
-      return [{id:`${prefix}.${object.slotId}`,type:'shape',role:object.role,shapeType:'rect',
-        x,y,width,height,zIndex:0,themeOrigin:{slotId:object.slotId,placement:'transferred'},
-        style:{fill:/^#[a-f0-9]{6}$/i.test(object.style?.fill)?object.style.fill:'transparent',strokeWidth:0}}];
-    });
+    return themeShapes(source).filter(({object})=>object.role==='background-decoration')
+      .map(({object,bounds:[x,y,width,height],values})=>({
+        id:`${prefix}.${object.slotId}`,type:'shape',role:object.role,x,y,width,height,...values
+      }));
   }
 
   // Convert the editable source slots, including intentionally empty photo frames.
@@ -976,12 +1002,8 @@
       });
       const slots = source.slots;
       const objects = new Map((source.editorObjects ?? []).map(object => [object.slotId, object]));
-      for(const object of objects.values()){
-        const bounds=themeBounds(object);
-        if(bounds&&object.type==='shape'&&['background-decoration','scheduler-frame','cover-rule'].includes(object.role)){
-          add('shape',object.role,bounds,{themeOrigin:{slotId:object.slotId,placement:'transferred'},
-            shapeType:'rect',zIndex:object.role==='cover-rule'?1:0,style:{fill:/^#[a-f0-9]{6}$/i.test(object.style?.fill)?object.style.fill:'transparent',stroke:/^#[a-f0-9]{6}$/i.test(object.style?.stroke)?object.style.stroke:'transparent',strokeWidth:object.role==='scheduler-frame'?1:0,borderRadius:object.role==='scheduler-frame'?3:0}});
-        }
+      for(const {object,bounds,values} of themeShapes(source)){
+        add('shape',object.role,bounds,values);
       }
       const columns = Math.min(6, Math.max(2, Number(source.composition?.columns) || 4));
       const cardWidth = 92 / columns;
@@ -1147,6 +1169,7 @@
   function reviewThemeImportRule(source, matches) {
     let expectedType;
     switch(source.type) {
+      case 'shape': expectedType='shape'; break;
       case 'calendar-grid': expectedType='calendar-grid'; break;
       case 'month-date-strip': expectedType='month-date-strip'; break;
       case 'memo': expectedType='memo'; break;
@@ -1157,6 +1180,8 @@
     }
     const native=matches.find(object=>object.type===expectedType);
     const notes=[];
+    if(expectedType==='shape'&&!themeShapeValues(source))
+      notes.push('TE 대응 도형 없음 · '+source.shapeType);
     if(native){
       if(expectedType==='calendar-grid'&&themeBounds(source)&&
         !themeBounds(source).every((value,index)=>Math.abs(value-themeBounds(native)?.[index])<0.01))
@@ -1183,7 +1208,7 @@
         ? schedulerIds.find(id=>element.id.startsWith(schedulerPrefix+id.replace(/^p\d+\./,`p${target.number}.`)+'.'))
         : undefined;
       const output=elements.map(element=>({
-        sourceId:element.themeOrigin?.slotId??schedulerSource(element), id:element.id,type:element.type,role:element.role,
+        sourceId:element.themeOrigin?.slotId??schedulerSource(element), id:element.id,type:element.type,role:element.role,shapeType:element.shapeType,
         bounds:{x:element.x,y:element.y,width:element.width,height:element.height},
         assetStatus:element.themeAssetStatus
       }));
