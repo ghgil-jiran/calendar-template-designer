@@ -1648,7 +1648,7 @@ test('monthly back writing layouts preserve lines, titles and widgets when impor
     }
 });
 
-test('family theme uses the common grid and preserves band, schedule lines and cover typography in the draft', async () => {
+test('family theme preserves transferred grid, band, schedule lines and cover typography in the draft', async () => {
     await import('../apps/designer-studio/project-document.js');
     await import('../apps/designer-studio/calendar-domain-bridge.js');
     await import('../apps/designer-studio/theme-import-preview.js');
