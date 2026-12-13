@@ -1648,7 +1648,7 @@ test('monthly back writing layouts preserve lines, titles and widgets when impor
     }
 });
 
-test('family theme preserves transferred grid, band, schedule lines and cover typography in the draft', async () => {
+test('family theme uses the common grid and preserves band, schedule lines and cover typography in the draft', async () => {
     await import('../apps/designer-studio/project-document.js');
     await import('../apps/designer-studio/calendar-domain-bridge.js');
     await import('../apps/designer-studio/theme-import-preview.js');
@@ -1665,6 +1665,8 @@ test('family theme preserves transferred grid, band, schedule lines and cover ty
         sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},
         buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths
     },{},{allowMissingOriginals:true});
+    const audit = new Map(document.describeThemeImportMatches(draft,design.design_spec).map(page => [page.pageIndex,page]));
+    const commonGrid = draft.template.masters.calendar.calendarRegion;
     let entries = 0;
     for(const {source,target} of document.mapDeskThemePages(draft,design.design_spec)){
         const review = globalThis.ACDLThemeImportPreview.build(source,2027,()=>null);
@@ -1672,7 +1674,10 @@ test('family theme preserves transferred grid, band, schedule lines and cover ty
         const bySlot = slotId => elements.find(element=>element.themeOrigin?.slotId===slotId);
         for(const object of review.objects){
             if(object.editorType==='calendar-grid'){
-                assert.deepEqual(target.overrides.calendarRegion,object.frame);
+                assert.equal(target.overrides.calendarRegion,undefined);
+                const page = audit.get(source.pageIndex);
+                assert.deepEqual(page.output.find(item => item.sourceId === object.id).bounds,commonGrid);
+                assert.equal(page.rules[object.id].status,'review');
             }else if(object.role==='background-decoration'||object.role==='schedule-entry'){
                 const element=bySlot(object.id);
                 assert.ok(element,object.id);
@@ -1781,7 +1786,9 @@ test('front memo carries the measured card and four rules into review and draft'
     assert.ok(hasImportedTitle([monthLabel]));
     assert.equal(hasImportedTitle([{...monthLabel,visible:false}]),false);
     assert.equal(hasImportedTitle([{...monthLabel,themeOrigin:undefined}]),false);
-    assert.equal(globalThis.ACDLDeskAcademicShadowRenderer.renderObject(imported),globalThis.ACDLDeskAcademicShadowRenderer.renderObject(reviewed));
+    assert.equal(imported.themeMemo,undefined);
+    assert.equal(document.describeThemeImportMatches(draft,design.design_spec)
+        .find(item=>item.pageIndex===page.pageIndex).rules[note.slotId].status,'review');
 });
 
 test('interior pilot styles reopen consistently and reach editable drafts', async () => {
@@ -2052,12 +2059,12 @@ test('import audit checks native memo, mini calendar direction and editable stri
     const spec=design.design_spec;
     const {source,target}=doc.mapDeskThemePages(draft,spec).find(({source})=>source.pageRole==='month-back');
     source.editorObjects.push(
-        {slotId:'audit.strip',type:'month-date-strip'},
+        {slotId:'audit.strip',type:'month-date-strip',sourceDisplay:{dateRows:2}},
         {slotId:'audit.memo',type:'memo',lines:4},
         {slotId:'audit.previous',type:'mini-calendar',monthOffset:-1}
     );
     draft.book.elementsByPage[target.id].push(
-        {id:'strip',type:'month-date-strip',monthSource:'page',style:{dateRows:2},themeOrigin:{slotId:'audit.strip'}},
+        {id:'strip',type:'month-date-strip',monthSource:'page',themeOrigin:{slotId:'audit.strip'}},
         {id:'memo',type:'memo',lineCount:4,themeOrigin:{slotId:'audit.memo'}},
         {id:'next',type:'mini-calendar-next',themeOrigin:{slotId:'audit.previous'}}
     );
