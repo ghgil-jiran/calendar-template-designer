@@ -1979,3 +1979,23 @@ test('bamboo seasons is a 28-page preset with registered bamboo backgrounds', ()
     assert.equal(draft.draft_layout.image_count,3);
     assert.equal(new Set(pages.filter(page=>page.pageRole==='month-front').map(page=>page.style.interior.accent)).size,4);
 });
+
+test('gallery cover flips use the interior background of the same page as the content', () => {
+    const window=engines(null);
+    const draft=window.DesignerThemePresets2027.bambooSeasons([],rows=>rows??[]);
+    const start=html.indexOf('        function renderDraftFace(');
+    const end=html.indexOf('        function renderDraftFaceContent(',start);
+    const render=vm.runInNewContext(html.slice(start,end)+'\nrenderDraftFace',{
+        window,escapeHtml:String,renderDraftFaceContent:(_item,_dataset,page)=>page.role
+    });
+    for (const [month,back,page,role,asset] of [
+        [0,true,2,'inside-front','annual'],
+        [13,false,27,'inside-back','quiet'],
+        [13,true,28,'back-cover','ending']
+    ]) {
+        const markup=render({month},back,draft);
+        assert.ok(markup.includes(`data-import-object="p${page}.background"`));
+        assert.ok(markup.includes(`bamboo-ink-${asset}.webp`));
+        assert.ok(markup.includes(`>${role}</div>`));
+    }
+});

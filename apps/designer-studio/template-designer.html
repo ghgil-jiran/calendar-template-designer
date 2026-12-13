@@ -3040,9 +3040,10 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         }
 
         function renderDraftFace(item, backFace, dataset = calendarDataset, selectedPage) {
-            const markup=renderDraftFaceContent(item,backFace,dataset,selectedPage);
-            const page=selectedPage??dataset.draft_layout?.pages?.find(face=>face.month===item?.month&&face.role===(backFace?'month-back':'month-front'));
-            if(!page)return markup;
+            const month=item.month;
+            const index=month===0 ? 0 : month===13 ? 26 : month*2;
+            const page=selectedPage??dataset.draft_layout.pages[index+Number(backFace)];
+            const markup=renderDraftFaceContent(item,dataset,page);
             const surface=window.VisualStylist.describePageStyle(dataset,page);
             const interior=surface.interior;
             if(!interior)return markup;
@@ -3056,10 +3057,8 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 ${image?`<span class="theme-interior-decoration" aria-hidden="true" style="${rect(decor)}"><img alt="" src="${escapeHtml(image.src)}"></span>`:''}</div>`;
         }
 
-        function renderDraftFaceContent(item, backFace, dataset = calendarDataset, selectedPage) {
+        function renderDraftFaceContent(item, dataset, page) {
             const month = item.month;
-            const index = month === 0 ? 0 : month === 13 ? 26 : month * 2;
-            const page = selectedPage ?? dataset.draft_layout.pages[index + Number(backFace)];
             const composition = window.LayoutArchitect.reviewComposition(page,dataset);
             if (composition.schedulerLayout) return renderSchedulerFace(composition,dataset,page);
             const backStyle = window.VisualStylist.reviewFaceStyle(dataset,page);
