@@ -911,6 +911,7 @@
     }
     const draft = createProject({ ...options, year, startMonth, type: 'desk',
       template: 'minimal', frontInsertCount: 0, rearInsertCount: 0 }, dependencies);
+    draft.template.id = `tpl-${root.crypto.randomUUID()}`;
     const mapping = mapDeskThemePages(draft, spec);
     const timeline = spec.pages.find(page=>page.pageRole==='inside-front')?.arrangement==='family-timeline';
     if(timeline) applyFamilyTimeline(draft, spec, resolvedPhotos, { allowMissingOriginals });
