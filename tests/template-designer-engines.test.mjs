@@ -1999,3 +1999,28 @@ test('gallery cover flips use the interior background of the same page as the co
         assert.ok(markup.includes(`>${role}</div>`));
     }
 });
+
+test('a block cover transfers its paper and both editable decorations', () => {
+    const {DesignerThemePresets2027:gallery,ACDLDesignerOrchestrator:engine}=engines(null);
+    const draft=gallery.create([],rows=>rows??[])[0];
+    const style=draft.cover.cover_design.coverStyleTokens;
+    Object.assign(style,{backgroundType:'blocks',backgroundAssetId:undefined,paper:'#FBF1DF',accent:'#8FAAAF',backgroundDesign:{boundary:53}});
+    const cover=engine.withDesignSpec(draft).design_spec.pages[0];
+    assert.equal(cover.style.background.css,'#FBF1DF');
+    assert.ok(cover.editorObjects.find(object=>object.slotId==='p1.background.block-left'));
+    assert.ok(cover.editorObjects.find(object=>object.slotId==='p1.background.block-bottom'));
+});
+
+test('changing the imported desk grid through the common control updates the master and all months', () => {
+    const source=readFileSync(new URL('features/object-editing.js',studio),'utf8');
+    const start=source.indexOf('function applyCommonCalendarRegion()');
+    const end=source.indexOf('function startCalendarPointer(',start);
+    const region={x:4,y:17,width:91,height:76};
+    const pages=Array.from({length:12},()=>({role:'monthly-front',overrides:{calendarRegion:{...region},themeWeekdayFill:'#ffffff'}}));
+    const project={productType:{category:'desk'},template:{masters:{calendar:{}}},book:{pageInstances:pages}};
+    vm.runInNewContext(source.slice(start,end)+'\napplyCommonCalendarRegion();',{
+        project,calendarRegion:()=>region,selectedPage:()=>pages[0],monthTitleEditing:false
+    });
+    assert.deepEqual({...project.template.masters.calendar.calendarRegion},region);
+    assert.ok(pages.every(page=>!page.overrides.calendarRegion&&page.overrides.themeWeekdayFill));
+});

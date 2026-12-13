@@ -267,8 +267,12 @@
         const cover = page.role === 'cover' ? draft.cover?.cover_design : null;
         const month = page.month ? draft.months?.find(entry => entry.month === page.month) : null;
         const shared = draft.global_style_lock ?? {};
+        const tokens=cover?.coverStyleTokens;
+        const paper=tokens?.paper??cover?.paper??shared.paper_bg??'#F5F1E8';
+        // Block decorations are transferred as separate shapes on top of this base.
+        const css=tokens?.backgroundType==='blocks'&&hex(paper)?paper:undefined;
         return {
-            background: {pattern: cover?.background ?? 'solid', color: cover?.paper ?? shared.paper_bg ?? '#F5F1E8'},
+            background: {pattern: tokens?.backgroundType??cover?.background??'solid',color:paper,...(css?{css}:{})},
             ink: cover?.ink ?? shared.ink_primary ?? '#23211E',
             ...(cover?.accent || month?.accent ? {accent: cover?.accent ?? month.accent} : {}),
             ...(cover?.titleStyle ? {titleStyle: cover.titleStyle} : {}),
