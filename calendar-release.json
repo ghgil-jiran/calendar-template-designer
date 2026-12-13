@@ -1,14 +1,14 @@
 {
   "components": {
     "TE": {
-      "version": "1.1.23",
-      "commit": "75f3a607407737ac96f5dba1c2e9332d11d4a889",
-      "fingerprint": "3a555e9ea3822233821e3ef4179bb3079501dde7b24c85867d5d5de27fa18fe3"
+      "version": "1.1.24",
+      "commit": "6e9aad44ec5fa9a86c81f805c24a757782bd8ad2",
+      "fingerprint": "77667dcce467f9ab97c4dd3b05eb154c907fe3910d0fbe8be15ff0c8735e2453"
     },
     "RT": {
-      "version": "1.0.14",
-      "commit": "75f3a607407737ac96f5dba1c2e9332d11d4a889",
-      "fingerprint": "f0f595daf24081bbeeaeb5dabb70aa02b2f928215d754ef067c572c0d6e468d6"
+      "version": "1.0.15",
+      "commit": "6e9aad44ec5fa9a86c81f805c24a757782bd8ad2",
+      "fingerprint": "2099c619ca77f45c69b59c8247950538a704607718eea71f02bc06df958e95ca"
     },
     "UE": {
       "version": "0.1.5",
@@ -16,24 +16,24 @@
       "fingerprint": "7b9262429732d91bb58647a693ff5e344d29676ede0283493a85350ace1ea0f8"
     },
     "TC": {
-      "version": "1.1.28",
-      "commit": "75f3a607407737ac96f5dba1c2e9332d11d4a889",
-      "fingerprint": "6e045c4146ff634d976207622cf955485c8e3ad4e8357da3d629d958b5a6a448"
+      "version": "1.1.29",
+      "commit": "6e9aad44ec5fa9a86c81f805c24a757782bd8ad2",
+      "fingerprint": "58c08c06f00f19ea3882c7ae212b9cc6b4cd2e2fc560f4a96ee896f66a2a99a2"
     }
   },
   "integration": {
     "version": "1.0.1",
-    "candidate": 26,
+    "candidate": 27,
     "components": {
       "TE": {
-        "version": "1.1.23",
-        "commit": "75f3a607407737ac96f5dba1c2e9332d11d4a889",
-        "fingerprint": "3a555e9ea3822233821e3ef4179bb3079501dde7b24c85867d5d5de27fa18fe3"
+        "version": "1.1.24",
+        "commit": "6e9aad44ec5fa9a86c81f805c24a757782bd8ad2",
+        "fingerprint": "77667dcce467f9ab97c4dd3b05eb154c907fe3910d0fbe8be15ff0c8735e2453"
       },
       "RT": {
-        "version": "1.0.14",
-        "commit": "75f3a607407737ac96f5dba1c2e9332d11d4a889",
-        "fingerprint": "f0f595daf24081bbeeaeb5dabb70aa02b2f928215d754ef067c572c0d6e468d6"
+        "version": "1.0.15",
+        "commit": "6e9aad44ec5fa9a86c81f805c24a757782bd8ad2",
+        "fingerprint": "2099c619ca77f45c69b59c8247950538a704607718eea71f02bc06df958e95ca"
       },
       "UE": {
         "version": "0.1.5",
@@ -41,9 +41,9 @@
         "fingerprint": "7b9262429732d91bb58647a693ff5e344d29676ede0283493a85350ace1ea0f8"
       },
       "TC": {
-        "version": "1.1.28",
-        "commit": "75f3a607407737ac96f5dba1c2e9332d11d4a889",
-        "fingerprint": "6e045c4146ff634d976207622cf955485c8e3ad4e8357da3d629d958b5a6a448"
+        "version": "1.1.29",
+        "commit": "6e9aad44ec5fa9a86c81f805c24a757782bd8ad2",
+        "fingerprint": "58c08c06f00f19ea3882c7ae212b9cc6b4cd2e2fc560f4a96ee896f66a2a99a2"
       },
       "W": {
         "version": "8",
@@ -95,7 +95,8 @@
       "a58e8ce55757cacb96d3c094438503f25b7bfa19",
       "a301c8bb23c841000b437e14df129d4c791521f9",
       "e7f2b088585b537c06e29e33c4e6113d6536f276",
-      "75f3a607407737ac96f5dba1c2e9332d11d4a889"
+      "75f3a607407737ac96f5dba1c2e9332d11d4a889",
+      "6e9aad44ec5fa9a86c81f805c24a757782bd8ad2"
     ]
   }
 }
