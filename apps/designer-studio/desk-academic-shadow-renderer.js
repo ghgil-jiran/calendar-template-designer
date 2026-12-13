@@ -153,10 +153,19 @@
       const lines=Array.from({length:Math.max(0,Math.min(20,Number(memo?.lines)||0))},()=>'<span style="flex:1;border-bottom:1px solid #c3cbd0"></span>').join('');
       return `<div class="theme-import-memo" aria-label="메모 영역" style="height:100%;display:flex;flex-direction:column;background:${fill}">${memo?.title?`<b>${escapeHtml(memo.title)}</b>`:''}${lines}</div>`;
     }
-    if(object.type==='shape'&&['background-decoration','scheduler-frame','cover-rule'].includes(object.role)){
+    if(object.type==='shape'){
       const fill=/^#[a-f0-9]{6}$/i.test(object.style?.fill)?object.style.fill:'transparent';
       const stroke=/^#[a-f0-9]{6}$/i.test(object.style?.stroke)?object.style.stroke:'transparent';
-      return `<div style="width:100%;height:100%;background:${fill};border:${Number(object.style?.strokeWidth)||0}px solid ${stroke};border-radius:${object.role==='scheduler-frame'?'.6cqw':'0'}"></div>`;
+      const type=object.shapeType??'rect';
+      if(type.startsWith('background-')) return '';
+      const clip={triangle:'polygon(50% 4%,96% 94%,4% 94%)',diamond:'polygon(50% 3%,97% 50%,50% 97%,3% 50%)',
+        pentagon:'polygon(50% 3%,97% 38%,79% 94%,21% 94%,3% 38%)',hexagon:'polygon(25% 4%,75% 4%,98% 50%,75% 96%,25% 96%,2% 50%)',
+        octagon:'polygon(30% 3%,70% 3%,97% 30%,97% 70%,70% 97%,30% 97%,3% 70%,3% 30%)'}[type];
+      const radius=['ellipse','circle'].includes(type)?'50%':object.role==='scheduler-frame'||type==='rounded'?'.6cqw':'0';
+      const width=Number(object.style?.strokeWidth)||0;
+      const rotation=Number(object.rotation)||0;
+      const opacity=Number.isFinite(object.opacity)?Math.max(0,Math.min(1,object.opacity)):1;
+      return `<div style="width:100%;height:100%;background:${fill};border:${width}px solid ${stroke};border-radius:${radius};opacity:${opacity};transform:rotate(${rotation}deg);${clip?`clip-path:${clip}`:''}"></div>`;
     }
     if (object.type === 'monthly-schedule') {
       if(Number.isInteger(object.payload.entry))return '<div class="shadow-object" style="border-bottom:1px solid #cbd4c8;height:100%"></div>';
