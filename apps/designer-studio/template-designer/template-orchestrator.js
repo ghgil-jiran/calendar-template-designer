@@ -288,6 +288,8 @@
             ...(slot.gridStyle?{gridStyle:slot.gridStyle}:{}),
             ...(slot.yearStyle?{yearStyle:slot.yearStyle}:{}),
             ...(slot.shapeType?{shapeType:slot.shapeType}:{}),
+            ...(Number.isFinite(slot.rotation)?{rotation:slot.rotation}:{}),
+            ...(Number.isFinite(slot.opacity)?{opacity:slot.opacity}:{}),
             ...(slot.style?{style:slot.style}:{}),
             ...(slot.fit?{fit:slot.fit}:{}),
             ...(slot.type==='memo'?{memoLayout:slot.memoLayout,habitRows:slot.habitRows,title:slot.title,lines:slot.lines,themeMemo:slot.themeMemo}:{}),
@@ -298,15 +300,50 @@
             issues:[...(!type?['type']:[]),...(!placed?['bounds']:[]),...(slot.previewAsset?['artwork']:[])]};
     }
 
+    function coverBackgroundSlots(tokens, asset) {
+        const shape = (id, shapeType, xPct, yPct, wPct, hPct, fill, zIndex, opacity = 1) => ({
+            slotId:`p1.background.${id}`, role:'background-decoration', type:'shape',
+            shapeType, xPct, yPct, wPct, hPct, zIndex, opacity, style:{fill,strokeWidth:0}
+        });
+        if (asset) {
+            const {columnWidths, rowHeights} = asset.composition ?? {};
+            if (columnWidths && rowHeights) {
+                return rowHeights.flatMap((height,row) => columnWidths.map((width,column) => {
+                    const index = row * columnWidths.length + column;
+                    const x = columnWidths.slice(0,column).reduce((sum,value)=>sum+value,0);
+                    const y = rowHeights.slice(0,row).reduce((sum,value)=>sum+value,0);
+                    return shape(index+1,'rect',x,y,width,height,asset.activePalette.colors[index],-1);
+                }));
+            }
+            return [{slotId:'p1.background',role:'cover-background',type:'illustration',
+                xPct:0,yPct:0,wPct:100,hPct:100,zIndex:-1,
+                previewBindings:[{assetId:asset.id,usage:'cover-background'}]}];
+        }
+        const {backgroundType,backgroundDesign,paper,accent} = tokens;
+        if (!backgroundType || ['none','solid'].includes(backgroundType)) return [];
+        if (backgroundDesign && [paper,accent].every(color=>/^#[a-f0-9]{6}$/i.test(color))) {
+            const clamp = (value,min,max,fallback) => Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
+            const boundary = clamp(backgroundDesign.boundary,28,76,53);
+            const intensity = clamp(backgroundDesign.intensity,15,32,18)/100;
+            const tint = '#'+[1,3,5].map(i=>Math.round(parseInt(paper.slice(i,i+2),16)*(1-intensity)
+                +parseInt(accent.slice(i,i+2),16)*intensity).toString(16).padStart(2,'0')).join('');
+            if (backgroundType==='blocks') return [
+                shape('block-left','rect',0,0,boundary,100,tint,-3),
+                shape('block-bottom','rect',boundary,70,100-boundary,30,accent,-2,.23)
+            ];
+            if (backgroundType==='ribbon') return [shape('ribbon','rect',0,boundary-11,100,22,tint,-1)];
+            if (backgroundType==='arc') return [shape('arc','ellipse',82-boundary,52,2*boundary,106,tint,-1)];
+        }
+        return [shape(backgroundType,'background-'+backgroundType,0,0,100,100,'transparent',-1)];
+    }
+
     function coverEditorSlots(draft, slots) {
         const design = draft.cover?.cover_design;
         if (!design?.wireframe) return slots;
         const tokens = design.coverStyleTokens ?? {};
         const background = window.CoverBackgroundCatalog?.get(tokens.backgroundAssetId);
-        const result = background ? [{
-            slotId:'p1.background',role:'cover-background',type:'illustration',xPct:0,yPct:0,wPct:100,hPct:100,zIndex:-1,
-            previewBindings:[{assetId:background.id,usage:'cover-background'}]
-        }] : [];
+        const fullPhoto=design.archetype==='full_bleed_overlay'&&design.type!=='illustration';
+        const result = fullPhoto&&!background ? [] : coverBackgroundSlots(tokens, background);
         for (const slot of slots) {
             if (design.yearOnly && slot.role !== 'year') continue;
             if (slot.role === 'year') {
@@ -442,18 +479,6 @@
                     editorSlots.unshift({slotId:`p${page.number}.header-band`,role:'background-decoration',type:'shape',
                         xPct:0,yPct:0,wPct:100,hPct:20,zIndex:-1,shapeType:'rect',style:{fill,strokeWidth:0}});
                 }
-            }
-            const coverTokens=draft.cover?.cover_design?.coverStyleTokens;
-            if(page.role==='cover'&&coverTokens?.backgroundType==='blocks'&&coverTokens.backgroundDesign&&
-                [coverTokens.paper,coverTokens.accent].every(color=>/^#[a-f0-9]{6}$/i.test(color))){
-                const {boundary=53,intensity=18}=coverTokens.backgroundDesign;
-                const split=Math.min(76,Math.max(28,Number(boundary)||53));
-                const mix=amount=>'#'+[1,3,5].map(i=>Math.round(parseInt(coverTokens.paper.slice(i,i+2),16)*(1-amount)
-                    +parseInt(coverTokens.accent.slice(i,i+2),16)*amount).toString(16).padStart(2,'0')).join('');
-                editorSlots.unshift({slotId:'p1.background.block-left',type:'shape',role:'background-decoration',shapeType:'rect',
-                    zIndex:-3,xPct:0,yPct:0,wPct:split,hPct:100,style:{fill:mix(Math.min(32,Math.max(15,Number(intensity)||18))/100),strokeWidth:0}},
-                    {slotId:'p1.background.block-bottom',type:'shape',role:'background-decoration',shapeType:'rect',
-                    zIndex:-2,xPct:split,yPct:70,wPct:100-split,hPct:30,style:{fill:mix(.23),strokeWidth:0}});
             }
             const interior=pageStyle.interior;
             if(interior){
