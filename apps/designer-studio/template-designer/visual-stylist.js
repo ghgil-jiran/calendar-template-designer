@@ -128,7 +128,8 @@
         const asset=window.CoverBackgroundCatalog?.get(tokens.backgroundAssetId);
         const palette=asset?.activePalette?.colors?.filter(hex) ?? [];
         const fullPhoto=design.archetype==='full_bleed_overlay'&&design.type!=='illustration';
-        if(fullPhoto&&!asset?.interiorTreatment&&!asset?.pageBackgrounds){
+        const assetStyle=!asset?.optInPageBackgrounds||tokens.pageBackgroundSetId===asset.id ? asset : null;
+        if(fullPhoto&&!assetStyle?.interiorTreatment&&!assetStyle?.pageBackgrounds){
             const paper=draft.global_style_lock?.paper_bg;
             return {paper:hex(paper)?paper:'#faf6ed',accent:monthPrimary(draft,0),type:'photo',key:'full-photo'};
         }
@@ -138,9 +139,9 @@
             accent:palette[1] ?? (hex(tokens.accent)?tokens.accent:'#45645a'),
             type:asset?.category ?? tokens.backgroundType ?? 'solid',
             assetId:tokens.backgroundAssetId ?? null,
-            treatment:asset?.interiorTreatment,
-            pageBackgrounds:asset?.pageBackgrounds,
-            key:JSON.stringify([tokens.paper,tokens.accent,tokens.backgroundType,tokens.backgroundAssetId,tokens.backgroundDesign])
+            treatment:assetStyle?.interiorTreatment,
+            pageBackgrounds:assetStyle?.pageBackgrounds,
+            key:JSON.stringify([tokens.paper,tokens.accent,tokens.backgroundType,tokens.backgroundAssetId,tokens.pageBackgroundSetId,tokens.backgroundDesign])
         };
     }
 

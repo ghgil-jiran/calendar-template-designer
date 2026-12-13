@@ -15,6 +15,38 @@
         {"id":"theme-preset-2027-plant-observation","category":"스페셜 테마 달력","title":"창가 식물 관찰첩","description":"잎과 꽃의 생김새를 알아볼 수 있는 도판으로 시작해, 월별 관찰 날짜와 잎·줄기의 변화를 사진이나 스케치로 남기는 주제 달력.","coverSubtitle":"잎과 꽃의 생김새를 가까이서 보며 보낸 한 해","archetype":"index_grid_12","coverType":"illustration","coverCount":0,"insideFront":"scheduler","insideBack":"scheduler","front":"2","back":"10","imageCount":1,"style":"editorial","assetDirection":"잎·꽃·줄기의 형태를 볼 수 있는 세로 도판","insideHeading":"열두 가지 관찰 주제","closingHeading":"나의 관찰 색인","closingFields":["장소","날짜","사진·스케치 번호"],"ending":"이름을 몰라도 눈길은 오래 머물렀다.","accent":"#55704C","paper":"#F3F4E5","months":[["실내 잎의 앞뒤","한 잎의 앞면과 뒷면 색을 비교해요."],["겨울 줄기의 마디","잎이 달리는 자리를 가까이 그려요."],["새잎이 펼쳐지는 날","새잎 가장자리의 말림을 적어요."],["튤립의 꽃잎 실루엣","정면과 옆모습의 윤곽을 각각 그려요."],["작은 꽃이 모일 때","한 송이처럼 보이는 부분을 자세히 살펴요."],["그늘의 초록","밝은 곳과 그늘에서 같은 잎의 색을 비교해요."],["구멍 난 잎의 모양","잎의 갈라짐과 구멍이 놓인 위치를 그려요."],["잎맥이 향하는 길","가장 굵은 잎맥에서 갈라지는 방향을 기록해요."],["화분 표면의 변화","관찰 전후 흙의 색과 상태를 적어요."],["낙엽의 가장자리","둥근 가장자리와 톱니 모양을 비교해요."],["마른 꽃의 그림자","빛의 방향을 바꿔 윤곽을 기록해요."],["식물 사진의 순서","올해 기록을 날짜순으로 정리해요."]],"insideFields":"꽃 · 잎 · 줄기 · 열매","requiredSubjects":["식물","꽃","잎"],"coverSupportingImage":true}
     ];
 
+    function bambooSeasons(referenceMonths, normalizeHabitRows) {
+        const engine = window.ACDLDesignerOrchestrator;
+        const id = 'theme-preset-2027-bamboo-seasons';
+        const context = engine.createContext({
+            title:'대숲의 사계', description:'한지 위 먹의 농담으로 기록하는 열두 달',
+            coverType:'type', coverCount:0, coverArchetype:'year_only_focus', language:'ko',
+            insideFront:'annual', front:'1', back:'2', insideBack:'scheduler',
+            imageCount:3, imageCountMode:'fixed'
+        });
+        const draft = engine.generateDraft(context,id,referenceMonths,normalizeHabitRows);
+        const design = draft.cover.cover_design;
+        const year = design.wireframe.slots.find(slot=>slot.role==='year');
+        const slots = [
+            {...year,xPct:35,yPct:43,wPct:30,hPct:19},
+            {role:'title',xPct:33,yPct:64,wPct:34,hPct:9,zIndex:3}
+        ];
+        const palette = {paper:'#F2EFE5',ink:'#363832',accent:'#656B45'};
+        return engine.prepareDraft({
+            ...draft, preset_registered:true, preset_category:'수묵화',
+            global_style_lock:{...draft.global_style_lock,paper_bg:palette.paper},
+            cover:{...draft.cover,cover_design:{
+                ...design,yearOnly:false,
+                artDirection:{...design.artDirection,elements:slots.map(slot=>slot.role)},
+                wireframe:{...design.wireframe,slots},
+                coverStyleTokens:{...design.coverStyleTokens,...palette,yearTreatment:'serif',backgroundAssetId:'bg_ink_wash_bamboo',pageBackgroundSetId:'bg_ink_wash_bamboo'}
+            }},
+            inside_copy:{frontTitle:'한눈에 보는 대숲의 사계',backTitle:'대숲에서 보낸 한 해'},
+            month_back_design:{variant:'strip-collage'},
+            back_cover:{title:'고요히, 곧게'}
+        });
+    }
+
     function create(referenceMonths, normalizeHabitRows) {
         const engine = window.ACDLDesignerOrchestrator;
         return collection.map(entry => {
@@ -46,5 +78,5 @@
             });
         });
     }
-    window.DesignerThemePresets2027 = Object.freeze({create});
+    window.DesignerThemePresets2027 = Object.freeze({create, bambooSeasons});
 })();

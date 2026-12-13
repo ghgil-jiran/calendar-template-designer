@@ -42,6 +42,45 @@
                     "#656B45"
                 ]
             },
+            "optInPageBackgrounds": true,
+            "interiorTreatment": {
+                "accentByMonth": [
+                    "#395361",
+                    "#395361",
+                    "#53633F",
+                    "#53633F",
+                    "#53633F",
+                    "#365761",
+                    "#365761",
+                    "#365761",
+                    "#6D5044",
+                    "#6D5044",
+                    "#6D5044",
+                    "#395361"
+                ]
+            },
+            "pageBackgrounds": {
+                "inside-front": {
+                    "id": "bg_ink_wash_bamboo_inside-front",
+                    "fileName": "bamboo-ink-annual.webp"
+                },
+                "month-front": {
+                    "id": "bg_ink_wash_bamboo_month-front",
+                    "fileName": "bamboo-ink-quiet.webp"
+                },
+                "month-back": {
+                    "id": "bg_ink_wash_bamboo_month-back",
+                    "fileName": "bamboo-ink-photo.webp"
+                },
+                "inside-back": {
+                    "id": "bg_ink_wash_bamboo_inside-back",
+                    "fileName": "bamboo-ink-quiet.webp"
+                },
+                "back-cover": {
+                    "id": "bg_ink_wash_bamboo_back-cover",
+                    "fileName": "bamboo-ink-ending.webp"
+                }
+            },
             "recommendedTextContrast": "dark",
             "resolutionPx": {
                 "width": 2048,

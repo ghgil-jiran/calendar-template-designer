@@ -1959,3 +1959,23 @@ test('bamboo ink wash is recommended as a cover background with its own palette'
     assert.equal(pages[0].coverBackgroundAssetId,id);
     assert.ok(pages.slice(1).every(page=>!page.style.interior?.backgroundAsset));
 });
+
+test('bamboo seasons is a 28-page preset with registered bamboo backgrounds', () => {
+    const {CoverBackgroundCatalog:catalog,DesignerThemePresets2027:gallery,ACDLDesignerOrchestrator:engine}=engines(null);
+    const id='bg_ink_wash_bamboo';
+    const draft=gallery.bambooSeasons([],rows=>rows??[]);
+    const pages=engine.withDesignSpec(JSON.parse(JSON.stringify(draft))).design_spec.pages;
+    assert.equal(draft.preset_registered,true);
+    assert.equal(pages.length,28);
+    assert.equal(pages[0].coverBackgroundAssetId,id);
+    const {pageBackgrounds}=catalog.get(id);
+    for(const page of pages.slice(1)){
+        const asset=pageBackgrounds[page.pageRole];
+        assert.ok(asset,page.pageRole);
+        assert.equal(page.style.interior.backgroundAsset.id,asset.id);
+        assert.ok(readFileSync(new URL('template-designer/preview-assets/cover-backgrounds/'+asset.fileName,studio)).length);
+    }
+    assert.equal(draft.draft_layout.month_back,'2');
+    assert.equal(draft.draft_layout.image_count,3);
+    assert.equal(new Set(pages.filter(page=>page.pageRole==='month-front').map(page=>page.style.interior.accent)).size,4);
+});

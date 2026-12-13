@@ -702,21 +702,21 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
     <script src="./template-designer/preview-asset-catalog.js?v=408"></script>
     <script src="./template-designer/preview-assets.js?v=cover-photo-layer1"></script>
     <script src="./template-designer/year-assets.js?v=visual-typography1"></script>
-    <script src="./template-designer/cover-background-catalog.js?v=bamboo-cover1"></script>
+    <script src="./template-designer/cover-background-catalog.js?v=bamboo-seasons1"></script>
     <script src="./template-designer/cover-art-director.js?v=cover-photo-layer1"></script>
     <script src="./template-designer/theme-profiles.js?v=theme-registration1"></script>
     <script src="./template-designer/theme-curator.js?v=cover-year-calendar1"></script>
     <script src="./template-designer/scheduler-layouts.js?v=annual2"></script>
     <script src="./template-designer/layout-architect.js?v=ink-dot1"></script>
     <script src="./template-designer/theme-copywriter.js?v=cover-review-actions1"></script>
-    <script src="./template-designer/visual-stylist.js?v=lavender-set1"></script>
+    <script src="./template-designer/visual-stylist.js?v=bamboo-seasons1"></script>
     <script src="./shared-screen-memo.js?v=month-back4"></script>
     <link rel="stylesheet" href="./desk-academic-shadow-renderer.css">
     <script src="./calendar-domain-bridge.js"></script>
     <script src="./desk-academic-shadow-renderer.js?v=month-back3"></script>
     <script src="./theme-import-preview.js?v=month-back3"></script>
     <script src="./template-designer/template-orchestrator.js?v=lavender-set1"></script>
-    <script src="./template-designer/theme-presets-2027.js?v=preset-defaults1"></script>
+    <script src="./template-designer/theme-presets-2027.js?v=bamboo-seasons1"></script>
     <script src="./template-designer/theme-curator-asset-bundles-2027.js?v=theme-catalog1"></script>
     <script src="./template-designer/theme-curator-bundle-presets.js?v=20261206.bundle-presets1"></script>
     <script src="./template-designer/theme-curator-review.js?v=layout-handoff1"></script>
@@ -851,6 +851,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         let activeFilter = 'all';
 
         CALENDAR_SETS_REGISTRY.push(...window.DesignerThemePresets2027.create(CALENDAR_SETS_REGISTRY[0].months,normalizeHabitRows));
+        CALENDAR_SETS_REGISTRY.push(window.DesignerThemePresets2027.bambooSeasons(CALENDAR_SETS_REGISTRY[0].months,normalizeHabitRows));
         const builtInCount = CALENDAR_SETS_REGISTRY.length;
         const storageChannel = 'template-designer-storage';
         const importReviewMode = new URLSearchParams(location.search).get('view') === 'import-review';
