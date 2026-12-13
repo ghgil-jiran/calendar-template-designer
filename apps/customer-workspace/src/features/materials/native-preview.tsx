@@ -89,7 +89,8 @@ export function NativePreview({project,pageId,compact=false,guides=false,showAss
    })));
    if(!alive)return;
    const style=document.createElement('style');
-   style.textContent=':host{display:block;overflow:'+(guides?'visible':'hidden')+'}.page{font-family:Arial,"Noto Sans KR",sans-serif;width:'+designWidth+'px!important;'+(poster?'height:'+designHeight+'px!important;':'')+'max-width:none!important;margin:0!important;box-shadow:none!important;transform-origin:top left}.editor-only,.non-output,.cover-role-badge{display:none!important}.page.editor-bleed-visible .binding{z-index:1000}'+(guides?'.page.editor-bleed-visible{outline:0!important}.page.editor-bleed-visible::before,.page.editor-bleed-visible::after{display:none!important}':'.page .binding{display:none!important}');
+   // Keep the workspace's aggressive wrapping outside the authored page.
+   style.textContent=':host{display:block;overflow:'+(guides?'visible':'hidden')+'}.page{font-family:Arial,"Noto Sans KR",sans-serif;width:'+designWidth+'px!important;'+(poster?'height:'+designHeight+'px!important;':'')+'max-width:none!important;margin:0!important;box-shadow:none!important;transform-origin:top left;overflow-wrap:normal;word-break:normal}.editor-only,.non-output,.cover-role-badge{display:none!important}.page.editor-bleed-visible .binding{z-index:1000}'+(guides?'.page.editor-bleed-visible{outline:0!important}.page.editor-bleed-visible::before,.page.editor-bleed-visible::after{display:none!important}':'.page .binding{display:none!important}');
    const page=document.createElement('div');
    page.id='page';
    shadow.append(style,page);
