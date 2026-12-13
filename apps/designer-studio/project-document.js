@@ -922,6 +922,14 @@
       source.pageRole === 'month-front' && source.slots.some(slot => slot.role === 'memo'))
       ? { x: 4, y: 13, width: 60, height: 82 } : { x: 4, y: 13, width: 92, height: 82 };
 
+    const gridBounds = mapping.filter(({ target }) => target.role === 'monthly-front').map(({ source }) =>
+      themeBounds(source.editorObjects?.find(object => object.type === 'calendar-grid')));
+    const commonGrid = gridBounds[0];
+    if (commonGrid && gridBounds.every(bounds => bounds?.every((value, index) => Math.abs(value - commonGrid[index]) < 0.01))) {
+      const [x, y, width, height] = commonGrid;
+      draft.template.masters.calendar.calendarRegion = { x, y, width, height };
+    }
+
     const numberPage=mapping.find(({source})=>source.arrangement==='number-month')?.source;
     if(numberPage){
       const calendar=draft.template.masters.calendar;
@@ -967,10 +975,6 @@
       });
       const slots = source.slots;
       const objects = new Map((source.editorObjects ?? []).map(object => [object.slotId, object]));
-      if(target.role==='monthly-front'&&source.arrangement!=='number-month'){
-        const grid=source.editorObjects?.find(object=>object.type==='calendar-grid');
-        if(themeBounds(grid))target.overrides.calendarRegion={...grid.bounds};
-      }
       for(const object of objects.values()){
         const bounds=themeBounds(object);
         if(bounds&&object.type==='shape'&&['background-decoration','scheduler-frame','cover-rule'].includes(object.role)){
@@ -1061,14 +1065,14 @@
         const received=objects.get(memoSlot.slotId);
         const lines=received?.lines??memoSlot.lines;
         add('memo','memo',bounds,{memoLayout:'lines',title:'',hideTitle:Number.isInteger(lines),lineCount:lines??6,
-          ...(received?.themeMemo?{themeMemo:received.themeMemo}:{}),...origin(memoSlot)});
+          ...origin(memoSlot)});
       }
       const strip = slots.find(slot => slot.role === 'date-strip');
       if (strip) {
         const display = objects.get(strip.slotId)?.settings;
         add('month-date-strip','month-date-strip',boundsFor(strip,[4,82,92,12]),{
           monthSource:'page', showDate:display?.showDate ?? true, showWeekday:display?.showWeekday ?? true,
-          style:{dateRows:objects.get(strip.slotId)?.sourceDisplay?.dateRows}, ...origin(strip)
+          ...origin(strip)
         });
       }
       const minis=(source.editorObjects??[]).filter(object=>object.type==='mini-calendar');
@@ -1142,6 +1146,7 @@
   function reviewThemeImportRule(source, matches) {
     let expectedType;
     switch(source.type) {
+      case 'calendar-grid': expectedType='calendar-grid'; break;
       case 'month-date-strip': expectedType='month-date-strip'; break;
       case 'memo': expectedType='memo'; break;
       case 'mini-calendar':
@@ -1152,10 +1157,14 @@
     const native=matches.find(object=>object.type===expectedType);
     const notes=[];
     if(native){
+      if(expectedType==='calendar-grid'&&themeBounds(source)&&
+        !themeBounds(source).every((value,index)=>Math.abs(value-themeBounds(native)?.[index])<0.01))
+        notes.push('격자 위치·크기 매칭 없음 · TE 공통 월력 설정을 사용합니다.');
       if(expectedType==='month-date-strip'){
         if(native.monthSource!=='page')notes.push('현재 면의 월과 연결되지 않았습니다.');
-        if([1,2].includes(native.style?.dateRows))notes.push('시안에서 가져온 줄 수가 TE 띠력 스타일보다 먼저 적용됩니다.');
+        if([1,2].includes(source.sourceDisplay?.dateRows))notes.push('날짜 줄 수 매칭 없음 · TE 기본 띠력 스타일을 사용합니다.');
       }
+      if(expectedType==='memo'&&source.themeMemo)notes.push('미리보기 메모 줄 위치와 색 매칭 없음 · TE 메모 스타일을 사용합니다.');
       if(expectedType==='memo'&&Number.isInteger(source.lines)&&native.lineCount!==source.lines)
         notes.push(`메모 줄 수가 다릅니다 (${source.lines} → ${native.lineCount??'미지정'}).`);
     }
@@ -1180,7 +1189,7 @@
       const gridId=target.role==='monthly-front'?(source.editorObjects??[]).find(object=>object.type==='calendar-grid')?.slotId:null;
       if(gridId)output.push({sourceId:gridId,id:target.id+'.calendar-grid',type:'calendar-grid',
         role:'calendar',bounds:target.overrides?.calendarRegion??draft.template.masters.calendar.calendarRegion});
-      const nativeById=new Map(elements.map(element=>[element.id,element]));
+      const nativeById=new Map([...elements,...output.filter(object=>object.type==='calendar-grid')].map(element=>[element.id,element]));
       const matchesBySlot=new Map();
       for(const object of output){
         if(!object.sourceId||!nativeById.has(object.id))continue;
