@@ -333,6 +333,10 @@
                     "#E4E8F0"
                 ]
             },
+            "composition": {
+                "columnWidths": [56, 44],
+                "rowHeights": [48, 52]
+            },
             "safeAreaGuide": {
                 "topSpiralMarginPx": 30,
                 "bleedMarginPx": 8
