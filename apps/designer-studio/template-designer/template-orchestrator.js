@@ -457,7 +457,12 @@
             }
             const interior=pageStyle.interior;
             if(interior){
-                const {shapes,decoration}=interior;
+                const {shapes,decoration,backgroundAsset}=interior;
+                if(backgroundAsset)editorSlots.unshift({
+                    slotId:`p${page.number}.background`,role:'cover-background',type:'illustration',
+                    xPct:0,yPct:0,wPct:100,hPct:100,zIndex:-2,
+                    previewBindings:[{assetId:backgroundAsset.id,usage:'cover-background'}]
+                });
                 shapes.forEach((shape,index)=>editorSlots.push({slotId:`p${page.number}.interior.${index}`,role:'background-decoration',
                     type:'shape',shapeType:'rect',zIndex:-1,xPct:shape.x,yPct:shape.y,wPct:shape.width,hPct:shape.height,
                     style:{fill:shape.fill,strokeWidth:0}}));

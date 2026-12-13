@@ -128,7 +128,7 @@
         const asset=window.CoverBackgroundCatalog?.get(tokens.backgroundAssetId);
         const palette=asset?.activePalette?.colors?.filter(hex) ?? [];
         const fullPhoto=design.archetype==='full_bleed_overlay'&&design.type!=='illustration';
-        if(fullPhoto&&!asset?.interiorTreatment){
+        if(fullPhoto&&!asset?.interiorTreatment&&!asset?.pageBackgrounds){
             const paper=draft.global_style_lock?.paper_bg;
             return {paper:hex(paper)?paper:'#faf6ed',accent:monthPrimary(draft,0),type:'photo',key:'full-photo'};
         }
@@ -139,6 +139,7 @@
             type:asset?.category ?? tokens.backgroundType ?? 'solid',
             assetId:tokens.backgroundAssetId ?? null,
             treatment:asset?.interiorTreatment,
+            pageBackgrounds:asset?.pageBackgrounds,
             key:JSON.stringify([tokens.paper,tokens.accent,tokens.backgroundType,tokens.backgroundAssetId,tokens.backgroundDesign])
         };
     }
@@ -204,9 +205,10 @@
         const front=page.role==='month-front';
         const back=page.role==='month-back';
         const edgeDots=cover.treatment?.pattern==='edge-dots';
-        const sourceCase=edgeDots?'cover-dot-pattern':coverCases[cover.type]??'basic';
+        const backgroundAsset=cover.pageBackgrounds?.[page.role];
+        const sourceCase=backgroundAsset?'cover-background-set':edgeDots?'cover-dot-pattern':coverCases[cover.type]??'basic';
         const treatment=faceCase(page,composition);
-        const shapes=architect.placeStyleBackground(composition,treatment,sourceCase,{
+        const shapes=backgroundAsset?[]:architect.placeStyleBackground(composition,treatment,sourceCase,{
             panel:tint(paper,base,.42),secondary:tint(paper,base,.23),corner:tint(paper,base,.55)
         });
         const presetKey=draft.set_id?.replace(/^theme-(?:preset-2027|bundle)-/,'');
@@ -224,7 +226,7 @@
             ? architect.placeEdgeDots(page,composition,accent,cover.treatment.fixedDotInk)+','+color:null;
         return {
             designCase:{version:interiorVersion,source:sourceCase,face:treatment,coverAssetId:cover.assetId??null},
-            accent,color,...(patternCss?{patternCss}:{}),
+            accent,color,...(backgroundAsset?{backgroundAsset}:{}),...(patternCss?{patternCss}:{}),
             weekdayFill:front?tint(paper,base,.33):null,
             shapes:allowMotif?shapes:[],decoration};
     }

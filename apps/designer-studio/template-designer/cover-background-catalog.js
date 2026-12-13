@@ -4,7 +4,7 @@
     "libraryMeta": {
         "title": "2027 탁상달력 표지 순수 배경 라이브러리",
         "filterApplied": "all",
-        "totalItems": 36,
+        "totalItems": 37,
         "resolutionPx": {
             "width": 650,
             "height": 450
@@ -19,6 +19,110 @@
         "pureBackgroundPolicy": "연도·타이틀·사진 프레임이 포함되지 않은 순수 배경 이미지 에셋"
     },
     "backgrounds": [
+{
+            "id": "bg_watercolor_lavender_coast",
+            "fileName": "lavender-coast-cover.webp",
+            "category": "watercolor",
+            "categoryLabel": "수채화 배경 세트",
+            "title": "해 질 무렵의 라벤더 해안",
+            "description": "표지 원화와 면별 채도·종이 질감·번짐을 변주한 탁상달력 5종 배경 세트",
+            "tags": [
+                "라벤더 해안",
+                "라벤더",
+                "해안",
+                "수채화",
+                "풍경",
+                "배경 세트"
+            ],
+            "activePalette": {
+                "paletteName": "라벤더 해안",
+                "colors": [
+                    "#F5EDE5",
+                    "#654B78",
+                    "#825667",
+                    "#3A6570"
+                ]
+            },
+            "recommendedTextContrast": "dark",
+            "resolutionPx": {
+                "width": 650,
+                "height": 450
+            },
+            "printSpecMm": {
+                "width": 260,
+                "height": 180,
+                "bleedMm": 3,
+                "spiralTopMarginMm": 12
+            },
+            "pageBackgrounds": {
+                "cover": {
+                    "id": "bg_watercolor_lavender_coast",
+                    "fileName": "lavender-coast-cover.webp",
+                    "contentSafeAreaPx": {
+                        "x": 145,
+                        "y": 70,
+                        "w": 360,
+                        "h": 270
+                    },
+                    "derivationRule": "업로드된 수채화 원화 전체를 260×180 판형에 맞춰 배치한 마스터 배경입니다."
+                },
+                "inside-front": {
+                    "id": "bg_watercolor_lavender_coast_inside-front",
+                    "fileName": "lavender-coast-inside-front.webp",
+                    "contentSafeAreaPx": {
+                        "x": 48,
+                        "y": 46,
+                        "w": 554,
+                        "h": 358
+                    },
+                    "derivationRule": "중앙 카드나 테두리 프레임 없이, 원화의 색조와 명도만 변주한 순수 전면 배경입니다."
+                },
+                "month-front": {
+                    "id": "bg_watercolor_lavender_coast_month-front",
+                    "fileName": "lavender-coast-month-front.webp",
+                    "contentSafeAreaPx": {
+                        "x": 42,
+                        "y": 40,
+                        "w": 566,
+                        "h": 355
+                    },
+                    "derivationRule": "인위적인 선·꺾쇠·도형을 완전히 배제하고, 원화의 종이 바탕색과 미세한 섬유결, 모서리 쪽 극도로 은은한 수채 번짐만 남긴 순수 배경입니다."
+                },
+                "month-back": {
+                    "id": "bg_watercolor_lavender_coast_month-back",
+                    "fileName": "lavender-coast-month-back.webp",
+                    "contentSafeAreaPx": {
+                        "x": 48,
+                        "y": 42,
+                        "w": 554,
+                        "h": 278
+                    },
+                    "derivationRule": "하단을 인위적으로 자르지 않고 원화 전체를 은은한 수채 워시 톤으로 펴 바른 순수 배경으로, 어떤 크기·위치의 사진을 얹어도 자연스럽게 어우러집니다."
+                },
+                "back-cover": {
+                    "id": "bg_watercolor_lavender_coast_back-cover",
+                    "fileName": "lavender-coast-back-cover.webp",
+                    "contentSafeAreaPx": {
+                        "x": 135,
+                        "y": 95,
+                        "w": 380,
+                        "h": 240
+                    },
+                    "derivationRule": "중앙 여백 카드나 장식 선 없이, 표지 원화의 색감과 종이 질감만을 차분하게 톤다운하여 마무리한 순수 배경입니다."
+                },
+                "inside-back": {
+                    "id": "bg_watercolor_lavender_coast_back-cover",
+                    "fileName": "lavender-coast-back-cover.webp",
+                    "contentSafeAreaPx": {
+                        "x": 135,
+                        "y": 95,
+                        "w": 380,
+                        "h": 240
+                    },
+                    "derivationRule": "중앙 여백 카드나 장식 선 없이, 표지 원화의 색감과 종이 질감만을 차분하게 톤다운하여 마무리한 순수 배경입니다."
+                }
+            }
+        },
         {
             "id": "bg_pattern_ink_dot",
             "fileName": "ink-dot.webp",
@@ -1110,6 +1214,12 @@
     ]
 };
     const byId = new Map(records.backgrounds.map(asset=>[asset.id,asset]));
+
+    for(const asset of records.backgrounds){
+        for(const variant of Object.values(asset.pageBackgrounds??{})){
+            if(variant.id!==asset.id)byId.set(variant.id,variant);
+        }
+    }
 
     function recommend({title,description,direction}, currentId, offset, count) {
         const query = [title,description,direction].filter(Boolean).join(' ').toLowerCase();
