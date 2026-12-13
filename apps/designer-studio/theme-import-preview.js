@@ -25,9 +25,9 @@
             else if (bounds.x < -0.01 || bounds.y < -0.01 || bounds.x + bounds.width > 100.01
                 || bounds.y + bounds.height > 100.01) report('source', '페이지 영역 밖 좌표');
             const type = ['background-decoration','scheduler-frame','cover-rule'].includes(role)&&object.type==='shape'?'shape':Object.hasOwn(types, object.type) ? types[object.type] : null;
-            if (!object.type && object.sourceType) report('editor', '시안 개체를 에디터 유형에 매핑하지 못함');
+            if (!object.type && object.sourceType) report('editor', 'TE 매칭 없음 · 대응 개체 유형 미등록');
             else if (!object.type) report('source', '개체 유형 정보 누락');
-            else if (!type) report('editor', '에디터 개체 변환 미지원');
+            else if (!type) report('editor', 'TE 매칭 없음 · 지원하지 않는 개체 유형');
             if (object.previewAsset && !object.yearArtwork) report('editor', '연도 이미지 개체 변환 미지원');
             let payload = object.valueSource === 'template-year' ? String(year) : object.text ?? '';
             let image = null;
