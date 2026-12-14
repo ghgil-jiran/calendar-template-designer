@@ -1,6 +1,6 @@
 import type {NativeProject} from '@/lib/materials/native-project';
 
-export type OrderSpec={productId:40|41;label:string;size:string;printing:string;pages:number;coating?:string;exampleUnitPrice?:number};
+export type OrderSpec={productId:40|41;label:string;size:string;printing:string;pages:number;coating?:string;exampleUnitPrice?:number;referenceOnly?:boolean};
 export const coatingOptions=['무광 (단면)','유광 (단면)','코팅없음'] as const;
 export type Coating=(typeof coatingOptions)[number];
 export type Printing='컬러단면'|'컬러양면';
@@ -19,7 +19,7 @@ export function validOrderOptions(spec:OrderSpec,options:OrderOptions){
 
 // Only values observed together in the mall are shown as reference quotes.
 export function referenceQuote(spec:OrderSpec,options:OrderOptions){
- if(!validOrderOptions(spec,options))return null;
+ if(spec.referenceOnly||!validOrderOptions(spec,options))return null;
  const printing=options.printing??defaultPrinting(spec);
  const coating=options.coating??coatingOptions[0];
  const {quantity}=options;
@@ -46,6 +46,10 @@ export function orderSpec(project:NativeProject):OrderSpec|null{
   productId:41,label:'벽보형 · A3',size,printing:`컬러 ${pages===1?'단면':'양면'} · 스노우지 200g`,pages,
   coating:'무광 단면',exampleUnitPrice:pages===1?900:1400
  };
+ if(category==='desk'||category==='poster')return {
+  productId:category==='desk'?40:41,label:category==='desk'?'탁상형 · 링제본':'벽보형 · 포스터',
+  size,printing:category==='desk'||pages>1?'컬러양면':'컬러단면',pages,referenceOnly:true
+ };
  return null;
 }
 
@@ -63,7 +67,7 @@ export function previewCart():CartDraft[]{
 }
 
 export function putPreviewCart(projectId:string,revision:number,spec:OrderSpec,options:OrderOptions){
- if(!projectId||!Number.isSafeInteger(revision)||revision<1||!validOrderOptions(spec,options))throw Error('저장본과 주문 옵션을 확인해 주세요.');
+ if(!projectId||!Number.isSafeInteger(revision)||revision<1||spec.referenceOnly||!validOrderOptions(spec,options))throw Error('저장본과 주문 옵션을 확인해 주세요.');
  const item:CartDraft={projectId,revision,spec,options,createdAt:new Date().toISOString()};
  localStorage.setItem(cartKey,JSON.stringify([...previewCart().filter(entry=>entry.projectId!==projectId),item]));
 }
@@ -71,6 +75,6 @@ export function putPreviewCart(projectId:string,revision:number,spec:OrderSpec,o
 export function updatePreviewCart(projectId:string,options:OrderOptions){
  const cart=previewCart();
  const item=cart.find(entry=>entry.projectId===projectId);
- if(!item||!validOrderOptions(item.spec,options))throw Error('장바구니에 담긴 주문과 부수를 확인해 주세요.');
+ if(!item||item.spec.referenceOnly||!validOrderOptions(item.spec,options))throw Error('장바구니에 담긴 주문과 부수를 확인해 주세요.');
  localStorage.setItem(cartKey,JSON.stringify(cart.map(entry=>entry===item?{...entry,options}:entry)));
 }

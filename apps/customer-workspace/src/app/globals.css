@@ -1229,7 +1229,7 @@ html:has(.site-header) {scrollbar-gutter: stable;}
 .editor-properties:has(>.editor-order){padding:0;align-content:start;}
 .editor-properties>.editor-order{width:100%;max-width:none;align-self:start;}
 .editor-properties>.editor-order>.editor-order-heading{padding:8px 10px;}
-.editor-properties>.editor-order>.editor-order-form{padding:8px 10px 12px;}
+.editor-properties>.editor-order>.editor-order-form{padding:8px 6px 12px;}
 .editor-order .editor-order-fields select {box-sizing:border-box;width:100%;min-height:32px;padding:4px 8px;border:1px solid hsl(var(--border));border-radius:6px;background:hsl(var(--canvas));color:inherit;font:inherit;font-weight:400;}
 .editor-order-fixed,.editor-order-price-row{display:flex;justify-content:space-between;gap:8px;margin:0;font-size:12px;}
 .editor-order-fixed strong,.editor-order-price-row span:last-child{text-align:right;}
@@ -1240,3 +1240,12 @@ html:has(.site-header) {scrollbar-gutter: stable;}
 .project-card .project-card-actions .button{min-height:34px;padding:5px 8px;white-space:nowrap;}
 .project-card>.editor-order{width:100%;border-top:1px solid hsl(var(--border));}
 .project-card>.editor-order>.editor-order-heading,.project-card>.editor-order>.editor-order-form{padding-inline:0;}
+
+.editor-properties>.editor-order>.editor-order-heading{padding:10px 12px;background:hsl(var(--primary)/.08);border-bottom:1px solid hsl(var(--primary)/.22);box-shadow:inset 3px 0 hsl(var(--primary));}
+.editor-properties>.editor-order>.editor-order-form>.editor-order-card{padding:9px;}
+.editor-order .editor-order-fields label{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:7px;margin:0;}
+.editor-order .editor-order-fields .editor-order-note{align-items:start;}
+.editor-order .editor-order-fields .editor-order-note>span{padding-top:5px;}
+.editor-order .editor-order-fields textarea{margin:0;}
+.editor-order .editor-order-fields select:disabled{opacity:1;background:hsl(var(--muted-foreground)/.07);color:hsl(var(--foreground));cursor:default;}
+@media(min-width:721px) and (max-width:1000px){.editor-workspace:has(.editor-properties>.editor-order){grid-template-columns:190px minmax(0,1fr) 256px;}}

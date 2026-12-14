@@ -8,7 +8,8 @@ test('only reviewed product configurations show example prices',()=>{
  assert.equal(previewAmount(desk,101),606000);
  assert.equal(previewAmount(poster,100),140000);
  assert.equal(previewAmount(desk,0),null);
- assert.equal(orderSpec(project('poster',420,594,1)),null);
+ assert.equal(orderSpec(project('poster',420,594,1)).referenceOnly,true);
+ assert.equal(referenceQuote(orderSpec(project('poster',420,594,1)),{quantity:100,note:''}),null);
 });
 test('preview cart replaces the entry only on an explicit add for that project',()=>{
  const data=new Map();
