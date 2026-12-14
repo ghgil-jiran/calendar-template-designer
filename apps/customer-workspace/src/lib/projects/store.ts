@@ -59,7 +59,7 @@ function appliedDocument(record:ProjectRecord){
  const base=applyMaterials(record.source,record.template.fields,record.school,record.events,Object.fromEntries(Object.entries(record.assignments).map(([slot,a])=>{const photo=assets.find(p=>p.id===a.photoId);if(!photo)throw Error('배정한 사진 원본이 없어요.');return [slot,{photoId:a.photoId,url:photo.url}];})),record.bindingVersion||2);
  return record.editorState?applyEditor(base,record.editorState,assets):base;
 }
-export async function prepareSnapshot(draft:ProjectDraft):Promise<Snapshot>{
+export async function prepareSnapshot(draft:ProjectDraft,templateImageCache?:Map<string,Blob>):Promise<Snapshot>{
  if(draft.photoMode&&!['collect','assign'].includes(draft.photoMode))throw Error('사진 입력 방식을 확인해 주세요.');
  const id=draft.id||crypto.randomUUID(),now=new Date().toISOString(),files:StoredFile[]=[],replacements=new Map<string,string>(),urls=new Set<string>();
  const collect=(v:string,k:string)=>{if((IMAGE_KEYS.has(k)||/^\d{4}-\d{2}$/.test(k))&&/^(?:https?:\/\/|blob:|data:image\/|\/api\/workspace\/previews\/)/i.test(v)&&!(/\.pdf(?:[?#]|$)/i.test(v)))urls.add(v);return v;};
@@ -68,14 +68,36 @@ export async function prepareSnapshot(draft:ProjectDraft):Promise<Snapshot>{
  mapValues([template,draft.source],collect);
  // User originals are kept once; every applied image reference uses that same durable file.
  for(const photo of draft.photos)urls.delete(photo.url);if(urls.size>600)throw Error('템플릿 이미지가 너무 많아요.');
- const pending=[...urls];let next=0,total=0;
- await Promise.all(Array.from({length:Math.min(4,pending.length)},async()=>{while(next<pending.length){const url=pending[next++];let response:Response;try{response=await fetch(url,{signal:AbortSignal.timeout(30000)});}catch{throw Error('템플릿 이미지를 보관하지 못했어요. 인터넷 연결을 확인하고 다시 저장해 주세요.');}if(!response.ok)throw Error('템플릿 이미지 주소가 만료됐거나 연결되지 않았어요. 디자인을 다시 선택한 뒤 저장해 주세요.');const blob=await response.blob();if(!blob.type.startsWith('image/')||!blob.size||blob.size>30*1024*1024)throw Error('템플릿 이미지 형식이나 용량을 확인해 주세요.');total+=blob.size;if(total>100*1024*1024)throw Error('템플릿 이미지가 100MB를 초과해요.');const fileId=crypto.randomUUID();files.push({key:`${id}:${fileId}`,projectId:id,id:fileId,kind:'template-image',blob,name:'템플릿 이미지',type:blob.type,lastModified:0});replacements.set(url,PREFIX+fileId);}}));
+ const pending=[...urls],loaded=new Map<string,Blob>();
+ let next=0,total=0;
+ await Promise.all(Array.from({length:Math.min(4,pending.length)},async()=>{
+  while(next<pending.length){
+   const url=pending[next++];
+   let blob=templateImageCache?.get(url);
+   if(!blob){
+    let response:Response;
+    try{response=await fetch(url,{signal:AbortSignal.timeout(30000)});}catch{throw Error('템플릿 이미지를 보관하지 못했어요. 인터넷 연결을 확인하고 다시 저장해 주세요.');}
+    if(!response.ok)throw Error('템플릿 이미지 주소가 만료됐거나 연결되지 않았어요. 디자인을 다시 선택한 뒤 저장해 주세요.');
+    blob=await response.blob();
+   }
+   if(!blob.type.startsWith('image/')||!blob.size||blob.size>30*1024*1024)throw Error('템플릿 이미지 형식이나 용량을 확인해 주세요.');
+   total+=blob.size;
+   if(total>100*1024*1024)throw Error('템플릿 이미지가 100MB를 초과해요.');
+   const fileId=crypto.randomUUID();
+   files.push({key:`${id}:${fileId}`,projectId:id,id:fileId,kind:'template-image',blob,name:'템플릿 이미지',type:blob.type,lastModified:0});
+   replacements.set(url,PREFIX+fileId);
+   loaded.set(url,blob);
+  }
+ }));
+
  const photos:StoredPhoto[]=draft.photos.map(photo=>{const fileId=crypto.randomUUID();replacements.set(photo.url,PREFIX+fileId);files.push({key:`${id}:${fileId}`,projectId:id,id:fileId,kind:'photo',blob:photo.file,name:photo.file.name,type:photo.file.type,lastModified:photo.file.lastModified});return {id:photo.id,fileId,name:photo.file.name,type:photo.file.type,lastModified:photo.file.lastModified,width:photo.width,height:photo.height,size:photo.file.size,category:photo.category};});
  const replace=(v:string)=>replacements.get(v)||v;
  const record:ProjectRecord={schemaVersion:PROJECT_SCHEMA,id,revision:(draft.revision||0)+1,name:draft.name.trim().slice(0,120)||'우리 학교 달력',createdAt:now,updatedAt:now,template:mapValues(template,replace) as TemplateCard,source:mapValues(draft.source,replace) as NativeProject|null,school:structuredClone(draft.school),events:structuredClone(draft.events),photos,assignments:Object.fromEntries(Object.entries(draft.assignments).map(([slot,a])=>[slot,{photoId:a.photoId}])),step:draft.step,editorState:draft.editorState?structuredClone(draft.editorState):undefined,paperEdits:draft.paperEdits?structuredClone(draft.paperEdits):undefined,bindingVersion:5,photoMode:draft.photoMode||'assign',photoPageId:draft.photoPageId||undefined,photoSelections:Object.fromEntries(Object.entries(draft.photoSelections||{}).map(([slot,a])=>[slot,a?{photoId:a.photoId}:null])),byteSize:files.reduce((sum,f)=>sum+f.blob.size,0)};
  record.template.fields=schoolInformationFields(record.template.fields);record.school=normalizeSchoolVisibility(record.template.fields,record.school);
  record.appliedProject=appliedDocument(record);
- const snapshot={record,files};validateSnapshot(snapshot);return snapshot;
+ const snapshot={record,files};validateSnapshot(snapshot);
+ if(templateImageCache){templateImageCache.clear();for(const [url,blob] of loaded)templateImageCache.set(url,blob);}
+ return snapshot;
 }
 export async function writeSnapshot(snapshot:Snapshot,expectedRevision:number|null,temporary=false):Promise<ProjectRecord>{
  validateSnapshot(snapshot);const db=await database(),r=snapshot.record;

@@ -53,7 +53,8 @@ export function Onboarding() {
   const [saving,setSaving]=useState(false);
   const [navigationPaused,setNavigationPaused]=useState(false);
   const saveQueue=useRef(createSaveQueue());
-  const saveLock=useRef(false),autoFailedSignature=useRef('');
+  const autoFailedSignature=useRef('');
+  const snapshotImages=useRef(new WeakMap<NativeProject,Map<string,Blob>>());
   const [saveNotice,setSaveNotice]=useState('');
   const [saveError,setSaveError]=useState('');
   const [libraryVersion,setLibraryVersion]=useState(0);
@@ -191,15 +192,51 @@ export function Onboarding() {
     return true;
   }
   async function saveWorking(nextStep?:ResumeStep,overrides:Partial<ProjectDraft>={},propagateFailure=false,temporaryOnly=false){
-    return saveQueue.current(async()=>{const latest=draftLatest.current;if(!latest)return false;saveLock.current=true;const target=temporaryOnly?temporary.current:activeLatest.current;const captured=structuredClone({...latest,...overrides,id:target?.id,revision:target?.revision,step:nextStep||latest.step,photos:[]}) as ProjectDraft;captured.photos=[...(overrides.photos||latest.photos)];const signature=draftSignature(captured);setSaving(true);setSaveError('');setSaveNotice('');
-    try{const snapshot=await prepareSnapshot(captured),pinned=hydrateSnapshot(snapshot);let record;try{record=await writeSnapshot(snapshot,target?.revision??null,temporaryOnly);}catch(error){pinned.urls.forEach(URL.revokeObjectURL);throw error;}// Subsequent edits reuse the durable image bytes just saved, not expiring URLs.
-    templateUrls.current.forEach(URL.revokeObjectURL);templateUrls.current=pinned.urls;setNativeSource(pinned.source);setWorkingTemplate(pinned.template);
-    if(temporaryOnly){temporary.current={id:record.id,revision:record.revision,signature};
-      try{sessionStorage.setItem('calendar-editor-draft',JSON.stringify({id:record.id,saved:activeLatest.current}));}catch{}
-      autoFailedSignature.current='';return true;}
-    await clearTemporary();
-    activeLatest.current={id:record.id,revision:record.revision};setActiveProject(activeLatest.current);autoFailedSignature.current='';setSavedSignature(signature);setProjectName(record.name);setSaveNotice(captured.photos.length?'사진 원본을 서버에 보관하고 이 브라우저에 편집 내용을 저장했어요.':'이 브라우저에 편집 내용을 저장했어요.');setLibraryVersion(v=>v+1);void navigator.storage?.persist?.().catch(()=>false);return true;}
-    catch(error){autoFailedSignature.current=signature;setSaveError(error instanceof Error?error.message:'저장하지 못했어요. 입력 내용은 그대로 유지됩니다.');if(propagateFailure)throw error;return false;}finally{saveLock.current=false;setSaving(false);}});
+    return saveQueue.current(async()=>{
+      const latest=draftLatest.current;
+      if(!latest)return false;
+      const target=temporaryOnly?temporary.current:activeLatest.current;
+      const captured=structuredClone({...latest,...overrides,id:target?.id,revision:target?.revision,step:nextStep||latest.step,photos:[]}) as ProjectDraft;
+      captured.photos=[...(overrides.photos||latest.photos)];
+      const signature=draftSignature(captured);
+      if(temporaryOnly&&target&&temporary.current?.signature===signature)return true;
+      if(!temporaryOnly){setSaving(true);setSaveError('');setSaveNotice('');}
+      const source=overrides.source??latest.source;
+      let imageCache=source?snapshotImages.current.get(source):undefined;
+      if(source&&!imageCache){imageCache=new Map();snapshotImages.current.set(source,imageCache);}
+      try{
+        const snapshot=await prepareSnapshot(captured,imageCache);
+        const record=await writeSnapshot(snapshot,target?.revision??null,temporaryOnly);
+        if(temporaryOnly){
+          // Recovery saves keep the live editor, catalog thumbnails and object URLs in place.
+          temporary.current={id:record.id,revision:record.revision,signature};
+          try{sessionStorage.setItem('calendar-editor-draft',JSON.stringify({id:record.id,saved:activeLatest.current}));}catch{}
+          if(autoFailedSignature.current)setSaveError('');
+          autoFailedSignature.current='';
+          return true;
+        }
+        const pinned=hydrateSnapshot(snapshot);
+        templateUrls.current.forEach(URL.revokeObjectURL);
+        templateUrls.current=pinned.urls;
+        setNativeSource(pinned.source);
+        setWorkingTemplate(pinned.template);
+        await clearTemporary();
+        activeLatest.current={id:record.id,revision:record.revision};
+        setActiveProject(activeLatest.current);
+        autoFailedSignature.current='';
+        setSavedSignature(signature);
+        setProjectName(record.name);
+        setSaveNotice(captured.photos.length?'사진 원본을 서버에 보관하고 이 브라우저에 편집 내용을 저장했어요.':'이 브라우저에 편집 내용을 저장했어요.');
+        setLibraryVersion(v=>v+1);
+        void navigator.storage?.persist?.().catch(()=>false);
+        return true;
+      }catch(error){
+        autoFailedSignature.current=signature;
+        setSaveError(error instanceof Error?error.message:'저장하지 못했어요. 입력 내용은 그대로 유지됩니다.');
+        if(propagateFailure)throw error;
+        return false;
+      }finally{if(!temporaryOnly)setSaving(false);}
+    });
   }
   async function orderProject(save:boolean,name?:string){
     if(!save||!await saveWorking('editor',{name:name||displayName},true))return false;

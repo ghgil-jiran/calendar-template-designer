@@ -68,3 +68,16 @@ test('school/contact/schedule edits re-save from pinned images after remote link
   const loaded=hydrateSnapshot(next);try{assert.equal(next.record.revision,2);assert.equal(loaded.record.school.values.address,'수정 주소');assert.equal(loaded.appliedProject.book.school.name,'수정 학교');assert.equal(loaded.appliedProject.book.school.address,'수정 주소');assert.equal(loaded.appliedProject.book.elementsByPage.cover.find(e=>e.id==='website').visible,false);assert.equal(loaded.appliedProject.book.events[0].title,'수정 일정');assert.equal(next.files.length,initial.files.length);}finally{loaded.urls.forEach(URL.revokeObjectURL);}
  }finally{globalThis.fetch=realFetch;pinned.urls.forEach(URL.revokeObjectURL);}
 });
+
+test('successive recovery snapshots reuse template image bytes without changing live preview URLs',async()=>{
+ const input=draft(),cache=new Map();
+ const first=await prepareSnapshot(input,cache);
+ assert.equal(cache.size,1);
+ const savedImage=cache.get(tiny);
+ const second=await prepareSnapshot({...input,id:first.record.id,revision:first.record.revision,name:'편집 중'},cache);
+ assert.equal(second.record.revision,2);
+ assert.equal(second.files.find(file=>file.kind==='template-image').blob,savedImage);
+ assert.equal(input.template.coverUrl,tiny);
+ assert.equal(input.template.pages[0].imageUrl,tiny);
+ assert.ok(second.record.template.coverUrl.startsWith('customer-local-image://'));
+});
