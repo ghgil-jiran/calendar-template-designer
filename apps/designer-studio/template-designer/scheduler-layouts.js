@@ -336,6 +336,88 @@
         return slots.map(slot=>['habit','progress'].includes(slot.type) ? {...slot,count:slot.type==='habit' ? grid.days : 10} : slot);
     }
 
-    window.SchedulerLayouts = Object.freeze({fields,get,recommend,selection,elements,
+    function presentation(slot) {
+        const fit = (min=1,max=12) => Math.max(min,Math.min(max,Math.floor((slot.hPct-4)/4)));
+        const titleInput = ['habit','review'].includes(slot.type)||slot.slotId.includes('.budget.');
+        const lines = {
+            goal:3, progress:fit(2,5), schedule:fit(2,slot.hPct>35?10:5), review:fit(2,5),
+            mood:1, 'day-memo':slot.label?fit(1,3):0, checklist:fit(2,9),
+            memo:fit(1,slot.photo?4:12), 'time-block':fit(), timeline:fit()
+        }[slot.type] ?? 0;
+        return {lines,titleInput,columns:slot.type==='progress'?5:slot.type==='habit'?Math.min(7,slot.count):0};
+    }
+
+    function editorSlots(composition, style) {
+        const objects=[];
+        for(const slot of composition.elements){
+            const {xPct:x,yPct:y,wPct:w,hPct:h,type,label}=slot;
+            const {lines,titleInput,columns}=presentation(slot);
+            const add=(part,type,xPct,yPct,wPct,hPct,fields={})=>objects.push({
+                slotId:slot.slotId+'.'+part,role:'scheduler-'+part,type,xPct,yPct,wPct,hPct,...fields
+            });
+            const text=(part,value,left,top,width,height,textStyle={})=>add(part,'text',left,top,width,height,{
+                defaultText:value,textStyle:{sizeCqw:1.3,color:style.ink??'#292524',...textStyle}
+            });
+            const shape=(part,left,top,width,height,shapeType='rect',fill='transparent')=>add(part,'shape',left,top,width,height,{
+                shapeType,style:{fill,stroke:style.accent??'#527363',strokeWidth:.4}
+            });
+            if(type==='image'){
+                objects.push({...slot,role:'scheduler-photo'}); continue;
+            }
+            if(type==='text'){
+                text('label',label,x,y,w,h,{weight:700,sizeCqw:slot.slotId.endsWith('.heading')?2.5:1.1}); continue;
+            }
+            shape('frame',x,y,w,h,'rect',slot.fill??'#ffffff');
+            const pad=Math.min(.6,w*.08,h*.08), header=label?Math.min(h*.36,4):0;
+            const top=y+header+pad,left=x+pad,width=w-pad*2,height=h-header-pad*2;
+            if(label){
+                if(titleInput)shape('title-frame',left,y+pad,width,header-pad);
+                text('label',label,left,y+pad,width,header-pad,{weight:650});
+            }
+            if(type==='monthly-calendar'){
+                add('calendar','mini-calendar',left,top,width,height,{month:slot.month}); continue;
+            }
+            if(slot.editable){
+                shape('topic-frame',left,top,width,height*.55);
+                text('topic','월별 주제',left,top,width,height*.55);
+                const stamp=Math.min(width*.35,height*.38);
+                shape('stamp',x+(w-stamp)/2,top+height*.6,stamp,stamp,'circle');
+                text('stamp-label','완료',x+(w-stamp)/2,top+height*.6,stamp,stamp,{align:'center'});
+                continue;
+            }
+            if(type==='schedule'){
+                add('schedule','schedule',left,top,width,height,{month:slot.month,lines,
+                    scheduleScope:composition.schedulerLayout==='sched_annual_02'?'annual':'monthly'});
+                continue;
+            }
+            if(type==='review'||type==='mood'){
+                text('rating',type==='review'?'☆ ☆ ☆ ☆ ☆':'○ ○ ○',left,top,width,height*.22);
+            }
+            const writingTop=top+(['review','mood'].includes(type)?height*.24:0);
+            const writingHeight=type==='progress'?height*.55:top+height-writingTop;
+            if(lines){
+                const checkbox=type==='checklist'?Math.min(1.5,width*.2,writingHeight/lines*.65):0;
+                const memoLeft=slot.photo?Math.max(left,x+w*.38):left+checkbox*1.4;
+                add('notes','memo',memoLeft,writingTop,x+w-pad-memoLeft,writingHeight,{lines,memoLayout:'lines'});
+                if(checkbox) for(let row=0;row<lines;row++){
+                    shape('check.'+row,left,writingTop+(row+.5)*writingHeight/lines-checkbox/2,checkbox,checkbox);
+                }
+            }
+            if(columns){
+                const markTop=type==='progress'?top+height*.57:top;
+                const cellWidth=width/columns, cellHeight=(top+height-markTop)/Math.ceil(slot.count/columns);
+                const size=Math.min(cellWidth*.82,cellHeight*.82);
+                for(let index=0;index<slot.count;index++){
+                    const markX=left+(index%columns+.5)*cellWidth-size/2;
+                    const markY=markTop+(Math.floor(index/columns)+.5)*cellHeight-size/2;
+                    shape('mark.'+index,markX,markY,size,size,'circle');
+                    text('number.'+index,index+1,markX,markY,size,size,{align:'center',sizeCqw:Math.min(1.3,size*.8)});
+                }
+            }
+        }
+        return objects.map((object,index)=>({...object,zIndex:index+1}));
+    }
+
+    window.SchedulerLayouts = Object.freeze({fields,get,recommend,selection,elements,presentation,editorSlots,
         choices:role=>[...byId.values()].filter(item=>item.scope===scopeFor(role))});
 })();

@@ -840,6 +840,55 @@
       });
   }
 
+  const themeSchedulerTypes = Object.freeze({
+    text:'text', memo:'memo', shape:'shape', 'image-frame':'image-frame',
+    'mini-calendar':'mini-calendar', 'monthly-schedule':'monthly-schedule'
+  });
+
+  function importSchedulerObject(source, page, object, photos, year) {
+    const bounds=themeBounds(object);
+    const type=Object.hasOwn(themeSchedulerTypes,object.type)?themeSchedulerTypes[object.type]:null;
+    if(!type||!bounds)return null;
+    const [x,y,width,height]=bounds;
+    if(x<0||y<0||x+width>100.001||y+height>100.001)return null;
+    const element={id:`scheduler.${page.id}.${object.slotId}`,type,role:object.role,
+      x,y,width,height,zIndex:object.zIndex??0,themeOrigin:{slotId:object.slotId,placement:'transferred'}};
+    switch(type){
+      case 'shape': {
+        const values=themeShapeValues(object);
+        return values?{...element,...values,zIndex:element.zIndex}:null;
+      }
+      case 'text': {
+        const text=object.textStyle??{};
+        return {...element,content:object.valueSource==='editable-input'?'':String(object.text??''),style:{
+          padding:0,fontReferenceWidthPx:1000,fontSize:(text.sizeCqw??1.3)*10,
+          fontWeight:text.weight??400,color:text.color??'#292524',textAlign:text.align??'left',verticalAlign:'middle',
+          ...(text.family?{fontFamily:text.family}:{})
+        }};
+      }
+      case 'memo':
+        return {...element,memoLayout:'lines',hideTitle:true,lineCount:object.lines};
+      case 'image-frame': {
+        const asset=photos[object.slotId];
+        return {...element,fit:'cover',image:{fit:'cover',...(asset?.src?{src:asset.src}:{})},
+          themeAssetStatus:asset?.src?(asset.status??'original'):object.assetRefs?.length?'unresolved':'empty-frame'};
+      }
+      case 'mini-calendar':
+        return page.role==='monthly-back'?{...element,showAdjacentMonths:false,calendarRowsMode:'adaptive'}:
+          {...element,type:'year-calendar',baseYear:year,startMonth:object.month,monthCount:1,columns:1,
+            showWeekdayHeader:true,layoutType:'open-grid'};
+      case 'monthly-schedule': {
+        const id=source.composition.schedulerLayout;
+        if(id==='sched_monthly_11'&&object.scheduleScope==='monthly')
+          return {...element,hideTitle:true,emptyStatePresentation:'blank',maxItems:object.lines};
+        if(id==='sched_annual_02'&&object.scheduleScope==='annual')
+          return {...element,type:'event-list',hideTitle:true,emptyStatePresentation:'blank',displayMode:'limit',
+            startMonth:object.month,monthCount:1,columns:1,maxItems:object.lines};
+        return null;
+      }
+    }
+  }
+
   function themeBackgroundDecorations(source, prefix) {
     return themeShapes(source).filter(({object})=>object.role==='background-decoration')
       .map(({object,bounds:[x,y,width,height],values})=>({
@@ -903,7 +952,9 @@
           lineHeight: text.lineHeight ?? 1.22, padding: 0, verticalAlign: 'middle',
           textAlign: heading ? text.align ?? 'left' : 'center',
           color: year ? '#ffffff' : text.color ?? source.style?.ink ?? '#292524',
-          ...(year ? { background: true, backgroundColor: '#57534e', themeBadgeRadius:1 } : {})
+          ...(year ? { background: true, backgroundColor: '#57534e', themeBadgeRadius:1 } : {}),
+          ...(['generation-name','photo-title'].includes(role)?{background:true,backgroundColor:'#ffffff',
+            borderColor:'#a8a29e',borderWidth:1}:{})
         }
       };
     });
@@ -1021,8 +1072,18 @@
       if(typeof backgroundCss==='string'&&backgroundCss.length<2048&&/^[a-z0-9 ,.()%#/+\-]+$/i.test(backgroundCss)&&!/url\s*\(/i.test(backgroundCss))
         target.overrides.themeBackgroundCss=backgroundCss;
       const schedulerId=source.composition?.schedulerLayout;
+      if(schedulerId&&source.schedulerObjectVersion===1){
+        const objects=(source.editorObjects??[]).filter(object=>object.role?.startsWith('scheduler-'));
+        const elements=objects.map(object=>importSchedulerObject(source,target,object,resolvedPhotos,draft.settings.year)).filter(Boolean);
+        target.schedulerLayout={id:schedulerId,title:root.SchedulerLayouts?.get(schedulerId,source.pageRole)?.title};
+        draft.book.elementsByPage[target.id]=[...themeBackgroundDecorations(source,`theme.${target.id}.background`),...elements];
+        for(const photo of elements.filter(object=>['preview','unresolved'].includes(object.themeAssetStatus)))
+          warnings.push({pageIndex:source.pageIndex,slotId:photo.themeOrigin.slotId});
+        if(source.style?.background?.color)target.overrides.pageBackgroundColor=source.style.background.color;
+        continue;
+      }
       if(schedulerId&&root.ACDLSchedulerTemplateLayouts?.roleFor(target)){
-        root.ACDLSchedulerTemplateLayouts.apply(draft,target,schedulerId,resolvedPhotos);
+        root.ACDLSchedulerTemplateLayouts.apply(draft,target,schedulerId,resolvedPhotos,{themeImport:true});
         draft.book.elementsByPage[target.id].unshift(...themeBackgroundDecorations(source,`theme.${target.id}.background`));
         for(const slot of source.slots.filter(slot=>slot.type==='image'&&slot.previewBindings?.length)){
           const asset=resolvedPhotos[slot.slotId];
@@ -1211,14 +1272,26 @@
     let expectedType;
     switch(source.type) {
       case 'shape': expectedType='shape'; break;
+      case 'text':
+        if(source.role?.startsWith('scheduler-')||source.role==='photo-title')expectedType='text';
+        break;
+      case 'image-frame':
+        if(source.role==='scheduler-photo')expectedType='image-frame';
+        break;
+      case 'monthly-schedule':
+        if(source.scheduleScope)expectedType=source.scheduleScope==='annual'?'event-list':'monthly-schedule';
+        break;
       case 'calendar-grid': expectedType='calendar-grid'; break;
       case 'month-date-strip': expectedType='month-date-strip'; break;
       case 'memo': expectedType='memo'; break;
       case 'mini-calendar':
-        expectedType=({'-1':'mini-calendar-prev',0:'mini-calendar',1:'mini-calendar-next'})[source.monthOffset??0];
+        expectedType=source.role==='scheduler-calendar'
+          ? matches.find(object=>['mini-calendar','year-calendar'].includes(object.type))?.type??'mini-calendar'
+          : ({'-1':'mini-calendar-prev',0:'mini-calendar',1:'mini-calendar-next'})[source.monthOffset??0];
         break;
-      default: return null;
+      default: return source.role?.startsWith('scheduler-')?{status:'missing',notes:['TE 대응 개체 유형 없음']}:null;
     }
+    if(!expectedType)return null;
     const native=matches.find(object=>object.type===expectedType);
     const notes=[];
     if(expectedType==='shape'&&!themeShapeValues(source))

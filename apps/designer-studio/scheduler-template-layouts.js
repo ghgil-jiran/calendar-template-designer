@@ -144,12 +144,13 @@
     return {id:layout.id,title:layout.title,objects};
   }
 
-  function apply(project,page,layoutId,resolvedPhotos) {
+  function apply(project,page,layoutId,resolvedPhotos,{themeImport=false}={}) {
     const plan=create(project,page,layoutId,resolvedPhotos);
     const current=project.book.elementsByPage[page.id]??[];
     project.book.elementsByPage[page.id]=[
       ...current.filter(object=>backgroundRoles.has(object.role)),
-      ...plan.objects
+      ...plan.objects.filter(object=>!themeImport||['sched_annual_02','sched_monthly_11'].includes(layoutId)
+        ||!['monthly-schedule','event-list'].includes(object.type)&&!object.id.includes('.month-events.'))
     ];
     page.schedulerLayout={id:plan.id};
     return plan;

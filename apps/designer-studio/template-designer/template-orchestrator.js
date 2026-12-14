@@ -270,7 +270,7 @@
             return {assetId,usage,...(assetUsage?{assetUsage}:{}),...(Number.isFinite(ratio)?{ratio}:{}),...info};
         });
         const input=composition.arrangement==='family-timeline' && !assetRefs.length &&
-            ['photo','event-year','event-title'].includes(role);
+            ['photo','event-year','event-title','photo-title'].includes(role);
         const valueSource=input?'editable-input':role==='year'?'template-year':
             ['monthly-schedule'].includes(type)||role==='schedule-entry'?'project-schedule':
             ['calendar-grid','mini-calendar','month-date-strip'].includes(type)?'page-month':
@@ -279,6 +279,7 @@
             ...(Number.isInteger(slot.month)?{month:slot.month}:{}),
             ...(Number.isInteger(slot.monthOffset)?{monthOffset:slot.monthOffset}:{}),
             ...(Number.isInteger(slot.entry)?{entry:slot.entry}:{}),
+            ...(slot.scheduleScope?{scheduleScope:slot.scheduleScope,lines:slot.lines}:{}),
             assetMode:assetRefs.length?'linked':(slot.previewBindings?.length?'unresolved':
                 type==='image-frame'&&['family-timeline','scheduler-layout'].includes(composition.arrangement)?'empty-frame':null),
             ...(Number.isFinite(slot.zIndex)?{zIndex:slot.zIndex}:{}),
@@ -468,7 +469,11 @@
                     endTitle.textStyle={...endTitle.textStyle,align:composition.reviewInset===2?'left':composition.reviewInset===4?'right':'center'};
                 }
             }
-            const editorSlots=page.role==='cover'?coverEditorSlots(draft,slots):slots.filter(slot=>composition.arrangement!=='number-month'||slot.role!=='month-watermark').flatMap(slot=>
+            const editorSlots=composition.schedulerLayout
+                ? window.SchedulerLayouts.editorSlots(composition,pageStyle).map(slot=>{
+                    const source=slots.find(item=>item.slotId===slot.slotId);
+                    return source?.previewBindings?{...slot,previewBindings:source.previewBindings}:slot;
+                }) : page.role==='cover'?coverEditorSlots(draft,slots):slots.filter(slot=>composition.arrangement!=='number-month'||slot.role!=='month-watermark').flatMap(slot=>
                 slot.role==='adjacent-months'?[-1,1].map(offset=>({...slot,
                     slotId:slot.slotId+(offset<0?'.previous':'.next'), monthOffset:offset
                 })):slot);
@@ -504,7 +509,8 @@
                   object.bounds.width>0&&object.bounds.height>0 && !positions[object.slotId])positions[object.slotId]=object.bounds;
             }
             return {
-                pageIndex:page.number, pageRole:page.role, ...(page.month ? {month:page.month} : {}),
+                pageIndex:page.number, pageRole:page.role,
+                ...(composition.schedulerLayout?{schedulerObjectVersion:1}:{}), ...(page.month ? {month:page.month} : {}),
                 arrangement:composition.arrangement, composition, layoutHandoff:layout.describeHandoff(page,draft,composition),
                 ...(draft.theme_classification?.requests?.layout?.pageIntents?.[page.role]
                     ? {pageIntent:draft.theme_classification.requests.layout.pageIntents[page.role]} : {}),

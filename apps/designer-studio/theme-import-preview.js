@@ -24,7 +24,7 @@
             if (!validBounds) report('source', '페이지 기준 좌표 누락 또는 오류');
             else if (bounds.x < -0.01 || bounds.y < -0.01 || bounds.x + bounds.width > 100.01
                 || bounds.y + bounds.height > 100.01) report('source', '페이지 영역 밖 좌표');
-            const type = ['background-decoration','scheduler-frame','cover-rule'].includes(role)&&object.type==='shape'?'shape':Object.hasOwn(types, object.type) ? types[object.type] : null;
+            const type = (['background-decoration','cover-rule'].includes(role)||role?.startsWith('scheduler-'))&&object.type==='shape'?'shape':Object.hasOwn(types, object.type) ? types[object.type] : null;
             if (!object.type && object.sourceType) report('editor', 'TE 매칭 없음 · 대응 개체 유형 미등록');
             else if (!object.type) report('source', '개체 유형 정보 누락');
             else if (!type) report('editor', 'TE 매칭 없음 · 지원하지 않는 개체 유형');

@@ -1320,6 +1320,15 @@ test('family theme cover reverse becomes editable objects in a standard 28-face 
     assert.equal(imported.template.remoteStableKey, undefined);
     assert.equal(imported.template.metadata.name, family.title);
     assert.equal(imported.template.metadata.state, 'draft');
+    const photoTitles=source.editorObjects.filter(object=>object.role==='photo-title');
+    assert.equal(photoTitles.length,source.slots.filter(slot=>slot.role==='photo').length);
+    const reopenedFamily=globalThis.ACDLProjectDocument.migrateProject(JSON.parse(JSON.stringify(imported))).project;
+    for(const item of photoTitles){
+        const match=reopenedFamily.book.elementsByPage[reverse.id].find(object=>object.themeOrigin?.slotId===item.slotId);
+        assert.equal(item.valueSource,'editable-input');
+        assert.equal(match.type,'text');
+        assert.equal(match.content,'');
+    }
     assert.equal(Object.keys(imported.book.elementsByPage).length, 28);
     assert.equal(imported.book.pageInstances[2].calendarMonth, 3);
     const coverYear = imported.book.elementsByPage['surface.1.front'].find(item=>item.role==='year');
@@ -1588,27 +1597,48 @@ test('all revised annual scheduler designs round-trip into editable desk drafts'
         const options={sizePresetId:'desk-standard'};
         const dependencies={sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},
             buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths};
-        for(const layout of catalog.choices('inside-front')){
-            const draft_layout={...base.draft_layout,inside_front:'scheduler',pages:base.draft_layout.pages.map(page=>
-                page.role==='inside-front'?{...page,layout:'scheduler'}:page)};
-            const design=engine.withDesignSpec({...base,draft_layout,year:2027,scheduler_layouts:{annualFrontScheduler:layout.id}});
-            const saved=JSON.parse(JSON.stringify(design));
-            const source=saved.design_spec.pages[1];
-            assert.equal(source.composition.schedulerLayout,layout.id);
-            const photo=source.slots.find(slot=>slot.type==='image');
-            const assets=photo?{[photo.slotId]:{src:'/test/family.webp',status:'original'}}:{};
-            const imported=globalThis.ACDLProjectDocument.createThemeDeskDraft(saved,options,dependencies,assets,{allowMissingOriginals:true});
-            const target=imported.book.pageInstances[1];
-            const objects=imported.book.elementsByPage[target.id];
-            assert.equal(target.schedulerLayout.id,layout.id);
-            for(const slot of source.slots.filter(slot=>slot.lines)){
-                const memo=objects.find(object=>object.id.endsWith(slot.slotId+'.notes'));
-                assert.equal(memo.lineCount,slot.lines);
-            }
-            if(photo)assert.equal(objects.find(object=>object.id.endsWith(photo.slotId+'.photo')).image.src,'/test/family.webp');
-            if(layout.id==='sched_annual_02'){
-                assert.equal(objects.filter(object=>object.type==='event-list').length,12);
-                assert.equal(source.editorObjects.filter(object=>object.valueSource==='project-schedule').length,12);
+        for(const [role,field] of [['inside-front','annualFrontScheduler'],['month-back','monthlyScheduler']]){
+            for(const layout of catalog.choices(role)){
+                const draft_layout={...base.draft_layout,inside_front:'scheduler',month_back:'scheduler',
+                    pages:base.draft_layout.pages.map(page=>page.role===role?{...page,layout:'scheduler'}:page)};
+                const saved=JSON.parse(JSON.stringify(engine.withDesignSpec({...base,draft_layout,year:2027,
+                    scheduler_layouts:{[field]:layout.id}})));
+                const sources=saved.design_spec.pages.filter(page=>page.pageRole===role);
+                const assets=Object.fromEntries(sources.flatMap(source=>source.editorObjects.filter(object=>object.type==='image-frame')
+                    .map(object=>[object.slotId,{src:'/test/family.webp',status:'original'}])));
+                if(layout.id==='sched_annual_01')sources[0].editorObjects.push({
+                    slotId:'p2.unsupported',role:'scheduler-example',type:'unsupported',bounds:{x:1,y:1,width:1,height:1}
+                });
+                const imported=globalThis.ACDLProjectDocument.createThemeDeskDraft(saved,options,dependencies,assets,{allowMissingOriginals:true});
+                const reopened=globalThis.ACDLProjectDocument.migrateProject(JSON.parse(JSON.stringify(imported))).project;
+                const matches=globalThis.ACDLProjectDocument.describeThemeImportMatches(reopened,saved.design_spec);
+                for(const source of sources){
+                    assert.equal(source.schedulerObjectVersion,1,`${layout.id} page ${source.pageIndex}`);
+                    const match=matches.find(item=>item.pageIndex===source.pageIndex);
+                    const objects=reopened.book.elementsByPage[match.targetPageId];
+                    const byId=new Map(objects.map(object=>[object.themeOrigin?.slotId,object]));
+                    for(const object of source.editorObjects.filter(item=>item.role.startsWith('scheduler-'))){
+                        const native=byId.get(object.slotId);
+                        if(object.type==='unsupported'){
+                            assert.equal(native,undefined);
+                            assert.equal(match.rules[object.slotId]?.status,'missing');
+                            continue;
+                        }
+                        assert.ok(native,object.slotId);
+                        assert.equal(match.rules[object.slotId]?.status,'matched',object.slotId);
+                        assert.deepEqual([native.x,native.y,native.width,native.height],Object.values(object.bounds));
+                        if(object.type==='memo')assert.equal(native.lineCount,object.lines);
+                        if(object.type==='image-frame')assert.equal(native.image.src,'/test/family.webp');
+                    }
+                    const schedules=objects.filter(object=>['monthly-schedule','event-list'].includes(object.type));
+                    assert.equal(schedules.length,layout.id==='sched_annual_02'?12:layout.id==='sched_monthly_11'?1:0);
+                    if(layout.id==='sched_annual_08')assert.ok(objects.filter(x=>x.type==='memo').every(x=>x.lineCount===3));
+                    if(layout.id==='sched_annual_07'){
+                        const marks=objects.filter(x=>x.id.includes('.card.0.mark.'));
+                        const rows=Map.groupBy(marks,object=>object.y);
+                        assert.deepEqual([...rows.values()].map(row=>row.length),[5,5]);
+                    }
+                }
             }
         }
     }finally{

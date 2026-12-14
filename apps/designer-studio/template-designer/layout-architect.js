@@ -60,7 +60,7 @@
         const slot = (id,role,xPct,yPct,wPct,hPct,extra = {}) =>
             ({slotId:`p${page.number}.family.${id}`, role, type:role === 'photo' ? 'image' : 'text',
                 xPct,yPct,wPct,hPct,...extra});
-        return [slot('title','title',4,4,92,8,{defaultText:'우리 가족의 연대기'}),
+        const slots = [slot('title','title',4,4,92,8,{defaultText:'우리 가족의 연대기'}),
             slot('subtitle','subtitle',4,12,92,5,{defaultText:'세대가 함께 쌓아온 소중한 순간들'}),
             ...Array.from({length:rows},(_,row) => {
                 const y = 19 + row * rowHeight;
@@ -84,6 +84,10 @@
                 ];
             }).flat()
         ];
+        return [...slots,...slots.filter(item=>item.role==='photo').map(item=>slot(
+            item.slotId.split('.family.')[1]+'.title','photo-title',item.xPct,item.yPct-item.hPct*.29,
+            item.wPct,item.hPct*.27,{defaultText:'사진 제목'}
+        ))];
     }
 
     // Only accept known compositions. Legacy drafts derive the same layout
