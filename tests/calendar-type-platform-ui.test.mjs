@@ -66,12 +66,12 @@ test('theme review stays in template settings and editing becomes available afte
  const fragment=source.slice(source.indexOf('const NEW_TEMPLATE_SETTINGS_PAGES'),source.indexOf('function switchResourcePage'));
  const elements=new Map();
  const el=id=>{
-  if(!elements.has(id))elements.set(id,{classList:{toggle(){}},querySelector:()=>el('shell'),hasAttribute:()=>true});
+  if(!elements.has(id))elements.set(id,{classList:{toggle(){}},addEventListener(){},querySelector:selector=>el(selector==='select'?'theme-month-select':'shell'),hasAttribute:()=>true});
   return elements.get(id);
  };
  let confirmed=false;
  const context=vm.createContext({el,newTemplateSetupInProgress:true,activeResourcePage:'ai-design',
-  window:{ACDLThemeImportReview:{hasSelection:()=>confirmed}}});
+  project:{template:{}},window:{ACDLThemeImportReview:{hasSelection:()=>confirmed,selection:()=>({source:{}})}}});
  const steps=JSON.parse(vm.runInContext(fragment+'\nupdateNewTemplateSettingsActions();JSON.stringify(newTemplateSettingsPages());',context));
  assert.ok(steps.includes('theme-page-settings'));
  assert.ok(!steps.includes('school'));
@@ -80,6 +80,10 @@ test('theme review stays in template settings and editing becomes available afte
  confirmed=true;
  vm.runInContext('updateNewTemplateSettingsActions()',context);
  assert.equal(el('newTemplateEnterEditorBtn').disabled,false);
+ assert.equal(el('theme-month-select').value,'1');
+ context.window.ACDLThemeImportReview.selection=()=>({source:{start_month:8}});
+ vm.runInContext('updateNewTemplateSettingsActions()',context);
+ assert.equal(el('theme-month-select').value,'8');
  assert.match(runtime,/data-theme-start="desk-standard"/);
  assert.match(html,/id="themePagePreviewFrame"/);
 });
