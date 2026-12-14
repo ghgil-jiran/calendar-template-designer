@@ -7,7 +7,9 @@
  function applySetupTypeRules(){const type=$('setupType')?.value;if(!type)return;const d=definition(type);const pairs=[['setupFrontInserts',d.frontInsert!==false],['setupRearInserts',d.rearInsert!==false],['setupMonth',d.startMonth!==false]];pairs.forEach(([id,enabled])=>{const input=$(id);if(!input)return;input.disabled=!enabled;if(!enabled)input.value=id==='setupMonth'?'1':'0';const field=input.closest('.setup-field');field?.classList.toggle('type-rule-disabled',!enabled)})}
  async function persistCurrentTemplateSettings(label){if(!project||appMode!=='designer')return false;const id=project.template?.id;if(!id){showEditorToast(`${label}을 현재 문서에 반영했습니다. 템플릿 저장을 눌러 라이브러리에 등록하세요.`);return false}try{await saveTemplateProjectData(id,window.ACDLPersistenceProject.clone(project));stable();showEditorToast(`${label}을 현재 템플릿에 저장했습니다.`);return true}catch(error){console.error('Template settings persistence failed',error);showEditorToast(`${label} 저장에 실패했습니다.`);return false}}
  function persistAfter(id,label,delay=0){$(id)?.addEventListener('click',()=>setTimeout(()=>persistCurrentTemplateSettings(label),delay))}
- persistAfter('saveBasicResourceBtn','기본 설정');persistAfter('saveSchoolInfoBtn','학교 정보 및 에셋');persistAfter('saveColorThemeBtn','색상 테마');persistAfter('saveFontThemeBtn','폰트 테마');persistAfter('saveMasterSettingsBtn','Master 기본값');persistAfter('saveExportSettingsBtn','출력 설정');persistAfter('resetResourceAssetsBtn','학교 이미지 에셋',50);
+ $('saveBasicResourceBtn')?.addEventListener('click',event=>{
+  if(!event.templatePeriodChanged)setTimeout(()=>persistCurrentTemplateSettings('기본 설정'),0);
+ });persistAfter('saveSchoolInfoBtn','학교 정보 및 에셋');persistAfter('saveColorThemeBtn','색상 테마');persistAfter('saveFontThemeBtn','폰트 테마');persistAfter('saveMasterSettingsBtn','Master 기본값');persistAfter('saveExportSettingsBtn','출력 설정');persistAfter('resetResourceAssetsBtn','학교 이미지 에셋',50);
  $('resourceAssetInput')?.addEventListener('sample-asset-registered',()=>{void persistCurrentTemplateSettings('샘플 이미지 에셋')});
  $('setupType')?.addEventListener('change',applySetupTypeRules);
  document.addEventListener('click',event=>{if(event.target.closest('[data-calendar-type],[data-user-template],[data-library-edit],[data-library-use]'))setTimeout(()=>{applyUserTypeRules();applySetupTypeRules()},0)});
@@ -222,4 +224,3 @@
  document.addEventListener('click',event=>{if(event.target.closest('#changeAIDesignOpenAIKeyBtn')){$('aiDesignOpenAIKeyChangeForm').classList.remove('hidden');$('aiDesignOpenAIKey').focus()}if(event.target.closest('#cancelAIDesignOpenAIKeyBtn')){$('aiDesignOpenAIKey').value='';$('aiDesignOpenAIKeyChangeForm').classList.add('hidden')}if(event.target.closest('#saveAIDesignOpenAIKeyBtn'))setTimeout(()=>{if($('aiDesignOpenAIKeyStatus')?.classList.contains('connected'))$('aiDesignOpenAIKeyChangeForm')?.classList.add('hidden')},1200)});
  renderAssetCards();renderScheduleOverview();
 })();
-

@@ -140,7 +140,7 @@ function themeImportStartMonth(selection, setupProject){
  const suggested=Number(source?.start_month??source?.design_spec?.canvas?.startMonth??1);
  return chosen??(Number.isInteger(suggested)&&suggested>=1&&suggested<=12?suggested:1);
 }
-function showThemeImportStartMonth(enter, show){
+function showThemeImportStartMonth(show, selection=window.ACDLThemeImportReview?.selection()){
  let label=el("themeImportStartMonthField");
  if(!label&&show){
   label=document.createElement("label");
@@ -150,13 +150,13 @@ function showThemeImportStartMonth(enter, show){
   select.replaceChildren(...Array.from({length:12},(_,i)=>new Option((i+1)+"월",i+1)));
   select.addEventListener("change",()=>themeImportMonthChoices.set(project.template,Number(select.value)));
   label.append(select);
-  enter.before(label);
+  el("themePagePreviewFrame").before(label);
  }
  if(!label)return;
  label.classList.toggle("hidden",!show);
- if(show)label.querySelector("select").value=String(themeImportStartMonth(window.ACDLThemeImportReview.selection(),project));
+ if(show)label.querySelector("select").value=String(themeImportStartMonth(selection,project));
 }
-function updateNewTemplateSettingsActions(){const actions=el("newTemplateSettingsActions"),shell=el("resourceModal")?.querySelector(".resource-shell");if(!actions||!shell)return;actions.classList.toggle("hidden",!newTemplateSetupInProgress);shell.classList.toggle("creation-flow",newTemplateSetupInProgress);if(!newTemplateSetupInProgress){showThemeImportStartMonth(el("newTemplateEnterEditorBtn"),false);return}const pages=newTemplateSettingsPages(),theme=isThemeTemplateSetup(),index=Math.max(0,pages.indexOf(activeResourcePage)),last=pages.length-1,selected=theme?null:selectedAIDesignVariant(),enter=el("newTemplateEnterEditorBtn");el("newTemplateSettingsStepLabel").textContent=`새 템플릿 설정 ${index+1}/${pages.length}`;el("newTemplateSettingsPrevBtn").disabled=index===0;el("newTemplateSettingsNextBtn").classList.toggle("hidden",index===last);enter.classList.toggle("hidden",index!==last);enter.disabled=theme?!window.ACDLThemeImportReview?.hasSelection():aiMonthlyExpansionState==="generating"||!window.ACDLAIDesignSettings?.canEnterEditor(aiDesignMockSession)||!isAIMonthlyExpansionComplete(selected);enter.textContent=theme?"편집 시작":"AI 디자인 적용 후 편집 시작";showThemeImportStartMonth(enter,theme&&index===last&&!enter.disabled)}
+function updateNewTemplateSettingsActions(){const actions=el("newTemplateSettingsActions"),shell=el("resourceModal")?.querySelector(".resource-shell");if(!actions||!shell)return;actions.classList.toggle("hidden",!newTemplateSetupInProgress);shell.classList.toggle("creation-flow",newTemplateSetupInProgress);if(!newTemplateSetupInProgress){showThemeImportStartMonth(false);return}const pages=newTemplateSettingsPages(),theme=isThemeTemplateSetup(),index=Math.max(0,pages.indexOf(activeResourcePage)),last=pages.length-1,selected=theme?null:selectedAIDesignVariant(),enter=el("newTemplateEnterEditorBtn");el("newTemplateSettingsStepLabel").textContent=`새 템플릿 설정 ${index+1}/${pages.length}`;el("newTemplateSettingsPrevBtn").disabled=index===0;el("newTemplateSettingsNextBtn").classList.toggle("hidden",index===last);enter.classList.toggle("hidden",index!==last);enter.disabled=theme?!window.ACDLThemeImportReview?.hasSelection():aiMonthlyExpansionState==="generating"||!window.ACDLAIDesignSettings?.canEnterEditor(aiDesignMockSession)||!isAIMonthlyExpansionComplete(selected);enter.textContent=theme?"편집 시작":"AI 디자인 적용 후 편집 시작";showThemeImportStartMonth(theme&&activeResourcePage==="theme-page-settings")}
 function switchResourcePage(page){if(isThemeTemplateSetup()&&page==="school")return false;if(!confirmAIDesignNavigation(page))return false;activeResourcePage=page;document.querySelectorAll("[data-resource-page]").forEach(b=>b.classList.toggle("active",b.dataset.resourcePage===page));document.querySelectorAll("[data-resource-content]").forEach(n=>n.classList.toggle("active",n.dataset.resourceContent===page));if(page==="basic")populateResourceBasicForm();if(page==="school"){populateSchoolResourceForm();renderResourceAssetManager()}if(page==="schedule"&&project)populateEventCategories();if(page==="colors"){populateColorThemeForm();populateFontThemeForm()}if(page==="masters")populateMasterManager();if(page==="export")populateExportSettings();if(page==="page-settings")window.ACDLPageSettings?.render?.();if(page==="ai-design")populateAIDesignSettings();const scroller=document.querySelector(".resource-main");if(scroller){scroller.scrollTop=0;scroller.scrollLeft=0;requestAnimationFrame(()=>{scroller.scrollTop=0;scroller.scrollLeft=0})}updateNewTemplateSettingsActions()}
 function openResourceModal(page="basic"){if(!project){showEditorToast("먼저 새 달력 템플릿을 만들어 주세요.");return}document.body.classList.add("resource-modal-open");el("resourceModal").classList.remove("hidden");switchResourcePage(page)}
 function returnToNewTemplateProductSetup(){document.body.classList.remove("resource-modal-open");el("resourceModal").classList.add("hidden");el("setup").classList.remove("hidden");newTemplateSetupInProgress=false;updateNewTemplateSettingsActions()}

@@ -931,7 +931,8 @@
   // Keep existing text styling and user-authored copy when the calendar period moves.
   function syncImportedThemePeriod(previous, rebuilt) {
     if (!previous.template?.themeSource) return;
-    const oldStart = Number(previous.settings.startMonth), newStart = Number(rebuilt.settings.startMonth);
+    const oldStart = Number(previous.book.pageInstances.find(page=>page.role==='monthly-front')?.calendarMonth ?? previous.settings.startMonth);
+    const newStart = Number(rebuilt.settings.startMonth);
     if (oldStart === newStart) return;
     const indexes = new Map();
     const oldByRole = new Map();

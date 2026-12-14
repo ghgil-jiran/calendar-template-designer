@@ -80,6 +80,8 @@ test('theme review stays in template settings and editing becomes available afte
  confirmed=true;
  vm.runInContext('updateNewTemplateSettingsActions()',context);
  assert.equal(el('newTemplateEnterEditorBtn').disabled,false);
+ assert.equal(el('theme-month-select').value,undefined);
+ vm.runInContext(`activeResourcePage='theme-page-settings'; updateNewTemplateSettingsActions()`,context);
  assert.equal(el('theme-month-select').value,'1');
  context.window.ACDLThemeImportReview.selection=()=>({source:{start_month:8}});
  vm.runInContext('updateNewTemplateSettingsActions()',context);

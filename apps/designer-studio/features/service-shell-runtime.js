@@ -175,6 +175,7 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
     return;
    }
    try {
+    if(activeResourcePage==="theme-page-settings")showThemeImportStartMonth(true,{source:theme});
     const draft=await buildThemeImportDraft({source:theme,title:theme.title,assets},project);
     reply({action:'review-audit-result',requestId,pages:window.ACDLProjectDocument.describeThemeImportMatches(draft,theme.design_spec)});
    } catch (error) {
