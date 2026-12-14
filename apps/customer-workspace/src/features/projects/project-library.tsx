@@ -2,13 +2,14 @@
 import {useEffect,useRef,useState} from 'react';
 import {Button} from '@/components/ui/button';
 import {OrderOptionsForm} from './order-options';
-import {orderSpec,previewCart,putPreviewCart,type OrderSpec} from '@/lib/projects/order-draft';
+import {orderSpec,previewCart,putPreviewCart,updatePreviewCart,type OrderSpec} from '@/lib/projects/order-draft';
 import {downloadReviewPdf} from './review-pdf';
 import {NativePreview} from '@/features/materials/native-preview';
 import {Panel} from '@/components/ui/panel';
 import {deleteLocalProject,listLocalProjects,readSnapshot,hydrateSnapshot,type ProjectSummary} from '@/lib/projects/store';
 export function downloadBackup(blob:Blob,name:string){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(name.replace(/[\\/:*?"<>|]/g,'_').slice(0,80)||'학교 달력')+'.calendar-backup';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 export function ProjectLibrary({onOpen,onDeleted,refresh=0}:{onOpen:(id:string)=>Promise<void>;onDeleted?:(id:string)=>void;refresh?:number}){
+ const [editingOrder,setEditingOrder]=useState<string|null>(null);
  const [order,setOrder]=useState<(ProjectSummary&{spec:OrderSpec|null})|null>(null);const orderDialog=useRef<HTMLDialogElement>(null);
  useEffect(()=>{if(order)orderDialog.current?.showModal();},[order]);
  const [projects,setProjects]=useState<ProjectSummary[]>([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(''),[failure,setFailure]=useState(''),[retry,setRetry]=useState(0),alive=useRef(true);
@@ -59,13 +60,18 @@ export function ProjectLibrary({onOpen,onDeleted,refresh=0}:{onOpen:(id:string)=
       <div className="project-card-actions">
         <Button variant="primary" disabled={Boolean(busy)} onClick={()=>void action(project.id,()=>onOpen(project.id))}>편집하기</Button>
         <div className="project-card-order-actions">
-          <Button disabled={Boolean(busy)} onClick={()=>void action(project.id,async()=>{
+          {queued.has(project.id)?<Button disabled={Boolean(busy)} aria-expanded={editingOrder===project.id} onClick={()=>setEditingOrder(current=>current===project.id?null:project.id)}>주문 수정하기</Button>:<Button disabled={Boolean(busy)} onClick={()=>void action(project.id,async()=>{
             const saved=await readSnapshot(project.id),applied=saved.record.appliedProject;
             setOrder({...project,revision:saved.record.revision,spec:applied?orderSpec(applied):null});
-          })}>주문하기</Button>
+          })}>주문하기</Button>}
           <Button disabled={Boolean(busy)} onClick={()=>void action(project.id,async()=>{await downloadReviewPdf(project.id);})}>확인용 PDF 다운로드</Button>
         </div>
       </div>
+      {editingOrder===project.id&&queued.get(project.id)&&<OrderOptionsForm spec={queued.get(project.id)!.spec}
+       initialOptions={queued.get(project.id)!.options} onClose={()=>setEditingOrder(null)} onSubmit={async options=>{
+        updatePreviewCart(project.id,options);
+        setEditingOrder(null);
+       }}/>}
       {busy===project.id&&<p role="status">처리하고 있어요.</p>}
     </Panel>)}
   </div></div>:!failure&&<Panel className="state-panel"><p>현재 저장된 달력이 없습니다.</p></Panel>}

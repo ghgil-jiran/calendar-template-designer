@@ -1,7 +1,7 @@
 import type {NativeProject} from '@/lib/materials/native-project';
 
 export type OrderSpec={productId:40|41;label:string;size:string;printing:string;pages:number;coating?:string;exampleUnitPrice?:number};
-export type OrderOptions={quantity:number;requestedDate:string;note:string};
+export type OrderOptions={quantity:number;note:string};
 export type CartDraft={projectId:string;revision:number;spec:OrderSpec;options:OrderOptions;createdAt:string};
 
 export function orderSpec(project:NativeProject):OrderSpec|null{
@@ -33,8 +33,14 @@ export function previewCart():CartDraft[]{
 }
 
 export function putPreviewCart(projectId:string,revision:number,spec:OrderSpec,options:OrderOptions){
- if(!projectId||!Number.isSafeInteger(revision)||revision<1||previewAmount(spec,options.quantity)===null||
-    !/^\d{4}-\d{2}-\d{2}$/.test(options.requestedDate))throw Error('저장본과 주문 옵션을 확인해 주세요.');
+ if(!projectId||!Number.isSafeInteger(revision)||revision<1||previewAmount(spec,options.quantity)===null)throw Error('저장본과 주문 옵션을 확인해 주세요.');
  const item:CartDraft={projectId,revision,spec,options,createdAt:new Date().toISOString()};
  localStorage.setItem(cartKey,JSON.stringify([...previewCart().filter(entry=>entry.projectId!==projectId),item]));
+}
+
+export function updatePreviewCart(projectId:string,options:OrderOptions){
+ const cart=previewCart();
+ const item=cart.find(entry=>entry.projectId===projectId);
+ if(!item||previewAmount(item.spec,options.quantity)===null)throw Error('장바구니에 담긴 주문과 부수를 확인해 주세요.');
+ localStorage.setItem(cartKey,JSON.stringify(cart.map(entry=>entry===item?{...entry,options}:entry)));
 }
