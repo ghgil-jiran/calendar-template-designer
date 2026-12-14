@@ -120,3 +120,29 @@ test('frame styling persists with the authored photo frame and remains after res
  session.select(session.targets('a').find(target=>target.elementId==='slogan'));
  assert.throws(()=>session.editPhoto({frameStyle:{frameType:'rect'}}),/변경할 수 없어요/);
 });
+
+test('photos in added frames and independent shape paints survive save and reopen',()=>{
+ const p=project(),assets=[{id:'photo',url:'production-asset://photo'}];
+ const session=createEditorSession({project:p,assets});
+ session.setPage('cover');
+ const frame=session.addObject('frame','rounded');
+ assert.equal(frame.rights.replaceImage,true);
+ session.editPhoto({photoId:'photo'});
+ const shape=session.addObject('shape','rect');
+ session.editPhoto({shapeStyle:{fill:'#aabbcc66',stroke:'#224466b3',strokeWidth:2}});
+ session.editPhoto({shapeStyle:{dash:'none'}});
+ const line=session.addObject('shape','line-dotted');
+ session.editPhoto({shapeStyle:{stroke:'#33557780',lineWidthMm:.35}});
+ assert.throws(()=>session.editPhoto({shapeStyle:{fill:'#334455'}}),/적용할 수 없는/);
+ const page=applyEditor(p,JSON.parse(JSON.stringify(session.getState())),assets).book.elementsByPage.cover;
+ const filled=page.find(item=>item.id===frame.elementId);
+ assert.equal(filled.frameType,'rounded');
+ assert.equal(filled.image.src,'production-asset://photo');
+ assert.deepEqual(page.find(item=>item.id===shape.elementId).style,{
+  fill:'#aabbcc66',stroke:'#224466b3',strokeWidth:2,dash:'none',borderRadius:0
+ });
+ const savedLine=page.find(item=>item.id===line.elementId);
+ assert.equal(savedLine.style.dash,'dotted');
+ assert.equal(savedLine.style.stroke,'#33557780');
+ assert.equal(savedLine.style.lineWidthMm,.35);
+});

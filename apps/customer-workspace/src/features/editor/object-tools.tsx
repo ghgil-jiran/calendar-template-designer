@@ -4,7 +4,7 @@ import {applyFieldDrafts,fieldChanged,type SchoolFieldDraft} from '@/lib/editor/
 import {ColorPalette,editorThemeColors} from './color-palette';
 import {Button} from '@/components/ui/button';
 import {MonthlyScheduleTools,type MonthlyScheduleToolsProps} from './monthly-schedule-tools';
-import {photoFrameModel,wallOptions,wallStyleName,type EditorTarget,type PhotoFit,type FrameStyle,type TextStyle} from '@/lib/editor/session';
+import {photoFrameModel,wallOptions,wallStyleName,type EditorTarget,type PhotoFit,type FrameStyle,type ShapeStyle,type TextStyle} from '@/lib/editor/session';
 import type {SchoolField,SchoolInput} from '@/lib/api/contracts';
 import {fontChoices} from '@/lib/editor/font-catalog';
 import type {NativeProject} from '@/lib/materials/native-project';
@@ -147,8 +147,55 @@ function FrameStyleFields({item,theme,onChange}:{item:NativeProject|undefined;th
  </>;
 }
 
-type Props={onFrameStyle?:(patch:FrameStyle)=>void;monthlySchedule?:MonthlyScheduleToolsProps;onFreeText?:(text:string)=>void;onFill?:(fill:string)=>void;themeColors?:string[];wallScheduleOverflow?:boolean;scheduleSizing?:{fontSizePt?:number;barHeight?:number;joinText?:boolean;rangeEachDay?:boolean;bullet?:boolean;showVacationBackground?:boolean;vacationBackgroundColor?:string};onScheduleSizing?:(patch:{fontSizePt?:number;barHeight?:number;joinText?:boolean;rangeEachDay?:boolean;bullet?:boolean;showVacationBackground?:boolean;vacationBackgroundColor?:string})=>void;scheduleStyle?:string;onScheduleStyle?:(mode:'bar'|'text'|'line')=>void;pageName?:string;posterProject?:NativeProject;posterTemplateName?:string;editableTargets?:EditorTarget[];onSelect?:(target:EditorTarget)=>void;selection:EditorTarget|null;item:NativeProject|undefined;fields:SchoolField[];school:SchoolInput;fit:PhotoFit;hasEditableTargets:boolean;schoolImageLinked:boolean;sharing:{layout:boolean;image:boolean;layoutCount:number;imageCount:number;poster:boolean};canReset:boolean;onFieldChange:(key:string,value:string)=>void;onFieldHide:(key:string,hidden:boolean)=>void;onStyle:(patch:TextStyle)=>void;onFit:(fit:PhotoFit)=>void;onShare:(kind:'layout'|'image',checked:boolean)=>void;onReset:()=>void;onSchoolSave:(school:SchoolInput)=>Promise<boolean>;saving:boolean;logoMode?:'split'|'combined';onLogoMode?:(mode:'split'|'combined')=>void;onReplaceImage?:()=>void;onCalendar?:(patch:Record<string,string|boolean|number>,allPages:boolean)=>void;onPendingChange?:(pending:boolean)=>void};
-export function ObjectTools({onFrameStyle,monthlySchedule,onFreeText,onFill,themeColors,wallScheduleOverflow,scheduleSizing,onScheduleSizing,scheduleStyle,onScheduleStyle,pageName='현재 페이지',posterProject,posterTemplateName,editableTargets=[],onSelect,selection,item,fields,school,fit,hasEditableTargets,schoolImageLinked,sharing,canReset,onStyle,onFit,onShare,onReset,onSchoolSave,saving,logoMode='split',onLogoMode,onReplaceImage,onCalendar,onPendingChange}:Props){
+function ShapeStyleFields({item,theme,onChange}:{item:NativeProject|undefined;theme?:string[];onChange:(patch:ShapeStyle)=>void}){
+ const style=item?.style||{};
+ const line=item?.shapeType==='line';
+ const strokeVisible=style.dash!=='none'&&style.stroke!=='transparent'&&(line||(style.strokeWidth??1.5)>0);
+ const dash=style.dash==='dashed'||style.dash==='dotted'?style.dash:'solid';
+ const widthValue=line?style.lineWidthMm??Number(((style.strokeWidth??1.5)*25.4/96).toFixed(2)):style.strokeWidth??1.5;
+ const widthStyle=line?'lineWidthMm':'strokeWidth';
+ function paintFields(key:'fill'|'stroke',label:string,fallback:string){
+  const raw=String(style[key]??fallback);
+  const hex=/^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(raw)?raw:null;
+  const color=hex?.slice(0,7)??fallback;
+  const opacity=raw==='transparent'?0:hex?.length===9?Math.round(parseInt(hex.slice(7),16)*100/255):100;
+  function paint(nextColor:string,nextOpacity:number){
+   const alpha=Math.round(nextOpacity*255/100).toString(16).padStart(2,'0');
+   onChange({[key]:nextColor==='transparent'?'transparent':nextOpacity===100?nextColor:nextColor+alpha});
+  }
+  return <div className="editor-frame-grid">
+   <div className="editor-frame-color-field">색<ColorPalette label={label+' 색'} value={color} theme={theme} onChange={value=>paint(value,raw==='transparent'?100:opacity)}/></div>
+   <label>{label} 투명도 (%)<input type="number" min={0} max={100} step={1} key={opacity} defaultValue={100-opacity} onBlur={event=>{
+    const value=event.currentTarget.valueAsNumber;
+    if(!Number.isFinite(value)||value<0||value>100)event.currentTarget.value=String(100-opacity);
+    else if(100-value!==opacity)paint(color,100-value);
+   }} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();event.currentTarget.blur();}}}/></label>
+  </div>;
+ }
+ return <>
+  {!line&&<div className="editor-frame-section"><h4 className="editor-shape-subheading">채우기</h4>{paintFields('fill','채우기','#4777bd')}</div>}
+  <div className="editor-frame-section"><h4 className="editor-shape-subheading">선</h4>
+   <label className="editor-frame-form">선 종류<select value={strokeVisible?dash:'none'} onChange={event=>{
+    const value=event.target.value;
+    if(value==='none')onChange({dash:'none'});
+    else if(value==='solid'||value==='dashed'||value==='dotted')
+     onChange({dash:value,...(style.stroke==='transparent'?{stroke:'#172033'}:{}),...(!line&&widthValue===0?{strokeWidth:1.5}:{})});
+   }}><option value="none">선 없음</option><option value="solid">실선</option>
+    {line&&<><option value="dashed">파선</option><option value="dotted">점선</option></>}
+    {!line&&dash!=='solid'&&<option value={dash}>{dash==='dashed'?'파선':'점선'}</option>}
+   </select></label>
+   {strokeVisible&&<>{paintFields('stroke','선','#172033')}
+    <label>선 너비 ({line?'mm':'px'})<input type="number" min={line ? .01 : 0} max={20} step={line ? .01 : .1} key={widthValue} defaultValue={widthValue} onBlur={event=>{
+     const value=event.currentTarget.valueAsNumber;
+     if(!Number.isFinite(value)||value<(line ? .01 : 0)||value>20)event.currentTarget.value=String(widthValue);
+     else if(value!==widthValue)onChange({[widthStyle]:value});
+    }} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();event.currentTarget.blur();}}}/></label></>}
+  </div>
+ </>;
+}
+
+type Props={onFrameStyle?:(patch:FrameStyle)=>void;monthlySchedule?:MonthlyScheduleToolsProps;onFreeText?:(text:string)=>void;onShapeStyle?:(patch:ShapeStyle)=>void;themeColors?:string[];wallScheduleOverflow?:boolean;scheduleSizing?:{fontSizePt?:number;barHeight?:number;joinText?:boolean;rangeEachDay?:boolean;bullet?:boolean;showVacationBackground?:boolean;vacationBackgroundColor?:string};onScheduleSizing?:(patch:{fontSizePt?:number;barHeight?:number;joinText?:boolean;rangeEachDay?:boolean;bullet?:boolean;showVacationBackground?:boolean;vacationBackgroundColor?:string})=>void;scheduleStyle?:string;onScheduleStyle?:(mode:'bar'|'text'|'line')=>void;pageName?:string;posterProject?:NativeProject;posterTemplateName?:string;editableTargets?:EditorTarget[];onSelect?:(target:EditorTarget)=>void;selection:EditorTarget|null;item:NativeProject|undefined;fields:SchoolField[];school:SchoolInput;fit:PhotoFit;hasEditableTargets:boolean;schoolImageLinked:boolean;sharing:{layout:boolean;image:boolean;layoutCount:number;imageCount:number;poster:boolean};canReset:boolean;onFieldChange:(key:string,value:string)=>void;onFieldHide:(key:string,hidden:boolean)=>void;onStyle:(patch:TextStyle)=>void;onFit:(fit:PhotoFit)=>void;onShare:(kind:'layout'|'image',checked:boolean)=>void;onReset:()=>void;onSchoolSave:(school:SchoolInput)=>Promise<boolean>;saving:boolean;logoMode?:'split'|'combined';onLogoMode?:(mode:'split'|'combined')=>void;onReplaceImage?:()=>void;onUploadFrame?:()=>void;onCalendar?:(patch:Record<string,string|boolean|number>,allPages:boolean)=>void;onPendingChange?:(pending:boolean)=>void};
+export function ObjectTools({onFrameStyle,monthlySchedule,onFreeText,onShapeStyle,themeColors,wallScheduleOverflow,scheduleSizing,onScheduleSizing,scheduleStyle,onScheduleStyle,pageName='현재 페이지',posterProject,posterTemplateName,editableTargets=[],onSelect,selection,item,fields,school,fit,hasEditableTargets,schoolImageLinked,sharing,canReset,onStyle,onFit,onShare,onReset,onSchoolSave,saving,logoMode='split',onLogoMode,onReplaceImage,onUploadFrame,onCalendar,onPendingChange}:Props){
  const [drafts,setDrafts]=useState<Record<string,SchoolFieldDraft>>({}),[applying,setApplying]=useState(false),[saveError,setSaveError]=useState('');
  const style=item?.style||{},editable=selection&&Object.values(selection.rights).some(Boolean),textFields=selection?fields.filter(f=>f.binding===selection.binding||selection.binding==='school.contacts'&&f.binding?.startsWith('school.contacts.')):[];
  const value=(key:string)=>drafts[key]||{value:school.values[key]??'',hidden:school.hidden.includes(key)};
@@ -163,6 +210,7 @@ export function ObjectTools({onFrameStyle,monthlySchedule,onFreeText,onFill,them
   selection.rights.textStyle,
   selection.rights.replaceImage||selection.rights.imageFit,
   selection.rights.frameStyle,
+  selection.rights.fill,
   sharing.layoutCount>0||sharing.imageCount>0,
  ].filter(Boolean).length>1;
  return <section className="editor-object-tools" aria-label="페이지 편집">
@@ -177,9 +225,11 @@ export function ObjectTools({onFrameStyle,monthlySchedule,onFreeText,onFill,them
    {selection.logoGroupId&&selection.logoPart==='image'&&<ToolGroup collapsible={!!collapsible} className="editor-logo-configuration" title="로고 구성"><label><input type="radio" name="logo-configuration" checked={logoMode==='split'} onChange={()=>onLogoMode?.('split')}/>교표만</label><label><input type="radio" name="logo-configuration" checked={logoMode==='combined'} onChange={()=>onLogoMode?.('combined')}/>학교명 포함 로고</label></ToolGroup>}
    {selection.rights.content&&textFields.length>0&&<ToolGroup collapsible={!!collapsible} className="editor-text-content" title="내용 수정" ariaLabel="학교 정보 내용 수정">{textFields.map(field=><div className="editor-content-field" key={field.key}><div className="editor-field-heading">{field.allowHide?<label className="editor-visibility-toggle"><input type="checkbox" aria-label={field.label+' 표시'} disabled={applying} checked={!value(field.key).hidden} onChange={e=>change(field.key,{hidden:!e.target.checked})}/>{field.label}</label>:<label htmlFor={'editor-field-'+field.key}>{field.label}</label>}</div><input id={'editor-field-'+field.key} aria-label={field.label+' 내용'} value={value(field.key).value} placeholder={selection.binding==='school.contacts'?'저장된 연락처':String(item?.content||'')} maxLength={field.maxLength} disabled={applying||value(field.key).hidden} onChange={e=>change(field.key,{value:e.target.value})}/></div>)}<Button className="editor-card-apply" variant={changed?'primary':'secondary'} disabled={!changed||saving||applying} onClick={()=>void save()}>{applying?'저장 중…':'수정된 정보를 학교 정보에 저장'}</Button>{saveError&&<p className="field-error" role="alert">{saveError}</p>}</ToolGroup>}
    {selection.rights.freeText&&<ToolGroup collapsible={false} className="editor-compact-style" title="텍스트 내용"><label>문구<textarea value={String(item?.content??'')} maxLength={2000} onChange={e=>onFreeText?.(e.target.value)}/></label></ToolGroup>}
-   {selection.rights.fill&&<ToolGroup collapsible={false} className="editor-compact-style" title="도형 모양"><div className="editor-inline-control">{item?.shapeType==='line'?'선 색':'채우기'}<ColorPalette label={item?.shapeType==='line'?'선 색':'채우기 색'} allowNone value={item?.shapeType==='line'?style.stroke:style.fill} theme={themeColors} onChange={color=>onFill?.(color)}/></div></ToolGroup>}
+   {selection.rights.fill&&onShapeStyle&&<ToolGroup collapsible={!!collapsible} className="editor-frame-style" title={item?.shapeType==='line'?'선 스타일':'도형 스타일'}>
+    <ShapeStyleFields key={selection.elementId} item={item} theme={themeColors} onChange={onShapeStyle}/>
+   </ToolGroup>}
    {selection.rights.textStyle&&<ToolGroup collapsible={!!collapsible} className="editor-font-style" title="글꼴과 글자"><TextStyleFields key={JSON.stringify([selection.pageId,selection.scope,selection.elementId])} style={style} theme={themeColors} onChange={onStyle}/></ToolGroup>}
-   {(selection.rights.replaceImage||selection.rights.imageFit)&&<ToolGroup collapsible={!!collapsible} className="editor-image-content" title="사진 맞춤">{selection.rights.replaceImage&&<><Button className="editor-image-replace" onClick={onReplaceImage}><ToolIcon name="image"/>이미지 교체</Button></>}{selection.rights.imageFit&&<div className="editor-image-fit"><label>맞춤 방식<select aria-label="사진 맞춤" value={fit.fit} onChange={e=>onFit({...fit,fit:e.target.value as PhotoFit['fit']})}><option value="cover">틀 채우기</option><option value="contain">사진 전체 보기</option></select></label>{(['scale','offsetX','offsetY'] as const).map(key=>{
+   {(selection.rights.replaceImage||selection.rights.imageFit)&&<ToolGroup collapsible={!!collapsible} className="editor-image-content" title="사진 맞춤">{selection.rights.replaceImage&&<><Button className="editor-image-replace" onClick={onReplaceImage}><ToolIcon name="image"/>{selection.type==='image-frame'&&!item?.image?.src&&!selection.binding?'이미지 넣기':'이미지 교체'}</Button>{onUploadFrame&&<Button className="editor-image-replace" onClick={onUploadFrame}>파일에서 넣기</Button>}</>}{selection.rights.imageFit&&<div className="editor-image-fit"><label>맞춤 방식<select aria-label="사진 맞춤" value={fit.fit} onChange={e=>onFit({...fit,fit:e.target.value as PhotoFit['fit']})}><option value="cover">틀 채우기</option><option value="contain">사진 전체 보기</option></select></label>{(['scale','offsetX','offsetY'] as const).map(key=>{
     const percent=key==='scale'?Math.round(fit.scale*100):fit[key];
     const display=(key!=='scale'&&percent>0?'+':'')+percent+'%';
     return <label key={key}><span>{{scale:'사진 확대',offsetX:'사진 가로 위치',offsetY:'사진 세로 위치'}[key]} <strong aria-hidden="true">{display}</strong></span><input type="range" aria-valuetext={display} min={key==='scale'?.1:-100} max={key==='scale'?5:100} step={key==='scale'?.05:1} value={fit[key]} onChange={e=>onFit({...fit,[key]:Number(e.target.value)})}/></label>;

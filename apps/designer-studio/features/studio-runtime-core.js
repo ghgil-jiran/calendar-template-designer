@@ -1061,14 +1061,14 @@ function shapeSVG(id,fill="#4777bd",stroke="#172033",strokeWidth=1.5,dash="solid
  const width=Number(physical?.widthMm)||60,height=Number(physical?.heightMm)||40;
  if(id==="line"){
   const requested=Number(physical?.lineWidthMm);
-  const color=/^#[0-9a-f]{3,8}$/i.test(stroke)?stroke:"#172033";
+  const color=dash==="none"||stroke==="transparent"?"none":/^#[0-9a-f]{3,8}$/i.test(stroke)?stroke:"#172033";
   if(physical&&physical.lineWidthMm==null){
    const legacyDash=dash==="dotted"?' stroke-dasharray="1 4" stroke-linecap="round"':dashAttr;
    return `${open}<line x1="0" y1="50" x2="100" y2="50" stroke="${color}" stroke-width="${strokeWidth}"${legacyDash} vector-effect="non-scaling-stroke"/></svg>`;
   }
   const thickness=physical?Math.max(.01,Math.min(20,requested||.2)):strokeWidth;
   const svgWidth=physical?width:100,svgHeight=physical?height:100,center=svgHeight/2;
-  const pattern=dash==="dashed"?` stroke-dasharray="${thickness*4} ${thickness*3}"`:"";
+  const pattern=dash==="dashed"?` stroke-dasharray="${thickness*4} ${thickness*3}"`:dash==="dotted"?` stroke-dasharray="${thickness} ${thickness*3}" stroke-linecap="round"`:"";
   return `<svg viewBox="0 0 ${svgWidth} ${svgHeight}" preserveAspectRatio="none" overflow="visible" aria-hidden="true"><line x1="0" y1="${center}" x2="${svgWidth}" y2="${center}" stroke="${color}" stroke-width="${thickness}"${pattern}/></svg>`;
  }
  let geometry;
@@ -1085,7 +1085,7 @@ function shapeSVG(id,fill="#4777bd",stroke="#172033",strokeWidth=1.5,dash="solid
  }else{
   geometry=`<path d="${shapePath(id)}" stroke-linejoin="round"`;
  }
- const outline=`stroke="${stroke}" stroke-width="${strokeWidth}"${dashAttr} vector-effect="non-scaling-stroke"`;
+ const outline=`stroke="${dash==="none"?"none":stroke}" stroke-width="${strokeWidth}"${dashAttr} vector-effect="non-scaling-stroke"`;
  const edge=physical?.fillSoftEdgePt ? window.ACDLPhotoFrameModel.softEdgeSize(physical.fillSoftEdgePt,50) : 0;
  if(!edge)return `${open}${geometry} fill="${fill}" ${outline}/></svg>`;
  const deviationMm=Math.min(edge*25.4/72/2,Math.min(width,height)/4);
@@ -1134,7 +1134,31 @@ function graphicMarkup(view){
  return "";
 }
 const v28RenderFreeElements=renderFreeElements;
-renderFreeElements=function(pageNode){
+function reconcileArtworkLayer(pageNode,next){
+ const previous=pageNode.querySelector(':scope > .'+next.className);
+ if(!previous){
+  if(next.childElementCount)pageNode.appendChild(next);
+  return;
+ }
+ const key=node=>JSON.stringify([node.dataset.scope,node.dataset.elementId]);
+ const byId=new Map(Array.from(previous.children,node=>[key(node),node]));
+ let cursor=previous.firstElementChild;
+ for(const candidate of Array.from(next.children)){
+  const id=key(candidate),old=byId.get(id),markup=candidate.innerHTML;
+  // Color and fit passes may decorate the live markup. Compare the authoring output.
+  const retain=old&&(old.acdlArtworkMarkup??old.innerHTML)===markup;
+  const node=retain?old:candidate;
+  if(retain){
+   for(const attribute of candidate.attributes)old.setAttribute(attribute.name,attribute.value);
+  }
+  node.acdlArtworkMarkup=markup;
+  if(node!==cursor)previous.insertBefore(node,cursor);
+  cursor=node.nextElementSibling;
+  if(retain)byId.delete(id);
+ }
+ for(const node of byId.values())node.remove();
+}
+renderFreeElements=function(pageNode,reuseSurface=false){
  let backgroundLayer=document.createElement("div");backgroundLayer.className="ai-background-layer";let layer=document.createElement("div");layer.className="free-layer";
  allVisibleElements().forEach(view=>{
   const box=document.createElement("div");box.className=`free-element ${view._scope==="master"?"master-element":""} ${view.id===selectedElementId&&view._scope===selectedElementScope?"active":""}`;box.dataset.fullBleedBackground=String(["graphic-package-background","graphic-library-background","ai-design-background","background-decoration"].includes(view.role)&&Number(view.x)===0&&Number(view.y)===0&&Number(view.width)>=100&&Number(view.height)>=100);box.dataset.elementId=view.id;box.dataset.scope=view._scope;box.dataset.elementType=view.type;box.dataset.elementRole=view.role||"";box.dataset.containerStyle=view.style?.containerStyle||"none";box.dataset.sectionDivider=view.style?.sectionDivider||"none";box.style.left=view.x+"%";box.style.top=view.y+"%";box.style.width=view.width+"%";box.style.height=view.height+"%";box.style.zIndex=view.zIndex||1;if(!["shape","vector","image-frame"].includes(view.type))box.style.transform=`rotate(${view.rotation||0}deg)`;
@@ -1151,7 +1175,16 @@ renderFreeElements=function(pageNode){
   else if(resolveElementImageSource(view)){const img=document.createElement("img"),s=view.imageStyle||{};img.className="free-image";img.decoding="async";img.loading="eager";img.src=resolveElementImageSource(view);img.alt=view.alt||"사용자 이미지";img.style.objectFit=view.fit||"cover";img.style.opacity=view.opacity??1;img.style.filter=`brightness(${s.brightness??100}%) contrast(${s.contrast??100}%) saturate(${s.saturation??100}%)`;img.style.transform=`scaleX(${s.flipX?-1:1}) scaleY(${s.flipY?-1:1})`;const mask=photoEdgeMask(view,"rect",s.softEdgePt);if(view.image?.fit){const flip=img.style.transform;img.style.cssText+=userImageFitStyle(view);img.style.transform+=" "+flip;}if(mask||view.image?.fit){const media=document.createElement("div");Object.assign(media.style,{width:"100%",height:"100%",overflow:"hidden",maskImage:mask||"none",maskSize:"100% 100%",maskRepeat:"no-repeat"});media.appendChild(img);box.appendChild(media)}else box.appendChild(img)}else{const empty=document.createElement("div");empty.className="free-image empty";empty.textContent="이미지를 선택하세요";box.appendChild(empty)}
   if(view.id===selectedElementId&&view._scope===selectedElementScope&&!preview){const lab=document.createElement("span");lab.className="elem-label";lab.textContent=view._scope==="master"?"MASTER":"PAGE";box.appendChild(lab);(view.type==="shape"&&view.shapeType==="line"?["e"]:["e","s","se"]).forEach(pos=>{const h=document.createElement("span");h.className="elem-handle "+pos;h.dataset.handle=pos;box.appendChild(h)})}
   if(!["ai-design-background","graphic-library-background","graphic-package-background"].includes(view.role))box.addEventListener("pointerdown",startElementPointer);if(view.type==="image-frame")box.addEventListener("dblclick",e=>{e.stopPropagation();pendingImageElementId=view.id;pendingImageElementScope=view._scope;el("frameImageInput").value="";el("frameImageInput").click()});if(view.role==="graphic-package-background")backgroundLayer.appendChild(box);else (view.role==="ai-design-background"?backgroundLayer:layer).appendChild(box);if(view.role==="graphic-library-background")backgroundLayer.appendChild(box)
- });if(backgroundLayer.childElementCount)pageNode.appendChild(backgroundLayer);pageNode.appendChild(layer)
+  box.acdlArtworkMarkup=box.innerHTML;
+ });
+ if(reuseSurface){
+  reconcileArtworkLayer(pageNode,backgroundLayer);
+  reconcileArtworkLayer(pageNode,layer);
+ }else{
+  if(backgroundLayer.childElementCount)pageNode.appendChild(backgroundLayer);
+  pageNode.appendChild(layer);
+ }
+
 };
 function permissionHTML(item){
  const policy=window.ACDLUserEditingPolicy,preset=policy?.preset(project);

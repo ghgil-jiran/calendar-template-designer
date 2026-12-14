@@ -1198,5 +1198,7 @@ html:has(.site-header) {scrollbar-gutter: stable;}
 .editor-properties :is(.editor-font-style,.editor-frame-style) .editor-style-check{flex-direction:row;align-items:center;justify-content:space-between;min-height:var(--style-control-height);white-space:nowrap}
 .editor-properties .editor-effect-heading .editor-style-check{min-height:24px;gap:6px}
 .editor-properties :is(.editor-font-style,.editor-frame-style) .editor-style-check input{width:14px;height:14px;min-width:14px;margin:0;padding:0;accent-color:hsl(var(--primary))}
+.editor-properties .editor-image-content>.editor-image-replace+.editor-image-replace{margin-top:7px}
+.editor-shape-subheading{margin:0 0 8px;font-size:11px;line-height:1.4;font-weight:650}
 .editor-frame-section{border-top:1px solid hsl(var(--border));padding-top:8px;margin-top:8px}
 .editor-properties .editor-frame-section>.editor-frame-grid+label:not(.editor-style-check){margin-top:8px}

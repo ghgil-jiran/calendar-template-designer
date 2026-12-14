@@ -49,6 +49,8 @@ export function PhotoEditor({onOrder,calendarDefaults,onTemplateChange,paperOpti
  const [materials,setMaterials]=useState<'school'|'schedule'|null>(null);
  const [imageSaving,setImageSaving]=useState(false),[imageSaveError,setImageSaveError]=useState('');
  const [imageDialog,setImageDialog]=useState(false),[clipboard,setClipboard]=useState<EditorTarget|null>(null);
+ const frameImageInput=useRef<HTMLInputElement>(null);
+ const frameUploadTarget=useRef<EditorTarget|null>(null);
  const [pendingSchool,setPendingSchool]=useState(false);
  useEffect(()=>{onNavigationPause(Boolean(leaveOpen)||materials!==null||pendingSchool||templatePending);return()=>onNavigationPause(false);},[leaveOpen,materials,pendingSchool,templatePending,onNavigationPause]);
  const [sharing,setSharing]=useState({layout:false,image:false});
@@ -208,7 +210,25 @@ export function PhotoEditor({onOrder,calendarDefaults,onTemplateChange,paperOpti
   node.addEventListener('lostpointercapture',cancel);
  }
 
- async function upload(files:File[],addObject=false){if(uploading||!files.length)return;setUploading(true);setFailure('');try{const result=await addPhotoFiles(photos,files,tab==='school'?'school':'monthly');if(!uploadAlive.current){result.created.forEach(URL.revokeObjectURL);return;}session.setAssets(result.photos.map(p=>({id:p.id,url:p.url})));onPhotos(result.photos);if(addObject){const photo=result.photos.find(p=>!photos.some(existing=>existing.id===p.id));if(photo)act(()=>select(session.addObject('image',photo.id)));}setFailure(result.errors.join(' '));setMessage(`${result.created.length}장의 사진을 이미지 라이브러리에 추가했어요.`);}catch(error){if(uploadAlive.current)setFailure(error instanceof Error?error.message:'사진을 추가하지 못했어요.');}finally{if(uploadAlive.current)setUploading(false);}}
+ async function upload(files:File[],destination?:'object'|EditorTarget){
+  if(uploading||!files.length)return;
+  setUploading(true);setFailure('');
+  try{
+   const result=await addPhotoFiles(photos,files,tab==='school'?'school':'monthly');
+   if(!uploadAlive.current){result.created.forEach(URL.revokeObjectURL);return;}
+   session.setAssets(result.photos.map(p=>({id:p.id,url:p.url})));
+   onPhotos(result.photos);
+   const photo=result.photos.find(p=>!photos.some(existing=>existing.id===p.id));
+   setMessage(`${result.created.length}장의 사진을 이미지 라이브러리에 추가했어요.`);
+   if(photo&&destination==='object')act(()=>select(session.addObject('image',photo.id)));
+   else if(photo&&destination&&destination!=='object'&&session.getState().pageId===destination.pageId){
+    const target=session.targets(destination.pageId).find(item=>same(item,destination)&&item.rights.replaceImage);
+    if(target)assign(target,photo);
+   }
+   if(result.errors.length)setFailure(result.errors.join(' '));
+  }catch(error){if(uploadAlive.current)setFailure(error instanceof Error?error.message:'사진을 추가하지 못했어요.');}
+  finally{if(uploadAlive.current)setUploading(false);}
+ }
  function changePage(id:string){session.setPage(id);setSelection(null);setSharing({layout:false,image:false});setMessage('');changed();}
  const actionsDisabled=saving||uploading||pendingSchool||templatePending;
  return <div className={`editor-shell ${draggingPhoto?'dragging-photo':''}`} onKeyDown={e=>{
@@ -235,7 +255,7 @@ export function PhotoEditor({onOrder,calendarDefaults,onTemplateChange,paperOpti
    setAddToolsOpen(true);
    requestAnimationFrame(()=>addToolsPanel.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus());
   }}>개체 추가</button>
-  {canAddImage&&<input ref={addImageInput} type="file" accept="image/*" hidden onChange={e=>{void upload(Array.from(e.target.files||[]),true);e.target.value='';}}/>}
+  {canAddImage&&<input ref={addImageInput} type="file" accept="image/*" hidden onChange={e=>{void upload(Array.from(e.target.files||[]),'object');e.target.value='';}}/>}
  </div>}
  {selection?.rights.layer&&<div className="editor-command-group" role="group" aria-label="레이어 순서">{(['forward','backward','front','back'] as const).map((direction,index)=><Button key={direction} title={['앞으로','뒤로','맨 앞으로','맨 뒤로'][index]} aria-label={['앞으로','뒤로','맨 앞으로','맨 뒤로'][index]} onClick={()=>act(()=>session.moveLayer(direction))}>{['↑','↓','⇈','⇊'][index]}</Button>)}</div>}
  <div className="editor-command-group"><Button title="실행 취소" disabled={!session.canUndo()} onClick={()=>act(()=>{session.undo();setSelection(null);})}><ToolIcon name="undo"/><span className="sr-only">실행 취소</span></Button><Button title="다시 실행" disabled={!session.canRedo()} onClick={()=>act(()=>{session.redo();setSelection(null);})}><ToolIcon name="redo"/><span className="sr-only">다시 실행</span></Button></div><div className="editor-command-group"><Button title="복사" aria-label="복사" disabled={!selection||!!selection.rights.calendarStyle||!!selection.rights.scheduleStyle||!selection.rights.duplicate} onClick={()=>{setClipboard(selection);setMessage('개체를 복사했어요.');}}><ToolIcon name="copy"/></Button><Button title="붙여넣기" aria-label="붙여넣기" disabled={!clipboard} onClick={()=>act(()=>{session.select(clipboard);const target=session.duplicate();setSelection(target);})}><ToolIcon name="paste"/></Button><Button title="삭제" aria-label="삭제" disabled={!selection?.rights.visibility} onClick={()=>act(()=>{session.remove();setSelection(null);})}><ToolIcon name="delete"/></Button></div>{selection?.rights.textStyle&&<TextFormattingToolbar theme={editorThemeColors(document.template.resources?.colorTheme)} disabled={!selection.rights.textStyle} style={selected?.style||{}} onChange={textStyle}/>}<div className="editor-command-actions">{selection?.rights.replaceImage&&<Button title="사진 교체" aria-label="사진 교체" onClick={()=>{setLibraryOpen(true);}}><ToolIcon name="image"/></Button>}<div className="editor-zoom-control" role="group" aria-label="캔버스 확대 축소"><Button aria-label="화면 축소" title="화면 축소" disabled={(shownZoom)<=25} onClick={()=>{setZoom(Math.max(25,(shownZoom)-5));setFitMode(false);}}>−</Button><input type="range" aria-label="화면 배율" min="25" max="150" step="1" value={Math.max(25,Math.min(150,shownZoom))} onChange={e=>{setZoom(Number(e.target.value));setFitMode(false);}}/><Button aria-label="화면 확대" title="화면 확대" disabled={(shownZoom)>=150} onClick={()=>{setZoom(Math.min(150,(shownZoom)+5));setFitMode(false);}}>＋</Button><Button className="editor-zoom-percent" title="화면 맞춤으로 전환" onClick={()=>{setInitialPosterZoom(false);setFitMode(true);}}>{shownZoom}%</Button><Button className="editor-zoom-fit" aria-pressed={fitMode&&!initialPosterZoom} onClick={()=>{setInitialPosterZoom(false);setFitMode(true);}}>화면 맞춤</Button></div><details className="editor-preview-menu"><summary>미리보기 ▾</summary><div><Button onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');setPreviewSingle(true);setPreview(pageIndex);}}>현재 페이지 미리보기</Button><Button onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');setPreviewSingle(false);setPreview(0);}}>전체 페이지 미리보기</Button></div></details></div></div><div className="editor-stage-viewport">
@@ -261,15 +281,24 @@ export function PhotoEditor({onOrder,calendarDefaults,onTemplateChange,paperOpti
   const ok=await onMaterialsSave(school,nextEvents);
   if(ok)setMessage('학사 일정에 반영했어요.');
   return ok;
- }}:undefined} onFreeText={text=>act(()=>session.editPhoto({text}))} onFill={fill=>act(()=>session.editPhoto({fill}))} themeColors={editorThemeColors(document.template.resources?.colorTheme)} wallScheduleOverflow={wallScheduleOverflow} scheduleSizing={document.template.masters.calendar?.rangeEventStyle} onScheduleSizing={patch=>act(()=>session.setDeskScheduleSizing(patch))} scheduleStyle={document.template.masters.calendar?.rangeEventStyle?.displayMode} onScheduleStyle={mode=>act(()=>session.setDeskScheduleStyle(mode))} pageName={editorPageLabel(document,pages[pageIndex],pageIndex)} posterTemplateName={templateName} posterProject={document.productType.category==='poster'?document:undefined} editableTargets={editableTargets} onSelect={select} onCalendar={(calendarSettings,allPages)=>{
+ }}:undefined} onFreeText={text=>act(()=>session.editPhoto({text}))} onShapeStyle={shapeStyle=>act(()=>session.editPhoto({shapeStyle}))} themeColors={editorThemeColors(document.template.resources?.colorTheme)} wallScheduleOverflow={wallScheduleOverflow} scheduleSizing={document.template.masters.calendar?.rangeEventStyle} onScheduleSizing={patch=>act(()=>session.setDeskScheduleSizing(patch))} scheduleStyle={document.template.masters.calendar?.rangeEventStyle?.displayMode} onScheduleStyle={mode=>act(()=>session.setDeskScheduleStyle(mode))} pageName={editorPageLabel(document,pages[pageIndex],pageIndex)} posterTemplateName={templateName} posterProject={document.productType.category==='poster'?document:undefined} editableTargets={editableTargets} onSelect={select} onCalendar={(calendarSettings,allPages)=>{
  const {includeHolidays,includeLunar,...style}=calendarSettings;
  if(typeof includeHolidays==='boolean'||typeof includeLunar==='boolean'){
   const calendarDisplay={...calendarDefaults,...school.calendarDisplay,
    ...(typeof includeHolidays==='boolean'?{includeHolidays}:{}),...(typeof includeLunar==='boolean'?{includeLunar}:{})};
   void onMaterialsSave({...school,calendarDisplay},events);
  }else act(()=>session.editPhoto({calendarSettings:style},{calendarAll:allPages}));
-}} onPendingChange={setPendingSchool} logoMode={state.logoMode||'split'} onLogoMode={mode=>act(()=>{session.setLogoMode(mode);const target=session.targets(state.pageId).find(t=>same(selection,t))||null;setSelection(target);if(target)setFit(readFit(selectedItem(target,session.getDocument()),target));setMessage('모든 연결 페이지의 로고 구성을 변경했어요.');})} saving={saving} onReplaceImage={()=>{setLibraryOpen(true);setTab('all');setMessage('왼쪽 사진을 선택하거나 끌어 놓아 교체해 주세요.');}} onSchoolSave={async nextSchool=>{const ok=await onMaterialsSave(nextSchool,events);if(ok)setMessage('수정된 정보를 학교 정보에 저장했어요.');return ok;}} selection={selection} item={selected?.academicPoster?{...selected,wallCalendarSettings:{...project.template.calendarTypeSnapshot?.definition?.wallCalendarDefaults,...selected.wallCalendarSettings}}:selected} fields={fields} school={school} fit={fit} hasEditableTargets={editableTargets.length>0} schoolImageLinked={schoolImageLinked} sharing={{...sharing,layoutCount,imageCount,poster:project.productType.category==='poster'}} canReset={state.edits.some(e=>same(selection,e as EditorTarget)&&!!(e.photoId||e.photoCopy||e.fit))} onFieldChange={onFieldChange} onFieldHide={onFieldHide} onStyle={textStyle} onFrameStyle={frameStyle=>act(()=>session.editPhoto({frameStyle}))} onFit={changeFit} onShare={changeSharing} onReset={()=>act(()=>{session.resetPhoto({imageAll:sharing.image});if(selection)select(selection);})}/></aside>
+}} onPendingChange={setPendingSchool} logoMode={state.logoMode||'split'} onLogoMode={mode=>act(()=>{session.setLogoMode(mode);const target=session.targets(state.pageId).find(t=>same(selection,t))||null;setSelection(target);if(target)setFit(readFit(selectedItem(target,session.getDocument()),target));setMessage('모든 연결 페이지의 로고 구성을 변경했어요.');})} saving={saving} onUploadFrame={selection?.type==='image-frame'&&!selection.binding&&!uploading?()=>{
+  frameUploadTarget.current=selection;
+  frameImageInput.current?.click();
+ }:undefined} onReplaceImage={()=>{setLibraryOpen(true);setTab('all');setMessage('왼쪽 사진을 선택하거나 끌어 놓아 교체해 주세요.');}} onSchoolSave={async nextSchool=>{const ok=await onMaterialsSave(nextSchool,events);if(ok)setMessage('수정된 정보를 학교 정보에 저장했어요.');return ok;}} selection={selection} item={selected?.academicPoster?{...selected,wallCalendarSettings:{...project.template.calendarTypeSnapshot?.definition?.wallCalendarDefaults,...selected.wallCalendarSettings}}:selected} fields={fields} school={school} fit={fit} hasEditableTargets={editableTargets.length>0} schoolImageLinked={schoolImageLinked} sharing={{...sharing,layoutCount,imageCount,poster:project.productType.category==='poster'}} canReset={state.edits.some(e=>same(selection,e as EditorTarget)&&!!(e.photoId||e.photoCopy||e.fit))} onFieldChange={onFieldChange} onFieldHide={onFieldHide} onStyle={textStyle} onFrameStyle={frameStyle=>act(()=>session.editPhoto({frameStyle}))} onFit={changeFit} onShare={changeSharing} onReset={()=>act(()=>{session.resetPhoto({imageAll:sharing.image});if(selection)select(selection);})}/></aside>
  </div>
+ <input ref={frameImageInput} type="file" accept="image/*" hidden onChange={event=>{
+  const target=frameUploadTarget.current;
+  if(target)void upload(Array.from(event.currentTarget.files||[]),target);
+  frameUploadTarget.current=null;
+  event.currentTarget.value='';
+ }}/>
  {imageDialog&&<ImageLibraryDialog busy={imageSaving||saving} error={imageSaveError} onClose={()=>{setImageDialog(false);setImageSaveError('');}}><PhotoInput embedded stage="prepare" onStageChange={()=>{}} template={{} as never} project={project} pages={[]} pageId="" onPageId={()=>{}} selections={{}} onSelections={()=>{}} photos={photos} onPhotos={onPhotos} slots={photoSlotsForProject(project)} assignments={Object.fromEntries(photoSlotsForProject(project).flatMap(slot=>{const photo=photos.find(p=>p.id===commonPhotoIds[slot.binding||'']);return photo?[[slot.id,{photoId:photo.id,url:photo.url}]]:[];}))} onCommonPhoto={(binding,photo)=>{act(()=>session.resetBoundPhotos(binding));onSchoolPhoto(binding,photo);}} onAssignments={()=>{}} onBack={()=>{}} onNext={()=>{if(imageSaving||saving)return;setImageSaving(true);setImageSaveError('');void onSave().then(ok=>{if(ok)setImageDialog(false);else setImageSaveError('저장하지 못했어요. 이미지는 유지됩니다. 다시 저장해 주세요.');}).catch(()=>setImageSaveError('저장하지 못했어요. 이미지는 유지됩니다. 다시 저장해 주세요.')).finally(()=>setImageSaving(false));}}/></ImageLibraryDialog>}
  {leaveOpen&&<LeaveEditorDialog defaultName={name}
   title={leaveOpen==='home'?'첫 화면으로 이동할까요?':leaveOpen==='projects'?'내 프로젝트로 이동할까요?':'주문하기'}
