@@ -8,7 +8,7 @@ import {largePreviewUrl} from '@/lib/materials/template-preview';
 import {normalizeSchoolVisibility} from '@/lib/api/school-visibility';
 import {updateSchoolField,stageSchoolImages} from '@/lib/editor/materials';
 import {compatibleCatalogTemplates,compatibleTemplate,templateChangeDraft} from '@/lib/editor/template-change';
-import {requestProductionReceipt} from '@/lib/projects/production-receipt';
+import {orderSpec,putPreviewCart,type OrderOptions} from '@/lib/projects/order-draft';
 import {PhotoEditor} from '@/features/editor/photo-editor';
 import {applyEditor,type EditorState} from '@/lib/editor/session';
 
@@ -238,12 +238,16 @@ export function Onboarding() {
       }finally{if(!temporaryOnly)setSaving(false);}
     });
   }
-  async function orderProject(save:boolean,name?:string){
-    if(!save||!await saveWorking('editor',{name:name||displayName},true))return false;
-    const projectId=activeLatest.current?.id;
-    if(!projectId)throw Error('저장한 프로젝트를 찾지 못했어요.');
-    await requestProductionReceipt(projectId);
-    return leaveEditor('projects',false);
+  async function orderProject(options:OrderOptions){
+    if(!await saveWorking('editor',{},true))throw Error('편집본을 저장하지 못했어요.');
+    const saved=activeLatest.current;
+    if(!saved)throw Error('저장한 프로젝트를 찾을 수 없어요.');
+    const snapshot=await readSnapshot(saved.id);
+    const project=snapshot.record.appliedProject;
+    const spec=project&&orderSpec(project);
+    if(!spec||snapshot.record.revision!==saved.revision)throw Error('주문에 연결할 저장본을 확인해 주세요.');
+    putPreviewCart(saved.id,saved.revision,spec,options);
+    await leaveEditor('projects',false);
   }
   async function changeTemplate(template:TemplateCard,save:boolean,name?:string){
     const current=draftLatest.current;
@@ -312,7 +316,7 @@ export function Onboarding() {
   }:null;
   const displayedIndex=visiblePreview?.index??previewIndex;
   const previewLayers=[visiblePreview,requestedPreview?.key===visiblePreview?.key?null:requestedPreview];
-  if(step==='editor'&&materialProject)return <PhotoEditor onOrder={orderProject} calendarDefaults={templateCalendarDisplay(nativeSource)} key={selected!.id} paperOptions={catalog?.paperPairs?.find(pair=>pair.some(item=>item.id===selected!.id))} onTemplateChange={changeTemplate} templateName={selected!.name} templates={compatibleCatalogTemplates(selected!,catalog?.templates||[],catalog?.paperPairs)} currentTemplateId={selected!.id} onNavigationPause={setNavigationPaused} onHome={(save,name)=>leaveEditor('catalog',save,name)} commonPhotoIds={Object.fromEntries((nativeSource?photoSlotsForProject(nativeSource):[]).flatMap(slot=>assignments[slot.id]?[[slot.binding||'',assignments[slot.id].photoId]]:[]))} assignedPhotoIds={Object.values(assignments).map(a=>a.photoId)} project={materialProject} photos={photos} onPhotos={next=>{setPhotos(next);setAssignments(current=>Object.fromEntries(Object.entries(current).filter(([,a])=>next.some(p=>p.id===a.photoId))));setEditorState(current=>current?{...current,edits:current.edits.filter(e=>!e.photoId||next.some(p=>p.id===e.photoId))}:current);}} initialState={editorState} onChange={setEditorState} saveFailure={saveError} onProjects={(save,name)=>leaveEditor('projects',save,name)} name={displayName} saving={saving} onSave={()=>saveWorking(undefined,{},false,true)} school={school} events={events} fields={selected!.fields} onFieldChange={(key,value)=>setSchool(p=>updateSchoolField(p,key,value))} onFieldHide={(key,hidden)=>setSchool(p=>({...p,hidden:hidden?[...new Set([...p.hidden,key])]:p.hidden.filter(k=>k!==key)}))} onSchoolPhoto={(binding,photo)=>{const slots=photoSlotsForProject(nativeSource!).filter(s=>s.binding===binding);setAssignments(p=>({...p,...Object.fromEntries(slots.map(s=>[s.id,{photoId:photo.id,url:photo.url}]))}));}} onMaterialsSave={async(nextSchool,nextEvents,images=[])=>{const staged=stageSchoolImages(photos,assignments,photoSlotsForProject(nativeSource!),editorState,images);const nextPhotos=staged.photos,nextAssignments=staged.assignments,nextEditor=staged.editorState;if(!await saveWorking('editor',{school:nextSchool,events:nextEvents,photos:nextPhotos,assignments:nextAssignments,editorState:nextEditor},true,true))return false;setSchool(nextSchool);setEvents(nextEvents);setPhotos(nextPhotos);setAssignments(nextAssignments);setEditorState(nextEditor);return true;}}/>;
+  if(step==='editor'&&materialProject)return <PhotoEditor onOrder={orderProject} projectSaved={!!activeProject} onSaveProject={name=>saveWorking('editor',name?{name}:{})} calendarDefaults={templateCalendarDisplay(nativeSource)} key={selected!.id} paperOptions={catalog?.paperPairs?.find(pair=>pair.some(item=>item.id===selected!.id))} onTemplateChange={changeTemplate} templateName={selected!.name} templates={compatibleCatalogTemplates(selected!,catalog?.templates||[],catalog?.paperPairs)} currentTemplateId={selected!.id} onNavigationPause={setNavigationPaused} onHome={(save,name)=>leaveEditor('catalog',save,name)} commonPhotoIds={Object.fromEntries((nativeSource?photoSlotsForProject(nativeSource):[]).flatMap(slot=>assignments[slot.id]?[[slot.binding||'',assignments[slot.id].photoId]]:[]))} assignedPhotoIds={Object.values(assignments).map(a=>a.photoId)} project={materialProject} photos={photos} onPhotos={next=>{setPhotos(next);setAssignments(current=>Object.fromEntries(Object.entries(current).filter(([,a])=>next.some(p=>p.id===a.photoId))));setEditorState(current=>current?{...current,edits:current.edits.filter(e=>!e.photoId||next.some(p=>p.id===e.photoId))}:current);}} initialState={editorState} onChange={setEditorState} saveFailure={saveError} onProjects={(save,name)=>leaveEditor('projects',save,name)} name={displayName} saving={saving} onSave={()=>saveWorking(undefined,{},false,true)} school={school} events={events} fields={selected!.fields} onFieldChange={(key,value)=>setSchool(p=>updateSchoolField(p,key,value))} onFieldHide={(key,hidden)=>setSchool(p=>({...p,hidden:hidden?[...new Set([...p.hidden,key])]:p.hidden.filter(k=>k!==key)}))} onSchoolPhoto={(binding,photo)=>{const slots=photoSlotsForProject(nativeSource!).filter(s=>s.binding===binding);setAssignments(p=>({...p,...Object.fromEntries(slots.map(s=>[s.id,{photoId:photo.id,url:photo.url}]))}));}} onMaterialsSave={async(nextSchool,nextEvents,images=[])=>{const staged=stageSchoolImages(photos,assignments,photoSlotsForProject(nativeSource!),editorState,images);const nextPhotos=staged.photos,nextAssignments=staged.assignments,nextEditor=staged.editorState;if(!await saveWorking('editor',{school:nextSchool,events:nextEvents,photos:nextPhotos,assignments:nextAssignments,editorState:nextEditor},true,true))return false;setSchool(nextSchool);setEvents(nextEvents);setPhotos(nextPhotos);setAssignments(nextAssignments);setEditorState(nextEditor);return true;}}/>;
   return <div className="workspace">
     <header className="site-header"><div className="header-inner"><Button variant="quiet" className="brand" onClick={catalogHome} aria-label="우리학교달력 BETA 첫 화면으로 이동"><SchoolCalendarBrandMark/></Button><SchoolCalendarCaption showInvitation/><div className="site-header-actions">{step==='projects'?<><a className="button button-secondary" href="https://schoolp.co.kr/" target="_blank" rel="noopener noreferrer">우리학교인쇄</a><a className="button button-secondary" href="https://schoolp.co.kr/me/cart/" target="_blank" rel="noopener noreferrer">장바구니</a></>:<Button disabled={saving||nativeLoading} onClick={() => setStep('projects')}>내 프로젝트</Button>}</div></div></header>
     <main className={`main ${step==='catalog'?'catalog-main':step==='projects'?'projects-main':''}`} data-motion={playing ? 'playing' : 'paused'}>
