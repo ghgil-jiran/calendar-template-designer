@@ -34,6 +34,7 @@ test('reference quotes show observed VAT-inclusive totals and leave unverified c
  assert.equal(referenceQuote(poster,{...options,printing:'컬러단면'}),null);
  assert.equal(referenceQuote(poster,{...options,coating:'유광 (단면)'}),null);
  assert.equal(validOrderOptions(poster,{...options,printing:'컬러단면'}),true);
- assert.equal(referenceQuote(desk,{quantity:1,note:''}),null);
+ assert.deepEqual(referenceQuote(desk,{quantity:1,note:''}),{productAmount:13800,shipping:4000,total:17800});
+ assert.equal(referenceQuote(desk,{quantity:2,note:''}),null);
  assert.deepEqual(referenceQuote(desk,{quantity:101,note:''}),{productAmount:606000,shipping:12000,total:618000});
 });

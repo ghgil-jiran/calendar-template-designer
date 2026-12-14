@@ -23,6 +23,7 @@ export function referenceQuote(spec:OrderSpec,options:OrderOptions){
  const printing=options.printing??defaultPrinting(spec);
  const coating=options.coating??coatingOptions[0];
  const {quantity}=options;
+ if(spec.productId===40&&quantity===1)return {productAmount:13800,shipping:4000,total:17800};
  if(spec.productId===40&&quantity===101)return {productAmount:606000,shipping:12000,total:618000};
  if(spec.productId!==41||coating!==coatingOptions[0])return null;
  if(spec.pages===1&&printing==='컬러단면'){
