@@ -927,6 +927,46 @@
     return target;
   }
 
+
+  // Keep existing text styling and user-authored copy when the calendar period moves.
+  function syncImportedThemePeriod(previous, rebuilt) {
+    if (!previous.template?.themeSource) return;
+    const oldStart = Number(previous.settings.startMonth), newStart = Number(rebuilt.settings.startMonth);
+    if (oldStart === newStart) return;
+    const indexes = new Map();
+    const oldByRole = new Map();
+    for (const page of previous.book.pageInstances) {
+      if (!oldByRole.has(page.role)) oldByRole.set(page.role, []);
+      oldByRole.get(page.role).push(page);
+    }
+    const monthName = month => new Intl.DateTimeFormat('en',{month:'long',timeZone:'UTC'})
+      .format(new Date(Date.UTC(2000,month-1,1)));
+    const pad = month => String(month).padStart(2,'0');
+    for (const page of rebuilt.book.pageInstances) {
+      const index = indexes.get(page.role) ?? 0;
+      const oldPage = oldByRole.get(page.role)?.[index];
+      indexes.set(page.role,index+1);
+      for (const element of rebuilt.book.elementsByPage[page.id] ?? []) {
+        if (element.type === 'year-calendar' && element.themeOrigin && Number(element.startMonth) === oldStart) {
+          element.startMonth = newStart;
+        }
+        const oldMonth=oldPage?.calendarMonth, month=page.calendarMonth;
+        if (!oldMonth || !month || element.type !== 'text' || !['month-label','planner-month'].includes(element.role)) continue;
+        const forms = [
+          m=>pad(m)+' '+monthName(m).toUpperCase(),
+          m=>pad(m)+' '+monthName(m),
+          m=>pad(m)+' '+String(m)+'월',
+          m=>pad(m)+String(m)+'월',
+          m=>monthName(m).toUpperCase(),
+          m=>String(m)+'월 기록표',
+          m=>String(m)+'월'
+        ];
+        const format = forms.find(render=>render(oldMonth)===element.content);
+        if (format) element.content = format(month);
+      }
+    }
+  }
+
   function createThemeDeskDraft(design, options, dependencies, resolvedPhotos = {}, { allowMissingOriginals = false } = {}) {
     const spec = design?.design_spec;
     const year = Number(design?.year ?? spec?.canvas?.year);
@@ -1231,5 +1271,5 @@
   }
 
   function createPrintReadyProject(options,dependencies){const project=createProject(options,dependencies);return root.ACDLNativePrintAuthoring?.initializeProject(project)??project}
-  root.ACDLProjectDocument = Object.freeze({ createProject, createPrintReadyProject, mapDeskThemePages, prepareFamilyTimeline, applyFamilyTimeline, createThemeDeskDraft, describeThemeImportMatches, migrateProject, isDeskPlannerStandardDocument, isDeskSampleThreeDocument });
+  root.ACDLProjectDocument = Object.freeze({ createProject, createPrintReadyProject, mapDeskThemePages, syncImportedThemePeriod, prepareFamilyTimeline, applyFamilyTimeline, createThemeDeskDraft, describeThemeImportMatches, migrateProject, isDeskPlannerStandardDocument, isDeskSampleThreeDocument });
 })(typeof window !== 'undefined' ? window : globalThis);
