@@ -3362,7 +3362,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     title:objectSample.title,
                     insideFront:schedulerId && role === 'inside-front' ? 'scheduler' : insideFront,
                     insideBack:'annual', front:role === 'month-front' ? layout : '2',
-                    back:role === 'month-back' ? layout : '2',
+                    back:role === 'month-back' ? (schedulerId ? 'scheduler' : layout) : '2',
                     imageCount:['strip-collage','gallery-grid','gallery-hero-left','gallery-hero-top','gallery-rows'].includes(variant) ? 4 : 2
                 },objectSample.set_id).draftLayout;
                 const page = draftLayout.pages.find(page => page.role === role && (!page.month || page.month === month));
