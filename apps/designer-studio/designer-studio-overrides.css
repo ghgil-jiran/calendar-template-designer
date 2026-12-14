@@ -569,8 +569,10 @@ body:not(.review-pdf-printing) .workspace .canvas-wrap #page [data-wall-region][
 
 /* Keep the resize hit area while reducing the visible handle. */
 .free-element .elem-label,.free-element .semantic-role-badge,.free-element .workspace-binding-badge {display:none}
-.free-element .elem-handle {background:transparent;border-color:transparent}
-.free-element .elem-handle::after {content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:5px;height:5px;background:white;border:1px solid var(--accent);pointer-events:none}
+.s2-element-controls{position:absolute;pointer-events:none}
+.s2-element-controls>[data-handle]{pointer-events:auto;touch-action:none}
+.free-element .elem-handle,.s2-element-controls .elem-handle {background:transparent;border-color:transparent}
+.free-element .elem-handle::after,.s2-element-controls .elem-handle::after {content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:5px;height:5px;background:white;border:1px solid var(--accent);pointer-events:none}
 body #inspector label:has(>input[type="checkbox"]),
 body:has(.page.poster[data-wall-sample="a"]) #inspector label:has(>input[type="checkbox"]) {display:flex;align-items:center;justify-content:space-between;gap:8px}
 #inspector label>input[type="checkbox"] {order:1;flex:0 0 16px;width:16px;min-width:16px;height:16px;margin:0 0 0 auto}
