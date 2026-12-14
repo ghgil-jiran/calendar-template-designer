@@ -129,17 +129,19 @@ export function NativePreview({project,pageId,compact=false,guides=false,showAss
     const rendered=engine.current.render(pageId,{guides});
     setFailure('');
     fit();
-    const imageChecks=Array.from(rendered.querySelectorAll('img')).filter(img=>img.src).map(img=>Promise.race([img.decode().then(()=>true,()=>false),new Promise<boolean>(resolve=>setTimeout(()=>resolve(img.complete&&img.naturalWidth>0),5000))]));
-    setAssetWarning('');
-    void Promise.all(imageChecks).then(results=>{if(alive&&results.some(ok=>!ok))setAssetWarning('일부 템플릿 이미지를 불러오지 못했어요. 디자인을 다시 선택해 이미지 연결을 확인해 주세요.');});
+    const imageChecks=Array.from(rendered.querySelectorAll('img')).filter(img=>img.src).map(img=>
+     img.complete&&img.naturalWidth>0?Promise.resolve(true):
+      Promise.race([img.decode().then(()=>true,()=>false),new Promise<boolean>(resolve=>setTimeout(()=>resolve(img.complete&&img.naturalWidth>0),5000))])
+    );
     await document.fonts.ready;
     if(!alive)return;
     await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
     if(!alive)return;
-    if(poster){
-     const issues=(window as unknown as {ACDLWallCalendar?:{inspect:(scope:HTMLElement)=>unknown[]}}).ACDLWallCalendar?.inspect(page)||[];
-     if(issues.length)setAssetWarning('벽보형 월력에 '+issues.length+'곳의 공간 부족이 있습니다. 템플릿의 전체 월력 구성을 확인해 주세요.');
-    }
+    const issues=poster?(window as unknown as {ACDLWallCalendar?:{inspect:(scope:HTMLElement)=>unknown[]}}).ACDLWallCalendar?.inspect(page)||[]:[];
+    const warning=issues.length?'벽보형 월력에 '+issues.length+'곳의 공간 부족이 있습니다. 템플릿의 전체 월력 구성을 확인해 주세요.':'';
+    void Promise.all(imageChecks).then(results=>{
+     if(alive)setAssetWarning(results.some(ok=>!ok)?'일부 템플릿 이미지를 불러오지 못했어요. 디자인을 다시 선택해 이미지 연결을 확인해 주세요.':warning);
+    });
     inspectSchedule();
     observer.observe(container);
     setLoading(false);

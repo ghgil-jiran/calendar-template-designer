@@ -1015,8 +1015,16 @@ function renderPage({deferDeskSchedule=false,preserveArtwork=false}={}){
   if((project.book.elementsByPage?.[p.id]||[]).length===0)html+=`<div class="cover-art"><h3>${escapeAttr(p.overrides.title||"함께 만든 학교의 기록")}</h3><p>${escapeAttr(project.book.school.name)}</p></div>`;
  }else if((project.book.elementsByPage?.[p.id]||[]).length===0)html+=`<div class="backface"><div><strong>${roleLabel(p)}</strong><br>실제 인쇄되는 뒷면 Surface</div></div>`;
  html+="</div>";
- const reuseSurface=preserveArtwork&&page.acdlSurfacePage===p.id&&page.acdlSurfaceMarkup===html;
- if(!reuseSurface)page.innerHTML=html;
+ const samePage=preserveArtwork&&page.acdlSurfacePage===p.id;
+ const reuseSurface=samePage&&page.acdlSurfaceMarkup===html;
+ if(!reuseSurface){
+  const surface= samePage && page.querySelector(':scope > .surface-content');
+  if(surface){
+   const template=document.createElement('template');
+   template.innerHTML=html;
+   surface.replaceWith(template.content.querySelector('.surface-content'));
+  }else page.innerHTML=html;
+ }
  if(preserveArtwork){page.acdlSurfacePage=p.id;page.acdlSurfaceMarkup=html;}
 
  if(p.role==="monthly-front"){const align=project.template.masters.calendar.calendarOverrides?.monthTitleAlign||project.template.masters.calendar.design?.monthTitleAlign||"left",regionNode=page.querySelector(".calendar-region");regionNode?.classList.remove("month-title-left","month-title-center","month-title-right");regionNode?.classList.add(`month-title-${["left","center","right"].includes(align)?align:"left"}`)}
@@ -1031,7 +1039,7 @@ function renderPage({deferDeskSchedule=false,preserveArtwork=false}={}){
    })
   }
  }
- renderFreeElements(page,reuseSurface);
+ renderFreeElements(page,samePage);
  if(reuseSurface)return;
  if(!deferDeskSchedule){
   const fitSchedule=deskSchedulePageFitter(p);
