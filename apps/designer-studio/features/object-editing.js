@@ -104,7 +104,7 @@ function addBackWidget(type){
   "planner-goal":{memoLayout:"goal",role:"monthly-goal",title:"MONTHLY GOAL",x:4,y:11,width:36,height:42},
   "planner-weekly":{memoLayout:"weekly",role:"weekly-planner",title:"WEEKLY PLANNER",weekCount:5,showMemo:true,x:42,y:11,width:54,height:84},
   "planner-checklist":{memoLayout:"checklist",role:"monthly-todo",title:"TO DO LIST",itemCount:9,x:4,y:55,width:36,height:40}
- },plannerPreset=plannerPresets[type],elementType=plannerPreset||["annual-plan","monthly-scheduler"].includes(type)?"memo":type;
+ },plannerPreset=plannerPresets[type],elementType=plannerPreset||["annual-plan","monthly-scheduler"].includes(type)?"memo":type==="annual-schedule"?"event-list":type;
  if((plannerPreset||type==="monthly-scheduler")&&selectedPage()?.role!=="monthly-back"){showEditorToast("플래너 개체는 월력 뒷면 Master에서 추가할 수 있습니다.");return}
  const scope=el("elementScope").value,arr=scope==="master"?masterElements():pageElements(),defaults=plannerPreset||{
   "mini-calendar":{x:8,y:12,width:35,height:40},
@@ -116,6 +116,7 @@ function addBackWidget(type){
   "monthly-scheduler":{x:5,y:12,width:90,height:80,memoLayout:"monthly-scheduler",role:"monthly-scheduler",title:"월간 스케줄러",hideTitle:true,dateBased:true,style:{schedulerPreset:"date-grid",plannerLines:3,fontSize:12}},
   "monthly-schedule":{x:8,y:56,width:35,height:28},
   "event-list":{x:68,y:12,width:27,height:76},
+  "annual-schedule":{x:5,y:8,width:90,height:84,role:"annual-scheduler",binding:"calendar.events",title:"연간 일정표",displayMode:"year-by-month",scheduleLayoutType:"schedule-lined-grid",startMonth:project.settings.startMonth||1,monthCount:12,columns:4,style:{scheduleRowsPerMonth:5,fontSize:10}},
   "month-date-strip":{x:5,y:82,width:90,height:10},
   "monthly-quote":{x:7,y:18,width:38,height:32}
  }[type];
@@ -1193,6 +1194,28 @@ function confirmDiscardInspectorChanges(){
  return ok
 }
 
+const MONTH_BACK_BASIC_PRESETS={
+ "photo":{label:"사진 중심형",boxes:[["image",5,7,90,86]]},
+ "photo-mini":{label:"사진 + 미니 월력",boxes:[["image",5,7,90,59],["previous-mini-calendar",5,69,28,25],["current-calendar",36,69,28,25],["next-mini-calendar",67,69,28,25]]},
+ "photo-memo":{label:"월력 + 이미지 + 메모 + 일정",boxes:[["image",5,7,50,49],["current-calendar",58,7,37,40],["academic-schedule",58,49,37,44],["memo",5,58,50,35]]},
+ "collage":{label:"사진 콜라주 + 띠력",boxes:[["image",5,7,56,65],["image-2",64,7,31,31],["image-3",64,41,31,31],["month-date-strip",6,81,88,13]]},
+ "strip":{label:"사진 + 월력 띠력",boxes:[["image",5,7,90,70],["month-date-strip",6,81,88,13]]},
+ "planner":{label:"플래너형 · 목표 / 주간 계획 / 할 일",boxes:[["planner-monthly-goal",5,7,35,39],["planner-checklist",5,49,35,44],["planner-weekly",43,7,52,86]]}
+};
+function applyMonthBackBasic(project,page,id){
+ const preset=MONTH_BACK_BASIC_PRESETS[id];if(!preset)return;
+ const backgroundRoles=new Set(["graphic-package-background","graphic-library-background","background-decoration","ai-design-background"]);
+ const current=project.book.elementsByPage[page.id]||[];
+ const boxes=preset.boxes.map(([component,x,y,width,height])=>({component,x,y,width,height}));
+ // Reuse the established native object factory, retaining assigned photographs where possible.
+ const photos=window.ACDLPageCompositionRuntime.visibleElements(page,project.template.masterElements?.[page.masterId]||[],current).filter(item=>item.type==="image-frame").map(item=>item.image).filter(Boolean);
+ const layout={id:"editor-basic-"+id,boxes};
+ project.book.elementsByPage[page.id]=current.filter(item=>backgroundRoles.has(item.role));
+ delete page.schedulerLayout;delete page.schedulerMatch;
+ materializeMonthBackLayout({pageSettings:{monthBackMediaMode:"sample-replaceable"}},layout,{pages:[page],reapplyEdited:true});
+ let i=0;for(const item of project.book.elementsByPage[page.id])if(item.role==="ai-month-back-component"&&item.type==="image-frame"){const photo=photos[i++];if(photo)item.image={...item.image,...photo};}
+}
+
 function renderInspector(){
  const drafts=captureInspectorDrafts(),draftKey=inspectorSelectionKey(),draftVersion=++inspectorRenderVersion;inspectorSavedContainer=null;
  if(sourceElement())monthTitleEditing=false;
@@ -1306,24 +1329,44 @@ function renderInspector(){
  }
  const schedulerRole=window.ACDLSchedulerTemplateLayouts?.roleFor(p);
  if(!sourceElement()&&appMode==='designer'&&project.productType.category==='desk'&&schedulerRole){
-  const layouts=window.SchedulerLayouts.choices(schedulerRole);
-  content+=`<section class="section"><strong>${schedulerRole==='month-back'?'월간':'연간'} 스케줄러 구성</strong>
-  <select id="applySchedulerLayoutSelect" aria-label="스케줄러 구성"><option value="">구성 선택</option>${layouts.map(layout=>
-    `<option value="${layout.id}" ${p.schedulerLayout?.id===layout.id?'selected':''}>${escapeAttr(layout.title)}</option>`).join('')}</select>
-  ${schedulerRole==='month-back'?'<label><input type="checkbox" id="applySchedulerAllMonths"> 월력 뒷면 12개월에 적용</label>':''}
-  ${p.schedulerMatch?.note?`<p class="hint">양식 매칭 검토 · ${escapeAttr(p.schedulerMatch.note)}</p>`:""}
-  <p class="resource-description">선택한 면의 배경을 유지하고 편집 개체를 스케줄러 구성으로 교체합니다.</p>
-  <button type="button" class="action" id="applySchedulerLayoutBtn">스케줄러 적용</button></section>`;
+  const monthly=schedulerRole==='month-back',layouts=window.SchedulerLayouts.choices(schedulerRole);
+  const basicId=p.aiMonthBackComposition?.layoutId?.replace(/^editor-basic-/,""),currentBasic=p.schedulerLayout?.id?"scheduler":MONTH_BACK_BASIC_PRESETS[basicId]?basicId:"custom";
+  content+=`<section class="section">${monthly?`<strong>월력 뒷면 기본 구성</strong><select id="monthBackBasicSelect" aria-label="월력 뒷면 기본 구성"><option value="custom">현재 구성 유지 / 사용자 정의</option>${Object.entries(MONTH_BACK_BASIC_PRESETS).map(([id,preset])=>`<option value="${id}" ${currentBasic===id?'selected':''}>${preset.label}</option>`).join('')}<option value="scheduler" ${currentBasic==='scheduler'?'selected':''}>월간 스케줄러</option></select>`:""}
+  <div id="schedulerChoiceGroup" ${monthly&&currentBasic!=='scheduler'?'hidden':''}><strong>${monthly?'월간':'연간'} 스케줄러 구성</strong>
+  <select id="applySchedulerLayoutSelect" aria-label="스케줄러 구성"><option value="">구성 선택</option>${layouts.map(layout=>`<option value="${layout.id}" ${p.schedulerLayout?.id===layout.id?'selected':''}>${escapeAttr(layout.title)}</option>`).join('')}</select>
+  ${p.schedulerMatch?.note?`<p class="hint">양식 매칭 검토 · ${escapeAttr(p.schedulerMatch.note)}</p>`:""}</div>
+  ${monthly?'<label><input type="checkbox" id="applySchedulerAllMonths"> 전체 월력 뒷면에 적용</label>':''}
+  <p class="resource-description">배경은 유지하고 구성 개체를 교체합니다. 적용 후 각 개체를 편집할 수 있습니다.</p>
+  <button type="button" class="action" id="applySchedulerLayoutBtn" ${monthly&&currentBasic==='custom'?'disabled':''}>구성 적용</button></section>`;
+ }
+ if(appMode==='designer'&&['image','image-frame'].includes(sourceElement()?.type)){
+  const photos=(project.template.resources?.assets||[]).filter(asset=>asset.origin==='editor-monthly-photo');
+  if(photos.length)content+=`<section class="section"><strong>등록된 월력 사진</strong><select id="registeredMonthlyPhoto"><option value="">사진 선택</option>${photos.map(asset=>`<option value="${escapeAttr(asset.id)}">${escapeAttr(asset.alt||asset.id)}</option>`).join('')}</select><button type="button" class="action" id="applyRegisteredMonthlyPhoto">선택 사진 적용</button></section>`;
  }
  const empty=tab=>`<div class="inspector-tab-empty">${!sourceElement()?"개체를 선택하면 해당 개체의 콘텐츠·스타일·배치 설정이 표시됩니다.":tab==="content"?"선택한 개체의 콘텐츠 설정이 없습니다.":tab==="design"?"선택한 개체의 디자인 설정이 없습니다.":"선택한 개체의 배치 설정이 없습니다."}</div>`;
  ins.innerHTML=`${p.role==="monthly-front"&&(monthTitleEditing||calendarEditing)?`<div class="section"><strong>현재 선택: ${monthTitleEditing?"월 표시":"월력 격자"}</strong></div>`:""}${inspectorTabsHTML()}<div class="inspector-tab-panel ${inspectorActiveTab==="content"?"active":""}" data-panel="content">${content||empty("content")}</div><div class="inspector-tab-panel ${inspectorActiveTab==="design"?"active":""}" data-panel="design">${design||empty("design")}</div><div class="inspector-tab-panel ${inspectorActiveTab==="layout"?"active":""}" data-panel="layout">${layout||empty("layout")}</div>`;
+ el("monthBackBasicSelect")?.addEventListener("change",()=>{
+  const value=el("monthBackBasicSelect").value;
+  el("schedulerChoiceGroup").hidden=value!=="scheduler";
+  el("applySchedulerLayoutBtn").disabled=value==="custom";
+ });
  el("applySchedulerLayoutBtn")?.addEventListener("click",()=>{
-  const id=el("applySchedulerLayoutSelect").value;
-  if(!id){showEditorToast("적용할 스케줄러 구성을 선택하세요.");return;}
-  const targets=el("applySchedulerAllMonths")?.checked
-   ?project.book.pageInstances.filter(page=>page.role==="monthly-back"):[p];
-  change(()=>targets.forEach(page=>window.ACDLSchedulerTemplateLayouts.apply(project,page,id)));
-  showEditorToast(`스케줄러 구성을 ${targets.length}면에 적용했습니다.`);
+  const basic=el("monthBackBasicSelect")?.value,id=el("applySchedulerLayoutSelect").value;
+  if(basic==="custom")return;
+  if((!basic||basic==="scheduler")&&!id){showEditorToast("적용할 스케줄러 구성을 선택하세요.");return;}
+  const targets=el("applySchedulerAllMonths")?.checked?project.book.pageInstances.filter(page=>page.role==="monthly-back"):[p];
+  if(!confirm(`선택한 ${targets.length}면의 기존 구성 개체를 교체할까요? 배경은 유지됩니다.`))return;
+  change(()=>targets.forEach(page=>{if(basic&&basic!=="scheduler")applyMonthBackBasic(project,page,basic);else window.ACDLSchedulerTemplateLayouts.apply(project,page,id)}));
+  markDirty();showEditorToast(`구성을 ${targets.length}면에 적용했습니다.`);
+ });
+ el("applyRegisteredMonthlyPhoto")?.addEventListener("click",()=>{
+  const asset=(project.template.resources.assets||[]).find(a=>a.id===el("registeredMonthlyPhoto").value);
+  if(!asset)return;
+  snapshot();const item=ensureCurrentPageEditTarget(selectedElementId,selectedElementScope,{explicit:true}).item;if(!item)return;
+  if(item.type==="image-frame"){item.image={...item.image,src:asset.src,previewSrc:asset.previewSrc,assetId:asset.id,originalName:asset.alt,originalBytes:asset.originalBytes,binding:"",sampleFallback:false};delete item.assetId;delete item.assetRef;}
+  else{item.src=asset.src;item.assetId=asset.id;item.assetRef={ref:"template",id:asset.id};item.alt=asset.alt;}
+  if(asset.printSource)item.printSource={...asset.printSource};else delete item.printSource;
+  markDirty();render();showEditorToast("등록된 사진을 이 면에 적용했습니다.");
  });
  const selectedItem=sourceElement();
  for(const [id,value] of [["elemTextBinding",selectedItem?.binding],["elemFontFamily",selectedItem?.style?.fontFamily]]){

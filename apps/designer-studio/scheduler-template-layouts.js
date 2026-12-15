@@ -227,7 +227,8 @@
       ...current.filter(object=>backgroundRoles.has(object.role)),
       ...plan.objects
     ];
-    page.schedulerLayout={id:plan.id};
+    if(page.role==="monthly-back")delete page.aiMonthBackComposition;
+    page.schedulerLayout={id:plan.id,replaceMasterContent:true};
     page.schedulerMatch=plan.match;
     return plan;
   }

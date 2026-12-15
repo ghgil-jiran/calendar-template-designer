@@ -1,3 +1,39 @@
+function openEditorImageRegistration(){
+ if(!project||!confirmDiscardInspectorChanges())return;
+ const initialProject=project,staged=[];let busy=false;
+ const dialog=document.createElement("dialog");dialog.setAttribute("aria-label","이미지 추가");dialog.style.cssText="width:min(1000px,94vw);max-height:90vh;padding:24px;border:1px solid #dbe1e8;border-radius:16px;color:#17202e;overflow:auto";
+ const roles=[["school-logo","교표"],["school-building","학교 전경"],["school-song","교가"],["school-tree","교목"],["school-flower","교화"],["school-custom-image","기타 학교 이미지"]];
+ dialog.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><h2>이미지 추가</h2><button type="button" data-close>닫기 ×</button></div><h3>이미지를 라이브러리에 등록하기</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px"><section style="border:1px solid #dbe1e8;border-radius:12px;padding:16px"><strong>학교 공통 이미지</strong><p>교표·학교 전경·교가·교목·교화 등의 용도를 지정하세요.</p><input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-files="school"><button type="button" data-upload="school">학교 공통 이미지 올리기</button><div data-list="school"></div></section><section style="border:1px solid #dbe1e8;border-radius:12px;padding:16px"><strong>월력 사진</strong><p>사진을 여러 장 등록하고 편집기에서 나중에 배정하세요.</p><input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-files="month"><button type="button" data-upload="month">월력 사진 올리기</button><div data-list="month"></div></section></div><p>JPG·PNG·WebP · 한 장 25MB · 이번 등록 최대 50장, 합계 250MB</p><p>학교 공통 이미지는 연결된 개체에 반영됩니다. 월력 사진은 이미지 또는 사진 프레임을 선택한 후 콘텐츠에서 적용합니다. 템플릿 저장 시 최종 저장됩니다.</p><p role="status" data-status></p><div style="display:flex;justify-content:flex-end"><button type="button" class="primary" data-save>저장하기</button></div>`;
+ document.body.append(dialog);const $q=s=>dialog.querySelector(s),status=$q("[data-status]"),save=$q("[data-save]");
+ const close=()=>{if(busy)return;if(staged.length&&!confirm("등록하지 않은 이미지를 취소할까요?"))return;dialog.close()};dialog.addEventListener("close",()=>dialog.remove());dialog.addEventListener("cancel",e=>{e.preventDefault();close()});$q("[data-close]").onclick=close;
+ function refresh(){
+  for(const type of ["school","month"]){const list=$q(`[data-list="${type}"]`);const count=type==="school"?projectSampleAssets().length:(project.template.resources?.assets||[]).filter(a=>a.origin==="editor-monthly-photo").length;
+   list.replaceChildren();const caption=document.createElement("p");caption.textContent=`등록 ${count}장 · 추가 예정 ${staged.filter(a=>a.type===type).length}장`;list.append(caption);
+   const registered=type==="school"?projectSampleAssets():(project.template.resources?.assets||[]).filter(a=>a.origin==="editor-monthly-photo");
+   if(registered.length){const tray=document.createElement("div");tray.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0";for(const asset of registered){const thumb=document.createElement("img");thumb.src=asset.previewSrc||asset.image||asset.src;thumb.alt=asset.name||asset.alt||"등록 이미지";thumb.title=thumb.alt;thumb.style.cssText="width:48px;height:40px;object-fit:cover;border-radius:4px";tray.append(thumb);}list.append(tray);}
+   staged.filter(a=>a.type===type).forEach(a=>{const row=document.createElement("div");row.style.cssText="display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap";const img=document.createElement("img");img.src=a.preview||a.image;img.style.cssText="width:46px;height:38px;object-fit:cover";const name=document.createElement("span");name.textContent=a.file.name;name.style.overflowWrap="anywhere";row.append(img,name);
+    if(type==="school"){const select=document.createElement("select");for(const [value,label] of roles)select.add(new Option(label,value));select.value=a.role;select.onchange=()=>{a.role=select.value};row.append(select);}
+    const remove=document.createElement("button");remove.type="button";remove.textContent="삭제";remove.disabled=busy;remove.onclick=()=>{staged.splice(staged.indexOf(a),1);refresh()};row.append(remove);list.append(row);});
+  }
+  save.disabled=busy||!staged.length;dialog.querySelectorAll("[data-upload]").forEach(b=>b.disabled=busy);
+ }
+ dialog.querySelectorAll("[data-upload]").forEach(b=>b.onclick=()=>$q(`[data-files="${b.dataset.upload}"]`).click());
+ dialog.querySelectorAll("[data-files]").forEach(input=>input.onchange=async()=>{const files=[...input.files];input.value="";busy=true;refresh();const errors=[];
+  for(const file of files){if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>25*1024*1024||staged.length>=50||staged.reduce((n,a)=>n+a.file.size,0)+file.size>250*1024*1024){errors.push(file.name);continue;}
+   try{if(input.dataset.files==="school")staged.push({type:"school",file,role:"school-custom-image",image:await compressImageFile(file)});else{const stored=await window.ACDLAssetStore.storeImage(file,{previewMax:900,previewQuality:.78});const inspection=initialProject.template?.nativePrintAuthoring?.enabled===true?await window.ACDLNativePrintAuthoring.inspectPrintImageFile(file,initialProject.template.nativePrintAuthoring.contract?.outputIntent):null;staged.push({type:"month",file,stored,preview:stored.preview,inspection});}}catch(err){errors.push(file.name);}
+  }busy=false;status.textContent=errors.length?"등록할 수 없는 파일: "+errors.join(", "):"";refresh();
+ });
+ save.onclick=()=>{if(busy||!staged.length||project!==initialProject)return;const school=staged.filter(a=>a.type==="school"),specific=school.filter(a=>a.role!=="school-custom-image");if(new Set(specific.map(a=>a.role)).size!==specific.length){status.textContent="학교 공통 이미지 용도가 중복되었습니다. 용도별 한 장을 선택하세요.";return;}
+  if(specific.some(a=>projectSampleAssets().some(b=>a.role===b.role))&&!confirm("이미 등록된 학교 공통 이미지의 연결을 새 이미지로 교체할까요?"))return;
+  snapshot();ensureAssetResources();project.template.resources.assets||=[];
+  for(const a of staged){if(a.type==="school"){registerEditorSchoolImage({role:a.role,name:a.file.name,image:a.image,fileName:a.file.name,mimeType:a.file.type,enteredName:""});continue;}
+   const asset={id:a.stored.assetId,kind:"image",origin:"editor-monthly-photo",src:a.stored.original,previewSrc:a.stored.preview,alt:a.file.name,originalBytes:a.file.size,...(a.inspection?{printSource:{assetId:a.stored.assetId,...a.inspection}}:{})};
+   const index=project.template.resources.assets.findIndex(b=>b.id===asset.id);if(index<0)project.template.resources.assets.push(asset);else project.template.resources.assets[index]=asset;
+  }markDirty();dialog.close();render();showEditorToast("이미지를 등록했습니다. 템플릿을 저장하면 최종 반영됩니다.");
+ };
+ refresh();dialog.showModal();
+}
+
 (()=>{
 
  const policy=window.ACDLUserEditingPolicy;
@@ -42,6 +78,7 @@
   if(panel==='images')renderRegisteredAssetLibrary();
  }
  sidebarButtons.forEach(button=>button.addEventListener('click',()=>{
+  if(button.dataset.insertPanel==='images'){selectInsertPanel('images');openEditorImageRegistration();return;}
   selectInsertPanel(button.getAttribute('aria-expanded')==='true'?null:button.dataset.insertPanel);
  }));
  const schoolButtons=[...panels.school.querySelectorAll('[data-insert-school]')];
@@ -58,7 +95,7 @@
  $('sidebarSchoolInfo').addEventListener('click',()=>openResourceModal('school'));
  $('sidebarSchedule').addEventListener('click',()=>openResourceModal('schedule'));
  $('sidebarImageRegister').addEventListener('click',()=>openResourceModal('school'));
- $('sidebarImageUpload').addEventListener('click',()=>addElement('image'));
+ $('sidebarImageUpload').addEventListener('click',openEditorImageRegistration);
 
  const popover=$('teAddPopover'),addButton=$('openObjectDrawerBtn');
  function showAddPopover(open){

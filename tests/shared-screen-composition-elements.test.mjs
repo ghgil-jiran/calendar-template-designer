@@ -38,3 +38,13 @@ test('explicitly hidden local and master objects never render; hidden overrides 
  const locals=[{id:'override',shadowOfMasterElementId:'logo',visible:false},{id:'hidden-local',visible:false},{id:'shown',zIndex:1}];
  assert.deepEqual(composition.visibleElements({},masters,locals).map(e=>e.id),['shown','keep']);
 });
+
+
+test('explicit page composition replaces inherited content without changing other pages or backgrounds',()=>{
+ const master=[{id:'bg',role:'graphic-package-background',zIndex:0},{id:'old',type:'mini-calendar',zIndex:1},{id:'old-heading',type:'text',zIndex:2}];
+ const local=[{id:'new',type:'memo',zIndex:3}];
+ for(const page of [{schedulerLayout:{id:'09',replaceMasterContent:true}},{aiMonthBackComposition:{mode:'generated-layout',layoutId:'editor-basic-photo-mini'}}]){
+  assert.deepEqual(composition.visibleElements(page,master,local).map(e=>e.id),['bg','new']);
+ }
+ assert.deepEqual(composition.visibleElements({},master,[]).map(e=>e.id),['bg','old','old-heading']);
+});
