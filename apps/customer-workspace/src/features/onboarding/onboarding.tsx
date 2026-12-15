@@ -71,7 +71,6 @@ export function Onboarding() {
   const [previewTemplate, setPreviewTemplate] = useState<TemplateCard|null>(null);
   const [audience,setAudience]=useState<TemplateAudience>('school');
   const audienceTemplates=(catalog?.templates??[]).filter(t=>(t.audience??'school')===audience);
-  const [kindFilter,setKindFilter]=useState<'all'|'desk'|'poster'>('desk');
   const [editorState,setEditorState]=useState<EditorState|undefined>();
   const [events,setEvents]=useState<ScheduleEvent[]>([]);
   const [photos,setPhotos]=useState<PhotoFile[]>([]);
@@ -332,8 +331,8 @@ export function Onboarding() {
           </div>
         </section>
         <section aria-labelledby="catalog-title"><div className="catalog-heading"><div><h2 id="catalog-title">마음에 드는 디자인을 골라보세요</h2><p className="muted">탁상형·벽보형 달력의 전체 구성을 먼저 살펴볼 수 있어요.</p></div><span className="badge">{audienceTemplates.length}종 {catalog.mode==='review'?'선택 구성 검토':'템플릿'}</span></div>
-          <div className="catalog-filters" role="group" aria-label="달력 용도">{([['school','학교용'],['business','기업용'],['personal','개인용']] as const).map(([key,label])=><Button key={key} aria-pressed={audience===key} onClick={()=>{setAudience(key);setKindFilter('desk');}}>{label}</Button>)}</div>
-          {!audienceTemplates.length ? <Panel><h3>공개된 디자인을 준비 중이에요</h3><p className="muted">준비가 끝나면 이곳에서 고를 수 있어요.</p></Panel> : <><div className="catalog-filters" role="group" aria-label="달력 유형">{([["desk","탁상형 달력"],["poster","벽보형 달력"],["all","전체 달력"]] as const).map(([key,label])=><Button key={key} aria-pressed={kindFilter===key} onClick={()=>setKindFilter(key)}>{label}</Button>)}</div>{!audienceTemplates.some(t=>kindFilter==='all'||(t.calendarKind||'desk')===kindFilter)&&<Panel>선택한 유형의 디자인을 준비 중이에요.</Panel>}<div className="catalog-grid">{audienceTemplates.filter(t=>kindFilter==='all'||(t.calendarKind||'desk')===kindFilter).map(template => <article className="template-card" key={template.id}>
+          <div className="catalog-filters" role="group" aria-label="달력 용도">{([['school','학교용'],['business','기업용'],['personal','개인용']] as const).map(([key,label])=><Button key={key} aria-pressed={audience===key} onClick={()=>setAudience(key)}>{label}</Button>)}</div>
+          {!audienceTemplates.length ? <Panel><h3>공개된 디자인을 준비 중이에요</h3><p className="muted">준비가 끝나면 이곳에서 고를 수 있어요.</p></Panel> : <div className="catalog-grid">{audienceTemplates.map(template => <article className="template-card" key={template.id}>
             <TemplateCardArtwork key={template.version} template={template} onPreview={number=>openPreview(template,template.pages.findIndex(page=>page.number===number))}/>
             <div className="template-copy">
               <h3>{template.name}</h3>
@@ -345,7 +344,7 @@ export function Onboarding() {
               {selectedId===template.id&&!previewTemplate&&nativeLoading&&<p role="status">템플릿을 불러오고 있어요.</p>}
               {selectedId===template.id&&!previewTemplate&&nativeFailure&&<p role="alert">{nativeFailure}</p>}
             </div>
-          </article>)}</div></>}
+          </article>)}</div>}
         </section>
         <section className="before-start"><div><h3>자료는 디자인을 고른 뒤 준비해도 괜찮아요.</h3><p className="muted">선택한 디자인에 필요한 자료를 안내해 드려요.</p></div><div><h3>만들던 달력이 있나요?</h3><Button variant="quiet" disabled={saving||nativeLoading} onClick={() => setStep('projects')}>내 프로젝트에서 이어하기 →</Button></div></section>
       </>}
