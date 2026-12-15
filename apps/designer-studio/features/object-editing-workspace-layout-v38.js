@@ -22,24 +22,130 @@
  previewMenu?.addEventListener('click',event=>{event.stopPropagation();previewDropdown?.classList.toggle('hidden');$('templateMenuDropdown')?.classList.add('hidden')});
  document.addEventListener('click',event=>{if(!event.target.closest('.preview-menu-wrap'))previewDropdown?.classList.add('hidden')});
  previewDropdown?.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>previewDropdown.classList.add('hidden')));
- host.appendChild(body);
- drawer.classList.add('hidden');
- const utilities=$('insertSidebarUtilities'),utilitiesToggle=$('toggleInsertSidebarUtilities');
- const setUtilitiesCollapsed=collapsed=>{utilities?.classList.toggle('is-collapsed',collapsed);if(utilitiesToggle){utilitiesToggle.setAttribute('aria-expanded',String(!collapsed));utilitiesToggle.textContent=collapsed?'자료 펼치기':'자료 접기'}};
- utilitiesToggle?.addEventListener('click',()=>setUtilitiesCollapsed(utilitiesToggle.getAttribute('aria-expanded')==='true'));
- const normalize=tab=>({all:'school',shapes:'graphics',frames:'graphics',vectors:'graphics'}[tab]||tab||'school');
- const activate=tab=>{
-  const category=normalize(tab);
-  setUtilitiesCollapsed(true);
-  document.querySelectorAll('[data-library-tab]').forEach(button=>button.classList.toggle('active',button.dataset.libraryTab===category));
-  document.querySelectorAll('[data-library-section]').forEach(section=>section.classList.toggle('library-filter-hidden',section.dataset.librarySection!==category));
-  host.scrollIntoView({block:'nearest'});
- renderObjectRecommendations?.();renderRegisteredAssetLibrary?.();
+ const panels={
+  school:$('insertSchoolPanel'),
+  calendar:$('insertCalendarPanel'),
+  images:$('insertImagesPanel')
  };
- switchObjectLibrary=activate;window.switchObjectLibrary=activate;
- $('openSampleSchoolDataBtn')?.addEventListener('click',()=>openResourceModal('school'));
- $('openObjectDrawerBtn')?.addEventListener('click',event=>{event.preventDefault();event.stopImmediatePropagation();activate('school')},true);
- document.querySelectorAll('[data-library-tab]').forEach(button=>button.addEventListener('click',()=>activate(button.dataset.libraryTab)));
+ const schoolSections=[...body.querySelectorAll('[data-library-section="school"]')]
+  .filter(section=>section.id!=='registeredAssetSection');
+ panels.school.append(...schoolSections);
+ const calendarSection=$('calendarObjectSection');
+ calendarSection.querySelector('.object-grid').prepend(...body.querySelectorAll('[data-v36-year],[data-v36-month]'));
+ panels.calendar.append(calendarSection);
+ panels.images.append($('registeredAssetSection'));
+
+ const sidebarButtons=[...host.parentElement.querySelectorAll('[data-insert-panel]')];
+ function selectInsertPanel(panel){
+  sidebarButtons.forEach(button=>button.setAttribute('aria-expanded',String(button.dataset.insertPanel===panel)));
+  Object.entries(panels).forEach(([name,node])=>node.classList.toggle('hidden',name!==panel));
+  if(panel==='images')renderRegisteredAssetLibrary();
+ }
+ sidebarButtons.forEach(button=>button.addEventListener('click',()=>{
+  selectInsertPanel(button.getAttribute('aria-expanded')==='true'?null:button.dataset.insertPanel);
+ }));
+ const schoolButtons=[...panels.school.querySelectorAll('[data-insert-school]')];
+ function selectSchoolObjects(group){
+  schoolButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.insertSchool===group)));
+  schoolSections.forEach(section=>{
+   const sectionGroup=section.querySelector('[data-school-text-add]')?'text':'objects';
+   section.classList.toggle('hidden',sectionGroup!==group);
+  });
+ }
+ schoolButtons.forEach(button=>button.addEventListener('click',()=>selectSchoolObjects(button.dataset.insertSchool)));
+ selectSchoolObjects('objects');
+
+ const resourceModal=$('resourceModal'),popupNav=$('teSchoolPopupNav'),scheduleEditor=$('teScheduleEditor');
+ const resourceTitle=resourceModal.querySelector('.resource-head h2');
+ const resourceDescription=resourceModal.querySelector('.resource-head p');
+ const defaultTitle=resourceTitle.textContent,defaultDescription=resourceDescription.textContent;
+ function renderSidebarSchedule(){
+  const events=[...(project?.book?.events||[])].sort((a,b)=>String(a.startDate||'').localeCompare(String(b.startDate||'')));
+  const heading=document.createElement('h4');
+  heading.textContent=`등록된 일정 · ${events.length}건`;
+  const add=document.createElement('button');
+  add.type='button';
+  add.textContent='+ 일정 추가';
+  add.onclick=()=>openEventDialog();
+  scheduleEditor.replaceChildren(heading,add);
+  for(const event of events){
+   const row=document.createElement('div');
+   row.className='te-schedule-row';
+   const label=document.createElement('span');
+   label.textContent=`${event.startDate||''}${event.endDate&&event.endDate!==event.startDate?' ~ '+event.endDate:''} · ${event.title||''}`;
+   const edit=document.createElement('button');
+   edit.type='button';
+   edit.textContent='수정';
+   edit.setAttribute('aria-label',`${event.title||'일정'} 수정`);
+   edit.onclick=()=>openEventDialog(event);
+   row.append(label,edit);
+   scheduleEditor.append(row);
+  }
+ }
+ function selectSchoolPopupPage(page){
+  resourceModal.dataset.schoolPopup=page;
+  popupNav.querySelectorAll('[data-school-popup-page]').forEach(button=>{
+   const selected=button.dataset.schoolPopupPage===page;
+   button.classList.toggle('active',selected);
+   if(selected)button.setAttribute('aria-current','page');
+   else button.removeAttribute('aria-current');
+  });
+  resourceModal.querySelector('.resource-main').scrollTop=0;
+  if(page==='schedule')renderSidebarSchedule();
+ }
+ function openSchoolPopup(page){
+  if(!project)return;
+  openResourceModal('school');
+  if(resourceModal.classList.contains('hidden'))return;
+  resourceTitle.textContent='학교 정보 · 학사일정';
+  resourceDescription.textContent='저장한 정보와 이미지를 연결된 개체에 반영합니다.';
+  popupNav.classList.remove('hidden');
+  selectSchoolPopupPage(page);
+ }
+ popupNav.querySelectorAll('[data-school-popup-page]').forEach(button=>button.addEventListener('click',()=>selectSchoolPopupPage(button.dataset.schoolPopupPage)));
+ new MutationObserver(()=>{
+  if(!resourceModal.classList.contains('hidden')||!resourceModal.dataset.schoolPopup)return;
+  delete resourceModal.dataset.schoolPopup;
+  popupNav.classList.add('hidden');
+  resourceTitle.textContent=defaultTitle;
+  resourceDescription.textContent=defaultDescription;
+ }).observe(resourceModal,{attributes:true,attributeFilter:['class']});
+ $('sidebarSchoolInfo').addEventListener('click',()=>openSchoolPopup('basic'));
+ $('sidebarSchedule').addEventListener('click',()=>openSchoolPopup('schedule'));
+ $('sidebarImageRegister').addEventListener('click',()=>openSchoolPopup('assets'));
+ $('sidebarImageUpload').addEventListener('click',()=>addElement('image'));
+
+ const popover=$('teAddPopover'),addButton=$('openObjectDrawerBtn');
+ function showAddPopover(open){
+  popover.classList.toggle('hidden',!open);
+  addButton.setAttribute('aria-expanded',String(open));
+ }
+ addButton.addEventListener('click',event=>{
+  event.stopImmediatePropagation();
+  showAddPopover(popover.classList.contains('hidden'));
+ },true);
+ popover.addEventListener('click',event=>{if(event.target.closest('button'))showAddPopover(false)});
+ document.addEventListener('click',event=>{
+  if(!popover.contains(event.target)&&!addButton.contains(event.target))showAddPopover(false);
+ });
+ popover.parentElement.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!popover.classList.contains('hidden')){
+   showAddPopover(false);
+   addButton.focus();
+  }
+ });
+ $('teOpenGraphics').addEventListener('click',()=>$('openCommonGraphicsBtn').click());
+ const legacySwitch= switchObjectLibrary;
+ switchObjectLibrary=function(tab){
+  if(tab==='school'||tab==='calendar'||tab==='basic'){
+   selectInsertPanel(tab==='basic'?'calendar':tab);
+   return;
+  }
+  legacySwitch('graphics');
+  host.querySelectorAll('.library-filter-hidden').forEach(section=>section.classList.remove('library-filter-hidden'));
+ };
+ window.switchObjectLibrary=switchObjectLibrary;
+ body.querySelectorAll('[data-library-tab],.recommend-strip').forEach(node=>node.classList.add('hidden'));
  const priorNavigator=renderNavigator;
  renderNavigator=function(){
   priorNavigator();
@@ -49,6 +155,7 @@
  const priorRender=render;
  render=function(){
   const result=priorRender.apply(this,arguments),item=typeof sourceElement==='function'?sourceElement():null,title=$('inspectorPanelTitle');
+  if(resourceModal.dataset.schoolPopup==='schedule'&&!resourceModal.classList.contains('hidden'))renderSidebarSchedule();
   document.querySelectorAll('.toolbar-align-tools [data-menu-action]').forEach(button=>button.disabled=!item);
   if(title)title.textContent=item?'선택 개체 속성':'페이지 스타일';
   const summary=$('inspectorSelectionSummary');
@@ -204,3 +311,4 @@
  window.ACDLEditorPageFit=Object.freeze({fit:fitEditorPageToViewport,schedule:scheduleFit,setFit:setFitMode,setScale:setManualScale,state:()=>({mode,scale:Number(viewport()?.dataset.canvasScale)||manualScale}),designSize:()=>{const node=viewport();return node?{width:Number(node.dataset.designWidth),height:Number(node.dataset.designHeight),scale:Number(node.dataset.canvasScale)}:null}});
  scheduleFit();
 })();
+
