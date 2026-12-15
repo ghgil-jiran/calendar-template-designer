@@ -7,7 +7,7 @@ export function SchoolCalendarBrandMark() {
 
 export function SchoolCalendarCaption({showInvitation = false, catalog = false}: {showInvitation?: boolean; catalog?: boolean}) {
   return <div className="header-brand-caption">
-    <p className="header-caption">{catalog ? '스토리를 담는 달력 만들기' : '우리 학교 열두 달의 이야기'}</p>
+    <p className="header-caption">{catalog ? '스토리가 있는 달력 만들기' : '우리 학교 열두 달의 이야기'}</p>
     {showInvitation && <p className="header-caption-subtitle">{catalog ? '학사달력, 기업 홍보용에서 개인 달력까지 모두 우리학교인쇄에서 직접 만들어 보세요.' : '우리학교인쇄에서 직접 만들어 보세요.'}</p>}
   </div>;
 }
