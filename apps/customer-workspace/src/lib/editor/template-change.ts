@@ -3,7 +3,7 @@ import type {TemplateCard,PhotoAssignment} from '../api/contracts';
 import type {ProjectDraft} from '../projects/store';
 import {fieldsForProject,photoSlotsForProject,type NativeProject} from '../materials/native-project.ts';
 import {createEditorSession} from './session.ts';
-export function compatibleTemplate(current:TemplateCard,next:TemplateCard){return (current.calendarKind||'desk')===(next.calendarKind||'desk')&&Math.abs(current.widthMm-next.widthMm)<.01&&Math.abs(current.heightMm-next.heightMm)<.01&&current.period===next.period;}
+export function compatibleTemplate(current:TemplateCard,next:TemplateCard){return (current.audience??'school')===(next.audience??'school')&&(current.calendarKind||'desk')===(next.calendarKind||'desk')&&Math.abs(current.widthMm-next.widthMm)<.01&&Math.abs(current.heightMm-next.heightMm)<.01&&current.period===next.period;}
 export function compatibleCatalogTemplates(current:TemplateCard,templates:TemplateCard[],paperPairs: [TemplateCard,TemplateCard][]=[]){
  const pairsById=new Map(paperPairs.flatMap(pair=>pair.map(item=>[item.id,pair] as const)));
  return templates.flatMap(card=>{
@@ -31,6 +31,7 @@ export function templateChangeDraft(current:ProjectDraft,next:TemplateCard,sourc
   return {...current,template,source,assignments,editorState,photoSelections:{},photoPageId:'',
    paperEdits:{...current.paperEdits,[current.template.id]:{version:current.template.version,state:current.editorState}}};
  }
- return {name:`${current.school.values.name?.trim()||'우리 학교'} · ${next.name}`.slice(0,120),template,source,school:{...structuredClone(current.school),calendarDisplay:resolveCalendarDisplay(templateCalendarDisplay(source),
+ return {name:`${current.school.values.name?.trim()||((current.template.audience??'school')==='school'?'우리 학교':next.name)} · ${next.name}`.slice(0,120),template,source,school:{...structuredClone(current.school),calendarDisplay:resolveCalendarDisplay(templateCalendarDisplay(source),
   current.school.calendarDisplay)},events:structuredClone(current.events),photos:[...current.photos],assignments,step:'editor',photoMode:'collect',photoSelections:{},editorState:state};
 }
+

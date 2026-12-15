@@ -8,7 +8,9 @@ export type SchoolField = {
   maxLength: number;
   hint?: string;
 };
+export type TemplateAudience = 'school' | 'business' | 'personal';
 export type TemplateCard = {
+  audience?: TemplateAudience;
   calendarKind?: 'desk' | 'poster';
   majorPages?: number[];
   id: string;
@@ -46,3 +48,4 @@ export type PhotoAssignment = {photoId:string;url:string};
 
 export type PhotoCategory='school'|'monthly'|'both';
 export type PhotoSelections=Record<string,PhotoAssignment|null>;
+

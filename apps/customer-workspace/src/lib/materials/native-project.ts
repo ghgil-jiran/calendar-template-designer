@@ -33,6 +33,15 @@ function normalizeSymbols(project:NativeProject){return (globalThis as unknown a
 export function fieldsForProject(project:NativeProject):SchoolField[]{
  project=normalizeSymbols(structuredClone(project));
  const bindings=authoredElements(project).filter(e=>e.bindingEnabled!==false).map(e=>String(e.binding||''));
+ const audience=project.template.metadata?.audience;
+ if(audience==='business'||audience==='personal'){
+  const labels:Record<string,string>=audience==='business'
+   ?{name:'회사명',englishName:'회사 영문명',slogan:'회사 문구',address:'주소',phone:'전화',fax:'팩스',website:'홈페이지'}
+   :{name:'달력 제목',slogan:'공통 문구'};
+  return textFields.flatMap(([binding,key,,group])=>labels[key]&&bindings.includes(binding)
+   ?[{key,binding,label:labels[key],group,required:false,allowHide:false,maxLength:200}]
+   :[]);
+ }
  const fields:SchoolField[]=textFields.filter(([path])=>['school.name','school.englishName','school.address'].includes(path)||bindings.some(b=>b===path||b.startsWith('school.profile.')&&path.startsWith(b+'.')||b==='school.contacts'&&['school.phone','school.fax'].includes(path))||requirements(project).some(r=>r.path===path||path.startsWith(r.path+'.'))).map(([binding,key,label,group])=>({key,binding,label,group,required:key==='address'||group!=='contact'&&requiredFor(project,binding),allowHide:group==='contact'||!requiredFor(project,binding),maxLength:binding.endsWith('description')?3000:200}));
  if(Array.isArray(project.book.school?.contacts)&&bindings.includes('school.contacts')){
   const contacts:SchoolField[]=project.book.school.contacts.flatMap((row:NativeProject,index:number)=>['phone','fax'].filter(key=>row[key]).map(key=>({key:`contact-${index}-${key}`,binding:`school.contacts.${index}.${key}`,label:`${row.label||'학교'} ${key==='fax'?'팩스':'전화'}`,group:'contact' as const,required:false,allowHide:true,maxLength:40})));
@@ -94,4 +103,5 @@ export function applyMaterials(source:NativeProject,fields:SchoolField[],school:
  }
  return project;
 }
+
 
