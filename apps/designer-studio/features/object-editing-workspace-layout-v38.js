@@ -119,15 +119,23 @@
  function showAddPopover(open){
   popover.classList.toggle('hidden',!open);
   addButton.setAttribute('aria-expanded',String(open));
+  if(open){
+   const bounds=addButton.getBoundingClientRect();
+   popover.style.top=`${bounds.bottom+5}px`;
+   popover.style.left=`${Math.max(8,Math.min(bounds.left,window.innerWidth-popover.offsetWidth-8))}px`;
+  }
  }
  addButton.addEventListener('click',event=>{
   event.stopImmediatePropagation();
+  drawer.classList.add('hidden');
   showAddPopover(popover.classList.contains('hidden'));
  },true);
  popover.addEventListener('click',event=>{if(event.target.closest('button'))showAddPopover(false)});
  document.addEventListener('click',event=>{
   if(!popover.contains(event.target)&&!addButton.contains(event.target))showAddPopover(false);
  });
+ window.addEventListener('resize',()=>showAddPopover(false));
+ addButton.closest('.icon-toolbar').addEventListener('scroll',()=>showAddPopover(false));
  popover.parentElement.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&!popover.classList.contains('hidden')){
    showAddPopover(false);

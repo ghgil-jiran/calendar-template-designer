@@ -729,8 +729,7 @@ body:has(.page.poster[data-wall-sample="a"]) #inspector label:has(>input[type="c
 .insert-sidebar-menu button[aria-expanded="true"],.insert-panel-tabs button[aria-pressed="true"]{background:#2563eb;border-color:#2563eb;color:#fff}
 .insert-sidebar-host>.insert-panel{flex:1;min-height:0;padding:10px;overflow:auto}
 .insert-panel-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}
-.icon-toolbar .toolbar-insert-tools{position:relative}
-.te-add-popover{position:absolute;top:calc(100% + 5px);left:0;z-index:30;display:flex;gap:4px;width:max-content;max-width:calc(100vw - 32px);flex-wrap:wrap;padding:5px;background:#fff;border:1px solid #d4dfed;border-radius:8px;box-shadow:0 6px 18px #1e293b26}
+.te-add-popover{position:fixed;z-index:75;display:flex;gap:4px;width:max-content;max-width:calc(100vw - 32px);flex-wrap:wrap;padding:5px;background:#fff;border:1px solid #d4dfed;border-radius:8px;box-shadow:0 6px 18px #1e293b26}
 .te-add-popover.hidden,.insert-panel.hidden,.insert-panel .object-section.hidden{display:none}
 #objectDrawer .object-library-tabs{display:none}
 #resourceModal[data-school-popup] .resource-side:not(#teSchoolPopupNav),
@@ -748,3 +747,7 @@ body:has(.page.poster[data-wall-sample="a"]) #inspector label:has(>input[type="c
 #resourceModal[data-school-popup="contacts"] [data-school-popup-group~="contacts"]>.settings-grid{display:none}
 #resourceModal[data-school-popup="schedule"] #teScheduleEditor{display:block!important}
 .te-schedule-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #e2e8f0}
+
+.icon-toolbar .te-add-popover .tool-label,.icon-toolbar #openObjectDrawerBtn .tool-label{display:block}
+.icon-toolbar .te-add-popover .icon-tool,.icon-toolbar #openObjectDrawerBtn{width:auto;min-width:48px}
+.production-correction-mode .insert-sidebar-menu,.production-correction-mode .insert-sidebar-host>.insert-panel{display:none}
