@@ -21,6 +21,29 @@
  // editor, customer pages and worker DOM printing. Keep these scoped: a text
  // decoration on an image or a physical radius on another shape is unsupported.
  function supportedAuthoredStyle(element,key,value){
+  const memoLayout=element.memoLayout||element.runtimeWidget?.memoLayout,structuredMemo=element.type==='memo'&&(memoLayout==='monthly-scheduler'||memoLayout==='yearly-grid'&&element.style?.structuredPlanner===true);
+  if(structuredMemo){
+   if(key==='structuredPlanner')return memoLayout==='yearly-grid'&&value===true;
+   if(key==='plannerGap')return Number.isFinite(value)&&value>=0&&value<=35;
+   if(key==='plannerLines')return Number.isInteger(value)&&value>=0&&value<=12;
+   if(key==='schedulerPreset')return memoLayout==='monthly-scheduler'&&['date-grid','weekly-bands','habit-cards','member-lanes','time-blocks','daily-notes'].includes(value);
+   if(key==='schedulerLabels')return Array.isArray(value)&&value.length<=6&&value.every(label=>typeof label==='string');
+   if(key==='schedulerMark')return ['circle','square'].includes(value);
+   if(key==='schedulerMood')return typeof value==='boolean';
+   if(key==='lineWidth')return Number.isFinite(value)&&value>=0&&value<=4;
+   if(key==='lineStyle')return ['solid','dotted','dashed','none'].includes(value);
+   if(key==='cellBackground')return typeof value==='string'&&/^#[0-9a-f]{3,8}$/i.test(value);
+  }
+  if(element.type==='event-list'&&((element.scheduleLayoutType||element.runtimeWidget?.scheduleLayoutType)==='schedule-lined-grid'||(element.displayMode||element.runtimeWidget?.displayMode)==='year-by-month')){
+   if(key==='monthBorderWidth')return Number.isFinite(value)&&value>=0&&value<=8;
+   if(key==='monthBackground')return typeof value==='string'&&/^(#[0-9a-f]{3,8}|transparent)$/i.test(value);
+   if(key==='scheduleRowsPerMonth')return Number.isInteger(value)&&value>=1&&value<=12;
+   if(key==='scheduleGap')return Number.isFinite(value)&&value>=0&&value<=30;
+   if(key==='noteSize')return Number.isFinite(value)&&value>=3&&value<=72;
+   if(key==='noteColor')return typeof value==='string'&&/^#[0-9a-f]{3,8}$/i.test(value);
+   if(key==='scheduleMonthNotes')return value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(k=>Number(k)>=1&&Number(k)<=12&&typeof value[k]==='string');
+   if(key==='monthLabelStyle')return ['number-ko','number-en'].includes(value);
+  }
   if(key==='fillSoftEdgePt')return element.type==='shape'&&Number.isFinite(value)&&value>=0&&value<=50;
   if(key==='cornerRadiusMm')return element.type==='shape'&&element.shapeType==='rounded'&&Number.isFinite(value)&&value>0;
   if(key==='lineWidthMm')return element.type==='shape'&&Number.isFinite(value)&&value>=.01&&value<=20;

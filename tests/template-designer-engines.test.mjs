@@ -1604,6 +1604,8 @@ test('all revised annual scheduler designs round-trip into editable desk drafts'
             for(const slot of source.slots.filter(slot=>slot.lines)){
                 if(layout.id==='sched_annual_02'){
                     assert.equal(objects.find(object=>object.scheduleLayoutType==='schedule-lined-grid').style.scheduleRowsPerMonth,slot.lines);
+                }else if(layout.id==='sched_annual_01'){
+                    assert.equal(objects.find(object=>object.memoLayout==='yearly-grid').linesPerMonth,slot.lines);
                 }else{
                     const memo=objects.find(object=>object.id.endsWith(slot.slotId+'.notes'));
                     assert.equal(memo.lineCount,slot.lines);

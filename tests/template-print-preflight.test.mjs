@@ -412,3 +412,17 @@ test('a previously verified PDF cannot be approved when layer-reference validati
  let output=printOutput.inspect(value,{artifact:{status:'done',verified:true,checks}});assert.equal(output.artifactVerified,false);assert.ok(output.missingArtifactChecks.includes('optionalContent'));
  checks.optionalContent={status:'failed',message:'미등록 OCG'};output=printOutput.inspect(value,{artifact:{status:'done',verified:true,checks}});assert.equal(output.artifactVerified,false);assert.ok(output.failedArtifactChecks.includes('optionalContent'));
 });
+
+test('structured scheduler style values are cataloged only on supported planner widgets',()=>{
+ const p=project();
+ p.book.elementsByPage.cover=[
+  {id:'annual',type:'memo',memoLayout:'yearly-grid',style:{structuredPlanner:true,plannerGap:10,lineWidth:.6,lineStyle:'dotted',cellBackground:'#f6f9fc'}},
+  {id:'monthly',type:'memo',memoLayout:'monthly-scheduler',style:{schedulerPreset:'member-lanes',schedulerLabels:['가족 A','가족 B'],plannerLines:3,schedulerMark:'square',schedulerMood:true,lineWidth:.6,lineStyle:'solid'}},
+  {id:'events',type:'event-list',displayMode:'year-by-month',scheduleLayoutType:'schedule-lined-grid',style:{scheduleRowsPerMonth:4,scheduleGap:8,noteSize:10,noteColor:'#123456',scheduleMonthNotes:{1:'메모'},monthLabelStyle:'number-ko'}}
+ ];
+ const warnings=()=>analyze(p).issues.filter(i=>i.code==='STYLE_NOT_CATALOGED');
+ assert.equal(warnings().length,0);
+ p.book.elementsByPage.cover[1].style.schedulerPreset='unknown';
+ p.book.elementsByPage.cover.push({id:'other',type:'text',style:{schedulerLabels:['x']}});
+ assert.equal(warnings().length,2);
+});

@@ -134,7 +134,7 @@
       e.metadata={...e.metadata,editablePartsVersion:1};e.showTitle=false;e.showCaption=false;e.layoutPreset='image-only';e.y=y+titleH;e.height=Math.max(3,h-titleH-(key==='song'?0:descriptionH));next.push(e);
       if(key!=='song')next.push(text(e,e.id+'.description',e.role+'-description',data.description||'',`school.profile.${key}.description`,{x,y:y+h-descriptionH,width:w,height:descriptionH},Number(e.style?.descriptionSize||11)));
      }
-    }else if(source.type==='memo'&&source.memoLayout==='yearly-grid'&&!source.metadata?.editablePartsVersion){
+    }else if(source.type==='memo'&&source.memoLayout==='yearly-grid'&&!source.style?.structuredPlanner&&!source.metadata?.editablePartsVersion){
      const e=source,x=Number(e.x||0),y=Number(e.y||0),w=Number(e.width||90),h=Number(e.height||80),columns=Math.max(2,Math.min(6,Number(e.yearlyColumns||4))),rows=Math.ceil(12/columns),header=Math.min(8,h*.12),gap=1,cellW=(w-gap*(columns-1))/columns,cellH=(h-header-gap*(rows-1))/rows;
      next.push(text(e,e.id+'.title','yearly-plan-title',e.title||'Yearly Plan',null,{x,y,width:w,height:header},Number(e.style?.titleSize||12)));
      for(let index=0;index<12;index++){

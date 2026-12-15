@@ -53,7 +53,7 @@
     if (type === "mini-calendar-next") return { ...storedValue, ...shiftedMonth(year, month, 1), rows: config.rows, weekStart: config.weekStart };
     if (type === "mini-calendar") return { year, month, rows: config.rows, weekStart: config.weekStart, showWeekday: config.showWeekday !== false, showDate: config.showDate !== false };
     if (type === "memo" && config.memoLayout === "daily-plan") return {memoLayout:"daily-plan", layout:"daily-plan", year, month, calendarYear:year, calendarMonth:month, title:config.title || "일일 자기주도 계획", dateBased:true};
-    if (type === "memo" && ["month-writing-grid","habit-tracker"].includes(config.memoLayout)) return {
+    if (type === "memo" && ["month-writing-grid","habit-tracker","monthly-scheduler"].includes(config.memoLayout)) return {
       memoLayout: config.memoLayout, layout: config.memoLayout, calendarYear: year, calendarMonth: month,
       weekStart: config.weekStart ?? defaults.weekStart,
       habitRows: config.habitRows,

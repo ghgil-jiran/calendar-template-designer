@@ -38,6 +38,37 @@
       title:'',hideTitle:true,emptyStatePresentation:'blank',maxItems:day?2:6,...(day?{schedulerDay:day}:{}),
       style:{background:false,fontSize:10}
     });
+    if(layout.id==='sched_annual_01'){
+      const heading=slots.find(slot=>slot.slotId.endsWith('.heading'));
+      if(heading)text(heading,'label',layout.title,heading.xPct,heading.yPct,heading.wPct,heading.hPct,{fontSize:26,fontWeight:700});
+      add({slotId:`p${page.number}.${layout.id}`},'annual-plan','memo',3,14,94,82,{
+        role:'annual-scheduler',memoLayout:'yearly-grid',title:layout.title,hideTitle:true,yearlyLayoutType:'yearly-month-cards',yearlyColumns:4,linesPerMonth:5,
+        style:{structuredPlanner:true,fontSize:14,lineColor:'#b9cada',cellBackground:'#f6f9fc'},
+        themeOrigin:{sourceIds:slots.filter(slot=>slot.type==='memo').map(slot=>slot.slotId),placement:'standard-style'}
+      });
+      return {id:layout.id,title:layout.title,objects,match:{status:'review',style:'yearly-month-cards',note:'연간 계획표 · 월별 박스형으로 통합 (전체 편집 가능)'}};
+    }
+    const mappedMonthly={sched_monthly_09:'date-grid',sched_monthly_10:'weekly-bands',sched_monthly_12:'habit-cards',sched_monthly_13:'member-lanes',sched_monthly_16:'time-blocks',sched_monthly_17:'daily-notes'};
+    if(mappedMonthly[layout.id]){
+      const heading=slots.find(slot=>slot.slotId.endsWith('.heading'));
+      if(heading)text(heading,'label',`${year}년 ${month}월 · ${layout.title}`,heading.xPct,heading.yPct,heading.wPct,heading.hPct,{fontSize:26,fontWeight:700});
+      const preset=mappedMonthly[layout.id],hasDateEvents=preset==='date-grid',side=preset==='time-blocks',highlight=preset==='daily-notes';
+      const mainH=hasDateEvents?78:highlight?60:69;
+      const width=side?71:94;
+      const mainSlot={slotId:`p${page.number}.${layout.id}`};
+      add(mainSlot,'monthly','memo',3,hasDateEvents?18:14,width,mainH,{
+        role:'monthly-scheduler',memoLayout:'monthly-scheduler',title:layout.title,hideTitle:true,dateBased:true,
+        style:{schedulerPreset:preset,plannerLines:3,fontSize:12,lineColor:'#b9cada',...(preset==='habit-cards'?{schedulerLabels:slots.filter(slot=>slot.type==='habit').map(slot=>slot.label)}:{})},
+        themeOrigin:{sourceIds:slots.filter(slot=>!slot.slotId.endsWith('.heading')).map(slot=>slot.slotId),placement:'standard-style'}
+      });
+      if(side)for(const slot of slots.filter(slot=>slot.slotId.includes('.sidebar.'))){
+        const y=14+(slot.yPct-14)*69/82,h=slot.hPct*69/82;
+        add(slot,'checklist','memo',slot.xPct,y,slot.wPct,h,{memoLayout:'checklist',title:slot.label,itemCount:4});
+      }
+      if(highlight)add(mainSlot,'highlight','memo',3,75,94,8,{memoLayout:'lines',title:'이달의 기억',lineCount:2});
+      if(!hasDateEvents){const slot={slotId:'month-events'};text(slot,'label','이달의 일정',3,84,94,3,{fontSize:14,fontWeight:650});schedule(slot,'schedule',3,88,94,8);}
+      return {id:layout.id,title:layout.title,objects,match:{status:'review',style:preset,note:'월간 표준 스케줄러로 매칭 · TC 원본과 표현 차이 검토 필요'}};
+    }
     if(layout.id==='sched_annual_02'){
       const heading=slots.find(slot=>slot.slotId.endsWith('.heading'));
       if(heading)text(heading,'label',layout.title,heading.xPct,heading.yPct,heading.wPct,heading.hPct,{fontSize:26,fontWeight:700});

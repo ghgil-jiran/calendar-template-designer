@@ -9,9 +9,46 @@
  const limits={dateScale:[60,200,5],titleScale:[60,200,5],dateSize:[3,36,.5],titleSize:[3,72,.5],fontSize:[3,72,.5],lineHeight:[.8,4,.05],monthBorderWidth:[0,8,.5],containerBorderWidth:[0,8,.5],scheduleRowsPerMonth:[1,12,1],scheduleGap:[0,30,1],noteSize:[3,72,.5]};
  const input=(key,label,type,value)=>`<label>${label}<input data-page-style="${key}" type="${type}" ${type==='number'?`min="${limits[key][0]}" max="${limits[key][1]}" step="${limits[key][2]}"`:''} value="${escape(value)}"></label>`;
  const select=(key,label,value,options)=>`<label>${label}<select data-page-style="${key}">${options.map(([id,name])=>`<option value="${escape(id)}" ${String(value)===String(id)?'selected':''}>${escape(name)}</option>`).join('')}</select></label>`;
+ function addPlannerStyles(panel,item){
+  const s=item.style||{},yearly=item.memoLayout==='yearly-grid',annual=item.type==='year-calendar',section=document.createElement('fieldset');
+  section.className='inspector-group';section.id='standardPlannerStyles';
+  const fonts=[['','기본 글꼴'],...window.ACDLFontCatalog.choices(s.fontFamily).map(f=>[f,f])];
+  const field=(key,label,value,min,max,step=1)=>'<label>'+label+'<input id="planner-'+key+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+escape(value)+'"></label>';
+  const choice=(key,label,value,options)=>'<label>'+label+'<select id="planner-'+key+'">'+options.map(([id,name])=>'<option value="'+escape(id)+'" '+(String(value)===String(id)?'selected':'')+'>'+escape(name)+'</option>').join('')+'</select></label>';
+  const color=(key,label,value)=>'<label>'+label+'<input id="planner-'+key+'" type="color" value="'+escape(value)+'"></label>';
+  const string=(key,label,value)=>'<label>'+label+'<input id="planner-'+key+'" type="text" value="'+escape(value)+'"></label>';
+  const annualStyles=[['open-grid','월 구분 박스 없음'],['individual-month-boxes','월별 개별 박스형'],['vertical-three-month-groups','세로 3개월 그룹형'],['horizontal-four-month-groups','가로 4개월 그룹형']];
+  const choices=annual?annualStyles:yearly?window.ACDLSharedMemo.annualPlannerStyles:window.ACDLSharedMemo.plannerStyles;
+  const value=annual?item.layoutType||'individual-month-boxes':yearly?item.yearlyLayoutType||'yearly-open-grid':s.schedulerPreset||'date-grid';
+  let html='<legend>스타일셋</legend>'+choice('layout','양식',value,choices);
+  if(!annual){
+   html+=string('title','제목',item.title||'')+choice('hideTitle','제목 표시',item.hideTitle?'hide':'show',[['show','표시'],['hide','숨김']]);
+   if(yearly){
+    html+=field('columns','월 배열 열 수 (열린 격자·박스형)',item.yearlyColumns??4,2,6)+field('lines','월별 기록 줄 수',item.linesPerMonth??5,0,12)+field('gap','월 사이 간격',s.plannerGap??10,0,35)+choice('monthLabel','월 제목',item.monthLabelStyle||'number-en',[['number-en','숫자와 영문'],['number-ko','숫자 월']]);
+   }else{
+    html+=field('lines','기록 줄 수 (격자·주간형)',s.plannerLines??3,0,12)+string('labels','목표·구성원 이름 (쉼표 구분)',(s.schedulerLabels||[]).join(', '))+choice('mark','습관 체크 모양',s.schedulerMark||'circle',[['circle','원형'],['square','사각형']])+choice('mood','한 줄 기록 감정 표시',s.schedulerMood===false?'hide':'show',[['show','표시'],['hide','숨김']]);
+   }
+   if(!yearly)html+=color('sunday','일요일·공휴일색',s.sundayColor||'#ba4242')+color('saturday','토요일색',s.saturdayColor||'#3466ad');
+   html+=choice('cellFill','영역 배경',s.cellBackground?'fill':'none',[['none','없음'],['fill','색상 지정']])+color('cellBackground','영역 배경색',s.cellBackground||'#ffffff');
+   html+=choice('font','글꼴',s.fontFamily||'',fonts)+field('size','글자 크기',s.fontSize??14,6,36,.5)+color('ink','글자색',s.color||'#253653')+color('accent','제목색',s.titleColor||'#253653')+color('line','선 색',s.lineColor||'#afbac5')+field('lineWidth','선 두께',s.lineWidth??.6,0,4,.1)+choice('lineStyle','기록선 모양',s.lineStyle||'solid',[['solid','실선'],['dotted','점선'],['dashed','파선'],['none','없음']]);
+  }
+  section.innerHTML=html+'<p class="hint">'+(annual?'선택한 연력 개체의 배치만 변경합니다. 위치와 상세 글꼴은 유지됩니다.':'날짜와 반복 구조는 달력에 연결되어 자동으로 구성됩니다.')+'</p><button id="saveStandardPlannerStyles" type="button" class="action" disabled>스타일셋 저장</button>';
+  panel.querySelector('.inspector-tab-empty')?.remove();panel.prepend(section);
+  const button=$('saveStandardPlannerStyles'),read=key=>$('planner-'+key)?.value;
+  registerInspectorSaveButton(button);
+  button.onclick=()=>{if(button.disabled)return;changeElement(i=>{
+    if(annual){i.layoutType=read('layout');return;}
+    i.title=read('title');i.hideTitle=read('hideTitle')==='hide';i.style={...i.style,fontFamily:read('font'),fontSize:Number(read('size')),color:read('ink'),titleColor:read('accent'),lineColor:read('line'),lineWidth:Number(read('lineWidth')),lineStyle:read('lineStyle')};
+    if(read('cellFill')==='fill')i.style.cellBackground=read('cellBackground');else delete i.style.cellBackground;
+    if(!yearly){i.style.sundayColor=read('sunday');i.style.saturdayColor=read('saturday');}
+    if(yearly){i.yearlyLayoutType=read('layout');i.yearlyColumns=Number(read('columns'));i.linesPerMonth=Number(read('lines'));i.monthLabelStyle=read('monthLabel');i.style.plannerGap=Number(read('gap'));i.style.structuredPlanner=true;}
+    else{i.style.schedulerPreset=read('layout');i.style.plannerLines=Number(read('lines'));i.style.schedulerLabels=read('labels').split(',').map(v=>v.trim()).filter(Boolean).slice(0,6);i.style.schedulerMark=read('mark');i.style.schedulerMood=read('mood')==='show';i.dateBased=true;}
+  });};
+ }
  const previous=renderInspector;
  renderInspector=function(){
   const result=previous.apply(this,arguments),item=target(),panel=$('inspector')?.querySelector('[data-panel="design"]');
+  if(item&&panel&&sourceElement()&&((item.type==='year-calendar'&&!item.academicPoster)||(item.type==='memo'&&(item.memoLayout==='monthly-scheduler'||item.memoLayout==='yearly-grid'&&item.style?.structuredPlanner)))){addPlannerStyles(panel,item);return result;}
   if(!item||!panel||!(['year-calendar','event-list','monthly-schedule'].includes(item.type)||item.type==='memo'&&item.memoLayout==='daily-plan'))return result;
   const daily=item.type==='memo';
   const s=item.style||{},annual=item.type==='year-calendar',yearly=item.type==='event-list'&&item.displayMode==='year-by-month';limits.titleSize=annual?[5,40,.5]:[3,72,.5];

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import '../apps/designer-studio/shared-screen-schedule.js';
+import '../apps/designer-studio/shared-screen-memo.js';
+import '../apps/designer-studio/shared-page-object-model.js';
+import '../apps/designer-studio/runtime-project-adapter.js';
 import '../apps/designer-studio/native-print-authoring.js';
 globalThis.window=globalThis;
 await import('../apps/designer-studio/template-designer/scheduler-layouts.js');
@@ -26,19 +29,20 @@ test('all 18 scheduler layouts produce native objects with dates scoped by page'
             assert.ok(objects.every(object=>object.x>=0&&object.y>=0&&object.x+object.width<=100.001&&object.y+object.height<=100.001),layout.id);
             const events=objects.filter(object=>object.type==='monthly-schedule');
             if(page===annual)assert.equal(events.length,0,layout.id);
+            else if(layout.id==='sched_monthly_09')assert.equal(objects.filter(object=>object.memoLayout==='monthly-scheduler').length,1);
             else assert.ok(events.length>0,layout.id);
         }
     }
-    const february=editor.create(project(),feb,'sched_monthly_09').objects.filter(object=>object.schedulerDay);
-    assert.equal(february.length,29);
-    assert.equal(editor.create(project(),january,'sched_monthly_09').objects.filter(object=>object.schedulerDay).length,31);
-    const feb29=february.find(object=>object.schedulerDay===29);
+    const february=editor.create(project(),feb,'sched_monthly_09').objects.find(object=>object.memoLayout==='monthly-scheduler');
+    const memo=globalThis.ACDLSharedMemo;
     const events=[{startDate:'2027-02-28',title:'different year'},{startDate:'2028-02-10',title:'different day'},
         {startDate:'2028-02-28',endDate:'2028-03-01',title:'spanning event'}];
-    const matches=schedule.resolveScheduleEvents(events,feb29,feb);
-    assert.deepEqual(matches.items.map(event=>event.title),['spanning event']);
-    assert.match(schedule.renderScheduleMarkup(matches,feb29,feb),/29일/);
-    assert.doesNotMatch(schedule.renderScheduleMarkup(schedule.resolveScheduleEvents([],feb29,feb),feb29,feb),/등록된 일정이 없습니다/);
+    const rendered=memo.renderMonthlyScheduler(february,feb,{events,weekStart:'monday'});
+    assert.equal((rendered.match(/data-plan-date=/g)||[]).length,29);
+    assert.equal((memo.renderMonthlyScheduler(february,january).match(/data-plan-date=/g)||[]).length,31);
+    assert.match(rendered,/spanning/);
+    assert.doesNotMatch(rendered,/different year/);
+    assert.doesNotMatch(rendered,/등록된 일정이 없습니다/);
 });
 
 test('applying and reopening a scheduler preserves its background and native print objects',()=>{
@@ -49,7 +53,7 @@ test('applying and reopening a scheduler preserves its background and native pri
     const saved=JSON.parse(JSON.stringify(doc));
     assert.deepEqual(saved.book.elementsByPage[feb.id][0],background);
     assert.ok(saved.book.elementsByPage[feb.id].every(object=>object.id!=='old-text'));
-    assert.ok(saved.book.elementsByPage[feb.id].some(object=>object.shapeType==='circle'));
+    assert.equal(saved.book.elementsByPage[feb.id].filter(object=>object.memoLayout==='monthly-scheduler').length,1);
     for(const element of saved.book.elementsByPage[feb.id]){
         const intent=globalThis.ACDLNativePrintAuthoring.intentFor(element);
         assert.equal(intent.sourceObjectType,element.type);
@@ -59,7 +63,9 @@ test('applying and reopening a scheduler preserves its background and native pri
 test('annual cards use authored memo lines, distinct fills, editable frames and scoped schedules',()=>{
     const objects=id=>editor.create(project(),annual,'sched_annual_0'+id).objects;
     const memos=id=>objects(id).filter(object=>object.type==='memo');
-    assert.deepEqual(memos(1).map(object=>object.lineCount),Array(12).fill(5));
+    assert.equal(memos(1).length,1);
+    assert.equal(memos(1)[0].linesPerMonth,5);
+    assert.equal(memos(1)[0].style.structuredPlanner,true);
     const events=objects(2).filter(object=>object.type==='event-list');
     assert.equal(events.length,1);
     assert.equal(events[0].startMonth,3);
@@ -87,4 +93,21 @@ test('annual cards use authored memo lines, distinct fills, editable frames and 
         const fill=part=>dashboard.find(object=>object.id.endsWith(part+'.card')).style.fill;
         assert.equal(fill('.calendar.'+(i+1)),fill('.goals.'+i));
     }
+});
+
+test('template serialization and runtime adaptation retain structured single-object planners',()=>{
+ const doc=project();doc.template={masterElements:{}};doc.book.pageInstances=[annual,feb];
+ editor.apply(doc,annual,'sched_annual_01');editor.apply(doc,feb,'sched_monthly_13');
+ const saved=JSON.parse(JSON.stringify(doc));
+ globalThis.ACDLPageObjectModel.normalizeProject(saved);
+ const plan=saved.book.elementsByPage[annual.id].filter(e=>e.type==='memo');
+ assert.equal(plan.length,1);
+ assert.equal(plan[0].style.structuredPlanner,true);
+ const yearly=globalThis.ACDLRuntimeProjectAdapter?.legacyObject;
+ assert.ok(yearly,'runtime adapter should be present');
+ const monthly=saved.book.elementsByPage[feb.id].find(e=>e.memoLayout==='monthly-scheduler');
+ monthly.style.schedulerLabels=['가족 A','가족 B'];monthly.style.fontFamily='Georgia';
+ const adapted=yearly(monthly,260,180,0,saved,feb);
+ assert.equal(adapted.runtimeWidget.memoLayout,'monthly-scheduler');assert.equal(adapted.style.schedulerPreset,'member-lanes');
+ assert.deepEqual(adapted.style.schedulerLabels,['가족 A','가족 B']);assert.equal(adapted.style.fontFamily,'Georgia');
 });
