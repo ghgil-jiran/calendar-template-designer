@@ -25,7 +25,8 @@
     const add=(slot,part,type,x,y,width,height,fields={})=>{
       if(width<=0||height<=0)return;
       objects.push({id:`scheduler.${page.id}.${slot.slotId}.${part}`,type,role:'scheduler-layout',
-        x,y,width,height,zIndex:objects.length+1,...fields});
+        x,y,width,height,zIndex:objects.length+1,...fields,
+        ...(monthly?{monthlyObjectKey:"scheduler:"+layout.id+":"+slot.slotId.replace(/^p\d+\./,"")+"."+part}: {})});
     };
     const text=(slot,part,value,x,y,w,h,options={})=>add(slot,part,'text',x,y,w,h,{
       content:String(value??''),style:{padding:0,fontSize:16,fontReferenceWidthPx:1000,
@@ -220,18 +221,60 @@
     return {id:layout.id,title:layout.title,objects,match:{status:'review',note:'복합 구성 · 기존 개별 편집 개체 유지 (공통 스타일 매칭 미완료)'}};
   }
 
-  function apply(project,page,layoutId,resolvedPhotos) {
-    const plan=create(project,page,layoutId,resolvedPhotos);
-    const current=project.book.elementsByPage[page.id]??[];
-    project.book.elementsByPage[page.id]=[
-      ...current.filter(object=>backgroundRoles.has(object.role)),
-      ...plan.objects
-    ];
-    if(page.role==="monthly-back")delete page.aiMonthBackComposition;
-    page.schedulerLayout={id:plan.id,replaceMasterContent:true};
-    page.schedulerMatch=plan.match;
-    return plan;
+  const BASIC_PRESETS={
+ "photo":{label:"사진 중심형",boxes:[["image",5,7,90,86]]},
+ "photo-mini":{label:"사진 + 미니 월력",boxes:[["image",5,7,90,59],["previous-mini-calendar",5,69,28,25],["current-calendar",36,69,28,25],["next-mini-calendar",67,69,28,25]]},
+ "photo-memo":{label:"월력 + 이미지 + 메모 + 일정",boxes:[["image",5,7,50,49],["current-calendar",58,7,37,40],["academic-schedule",58,49,37,44],["memo",5,58,50,35]]},
+ "collage":{label:"사진 콜라주 + 띠력",boxes:[["image",5,7,56,65],["image-2",64,7,31,31],["image-3",64,41,31,31],["month-date-strip",6,81,88,13]]},
+ "strip":{label:"사진 + 월력 띠력",boxes:[["image",5,7,90,70],["month-date-strip",6,81,88,13]]},
+ "planner":{label:"플래너형 · 목표 / 주간 계획 / 할 일",boxes:[["planner-monthly-goal",5,7,35,39],["planner-checklist",5,49,35,44],["planner-weekly",43,7,52,86]]}
+};
+  function createBasic(project,page,id,makeElement) {
+    const preset=BASIC_PRESETS[id];
+    if(page.role!=="monthly-back"||!preset)throw new RangeError("이 면에 적용할 수 없는 기본 구성입니다.");
+    const current=project.book.elementsByPage[page.id]||[],master=project.template.masterElements?.[page.masterId]||[];
+    const visible=root.ACDLSharedScreenComposition.visibleElements(page,master,current);
+    const photos=visible.filter(item=>item.type==="image-frame"&&item.image&&!backgroundRoles.has(item.role)).sort((a,b)=>Number(b._scope==="page")-Number(a._scope==="page"));
+    const layoutId="editor-basic-"+id,monthIndex=project.book.pageInstances.filter(p=>p.role==="monthly-back").findIndex(p=>p.id===page.id);
+    let photoIndex=0;
+    const objects=preset.boxes.map(([component,x,y,width,height],index)=>{
+      const object=makeElement({component,x,y,width,height},index,Math.max(0,monthIndex),"sample-replaceable");
+      if(!object?.type)throw new Error("기본 구성 개체를 만들 수 없습니다.");
+      object.id=page.id+".basic."+id+"."+component;
+      object.monthlyObjectKey="basic:"+layoutId+":"+component;
+      if(object.type==="image-frame"){
+        const photo=photos[photoIndex++];
+        if(photo?.image)object.image={...object.image,...photo.image};
+        if(photo?.printSource)object.printSource=photo.printSource;
+      }
+      return object;
+    });
+    return {id:layoutId,title:preset.label,objects,basic:true,components:preset.boxes.map(box=>box[0])};
   }
 
-  root.ACDLSchedulerTemplateLayouts=Object.freeze({roleFor,create,apply});
+  function commitPlan(project,page,plan) {
+    const current=project.book.elementsByPage[page.id]||[];
+    project.book.elementsByPage[page.id]=[...current.filter(object=>backgroundRoles.has(object.role)),...plan.objects];
+    if(plan.basic){
+      delete page.schedulerLayout;delete page.schedulerMatch;
+      page.aiMonthBackComposition={schemaVersion:"ai-month-back-composition.v1",mode:"generated-layout",layoutId:plan.id,mediaMode:"sample-replaceable",variationMode:"fixed",representativeMonth:page.calendarMonth,components:plan.components,editable:true,designerFinalizationRequired:true,ignoreReferenceComposition:true,samplePhotoFallback:true,protectedCalendarClearArea:true};
+    }else{
+      if(page.role==="monthly-back")delete page.aiMonthBackComposition;
+      page.schedulerLayout={id:plan.id,replaceMasterContent:true};
+      page.schedulerMatch=plan.match;
+    }
+    return plan;
+  }
+  function apply(project,page,layoutId,resolvedPhotos) {
+    return commitPlan(project,page,create(project,page,layoutId,resolvedPhotos));
+  }
+  // Construct every page before changing any page. An invalid style never leaves
+  // half of the selected months changed.
+  function applyBatch(project,pages,{basicId,layoutId,makeElement}) {
+    const plans=pages.map(page=>({page,plan:basicId?createBasic(project,page,basicId,makeElement):create(project,page,layoutId)}));
+    plans.forEach(({page,plan})=>commitPlan(project,page,plan));
+    return plans.map(({page,plan})=>({pageId:page.id,plan}));
+  }
+
+  root.ACDLSchedulerTemplateLayouts=Object.freeze({roleFor,create,apply,applyBatch,createBasic,basicPresets:BASIC_PRESETS});
 })(globalThis);

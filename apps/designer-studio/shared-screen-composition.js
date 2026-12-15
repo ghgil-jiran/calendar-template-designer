@@ -71,6 +71,49 @@
     ].filter(element => element.visible !== false && element.hidden !== true).sort((left, right) => (Number(left.zIndex) || 0) - (Number(right.zIndex) || 0));
   }
 
+  // Object identity is independent of the month and of the surface number.
+  function monthlyObjectKey(page, item) {
+    if (item?.monthlyObjectKey) return item.monthlyObjectKey;
+    if (page?.schedulerLayout?.id && item?.id?.startsWith("scheduler."+page.id+".")) {
+      return "scheduler:"+page.schedulerLayout.id+":"+item.id.slice(("scheduler."+page.id+".").length).replace(/^p\d+\./,"");
+    }
+    if (page?.aiMonthBackComposition?.layoutId?.startsWith("editor-basic-") && item?.aiDesignComponent)
+      return "basic:"+page.aiMonthBackComposition.layoutId+":"+item.aiDesignComponent;
+    return "";
+  }
+
+  function visibleObjectRefs(project, page) {
+    const masters=project.template.masterElements?.[page.masterId]||[],locals=project.book.elementsByPage?.[page.id]||[];
+    return visibleElements(page,masters,locals).map(view=>(view._scope==="master"?masters:locals).find(item=>item.id===view.id)).filter(Boolean);
+  }
+
+  function monthlyKeyMatches(project,page,item) {
+    const key=monthlyObjectKey(page,item);
+    if(!key)return null;
+    return (project.book.pageInstances||[]).filter(target=>target.role===page.role).flatMap(target=>{
+      const matches=visibleObjectRefs(project,target).filter(candidate=>monthlyObjectKey(target,candidate)===key&&candidate.type===item.type);
+      return matches.length===1?matches:[];
+    }).filter((value,index,array)=>array.indexOf(value)===index);
+  }
+
+  // On a per-page composition, a shared Master object would be hidden on the
+  // replaced page and visible on unreplaced pages. Add explicit page copies instead.
+  function addMonthlyPageCopies(project, page, item) {
+    const key=item.monthlyObjectKey||"added:"+item.id;
+    item.monthlyObjectKey=key;
+    const pages=(project.book.pageInstances||[]).filter(target=>target.role===page.role);
+    for(const target of pages){
+      if(target.id===page.id)continue;
+      const items=project.book.elementsByPage[target.id]||=([]);
+      if(items.some(candidate=>monthlyObjectKey(target,candidate)===key))continue;
+      const copy=typeof structuredClone==="function"?structuredClone(item):JSON.parse(JSON.stringify(item));
+      copy.id=target.id+".monthly-add."+item.id;
+      delete copy.shadowOfMasterElementId;delete copy.originScope;delete copy.masterId;delete copy.masterRole;
+      items.push(copy);
+    }
+    return pages.length;
+  }
+
   // A legacy cover placeholder must never compete with an authored background,
   // including when its screen preview is replaced with a native PDF at print time.
   function hasAuthoredBackground(elements) {
@@ -100,7 +143,7 @@
     };
   }
 
-  const api = Object.freeze({ version, contentFrame, pageFrame, contentRelativeFrame, visibleElements, hasAuthoredBackground, isMonthBackCompositionElement, frameFromPercent, frameToPercent });
+  const api = Object.freeze({ version, contentFrame, pageFrame, contentRelativeFrame, visibleElements, visibleObjectRefs, monthlyObjectKey, monthlyKeyMatches, addMonthlyPageCopies, hasAuthoredBackground, isMonthBackCompositionElement, frameFromPercent, frameToPercent });
   root.ACDLSharedScreenComposition = api;
   // This package is ESM; consumers share the explicit global API.
   // A free module.exports here can overwrite the enclosing Next.js page bundle.
