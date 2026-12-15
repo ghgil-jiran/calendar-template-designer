@@ -238,7 +238,7 @@
   markDirty();render();
   showEditorToast(applyAll?`같은 월력 ${selectedPage().role==="monthly-front"?"앞면":"뒷면"}의 개체 ${targets.length}개에 권한을 저장했습니다.`:'현재 개체의 사용자 편집 설정을 저장했습니다.');
  },true);
- activate('school');
+ selectInsertPanel(null);
 })();
 
 (()=>{
