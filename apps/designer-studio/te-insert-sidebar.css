@@ -1,9 +1,9 @@
 /* TE insert controls and the shared school settings popup */
-.insert-sidebar-menu{display:grid;gap:6px;padding:10px;border-bottom:1px solid #e2e8f0}
-.insert-sidebar-menu button,.insert-panel-tabs button{min-height:34px;border:1px solid #d4dfed;border-radius:7px;background:#fff;color:#1e293b;font:inherit;font-weight:650}
+.insert-sidebar-menu{display:grid;gap:4px;padding:8px;border-bottom:1px solid #e2e8f0}
+.insert-sidebar-menu button,.insert-panel-tabs button{min-height:34px;border:1px solid #d4dfed;border-radius:7px;background:#fff;color:#1e293b;font-family:inherit;font-size:10px;line-height:1.35;font-weight:700;padding:4px 6px}
 .insert-sidebar-menu button[aria-expanded="true"],.insert-panel-tabs button[aria-pressed="true"]{background:#2563eb;border-color:#2563eb;color:#fff}
-.insert-sidebar-host>.insert-panel{flex:1;min-height:0;padding:10px;overflow:auto}
-.insert-panel-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.insert-sidebar-host>.insert-panel{flex:1;min-height:0;padding:8px;overflow:auto}
+.insert-panel-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:8px}
 .te-add-popover{position:fixed;z-index:75;display:flex;gap:4px;width:max-content;max-width:calc(100vw - 32px);flex-wrap:wrap;padding:5px;background:#fff;border:1px solid #d4dfed;border-radius:8px;box-shadow:0 6px 18px #1e293b26}
 .te-add-popover.hidden,.insert-panel.hidden,.insert-panel .object-section.hidden{display:none}
 #objectDrawer .object-library-tabs{display:none}
@@ -24,3 +24,16 @@
 .icon-toolbar .te-add-popover .tool-label,.icon-toolbar #openObjectDrawerBtn .tool-label{display:block}
 .icon-toolbar .te-add-popover .icon-tool,.icon-toolbar #openObjectDrawerBtn{width:auto;min-width:48px}
 .production-correction-mode .insert-sidebar-menu,.production-correction-mode .insert-sidebar-host>.insert-panel{display:none}
+
+.workspace:has(>#insertSidebar){grid-template-columns:224px minmax(570px,1fr) 320px}
+#insertSidebar>.page-panel-title{display:flex;align-items:center;justify-content:flex-start;min-height:38px;padding-inline:11px;font-size:13px;font-weight:800}
+#insertSidebar .insert-panel h3{font-size:11px;font-weight:800}
+@media (min-width:981px) and (max-width:1180px){
+ .workspace:has(>#insertSidebar){grid-template-columns:192px minmax(500px,1fr) 286px}
+}
+@media (min-width:721px) and (max-width:980px){
+ .workspace:has(>#insertSidebar){grid-template-columns:176px minmax(480px,1fr)}
+}
+@media (max-width:720px){
+ .workspace:has(>#insertSidebar){grid-template-columns:minmax(0,1fr)}
+}
