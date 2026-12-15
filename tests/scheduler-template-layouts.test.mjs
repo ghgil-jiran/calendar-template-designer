@@ -87,12 +87,16 @@ test('annual cards use authored memo lines, distinct fills, editable frames and 
     assert.equal(objects(6).filter(object=>object.id.endsWith('.challenge')).length,12);
     assert.equal(objects(7).filter(object=>/\.number\.\d+$/.test(object.id)).length,60);
     assert.deepEqual(memos(7).map(object=>object.lineCount),Array(6).fill(5));
-    assert.deepEqual(memos(8).map(object=>object.lineCount),Array(12).fill(7));
-    const dashboard=objects(8);
-    for(let i=0;i<12;i++){
-        const fill=part=>dashboard.find(object=>object.id.endsWith(part+'.card')).style.fill;
-        assert.equal(fill('.calendar.'+(i+1)),fill('.goals.'+i));
-    }
+    assert.equal(memos(8).length,1);
+    assert.equal(memos(8)[0].linesPerMonth,7);
+    assert.equal(objects(8).filter(object=>object.type==='year-calendar').length,1);
+    const combination=editor.create(project(),feb,'sched_monthly_11').objects;
+    assert.equal(combination.filter(object=>object.type==='mini-calendar').length,1);
+    assert.equal(combination.filter(object=>object.type==='monthly-schedule').length,1);
+    assert.equal(combination.filter(object=>object.memoLayout==='lines').length,1);
+    const budget=editor.create(project(),feb,'sched_monthly_15').objects;
+    assert.equal(budget.filter(object=>object.memoLayout==='monthly-scheduler').length,1);
+    assert.equal(budget.filter(object=>object.memoLayout==='lines').length,4);
 });
 
 test('template serialization and runtime adaptation retain structured single-object planners',()=>{

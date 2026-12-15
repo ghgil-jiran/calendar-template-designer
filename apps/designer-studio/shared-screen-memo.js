@@ -232,7 +232,7 @@
         labels.forEach((label,j)=>{const x=headW+j*w;content+=cell(x,y,w,h,label)+lines(x+7,y+size+8,w-14,Math.max(0,h-size-13),rowLines);});
       }
     }else if(mode==='habit-cards'){
-      const names=(Array.isArray(style.schedulerLabels)&&style.schedulerLabels.length?style.schedulerLabels:['목표 1','목표 2','목표 3','목표 4']).slice(0,6),cols=2,rows=Math.ceil(names.length/cols),w=1000/cols,h=(650-top)/rows,dx=(w-24)/8,dy=(h-size-15)/4;
+      const names=(Array.isArray(style.schedulerLabels)&&style.schedulerLabels.length?style.schedulerLabels:['목표 1','목표 2','목표 3','목표 4']).slice(0,6),cols=names.length===1?1:2,rows=Math.ceil(names.length/cols),w=1000/cols,h=(650-top)/rows,dx=(w-24)/8,dy=(h-size-15)/4;
       names.forEach((name,i)=>{
         const x=i%cols*w,y=top+Math.floor(i/cols)*h;content+=cell(x,y,w,h,name);
         for(let d=1;d<=count;d++){
