@@ -99,16 +99,15 @@
  }
  let selection=null;
  const originalPointer=typeof startElementPointer==='function'?startElementPointer:null;
- if(originalPointer)startElementPointer=function(event){
+ if(originalPointer)startElementPointer=function(event,box=event.currentTarget,controls){
   if(event.button===0&&!event.target.dataset.handle&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey){
-   const box=event.currentTarget;
    if(box.querySelector('.academic-poster-grid')){
     if(!confirmDiscardInspectorChanges())return;
     selection={pageId:selectedPage().id,itemId:box.dataset.elementId,scope:box.dataset.scope,month:event.target.closest('[data-poster-month]')?.dataset.posterMonth};
     inspectorDirty=false;
    }
   }
-  return originalPointer.call(this,event);
+  return originalPointer.call(this,event,box,controls);
  };
 
  function displaySettings(item,month){
