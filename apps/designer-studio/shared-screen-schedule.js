@@ -23,8 +23,23 @@
   }
   function renderYearScheduleMarkup(schedule, element, baseYear) {
     const s=element?.style||{},color=(value,fallback)=>typeof value==='string'&&/^(#[0-9a-f]{3,8}|transparent)$/i.test(value)?value:fallback,num=(value,fallback)=>Number.isFinite(Number(value))?Number(value):fallback;
-    const layout=["schedule-open-grid","schedule-month-cards","schedule-vertical-groups","schedule-horizontal-groups"].includes(element?.scheduleLayoutType)?element.scheduleLayoutType:"schedule-open-grid";
+    const layout=["schedule-open-grid","schedule-month-cards","schedule-vertical-groups","schedule-horizontal-groups","schedule-lined-grid"].includes(element?.scheduleLayoutType)?element.scheduleLayoutType:"schedule-open-grid";
     const fontSize=Math.max(3,Math.min(72,num(s.fontSize??element?.fontSize,8))),titleSize=Math.max(3,Math.min(72,num(s.titleSize,10))),font=escape(String(s.fontFamily||'inherit').replace(/[;{}]/g,'')),align=['left','center','right'].includes(s.titleAlign)?s.titleAlign:'left';
+    if(layout==='schedule-lined-grid'){
+      const columns=Math.max(2,Math.min(6,Math.round(num(element.columns,4)))),rows=Math.max(1,Math.min(12,Math.round(num(s.scheduleRowsPerMonth,3))));
+      const notes=s.scheduleMonthNotes||{},names=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+      const noteSize=Math.max(3,Math.min(72,num(s.noteSize,fontSize))),lineColor=color(s.lineColor,'#cbd4c8');
+      const gap=Math.max(0,Math.min(30,num(s.scheduleGap,8))),monthLabel=(group)=>group.month+'월'+(s.monthLabelStyle==='number-en'?' '+names[group.month-1]:'')+(group.year!==Number(baseYear)?' · '+group.year:'');
+      const blocks=(schedule?.groups||[]).map(group=>{
+        const list=group.items||[],note=escape(notes[group.month]??''),hasNotes=Object.values(notes).some(value=>String(value??'').trim());
+        const cells=Array.from({length:rows},(_,i)=>{
+          const ev=list[i],date=ev?String(ev.startDate||'').slice(5).replace('-','.'):'',end=ev&&element.showEndDate&&ev.endDate&&ev.endDate!==ev.startDate?'–'+String(ev.endDate).slice(5).replace('-','.'):'';
+          return '<div class="academic-lined-row" data-print-rule="true" style="min-height:0;overflow:hidden;border-bottom:1px solid '+lineColor+';display:flex;align-items:center;gap:4px;font-size:'+fontSize+'px;color:'+color(s.color,'#17202e')+';font-weight:'+Math.max(100,Math.min(900,num(s.fontWeight,400)))+'"><time style="flex:none">'+escape(date+end)+'</time><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escape(ev?.title??ev?.name??'')+'</span></div>';
+        }).join('');
+        return '<section class="academic-month-card academic-lined-card" style="min-width:0;min-height:0;display:grid;grid-template-rows:auto '+(hasNotes?'minmax(2.5em,auto) ':'')+'minmax(0,1fr)'+(list.length>rows?' auto':'')+';background:'+color(s.monthBackground,'transparent')+';border:'+Math.max(0,Math.min(8,num(s.monthBorderWidth,0)))+'px solid '+lineColor+';padding:4px;overflow:hidden"><h5 style="margin:0;font-size:'+titleSize+'px;color:'+color(s.titleColor,color(s.color,'#17202e'))+';text-align:'+align+';background:'+color(s.titleBackground,'transparent')+'">'+escape(monthLabel(group))+'</h5>'+(hasNotes?'<div class="academic-month-note" style="font-size:'+noteSize+'px;color:'+color(s.noteColor,color(s.color,'#17202e'))+';line-height:1.25;overflow:hidden;overflow-wrap:anywhere">'+note+'</div>':'')+'<div style="display:grid;min-height:0;grid-template-rows:repeat('+rows+',minmax(0,1fr));background:'+color(s.contentBackground,'transparent')+'">'+cells+'</div>'+(list.length>rows?'<small class="non-output editor-only" style="color:#b45309">+'+(list.length-rows)+'건 · 줄 수 부족</small>':'')+'</section>';
+      }).join('');
+      return '<div class="widget-event-list academic-year-schedule schedule-lined-grid" data-event-fit="manual" style="height:100%;box-sizing:border-box;font-family:'+font+';padding:4px;background:'+color(s.containerBackground,'transparent')+'"><div class="academic-year-grid" style="display:grid;height:100%;min-height:0;grid-template-columns:repeat('+columns+',minmax(0,1fr));grid-template-rows:repeat('+Math.ceil(12/columns)+',minmax(0,1fr));gap:'+gap+'px">'+blocks+'</div></div>';
+    }
     const titleCss='font-size:'+titleSize+'px;color:'+color(s.titleColor,color(s.color,'#17202e'))+';justify-content:'+(align==='center'?'center':align==='right'?'flex-end':'flex-start')+';text-align:'+align+';background:'+color(s.titleBackground,'transparent')+';padding:4px';
     const monthCss='min-height:0;overflow:hidden;border:'+Math.max(0,Math.min(8,num(s.monthBorderWidth,layout==='schedule-open-grid'?0:1)))+'px solid '+color(s.lineColor,'#d8dbe2')+';background:'+color(s.monthBackground,'transparent')+';display:flex;flex-direction:column;';
     const months=(schedule?.groups||[]).map(group=>{

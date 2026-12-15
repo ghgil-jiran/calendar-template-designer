@@ -22,3 +22,17 @@ test('yearly schedule uses authored monthly cards, full dates, and no extra titl
   assert.doesNotMatch(html, /전체 학사일정/);
   assert.match(html, /2월 <small>2028<\/small>/);
 });
+
+test('lined annual layout shares one column/row/font setting and retains monthly notes and connected events',()=>{
+ const opts={startMonth:3,columns:3,scheduleLayoutType:'schedule-lined-grid',style:{scheduleRowsPerMonth:4,scheduleMonthNotes:{3:'학교 일정 <메모>'},monthLabelStyle:'number-en',fontFamily:'Noto Serif KR',titleSize:18,noteSize:12}};
+ const data=[{startDate:'2027-03-05',title:'개학식'},{startDate:'2028-01-02',title:'다음 해 일정'}];
+ const html=renderYearScheduleMarkup(resolveYearScheduleEvents(data,opts,2027),opts,2027);
+ assert.equal((html.match(/class="academic-lined-row"/g)||[]).length,48);
+ assert.equal((html.match(/academic-lined-card/g)||[]).length,12);
+ assert.match(html,/repeat\(3,minmax\(0,1fr\)\)/);
+ assert.match(html,/3월 MAR/);
+ assert.match(html,/1월 JAN · 2028/);
+ assert.match(html,/학교 일정 &lt;메모&gt;/);
+ assert.match(html,/개학식/);assert.match(html,/다음 해 일정/);
+ assert.match(html,/font-family:Noto Serif KR/);
+});

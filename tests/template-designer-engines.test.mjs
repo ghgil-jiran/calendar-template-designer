@@ -1602,12 +1602,16 @@ test('all revised annual scheduler designs round-trip into editable desk drafts'
             const objects=imported.book.elementsByPage[target.id];
             assert.equal(target.schedulerLayout.id,layout.id);
             for(const slot of source.slots.filter(slot=>slot.lines)){
-                const memo=objects.find(object=>object.id.endsWith(slot.slotId+'.notes'));
-                assert.equal(memo.lineCount,slot.lines);
+                if(layout.id==='sched_annual_02'){
+                    assert.equal(objects.find(object=>object.scheduleLayoutType==='schedule-lined-grid').style.scheduleRowsPerMonth,slot.lines);
+                }else{
+                    const memo=objects.find(object=>object.id.endsWith(slot.slotId+'.notes'));
+                    assert.equal(memo.lineCount,slot.lines);
+                }
             }
             if(photo)assert.equal(objects.find(object=>object.id.endsWith(photo.slotId+'.photo')).image.src,'/test/family.webp');
             if(layout.id==='sched_annual_02'){
-                assert.equal(objects.filter(object=>object.type==='event-list').length,12);
+                assert.equal(objects.filter(object=>object.type==='event-list').length,1);
                 assert.equal(source.editorObjects.filter(object=>object.valueSource==='project-schedule').length,12);
             }
         }

@@ -61,10 +61,13 @@ test('annual cards use authored memo lines, distinct fills, editable frames and 
     const memos=id=>objects(id).filter(object=>object.type==='memo');
     assert.deepEqual(memos(1).map(object=>object.lineCount),Array(12).fill(5));
     const events=objects(2).filter(object=>object.type==='event-list');
-    assert.deepEqual(events.map(object=>object.startMonth),Array.from({length:12},(_,i)=>i+1));
+    assert.equal(events.length,1);
+    assert.equal(events[0].startMonth,3);
+    assert.equal(events[0].scheduleLayoutType,'schedule-lined-grid');
+    assert.equal(events[0].style.scheduleRowsPerMonth,5);
     const input=[{startDate:'2027-02-02',title:'February'},{startDate:'2027-03-02',title:'March'},
         {startDate:'2028-02-02',title:'Next year'}];
-    assert.deepEqual(schedule.resolveScheduleEvents(input,events[1],annual,project().settings).items.map(item=>item.title),['February']);
+    assert.deepEqual(schedule.resolveYearScheduleEvents(input,events[0],2027).groups.at(-1).items.map(item=>item.title),['Next year']);
     assert.equal(objects(3).filter(object=>object.type==='image-frame').length,12);
     assert.equal(new Set(objects(3).filter(object=>object.id.endsWith('.card')).map(object=>object.style.fill)).size,12);
     for(const id of [4,5]){

@@ -38,6 +38,19 @@
       title:'',hideTitle:true,emptyStatePresentation:'blank',maxItems:day?2:6,...(day?{schedulerDay:day}:{}),
       style:{background:false,fontSize:10}
     });
+    if(layout.id==='sched_annual_02'){
+      const heading=slots.find(slot=>slot.slotId.endsWith('.heading'));
+      if(heading)text(heading,'label',layout.title,heading.xPct,heading.yPct,heading.wPct,heading.hPct,{fontSize:26,fontWeight:700});
+      const entries=slots.filter(slot=>slot.type==='schedule');
+      const first=entries[0];
+      add({slotId:`p${page.number}.${layout.id}`},'annual','event-list',3,14,94,82,{
+        role:'annual-scheduler',binding:'calendar.events',displayMode:'year-by-month',scheduleLayoutType:'schedule-lined-grid',
+        startMonth:project.settings.startMonth||1,monthCount:12,columns:4,hideTitle:true,
+        style:{scheduleRowsPerMonth:first?.lines??5,monthBackground:'#f6f9fc',monthBorderWidth:.5,lineColor:'#b9cada',titleSize:16,fontSize:10},
+        themeOrigin:{sourceIds:entries.map(slot=>slot.slotId),placement:'standard-style'}
+      });
+      return {id:layout.id,title:layout.title,objects,match:{status:'review',style:'schedule-lined-grid',note:'기존 연간 일정 개체 · 월별 일정·메모 밑줄형으로 통합'}};
+    }
     const grid=monthGrid(year,month);
     const hasSchedule=slots.some(slot=>slot.type==='schedule'||slot.type==='day-memo');
     for(const slot of slots){
@@ -141,7 +154,7 @@
       text(slot,'label','이달의 일정',3,84,94,3,{fontSize:14,fontWeight:650});
       schedule(slot,'schedule',3,88,94,8);
     }
-    return {id:layout.id,title:layout.title,objects};
+    return {id:layout.id,title:layout.title,objects,match:{status:'review',note:'복합 구성 · 기존 개별 편집 개체 유지 (공통 스타일 매칭 미완료)'}};
   }
 
   function apply(project,page,layoutId,resolvedPhotos) {
@@ -152,6 +165,7 @@
       ...plan.objects
     ];
     page.schedulerLayout={id:plan.id};
+    page.schedulerMatch=plan.match;
     return plan;
   }
 

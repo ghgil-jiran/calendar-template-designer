@@ -948,7 +948,7 @@
       const oldPage = oldByRole.get(page.role)?.[index];
       indexes.set(page.role,index+1);
       for (const element of rebuilt.book.elementsByPage[page.id] ?? []) {
-        if (element.type === 'year-calendar' && element.themeOrigin && Number(element.startMonth) === oldStart) {
+        if ((element.type === 'year-calendar'||element.type==='event-list'&&element.role==='annual-scheduler') && element.themeOrigin && Number(element.startMonth) === oldStart) {
           element.startMonth = newStart;
         }
         const oldMonth=oldPage?.calendarMonth, month=page.calendarMonth;
@@ -966,6 +966,35 @@
         if (format) element.content = format(month);
       }
     }
+  }
+
+  // A regular 12-month scheduler can be represented by the existing annual
+  // event-list widget with the shared lined-grid layout. Non-regular geometry
+  // stays editable as authored parts rather than silently losing custom layout.
+  function matchLinedAnnual(source, startMonth) {
+    if(source.arrangement!=='scheduler')return null;
+    const objects=source.editorObjects??[],frames=objects.filter(o=>o.role==='scheduler-frame');
+    const headings=objects.filter(o=>o.role==='scheduler-heading'),entries=objects.filter(o=>o.role==='schedule-entry'),notes=objects.filter(o=>o.role==='scheduler-card');
+    if(frames.length!==12||headings.length!==12||!entries.length)return null;
+    const frameByMonth=new Map(frames.map(o=>[Number(o.slotId?.split('.').at(-1)),themeBounds(o)]));
+    if(frameByMonth.size!==12||Array.from({length:12},(_,i)=>i+1).some(m=>!frameByMonth.get(m)))return null;
+    const inside=(o,f)=>{const b=themeBounds(o);return b&&b[0]>=f[0]-1.5&&b[1]>=f[1]-1.5&&b[0]+b[2]<=f[0]+f[2]+1.5&&b[1]+b[3]<=f[1]+f[3]+1.5;};
+    const month=m=>[...headings,...entries,...notes].filter(o=>o.month===m);
+    const counts=Array.from({length:12},(_,i)=>entries.filter(o=>o.month===i+1).length);
+    if(!counts[0]||counts[0]>12||counts.some(n=>n!==counts[0]))return null;
+    if(Array.from({length:12},(_,i)=>i+1).some(m=>headings.filter(o=>o.month===m).length!==1||notes.filter(o=>o.month===m).length>1||month(m).some(o=>!inside(o,frameByMonth.get(m)))))return null;
+    const f=[...frameByMonth.values()],x=Math.min(...f.map(b=>b[0])),y=Math.min(...f.map(b=>b[1])),right=Math.max(...f.map(b=>b[0]+b[2])),bottom=Math.max(...f.map(b=>b[1]+b[3]));
+    const columns=Math.min(6,Math.max(2,Number(source.composition?.columns)||4));
+    const rows=Math.ceil(12/columns),cw=(right-x)/columns,ch=(bottom-y)/rows;
+    if(f.some(b=>Math.abs(b[2]-f[0][2])>2||Math.abs(b[3]-f[0][3])>2||Math.abs((b[0]-x)/cw-Math.round((b[0]-x)/cw))>.16||Math.abs((b[1]-y)/ch-Math.round((b[1]-y)/ch))>.16))return null;
+    const heading=headings[0],note=notes[0],fontSize=o=>Number(o?.textStyle?.sizeCqw)>0?Number(o.textStyle.sizeCqw)*10:undefined;
+    const sourceIds=[...frames,...headings,...entries,...notes].map(o=>o.slotId);
+    return {sourceIds,bounds:[x,y,right-x,bottom-y],columns,style:{
+      scheduleRowsPerMonth:counts[0],scheduleMonthNotes:Object.fromEntries(notes.map(o=>[o.month,o.text??''])),
+      monthLabelStyle:'number-en',titleSize:fontSize(heading)||18,noteSize:fontSize(note)||13,fontSize:fontSize(note)||13,
+      fontFamily:heading.textStyle?.family||note?.textStyle?.family||'',titleColor:heading.textStyle?.color||source.style?.ink||'#292524',
+      color:note?.textStyle?.color||source.style?.ink||'#292524',lineColor:'#cbd4c8'
+    },startMonth};
   }
 
   function createThemeDeskDraft(design, options, dependencies, resolvedPhotos = {}, { allowMissingOriginals = false } = {}) {
@@ -1022,7 +1051,8 @@
         target.overrides.themeBackgroundCss=backgroundCss;
       const schedulerId=source.composition?.schedulerLayout;
       if(schedulerId&&root.ACDLSchedulerTemplateLayouts?.roleFor(target)){
-        root.ACDLSchedulerTemplateLayouts.apply(draft,target,schedulerId,resolvedPhotos);
+        const plan=root.ACDLSchedulerTemplateLayouts.apply(draft,target,schedulerId,resolvedPhotos);
+        target.schedulerMatch=plan.match;
         draft.book.elementsByPage[target.id].unshift(...themeBackgroundDecorations(source,`theme.${target.id}.background`));
         for(const slot of source.slots.filter(slot=>slot.type==='image'&&slot.previewBindings?.length)){
           const asset=resolvedPhotos[slot.slotId];
@@ -1031,6 +1061,8 @@
         if(source.style?.background?.color)target.overrides.pageBackgroundColor=source.style.background.color;
         continue;
       }
+      const lined=matchLinedAnnual(source,startMonth);
+      if(source.arrangement==="scheduler")target.schedulerMatch=lined?{status:"review",style:"schedule-lined-grid",note:"월별 일정·메모 밑줄형으로 통합 · 개별 위치 대신 공통 격자 사용"}:{status:"review",note:"표준 밑줄형과 배치가 달라 기존 개별 개체 유지"};
       const elements = [];
       const add = (type, role, bounds, values = {}) => elements.push({
         id: `theme.${target.id}.${elements.length + 1}`, type, role, zIndex: elements.length + 1,
@@ -1044,6 +1076,7 @@
       const slots = source.slots;
       const objects = new Map((source.editorObjects ?? []).map(object => [object.slotId, object]));
       for(const {object,bounds,values} of themeShapes(source)){
+        if(lined?.sourceIds.includes(object.slotId))continue;
         add('shape',object.role,bounds,values);
       }
       const columns = Math.min(6, Math.max(2, Number(source.composition?.columns) || 4));
@@ -1089,7 +1122,9 @@
         add('year-calendar', 'year-calendar', annual?boundsFor(annual,[4,8,92,87]):[4,8,92,87], { columns: source.composition?.columns ?? 4,
           startMonth, monthCount: 12, rowsMode: 'inherit', showWeekdayHeader: true, ...origin(annual) });
       }
-      if (['scheduler', 'scheduler-layout'].includes(source.arrangement)) {
+      if(lined){
+        add('event-list','annual-scheduler',lined.bounds,{binding:'calendar.events',displayMode:'year-by-month',scheduleLayoutType:'schedule-lined-grid',startMonth:lined.startMonth,monthCount:12,columns:lined.columns,hideTitle:true,style:lined.style,themeOrigin:{sourceIds:lined.sourceIds,placement:'standard-style'}});
+      }else if (['scheduler', 'scheduler-layout'].includes(source.arrangement)) {
         const entries=[...objects.values()].filter(object=>object.role==='schedule-entry'&&themeBounds(object)&&
           Number.isInteger(object.month)&&Number.isInteger(object.entry));
         for(const entry of entries)add('monthly-schedule','schedule-entry',themeBounds(entry),{
@@ -1153,6 +1188,7 @@
       const textSlots=target.role==='cover-front'&&(source.editorObjects??[]).some(object=>object.role==='year'&&object.type==='text')
         ? source.editorObjects.filter(object=>object.type==='text') : slots.filter(slot=>slot.type==='text'||slot.role==='year');
       textSlots.forEach(slot => {
+        if(lined?.sourceIds.includes(slot.slotId))return;
         if(source.arrangement==='number-month'&&['month-label','month-watermark'].includes(slot.role))return;
         if(slot.role==='scheduler-heading'&&!themeBounds(objects.get(slot.slotId)))return;
         if (slot.role === 'scheduler-card') {
@@ -1248,11 +1284,11 @@
       const schedulerSource=element=>source.composition?.schedulerLayout&&element.id.startsWith(schedulerPrefix)
         ? schedulerIds.find(id=>element.id.startsWith(schedulerPrefix+id.replace(/^p\d+\./,`p${target.number}.`)+'.'))
         : undefined;
-      const output=elements.map(element=>({
-        sourceId:element.themeOrigin?.slotId??schedulerSource(element), id:element.id,type:element.type,role:element.role,shapeType:element.shapeType,
+      const output=elements.flatMap(element=>(element.themeOrigin?.sourceIds??[element.themeOrigin?.slotId??schedulerSource(element)]).map(sourceId=>({
+        sourceId, id:element.id,type:element.type,role:element.role,shapeType:element.shapeType,
         bounds:{x:element.x,y:element.y,width:element.width,height:element.height},
         assetStatus:element.themeAssetStatus
-      }));
+      })));
       const gridId=target.role==='monthly-front'?(source.editorObjects??[]).find(object=>object.type==='calendar-grid')?.slotId:null;
       if(gridId)output.push({sourceId:gridId,id:target.id+'.calendar-grid',type:'calendar-grid',
         role:'calendar',bounds:target.overrides?.calendarRegion??draft.template.masters.calendar.calendarRegion});
@@ -1264,13 +1300,15 @@
         matchesBySlot.get(object.sourceId).push(nativeById.get(object.id));
       }
       const rules=Object.fromEntries((source.editorObjects??[]).flatMap(object=>{
-        const result=reviewThemeImportRule(object,matchesBySlot.get(object.slotId)??[]);
+        const matches=matchesBySlot.get(object.slotId)??[];
+        const unified=matches.find(element=>element.scheduleLayoutType==='schedule-lined-grid'&&element.themeOrigin?.sourceIds?.includes(object.slotId));
+        const result=unified?{expectedType:'event-list',status:'review',notes:['표준 연간 스케줄러로 통합 · 공통 배열·글꼴·줄 수 편집 가능']}:reviewThemeImportRule(object,matches);
         return result?[[object.slotId,result]]:[];
       }));
-      return {pageIndex:source.pageIndex, targetPageId:target.id, output, rules};
+      return {pageIndex:source.pageIndex, targetPageId:target.id, output, rules,...(target.schedulerMatch?{schedulerMatch:target.schedulerMatch}:{})};
     });
   }
 
   function createPrintReadyProject(options,dependencies){const project=createProject(options,dependencies);return root.ACDLNativePrintAuthoring?.initializeProject(project)??project}
-  root.ACDLProjectDocument = Object.freeze({ createProject, createPrintReadyProject, mapDeskThemePages, syncImportedThemePeriod, prepareFamilyTimeline, applyFamilyTimeline, createThemeDeskDraft, describeThemeImportMatches, migrateProject, isDeskPlannerStandardDocument, isDeskSampleThreeDocument });
+  root.ACDLProjectDocument = Object.freeze({ createProject, createPrintReadyProject, mapDeskThemePages, matchLinedAnnual, syncImportedThemePeriod, prepareFamilyTimeline, applyFamilyTimeline, createThemeDeskDraft, describeThemeImportMatches, migrateProject, isDeskPlannerStandardDocument, isDeskSampleThreeDocument });
 })(typeof window !== 'undefined' ? window : globalThis);
