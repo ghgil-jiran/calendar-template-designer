@@ -9,11 +9,14 @@ function fixture(){
  const front={id:'front',role:'monthly-front',masterId:'master.monthly.front'};
  const master=[{id:'master.photo',role:'monthly-image',type:'image-frame',image:{src:'master.jpg'}},{id:'master.memo',type:'memo',role:'weekly-planner'},{id:'master.bg',role:'graphic-package-background',type:'image'}];
  const project={settings:{year:2027,startMonth:3,weekStart:'sunday'},template:{masterElements:{'master.monthly.back':master}},book:{school:{profile:{}},pageInstances:[...pages,front],elementsByPage:Object.fromEntries([...pages.map((p,i)=>[p.id,[{id:p.id+'.old',type:'image-frame',image:{src:'month-'+i+'.jpg'},zIndex:2},{id:p.id+'.old-title',type:'text'}]]),['front',[{id:'front.title',type:'text'}]]])}};
- const context=vm.createContext({project,structuredClone,console});context.window=context;
- for(const file of ['shared-screen-composition.js','template-designer/scheduler-layouts.js','scheduler-template-layouts.js'])vm.runInContext(source(file),context,{filename:file});
- // Use the same production factory, not a test-only fake.
- const ai=source('features/ai-design-runtime.js'),start=ai.indexOf('const AI_MONTH_BACK_SAMPLE_PHOTOS='),end=ai.indexOf('function monthBackLayoutForPage',start);
- vm.runInContext(ai.slice(start,end),context,{filename:'ai-month-back-factory'});
+ const listeners=new Map();
+ const context=vm.createContext({structuredClone,console,document:{addEventListener(type,fn){listeners.set(type,fn)}}});context.window=context;
+ // Match the actual head script order: no el(), project, or resource DOM is available.
+ for(const file of ['shared-screen-composition.js','features/ai-design-runtime.js','template-designer/scheduler-layouts.js','scheduler-template-layouts.js'])vm.runInContext(source(file),context,{filename:file});
+ context.project=project;
+ assert.equal(typeof context.ACDLMonthBackComposition.applyConfigured,'function');
+ assert.equal(typeof listeners.get('change'),'function');
+ context.headChangeListener=listeners.get('change');
  return {project,pages,front,context,api:context.ACDLSchedulerTemplateLayouts,shared:context.ACDLSharedScreenComposition,makeElement:context.aiMonthBackElement};
 }
 function visible(shared,project,page){return shared.visibleElements(page,project.template.masterElements[page.masterId]||[],project.book.elementsByPage[page.id]||[]);}
@@ -106,4 +109,18 @@ test('editor all-month add first aligns differing page compositions on confirmat
  assert.ok(pages.every(p=>visible(shared,project,p).filter(o=>o.monthlyObjectKey===item.monthlyObjectKey).length===1));
  assert.equal(project.book.elementsByPage[pages[0].id].find(o=>o.id===item.id),item);
  assert.ok(pages.every(p=>!visible(shared,project,p).some(o=>o.id.endsWith('.old-title'))));
+});
+
+test('head script initializes sample photos and binds theme start-month changes after editor initialization',()=>{
+ const {project,pages,context,api,makeElement}=fixture();
+ const field={id:'resourceStartMonth',value:'7'};
+ context.el=id=>id==='resourceModal'?{hasAttribute:()=>true}:undefined;
+ context.newTemplateSetupInProgress=true;
+ context.headChangeListener({target:{id:'unrelated-field'}});
+ context.headChangeListener({target:field});
+ assert.equal(context.themeImportStartMonth({source:{start_month:1}},project),7);
+ // Explicitly generate a new picture: avoids passing just because an existing photo is reused.
+ project.template.masterElements['master.monthly.back']=[];project.book.elementsByPage[pages[0].id]=[];
+ api.applyBatch(project,[pages[0]],{basicId:'photo',makeElement});
+ assert.match(project.book.elementsByPage[pages[0].id][0].image.src,/^assets\/sample-three\//);
 });

@@ -131,8 +131,11 @@ function newTemplateSettingsPages(){return isThemeTemplateSetup()
  : NEW_TEMPLATE_SETTINGS_PAGES}
 
 const themeImportMonthChoices = new WeakMap();
-el("resourceStartMonth").addEventListener("change",()=>{
- if(isThemeTemplateSetup()&&project)themeImportMonthChoices.set(project.template,Number(el("resourceStartMonth").value));
+// This file loads in the document head, before studio-runtime-core defines el()
+// and before resourceStartMonth exists. Delegate the event without touching the DOM element during initialization.
+document.addEventListener("change",event=>{
+ if(event.target?.id!=="resourceStartMonth")return;
+ if(isThemeTemplateSetup()&&project)themeImportMonthChoices.set(project.template,Number(event.target.value));
 });
 function themeImportStartMonth(selection, setupProject){
  const chosen=themeImportMonthChoices.get(setupProject.template);
