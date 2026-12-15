@@ -70,7 +70,7 @@ test('theme review stays in template settings and editing becomes available afte
   return elements.get(id);
  };
  let confirmed=false;
- const context=vm.createContext({el,newTemplateSetupInProgress:true,activeResourcePage:'ai-design',
+ const context=vm.createContext({el,document:{addEventListener(){}},newTemplateSetupInProgress:true,activeResourcePage:'ai-design',
   project:{template:{}},window:{ACDLThemeImportReview:{hasSelection:()=>confirmed,selection:()=>({source:{}})}}});
  const steps=JSON.parse(vm.runInContext(fragment+'\nupdateNewTemplateSettingsActions();JSON.stringify(newTemplateSettingsPages());',context));
  assert.ok(steps.includes('theme-page-settings'));
