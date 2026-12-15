@@ -55,34 +55,15 @@
  schoolButtons.forEach(button=>button.addEventListener('click',()=>selectSchoolObjects(button.dataset.insertSchool)));
  selectSchoolObjects('objects');
 
- const resourceModal=$('resourceModal'),popupNav=$('teSchoolPopupNav'),scheduleEditor=$('teScheduleEditor');
+ const resourceModal=$('resourceModal'),popupNav=$('teSchoolPopupNav');
+ const assetGroups=$('settingsAssetGroups');
+ if(assetGroups)assetGroups.dataset.schoolPopupGroup='assets';
  const resourceTitle=resourceModal.querySelector('.resource-head h2');
  const resourceDescription=resourceModal.querySelector('.resource-head p');
  const defaultTitle=resourceTitle.textContent,defaultDescription=resourceDescription.textContent;
- function renderSidebarSchedule(){
-  const events=[...(project?.book?.events||[])].sort((a,b)=>String(a.startDate||'').localeCompare(String(b.startDate||'')));
-  const heading=document.createElement('h4');
-  heading.textContent=`등록된 일정 · ${events.length}건`;
-  const add=document.createElement('button');
-  add.type='button';
-  add.textContent='+ 일정 추가';
-  add.onclick=()=>openEventDialog();
-  scheduleEditor.replaceChildren(heading,add);
-  for(const event of events){
-   const row=document.createElement('div');
-   row.className='te-schedule-row';
-   const label=document.createElement('span');
-   label.textContent=`${event.startDate||''}${event.endDate&&event.endDate!==event.startDate?' ~ '+event.endDate:''} · ${event.title||''}`;
-   const edit=document.createElement('button');
-   edit.type='button';
-   edit.textContent='수정';
-   edit.setAttribute('aria-label',`${event.title||'일정'} 수정`);
-   edit.onclick=()=>openEventDialog(event);
-   row.append(label,edit);
-   scheduleEditor.append(row);
-  }
- }
  function selectSchoolPopupPage(page){
+  const resourcePage=page==='schedule'?'schedule':'school';
+  if(!resourceModal.querySelector(`[data-resource-content="${resourcePage}"].active`)&&switchResourcePage(resourcePage)===false)return;
   resourceModal.dataset.schoolPopup=page;
   popupNav.querySelectorAll('[data-school-popup-page]').forEach(button=>{
    const selected=button.dataset.schoolPopupPage===page;
@@ -91,11 +72,10 @@
    else button.removeAttribute('aria-current');
   });
   resourceModal.querySelector('.resource-main').scrollTop=0;
-  if(page==='schedule')renderSidebarSchedule();
  }
  function openSchoolPopup(page){
   if(!project)return;
-  openResourceModal('school');
+  openResourceModal(page==='schedule'?'schedule':'school');
   if(resourceModal.classList.contains('hidden'))return;
   resourceTitle.textContent='학교 정보 · 학사일정';
   resourceDescription.textContent='저장한 정보와 이미지를 연결된 개체에 반영합니다.';
@@ -163,7 +143,6 @@
  const priorRender=render;
  render=function(){
   const result=priorRender.apply(this,arguments),item=typeof sourceElement==='function'?sourceElement():null,title=$('inspectorPanelTitle');
-  if(resourceModal.dataset.schoolPopup==='schedule'&&!resourceModal.classList.contains('hidden'))renderSidebarSchedule();
   document.querySelectorAll('.toolbar-align-tools [data-menu-action]').forEach(button=>button.disabled=!item);
   if(title)title.textContent=item?'선택 개체 속성':'페이지 스타일';
   const summary=$('inspectorSelectionSummary');

@@ -721,33 +721,3 @@ body:has(.page.poster[data-wall-sample="a"]) #inspector label:has(>input[type="c
 #settingsScheduleMount .schedule-table td:last-child { white-space: nowrap; }
 #settingsScheduleMount .paste-schedule textarea { display: block; width: 100%; margin: 8px 0; }
 #settingsScheduleMount .field-error { color: #a02525; }
-
-
-/* TE insert controls and the shared school settings popup */
-.insert-sidebar-menu{display:grid;gap:6px;padding:10px;border-bottom:1px solid #e2e8f0}
-.insert-sidebar-menu button,.insert-panel-tabs button{min-height:34px;border:1px solid #d4dfed;border-radius:7px;background:#fff;color:#1e293b;font:inherit;font-weight:650}
-.insert-sidebar-menu button[aria-expanded="true"],.insert-panel-tabs button[aria-pressed="true"]{background:#2563eb;border-color:#2563eb;color:#fff}
-.insert-sidebar-host>.insert-panel{flex:1;min-height:0;padding:10px;overflow:auto}
-.insert-panel-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}
-.te-add-popover{position:fixed;z-index:75;display:flex;gap:4px;width:max-content;max-width:calc(100vw - 32px);flex-wrap:wrap;padding:5px;background:#fff;border:1px solid #d4dfed;border-radius:8px;box-shadow:0 6px 18px #1e293b26}
-.te-add-popover.hidden,.insert-panel.hidden,.insert-panel .object-section.hidden{display:none}
-#objectDrawer .object-library-tabs{display:none}
-#resourceModal[data-school-popup] .resource-side:not(#teSchoolPopupNav),
-#resourceModal[data-school-popup] [data-resource-content="school"]>.resource-description,
-#resourceModal[data-school-popup] [data-resource-content="school"]>h3,
-#resourceModal[data-school-popup] .slot-catalog,
-#resourceModal[data-school-popup] .binding-slot-note,
-#resourceModal[data-school-popup] [data-school-popup-group]{display:none}
-#resourceModal[data-school-popup="basic"] [data-school-popup-group~="basic"],
-#resourceModal[data-school-popup="contacts"] [data-school-popup-group~="contacts"],
-#resourceModal[data-school-popup="assets"] [data-school-popup-group~="assets"],
-#resourceModal[data-school-popup="schedule"] [data-school-popup-group~="schedule"]{display:block}
-#resourceModal[data-school-popup="assets"] #resourceAssetManagerGrid{display:grid}
-#resourceModal[data-school-popup="basic"] [data-school-popup-contacts],
-#resourceModal[data-school-popup="contacts"] [data-school-popup-group~="contacts"]>.settings-grid{display:none}
-#resourceModal[data-school-popup="schedule"] #teScheduleEditor{display:block!important}
-.te-schedule-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #e2e8f0}
-
-.icon-toolbar .te-add-popover .tool-label,.icon-toolbar #openObjectDrawerBtn .tool-label{display:block}
-.icon-toolbar .te-add-popover .icon-tool,.icon-toolbar #openObjectDrawerBtn{width:auto;min-width:48px}
-.production-correction-mode .insert-sidebar-menu,.production-correction-mode .insert-sidebar-host>.insert-panel{display:none}
