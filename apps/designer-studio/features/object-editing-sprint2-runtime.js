@@ -18,8 +18,11 @@
   const hint=document.createElement('div');hint.className='s2-key-hint';hint.textContent='Shift 다중 선택 · 방향키 이동 · Delete 삭제 · Ctrl+Z 실행 취소';pageNode.appendChild(hint)
  }
  const baseRenderFreeElements=renderFreeElements;
- renderFreeElements=function(pageNode){
-  syncPrimary();baseRenderFreeElements(pageNode);ensureOverlay(pageNode);
+ renderFreeElements=function(pageNode,reuseSurface=false){
+  syncPrimary();
+  pageNode.querySelectorAll('.s2-element-controls,.s2-key-hint').forEach(node=>node.remove());
+  baseRenderFreeElements(pageNode,reuseSurface);
+  ensureOverlay(pageNode);
   pageNode.querySelectorAll('.free-element').forEach(box=>{
    const k=key(box.dataset.elementId,box.dataset.scope),isSel=selection.has(k);box.classList.toggle('s2-selected',isSel);box.classList.toggle('s2-secondary',isSel&&!(box.dataset.elementId===selectedElementId&&box.dataset.scope===selectedElementScope));
    const item=getItem(box.dataset.elementId,box.dataset.scope);box.classList.toggle('s2-locked',!!item?.locked);if(item?.visible===false)box.style.display='none';
