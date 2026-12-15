@@ -23,6 +23,12 @@
       if (item.format === 'plan-month' && item.binding !== 'calendar.year') item.format = 'year-plain';
     }
     if (action === 'text-style') {
+      // A design preview glyph/image is not an editable font. Explicit authoring
+      // switches the object to the normal text renderer, without changing binding.
+      if (item.type === 'text' && (item.themeYearStyle || item.themeYearArtwork)) {
+        delete item.themeYearStyle;
+        delete item.themeYearArtwork;
+      }
       item.style ||= {};
       item.style.fontFamily = values.fontFamily || '';
       setFontSize(item,values.fontSize);

@@ -44,3 +44,15 @@ apply(frame, 'geometry', { x: '95', y: '-10', width: '20', height: '2' });
 assert.deepEqual(frame, { x: 95, y: -1, width: 20, height: 2 });
 apply(frame, 'geometry', { x: 'not-a-number', y: '', width: '200', height: '50' });
 assert.deepEqual(frame, { x: 95, y: -1, width: 200, height: 50 });
+
+// A TC year can retain the artwork until the TE explicitly edits its style.
+for (const artwork of [{themeYearStyle:{treatment:'serif'}},{themeYearArtwork:'data:image/webp;base64,AA=='}]) {
+  const year = {type:'text',role:'year',binding:'calendar.year',content:'2027',x:5,y:8,width:40,height:10,style:{fontSize:40},...artwork};
+  apply(year,'text-style',{fontFamily:'Noto Serif KR',fontSize:36,fontWeight:600});
+  assert.equal(year.themeYearStyle,undefined);
+  assert.equal(year.themeYearArtwork,undefined);
+  assert.equal(year.binding,'calendar.year');
+  assert.equal(year.content,'2027');
+  assert.equal(year.style.fontFamily,'Noto Serif KR');
+  assert.deepEqual([year.x,year.y,year.width,year.height],[5,8,40,10]);
+}
