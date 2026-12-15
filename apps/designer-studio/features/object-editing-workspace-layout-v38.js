@@ -55,44 +55,9 @@
  schoolButtons.forEach(button=>button.addEventListener('click',()=>selectSchoolObjects(button.dataset.insertSchool)));
  selectSchoolObjects('objects');
 
- const resourceModal=$('resourceModal'),popupNav=$('teSchoolPopupNav');
- const assetGroups=$('settingsAssetGroups');
- if(assetGroups)assetGroups.dataset.schoolPopupGroup='assets';
- const resourceTitle=resourceModal.querySelector('.resource-head h2');
- const resourceDescription=resourceModal.querySelector('.resource-head p');
- const defaultTitle=resourceTitle.textContent,defaultDescription=resourceDescription.textContent;
- function selectSchoolPopupPage(page){
-  const resourcePage=page==='schedule'?'schedule':'school';
-  if(!resourceModal.querySelector(`[data-resource-content="${resourcePage}"].active`)&&switchResourcePage(resourcePage)===false)return;
-  resourceModal.dataset.schoolPopup=page;
-  popupNav.querySelectorAll('[data-school-popup-page]').forEach(button=>{
-   const selected=button.dataset.schoolPopupPage===page;
-   button.classList.toggle('active',selected);
-   if(selected)button.setAttribute('aria-current','page');
-   else button.removeAttribute('aria-current');
-  });
-  resourceModal.querySelector('.resource-main').scrollTop=0;
- }
- function openSchoolPopup(page){
-  if(!project)return;
-  openResourceModal(page==='schedule'?'schedule':'school');
-  if(resourceModal.classList.contains('hidden'))return;
-  resourceTitle.textContent='학교 정보 · 학사일정';
-  resourceDescription.textContent='저장한 정보와 이미지를 연결된 개체에 반영합니다.';
-  popupNav.classList.remove('hidden');
-  selectSchoolPopupPage(page);
- }
- popupNav.querySelectorAll('[data-school-popup-page]').forEach(button=>button.addEventListener('click',()=>selectSchoolPopupPage(button.dataset.schoolPopupPage)));
- new MutationObserver(()=>{
-  if(!resourceModal.classList.contains('hidden')||!resourceModal.dataset.schoolPopup)return;
-  delete resourceModal.dataset.schoolPopup;
-  popupNav.classList.add('hidden');
-  resourceTitle.textContent=defaultTitle;
-  resourceDescription.textContent=defaultDescription;
- }).observe(resourceModal,{attributes:true,attributeFilter:['class']});
- $('sidebarSchoolInfo').addEventListener('click',()=>openSchoolPopup('basic'));
- $('sidebarSchedule').addEventListener('click',()=>openSchoolPopup('schedule'));
- $('sidebarImageRegister').addEventListener('click',()=>openSchoolPopup('assets'));
+ $('sidebarSchoolInfo').addEventListener('click',()=>openResourceModal('school'));
+ $('sidebarSchedule').addEventListener('click',()=>openResourceModal('schedule'));
+ $('sidebarImageRegister').addEventListener('click',()=>openResourceModal('school'));
  $('sidebarImageUpload').addEventListener('click',()=>addElement('image'));
 
  const popover=$('teAddPopover'),addButton=$('openObjectDrawerBtn');
