@@ -47,14 +47,22 @@
   const copy=structuredClone(projectData),cache=new Map(),missing=[],sources=new Map();
   async function walk(value){
    if(!value||typeof value!=='object')return;
-   if(typeof value.assetId==='string'&&value.assetId.startsWith('asset-')&&typeof value.src==='string'){
-    const localId=value.assetId;
+   const localAssetId=typeof value.assetId==='string'&&value.assetId.startsWith('asset-')?value.assetId:
+    value.origin==='editor-monthly-photo'&&!value.assetId&&typeof value.id==='string'&&value.id.startsWith('asset-')?value.id:null;
+   if(localAssetId&&typeof value.src==='string'){
+    const remoteId=/^acdl-asset:\/\/([0-9a-f-]{36})$/i.exec(signedToMarker.get(value.src)||value.src)?.[1];
+    // Reopened legacy library entries already refer to a portable remote original.
+    // Their old local ID must not trigger an IndexedDB lookup in another browser.
+    if(remoteId){value.assetId=remoteId;}
+    else{
+    const localId=localAssetId;value.assetId=localId;
     if(!cache.has(localId))cache.set(localId,(async()=>{
      try{if(!root.ACDLAssetStore?.originalDataUrl)throw Error('Original store unavailable');return await root.ACDLAssetStore.originalDataUrl(localId)}catch(error){return null}
     })());
     const original=await cache.get(localId);
     if(!original)missing.push({assetId:localId,name:value.originalName||localId});
     else {sources.set(value.src,original);value.previewSrc??=value.src;value.src=original;value.originalPreserved=true;}
+    }
    }
    for(const child of Object.values(value))if(child&&typeof child==='object')await walk(child);
   }

@@ -396,11 +396,39 @@ function findSemanticPlacement(base,arr){
 }
 
 function renderSampleAssetLibrary(){renderResourceAssetManager();renderRegisteredAssetLibrary()}
+let editorImageLibraryTab="school",editorImageLibrarySelectedId=null;
 function renderRegisteredAssetLibrary(){
  const section=el("registeredAssetSection"),grid=el("registeredAssetGrid");if(!section||!grid||!project)return;
- const assets=projectSampleAssets();section.classList.toggle("hidden",!assets.length);
- grid.innerHTML=assets.map(a=>`<button type="button" class="registered-asset-card" data-drawer-asset="${a.id}"><img src="${a.image}" alt="${a.name}"><strong>${a.name}</strong><span>${semanticRoleLabel(a.role)}</span></button>`).join("");
- grid.querySelectorAll("[data-drawer-asset]").forEach(b=>b.addEventListener("click",()=>{createSemanticObjectFromAsset(b.dataset.drawerAsset);el("objectDrawer").classList.add("hidden")}));
+ const library=window.ACDLTEImageLibrary,assets=library.entries(project,editorImageLibraryTab);
+ document.querySelectorAll("[data-image-library-tab]").forEach(tab=>tab.setAttribute("aria-pressed",String(tab.dataset.imageLibraryTab===editorImageLibraryTab)));
+ section.classList.remove("hidden","library-filter-hidden");
+ if(el("registeredAssetHeading"))el("registeredAssetHeading").textContent=editorImageLibraryTab==="school"?"학교 정보 에셋":"샘플 이미지";
+ if(el("registeredAssetCount"))el("registeredAssetCount").textContent=assets.length+"장";
+ grid.replaceChildren();
+ if(!assets.length){const empty=document.createElement("p");empty.className="resource-description te-image-empty";empty.textContent="등록된 이미지가 없습니다. ‘이미지 추가’로 등록하세요.";grid.append(empty);return;}
+ for(const asset of assets){
+  const card=document.createElement("button");card.type="button";card.className="registered-asset-card te-image-card";card.dataset.libraryImageId=asset.id;card.draggable=true;card.setAttribute("aria-pressed",String(asset.id===editorImageLibrarySelectedId));card.title=asset.name;
+  const image=document.createElement("img");image.src=asset.thumbnail;image.alt=asset.name;image.draggable=false;image.loading="lazy";
+  const label=document.createElement("strong");label.textContent=asset.name;
+  card.append(image,label);
+  if(asset.category==="school"){const role=document.createElement("span");role.textContent=semanticRoleLabel(asset.role);card.append(role);}
+  card.addEventListener("click",()=>{editorImageLibrarySelectedId=asset.id;for(const other of grid.querySelectorAll("[data-library-image-id]"))other.setAttribute("aria-pressed",String(other===card));});
+  card.addEventListener("dragstart",event=>{editorImageLibrarySelectedId=asset.id;event.dataTransfer.setData(library.MIME,asset.id);event.dataTransfer.effectAllowed="copy";document.body.classList.add("te-image-dragging");});
+  grid.append(card);
+ }
+}
+function applyEditorLibraryImage(asset,id=selectedElementId,scope=selectedElementScope){
+ const library=window.ACDLTEImageLibrary;
+ if(!project||preview||appMode!=="designer"||project.productionCorrection||!id||!['page','master'].includes(scope))return false;
+ const original=(scope==="master"?masterElements():pageElements()).find(item=>item.id===id);
+ if(!library.eligible(original,asset)){showEditorToast("이 이미지 영역에 적용할 수 없는 사진입니다.");return false;}
+ if(!confirmDiscardInspectorChanges())return false;
+ snapshot();
+ const target=library.schoolKey(original)?{id,scope,item:original}:ensureCurrentPageEditTarget(id,scope,{explicit:true});
+ if(!target.item||!library.apply(project,target.item,asset))return false;
+ selectedElementId=target.id;selectedElementScope=target.scope;
+ resetInspectorEditState();markDirty();render();
+ showEditorToast(library.schoolKey(original)?"학교 공통 이미지 연결에 반영했습니다.":"등록된 사진을 이 면에 적용했습니다.");return true;
 }
 function renderResourceAssetManager(){
  ensureAssetResources();const count=el("resourceAssetCount");if(count)count.textContent=`${allSampleAssets().length}개`;
@@ -1364,15 +1392,7 @@ function renderInspector(){
   }catch(error){console.error("페이지 구성 적용 실패",error);showEditorToast("구성을 적용하지 못했습니다: "+error.message);}
 
  });
- el("applyRegisteredMonthlyPhoto")?.addEventListener("click",()=>{
-  const asset=(project.template.resources.assets||[]).find(a=>a.id===el("registeredMonthlyPhoto").value);
-  if(!asset)return;
-  snapshot();const item=ensureCurrentPageEditTarget(selectedElementId,selectedElementScope,{explicit:true}).item;if(!item)return;
-  if(item.type==="image-frame"){item.image={...item.image,src:asset.src,previewSrc:asset.previewSrc,assetId:asset.id,originalName:asset.alt,originalBytes:asset.originalBytes,binding:"",sampleFallback:false};delete item.assetId;delete item.assetRef;}
-  else{item.src=asset.src;item.assetId=asset.id;item.assetRef={ref:"template",id:asset.id};item.alt=asset.alt;}
-  if(asset.printSource)item.printSource={...asset.printSource};else delete item.printSource;
-  markDirty();render();showEditorToast("등록된 사진을 이 면에 적용했습니다.");
- });
+ el("applyRegisteredMonthlyPhoto")?.addEventListener("click",()=>applyEditorLibraryImage(window.ACDLTEImageLibrary.find(project,el("registeredMonthlyPhoto").value)));
  const selectedItem=sourceElement();
  for(const [id,value] of [["elemTextBinding",selectedItem?.binding],["elemFontFamily",selectedItem?.style?.fontFamily]]){
   const node=el(id);if(node&&value&&![...node.options].some(option=>option.value===value)){node.add(new Option(value,value,true,true));}

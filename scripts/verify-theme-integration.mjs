@@ -3,6 +3,13 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const cases = [
+  ['tests/tc-te-image-library.test.mjs', 'TE library separates registered school images and sample photos and survives serialization'],
+  ['tests/tc-te-image-library.test.mjs', 'TE image drop preserves frame layout, bindings and original source while resetting print approval'],
+  ['tests/tc-te-image-library.test.mjs', 'TE school image drop updates matching connected objects without replacing unrelated photos'],
+  ['tests/tc-te-image-library.test.mjs', 'TC and TE wait for both initial catalogs and never reload a selected preset when assets arrive'],
+  ['tests/tc-te-image-library.test.mjs', 'TE sidebar uses two tabs and delegates photo drop to existing frame replacement'],
+  ['tests/tc-te-image-library.test.mjs', 'TE registered photos retain original even before placement and reopen portable legacy assets'],
+
   ['tests/template-designer-engines.test.mjs', 'all 18 scheduler styles preserve source coverage across annual faces and twelve monthly backs'],
   ['tests/template-designer-engines.test.mjs', 'scheduler catalog resolves all 18 layouts with page-specific live elements and stable export'],
   ['tests/template-designer-engines.test.mjs', 'interior pilot styles reopen consistently and reach editable drafts'],

@@ -23,3 +23,12 @@
 @media (max-width:720px){
  .workspace:has(>#insertSidebar){grid-template-columns:minmax(0,1fr)}
 }
+
+#insertImagesPanel #registeredAssetSection{display:block;margin:0;padding:0}
+#insertImagesPanel .registered-asset-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#insertImagesPanel .te-image-card{min-width:0;cursor:grab;padding:4px;overflow:hidden;text-align:left;border:1px solid #d4dfed;border-radius:7px;background:#fff}
+#insertImagesPanel .te-image-card[aria-pressed="true"]{border-color:#2563eb;box-shadow:0 0 0 1px #2563eb}
+#insertImagesPanel .te-image-card img{width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;display:block;background:#f1f5f9;border-radius:4px;pointer-events:none}
+#insertImagesPanel .te-image-card strong,#insertImagesPanel .te-image-card span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;line-height:1.45}
+#insertImagesPanel .te-image-empty{grid-column:1/-1}
+.te-image-dragging #page .te-image-drop-target{outline:3px solid #2563eb!important;outline-offset:1px;box-shadow:0 0 0 4px #2563eb40!important}

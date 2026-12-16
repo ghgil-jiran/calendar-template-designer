@@ -858,6 +858,21 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         CALENDAR_SETS_REGISTRY.push(...window.DesignerThemePresets2027.create(CALENDAR_SETS_REGISTRY[0].months,normalizeHabitRows));
         CALENDAR_SETS_REGISTRY.push(window.DesignerThemePresets2027.bambooSeasons(CALENDAR_SETS_REGISTRY[0].months,normalizeHabitRows));
         const builtInCount = CALENDAR_SETS_REGISTRY.length;
+        let initialCatalogReady=false, initialStorageResolve=null, initialStorageTimer=null, initialAssetWarning="", gridPrepared=false;
+        function settleInitialStorage(data){
+            if(!initialStorageResolve)return;
+            const resolve=initialStorageResolve;
+            initialStorageResolve=null;
+            clearTimeout(initialStorageTimer);
+            resolve(data);
+        }
+        function loadInitialStoredDesigns(){
+            return new Promise(resolve=>{
+                initialStorageResolve=resolve;
+                initialStorageTimer=setTimeout(()=>settleInitialStorage({ok:false}),30000);
+                if(!requestDesignerStorage('load'))settleInitialStorage({designs:[]});
+            });
+        }
         const storageChannel = 'template-designer-storage';
         const importReviewMode = new URLSearchParams(location.search).get('view') === 'import-review';
         const editorOrigin = document.referrer ? new URL(document.referrer).origin : '*';
@@ -887,7 +902,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             'catalog-preview':'카탈로그 이미지 · 제작 원본 확인 필요',unavailable:'에셋을 찾을 수 없음'};
         const importEl = id => document.getElementById(id);
         const importPageTitle = page => `${page.number}면 · ${page.month ? page.month+'월 ' : ''}${importRoleNames[page.role]??page.role}`;
-        let importDraft=null, importPageIndex=null, importAssetsReady=false;
+        let importDraft=null, importPageIndex=null;
         let importResults=new Map();
         let importAudit=null;
         const importAssetPayload=()=>[...importResults.values()].flatMap(result=>result.objects
@@ -927,8 +942,10 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                     face.dataset.measureFace=page.number;
                     stage.append(face);
                 }
-                // The preview utility stylesheet updates after newly inserted classes are observed.
+                // Let newly inserted utility classes and fonts settle before measuring the one complete draft.
                 await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+                if(document.fonts?.ready)await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,1500))]);
+                await new Promise(resolve=>requestAnimationFrame(resolve));
                 for(const face of stage.children){
                     const number=Number(face.dataset.measureFace);
                     const outer=face.getBoundingClientRect();
@@ -1159,6 +1176,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
 
         let importSelectionRun=0;
         async function selectImportPreset() {
+            if(!initialCatalogReady)return;
             const run=++importSelectionRun;
             importDraft=null;importPageIndex=null;importResults=new Map();importAudit=null;
             importPost('review-selection',null);
@@ -1203,7 +1221,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 const summary=Object.entries(importRoleNames).filter(([role])=>counts[role])
                     .map(([role,label])=>`${label} ${counts[role]}면`).join(' · ');
                 importEl('themeImportStatus').textContent=`총 ${pages.length}면 · ${summary}`+
-                    (reviewCount?` · 확인 필요 ${reviewCount}면`:'');
+                    (reviewCount?` · 확인 필요 ${reviewCount}면`:'')+initialAssetWarning;
                 for(const page of pages){
                     const button=document.createElement('button');
                     button.type='button';button.dataset.face=page.number;
@@ -1220,7 +1238,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 }
                 importPageIndex=pages[0].number;
                 renderImportPage();
-                if(importAssetsReady)importPost('review-audit',{requestId:run,source:importDraft,assets:importAssetPayload()});
+                importPost('review-audit',{requestId:run,source:importDraft,assets:importAssetPayload()});
             }catch(error){
                 if(run!==importSelectionRun)return;
                 importDraft=null;
@@ -1234,6 +1252,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         const allThemesCards = document.getElementById('allThemesCards');
         const allThemesCount = document.getElementById('allThemesCount');
         function renderAllThemesGallery() {
+            if(!initialCatalogReady)return;
             const entries = CALENDAR_SETS_REGISTRY.map((set,index)=>({set,index}))
                 .filter(({set,index})=>activeDesignIndex(index)===index && set && set.cover && Array.isArray(set.months));
             allThemesCount.textContent = `총 ${entries.length}개 테마 · 프리셋 ${entries.filter(({set})=>isDesignPreset(set)).length}개`;
@@ -1267,6 +1286,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             switchViewMode('grid');
         });
         function renderPresetGallery() {
+            if(!initialCatalogReady)return;
             const presets = savedPresets().filter(set=>set && set.cover && Array.isArray(set.months));
             presetStatus.textContent = presets.length ? '' : '등록된 프리셋이 없습니다. 전체 테마 보기에서 프리셋 상태를 확인해 주세요.';
             presetCards.innerHTML = presets.map(set => {
@@ -1483,28 +1503,9 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 profileRequests.get(data.requestId)?.(data);
             } else if (data.action === 'copy-result') {
                 pendingCopy.get(data.requestId)?.(data);
-            } else if (data.action === 'loaded' && Array.isArray(data.designs)) {
-                for (const design of data.designs) {
-                    try {
-                        const normalized = normalizeImportedSet(design,{keepImagePlan:true});
-                        if (!CALENDAR_SETS_REGISTRY.slice(builtInCount).some(set => set.set_id === normalized.set_id)) {
-                            CALENDAR_SETS_REGISTRY.push(normalized);
-                        }
-                    } catch {
-                        // An invalid saved design does not prevent restoring the rest.
-                    }
-                }
-                if(importReviewMode){populateImportPresets();return;}
-                for(const design of data.designs)storedDesigns.set(design.set_id,{design,revision:data.revisions?.[design.set_id]});
-                restyleButton.disabled=!storedDesigns.size;
-                currentSetIndex = activeDesignIndex(currentSetIndex);
-                populateTemplateSetSelector();
-                document.getElementById('templateSetSelect').value = currentSetIndex;
-                if (calendarDataset !== CALENDAR_SETS_REGISTRY[currentSetIndex]) loadActiveSet(currentSetIndex);
-                updatePresetButton();
-                renderPresetGallery();
-                renderAllThemesGallery();
-                if (data.migrationFailed) showToast('기존 시안은 브라우저에 남아 있습니다.');
+            } else if (data.action === 'loaded') {
+                // Initial load is consumed exactly once, after the asset catalog is ready.
+                settleInitialStorage(data);
             } else if(data.action==='review-audit-result'&&importReviewMode){
                 if(data.requestId!==importSelectionRun||!importDraft)return;
                 importAudit=data;
@@ -1527,26 +1528,55 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 finishDesignDelete(data);
             } else if (data.action === 'saved') {
                 showToast(data.ok ? '시안을 Supabase에 저장했습니다.' : '시안을 저장할 수 없습니다. JSON 원본을 보관해 주세요.');
-            } else if (data.action === 'loaded' && data.ok === false) {
-                if(importReviewMode){populateImportPresets(true);return;}
-                renderPresetGallery();
-                if (!savedPresets().length) presetStatus.textContent = '저장된 프리셋을 불러올 수 없습니다.';
-                showToast('저장된 시안을 불러올 수 없습니다.');
             }
         });
 
-        // Initialize App
+        // The built-in catalog, saved designs and image references settle before
+        // either TC or TE offers a selectable preset. Do not run a second import.
+        async function initializeThemeCatalog(){
+            const [storage,assetsReady]=await Promise.all([loadInitialStoredDesigns(),loadNewThemeAssets()]);
+            for(const design of Array.isArray(storage?.designs)?storage.designs:[]){
+                try{
+                    const normalized=normalizeImportedSet(design,{keepImagePlan:true});
+                    if(!CALENDAR_SETS_REGISTRY.slice(builtInCount).some(set=>set.set_id===normalized.set_id))CALENDAR_SETS_REGISTRY.push(normalized);
+                    if(!importReviewMode)storedDesigns.set(design.set_id,{design,revision:storage.revisions?.[design.set_id]});
+                }catch(error){console.warn('저장 시안 복원 실패',design?.set_id,error);}
+            }
+            initialAssetWarning=assetsReady?"":" · 일부 원본 이미지 정보 확인 필요";
+            initialCatalogReady=true;
+            if(importReviewMode){
+                populateImportPresets(storage?.ok===false);
+                importEl('themeImportPreset').disabled=false;
+                importEl('themeImportStatus').textContent+=initialAssetWarning;
+                return;
+            }
+            currentSetIndex=activeDesignIndex(currentSetIndex);
+            restyleButton.disabled=!storedDesigns.size;
+            populateTemplateSetSelector();
+            document.getElementById('templateSetSelect').value=String(currentSetIndex);
+            document.getElementById('templateSetSelect').disabled=false;
+            loadActiveSet(currentSetIndex,{renderFaces:false});
+            switchViewMode('presets');
+            renderPresetGallery();
+            renderAllThemesGallery();
+            if(storage?.ok===false)showToast('저장된 시안을 불러오지 못했습니다. 기본 프리셋은 사용할 수 있습니다.');
+            if(!assetsReady)showToast('일부 원본 이미지를 불러오지 못했습니다. 미리보기 이미지로 표시합니다.');
+            if(storage?.migrationFailed)showToast('기존 시안은 브라우저에 남아 있습니다.');
+        }
         window.addEventListener('DOMContentLoaded', () => {
             if(importReviewMode){
                 document.body.setAttribute('data-import-review','');
                 const panel=importEl('themeImportPanel');
                 panel.hidden=false;
-                populateImportPresets();
-                importEl('themeImportPreset').onchange=selectImportPreset;
+                const select=importEl('themeImportPreset');
+                select.disabled=true;
+                select.onchange=selectImportPreset;
+                importEl('themeImportStatus').textContent='프리셋과 이미지 정보를 불러오는 중입니다.';
                 importEl('themeImportPages').onclick=event=>{
                     const button=event.target.closest('[data-face]');
                     if(button){importPageIndex=Number(button.dataset.face);renderImportPage();}
                 };
+                importEl('themeImportConfirm').disabled=true;
                 importEl('themeImportConfirm').onclick=()=>{
                     if(!importDraft?.design_spec?.pages?.length)return;
                     importPost('review-selection',{
@@ -1558,22 +1588,13 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                 new ResizeObserver(()=>window.parent.postMessage({channel:storageChannel,action:'review-height',
                     height:panel.getBoundingClientRect().height},editorOrigin)).observe(panel);
                 importPost('review-ready');
-                requestDesignerStorage('load');
-                void loadNewThemeAssets().finally(()=>{
-                    importAssetsReady=true;
-                    if(importEl('themeImportPreset').value)selectImportPreset();
-                });
-                return;
+            }else{
+                document.getElementById('templateSetSelect').disabled=true;
+                switchViewMode('presets');
+                requestDesignerStorage('creator-ready');
+                loadThemeProfiles();
             }
-            populateTemplateSetSelector();
-            loadActiveSet(0);
-            switchViewMode('presets');
-            renderPresetGallery();
-            renderAllThemesGallery();
-            requestDesignerStorage('creator-ready');
-            requestDesignerStorage('load');
-            loadThemeProfiles();
-            loadNewThemeAssets();
+            void initializeThemeCatalog();
         });
 
         document.getElementById('importJsonFile').addEventListener('change', async event => {
@@ -1690,22 +1711,22 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         }
 
         async function loadNewThemeAssets(){
-            if(window.parent===window||(!importReviewMode&&Object.values(window.ThemeCreatorAssetBundles2027).every(bundle=>bundle.catalogFiles)))return;
+            if(window.parent===window)return true;
             try{
                 const {graphics}=await requestThemeProfiles('load-new-theme-assets');
                 window.DesignerPreviewAssets.registerThemeAssets(graphics);
-                if(importReviewMode)return;
                 for(let i=0;i<builtInCount;i++){
                     const set=CALENDAR_SETS_REGISTRY[i],key=set.theme_brief?.sourceAssetBundle;
                     if(!key)continue;
                     const bundle=window.ThemeCreatorAssetBundles2027[key];
+                    if(!bundle||bundle.catalogFiles)continue;
                     const required=[...(bundle.cover||[]),...(bundle.monthly||[]).flat()];
                     const count=required.filter(path=>window.DesignerPreviewAssets.sourceThemeAsset(bundle,path,'slot')).length;
                     const next=designer.prepareDraft({...set,image_plan:undefined,theme_brief:{...set.theme_brief,sourceAssetStatus:count===required.length?'connected':'source-zip-pending-upload'}});
                     CALENDAR_SETS_REGISTRY[i]=next;
                 }
-                loadActiveSet(currentSetIndex);renderPresetGallery();renderAllThemesGallery();
-            }catch(error){showToast('신규 테마 원본 이미지 조회 실패: '+error.message);}
+                return true;
+            }catch(error){console.warn('신규 테마 원본 이미지 조회 실패',error);return false;}
         }
         async function loadThemeProfiles() {
             if (window.parent===window) return;
@@ -3482,13 +3503,19 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
         }
 
         function switchTemplateSet(idxVal) {
-            currentSetIndex = parseInt(idxVal, 10);
+            if(!initialCatalogReady)return;
+            const index=Number(idxVal);
+            if(!Number.isInteger(index)||index<0||index>=CALENDAR_SETS_REGISTRY.length)return;
+            currentSetIndex = activeDesignIndex(index);
+            activeFilter='all';
+            document.querySelectorAll('.filter-tab').forEach((tab,i)=>tab.className=i===0?'filter-tab px-3 py-1 rounded-full bg-amber-900/40 text-amber-200 border border-amber-700/50 font-medium text-xs':'filter-tab px-3 py-1 rounded-full bg-zinc-800 text-gray-300 hover:text-white border border-zinc-700 font-medium text-xs');
+            document.getElementById('templateSetSelect').value=String(currentSetIndex);
             loadActiveSet(currentSetIndex);
             if (currentViewMode === 'presets') switchViewMode('grid');
             showToast(`템플릿이 변경되었습니다: ${calendarDataset.title}`);
         }
 
-        function loadActiveSet(idx) {
+        function loadActiveSet(idx,{renderFaces=true}={}) {
             calendarDataset = CALENDAR_SETS_REGISTRY[idx] || CALENDAR_SETS_REGISTRY[0];
             currentDeskIndex = 0;
             document.getElementById('btnFaceFront').textContent = calendarDataset.draft_layout ? '앞면' : '앞면 (아트)';
@@ -3509,9 +3536,8 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
 
             initCardStates();
             populateSelectOptions();
-            renderGridCards();
-
-            renderSpreadView(calendarDataset.draft_layout ? 0 : 1);
+            gridPrepared=false;
+            if(renderFaces){renderGridCards();renderSpreadView(calendarDataset.draft_layout ? 0 : 1);}
         }
 
         function initCardStates() {
@@ -3878,6 +3904,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
 
         // --- 6. RENDER CARDS GRID ---
         function renderGridCards() {
+            gridPrepared=true;
             const grid = document.getElementById('cardsGrid');
             grid.innerHTML = '';
 
@@ -4031,6 +4058,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
 
         // --- 9. VIEW MODE SWITCHING ---
         function switchViewMode(mode) {
+            if(!initialCatalogReady&&mode!=='presets')return;
             currentViewMode = mode;
             const presetSec = document.getElementById('viewPresets');
             const allThemesSec = document.getElementById('viewAllThemes');
@@ -4052,7 +4080,7 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
             btnSpread.className = inactiveBtnClass;
             if(mode==='allThemes'){renderAllThemesGallery();btnAllThemes.className=activeBtnClass;}
             else btnAllThemes.className=inactiveBtnClass;
-            if(mode==='grid'){btnGrid.className=activeBtnClass;}
+            if(mode==='grid'){btnGrid.className=activeBtnClass;if(!gridPrepared)renderGridCards();}
             if(mode==='spread'){btnSpread.className=activeBtnClass;renderSpreadView(1);}
         }
 
