@@ -1,24 +1,152 @@
 {
   "components": {
     "TE": {
-      "fingerprint": "746ed0feac1e0c9c59941cc16a873f3d78cd351d5aa8b10108af84a4df1ed4c0",
-      "version": "1.1.36",
-      "commit": "be90b6125bdf4b2a837da3cb420cb35d3764e282"
+      "fingerprint": "64cdd416e6ed1923ab0bf0c16198ef717ebe2d9e330a1428630e1cb3521600c2",
+      "version": "1.1.37",
+      "commit": "ed37e81c9a1447b7419247d0d123d80cab6091b9"
     },
     "RT": {
-      "fingerprint": "01ba118a73031a367ce608a5d6de7651e449388f62b1a79fa42968964763bedf",
-      "version": "1.0.26",
-      "commit": "be90b6125bdf4b2a837da3cb420cb35d3764e282"
+      "fingerprint": "25745e076f86a23fd5aadf6de97ec2b5b03a9e9bc38072c83bf25d7f5ea7485f",
+      "version": "1.0.27",
+      "commit": "ed37e81c9a1447b7419247d0d123d80cab6091b9"
     },
     "UE": {
-      "fingerprint": "1fc343e64ce1b14219ad3d498a8f8fc4d50d2c4e48de41db37c98efde0983d13",
-      "version": "0.1.18",
-      "commit": "a3725efbd7ab0bda36a6ae0d49c3a1a094bfd2b8"
+      "fingerprint": "745713b460cc70f7871f6b0eb0d734289d66ab7c181e25afd8fd4613f4f18b3a",
+      "version": "0.1.19",
+      "commit": "ed37e81c9a1447b7419247d0d123d80cab6091b9"
     },
     "TC": {
-      "fingerprint": "936228a09a2133bd88ba8c86a9c3cd8b5c21bd6f9752dfb3ab35ad0b33dd2d47",
-      "version": "1.1.32",
-      "commit": "c5deee2e9c0da88439d7853890fe1464ad703d32"
+      "fingerprint": "d7757bceee88ebd3bce09459b451c615b8e18bb1a9be02fc3ea1d7033cd17968",
+      "version": "1.1.33",
+      "commit": "ed37e81c9a1447b7419247d0d123d80cab6091b9"
     }
+  },
+  "integration": {
+    "version": "1.0.6",
+    "candidate": 1,
+    "components": {
+      "TE": {
+        "fingerprint": "64cdd416e6ed1923ab0bf0c16198ef717ebe2d9e330a1428630e1cb3521600c2",
+        "version": "1.1.37",
+        "commit": "ed37e81c9a1447b7419247d0d123d80cab6091b9"
+      },
+      "RT": {
+        "fingerprint": "25745e076f86a23fd5aadf6de97ec2b5b03a9e9bc38072c83bf25d7f5ea7485f",
+        "version": "1.0.27",
+        "commit": "ed37e81c9a1447b7419247d0d123d80cab6091b9"
+      },
+      "UE": {
+        "fingerprint": "745713b460cc70f7871f6b0eb0d734289d66ab7c181e25afd8fd4613f4f18b3a",
+        "version": "0.1.19",
+        "commit": "ed37e81c9a1447b7419247d0d123d80cab6091b9"
+      },
+      "TC": {
+        "fingerprint": "d7757bceee88ebd3bce09459b451c615b8e18bb1a9be02fc3ea1d7033cd17968",
+        "version": "1.1.33",
+        "commit": "ed37e81c9a1447b7419247d0d123d80cab6091b9"
+      },
+      "W": {
+        "version": "8",
+        "commit": "90258078034b6ccc0c353d73ef940c4a87b9b33a",
+        "pipelineVersion": "2026-12-08-cmyk-photo-adaptive-v8"
+      }
+    },
+    "requiredCommits": [
+      "b36db1440040b8fffde8a9f722719797054367d5",
+      "78cee9b1c12025e08947823f0250fdc6da85b02b",
+      "b212f4d447c505436a3d342f7fc5d29edeabbbc9",
+      "3bccd55054a78db27e7a29ed3226ca56e5d154c3",
+      "437c4fe137a6d9398cd0f974f079e88e72f40061",
+      "04a426512ef4ff504cf52c8b039847345be5cdef",
+      "7b0b32024370e180ea04daf68b0718f4106e0d4d",
+      "651d4da82b1f78219d08b682549bef0de7e515a0",
+      "69baaff5d45b6a6ff61bc4cee792efb7fb99699d",
+      "1e10972c4a82c03b02987af9eee1d3c54ba52752",
+      "1ac650f426b28a053c2cd7afb0887d9f208bb191",
+      "b453edd8e2bea1fc5c6694bb1aad671a838fca14",
+      "3e97481cb6116e0631a0743a044a772b3468c479",
+      "13ab4c5ff7d94a24f2aafb4adfea177687015e0e",
+      "14d039eef3f865c0778cb8b74c2fa474c2657f38",
+      "e370c3504dddaf671764691273f50d56c75b7586",
+      "8667f53a260ba5db3520ddd670fb2ec8299193bf",
+      "1a36ba1d0b6960c5660cce22e5dd81ba2ab926f1",
+      "30e9b37a44b9c58ca07e615d347f746d25e9d898",
+      "65269ea55ec300ea39ccda722ffc12c883481409",
+      "1cef12bb497fc52d5d7e67cfb459a5a92ab65374",
+      "382ba0867415f40881a59ce90662926ce82adf13",
+      "90cc9177c19a678bdf5a0571c5b352a2f8af4143",
+      "c5fc0bc34f8e7f3a4718f9743392174a2430c8f2",
+      "0f5d89bd287779cae17cae3ddaefa0ae04705d97",
+      "81fbbed653abb3df4862fab0bc9fd2df22459ef7",
+      "900a979d3ad2c3bcd0b8dac498d3067b9d974917",
+      "3b4e4ba8d6ae7c41b3c208a3078c91f1a92d34b0",
+      "f1cb5a7fb60ce795ed22787058052c4afe22af84",
+      "39108640247c6d891549d5ad17aa19899fe19835",
+      "4aebe87f1ff1c178cefc5e891ed4ad2724c66e7e",
+      "e416e9a2b93fd6e1a6007c72924ca6afca262662",
+      "1788681da06fd76e6944b2b9a2d5320c0fbf9169",
+      "f693e43953d670cd58057d17623b6af795b0c48b",
+      "d0ea572fc00073ea1e7522ea49b1b2889a5b8316",
+      "ace56b756d7cb37fb6f300769cf060d24e2b9807",
+      "b20c9acb186bf1597f77b5fa91d4cdd33abcb735",
+      "66857f569a43f8c43a3b1d698017c206f07fb603",
+      "9ff3f6089f6d13079b6f8bca54fc07398b4ee96c",
+      "5c490e71229ea396e4c2e9a54342843e39deabd3",
+      "a58e8ce55757cacb96d3c094438503f25b7bfa19",
+      "a301c8bb23c841000b437e14df129d4c791521f9",
+      "e7f2b088585b537c06e29e33c4e6113d6536f276",
+      "75f3a607407737ac96f5dba1c2e9332d11d4a889",
+      "6e9aad44ec5fa9a86c81f805c24a757782bd8ad2",
+      "ad4da470688dc1cb2f291bca1186bbf84614b54e",
+      "8dacfee2b683b09c9f86b929d263330469e3ce2c",
+      "d16efac71183fb497992b3ff26c3bc2113ab5780",
+      "d2172510c09e7f07cf34db701203a44193972285",
+      "10d9c2f742753cd6d5dc49a9ca848ad8abe522fb",
+      "636c27756894c955be41a9d8afaba34ca5997c70",
+      "1a7ee54e8831863632901a07cda5d9153c6fe1d7",
+      "53df72666b33b5e27bc02329dca324856087210d",
+      "4c10e9f0341c2d5f2d9e400c973d149a0bf1a8a7",
+      "3ebb1090ff966bccf1ec48bcafa0c9f547914e52",
+      "62527d42a7715998ad4855780ea0045329c5a818",
+      "e78059a32d8c0747e462fdc6f6c9ae7a21212a43",
+      "d2d73ec4f6acdf874468d7cd5738a26cbf32968d",
+      "c5deee2e9c0da88439d7853890fe1464ad703d32",
+      "8ca5443f8759da0ce678853d74f72ef359c23545",
+      "88f64ae42300ab22a62b8d200c95b59022a91936",
+      "ba2d48359eebf1bb17a9fc0ff18795ce3582d516",
+      "2832abbefe63d46ef8d1f94428bc5a1690b7ec13",
+      "df60cef8a1f209cd4105fcae9a2c9c7bb848ad40",
+      "baabf6f9350bc8d4902f005f9b1d06a883afeaaf",
+      "78c04169015af4b450f7fa0d29f56838a6bad0b3",
+      "61a34fc4b99d627f37c3acd6a0e7d4751e93697a",
+      "0c8367f6f56148de36d868056e22de8267725f89",
+      "8a7896c860f52d05aa8998fbaa0a77a00bf4d89c",
+      "f8599408d0ce1967fcc5d8eafd235c0f2944d907",
+      "01fdcc9dbf088c26eacb7c6ff0cc53cbce4cafbd",
+      "3ebb0033ac7e0f16952f520c8d2905d15059a7ae",
+      "d974ea4c8d7dd2d7091cd161925ea679823e8c27",
+      "75aeb732cd8011d07bbe23fad9c01eb8a2859ccc",
+      "e9280acf9ef3f4f8f857e5e027329887b11f4ad2",
+      "c5123decf945817bf26b1818a502c5a51634bbb4",
+      "037cbdb6890ee978820021546dda57ac547d2f97",
+      "a8cbbba66fb0f38bf2983ae51e5f4876f0ba09f6",
+      "54a4324f3fb84be023797b56080990cc4fd20bf0",
+      "b13fb9c39711b1709b729091071405be316e532f",
+      "4fd50f248dbc35643c2aa00197bbde8f5de5de11",
+      "9ddb01ddd8cf566dec11e78bf7d594747f9cee6f",
+      "a6fbeab91f2c001494f417eae38a591955321fa7",
+      "242ac474cf819c77a6086674b05234688d1b1f33",
+      "a3725efbd7ab0bda36a6ae0d49c3a1a094bfd2b8",
+      "ae5d5abde1ae9bf88d3ff9f300d908cec0ab5e46",
+      "f3f97a10b2ebfa05848df24e09638410b55919f2",
+      "b67cdc675302288e2adf6438b8916316ca8ea0dd",
+      "07990375e2cddc0140a66830ded1f25364c3c058",
+      "0ffedfc7c17a85dfc0506404d7b0af3cc716e55c",
+      "63f123c6d153c7a9705f3d2b3144231399224777",
+      "58b731e1ebe9a68e279d441dd2393a59da978a9d",
+      "be90b6125bdf4b2a837da3cb420cb35d3764e282",
+      "57f97173b2c9fa239ec55487014b5f100e2791e2",
+      "ed37e81c9a1447b7419247d0d123d80cab6091b9"
+    ]
   }
 }

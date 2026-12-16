@@ -10,11 +10,11 @@ const verifiedFiles = [
   },
   {
     "path": "apps/designer-studio/template-library-runtime.js",
-    "sha": "16129762bb75817009b9c10c5d6feae161b3a4e7"
+    "sha": "d92f04fef71a9a6501fb7a3753801cc2f6bb94d8"
   },
   {
     "path": "apps/designer-studio/template-publishing-runtime.js",
-    "sha": "e44fee37bda2adbe91f2ac1d79c67a7b2a67b6b8"
+    "sha": "4ce47fe01bd6d4443c17c936a96607af64ffc4c5"
   }
 ];
 const productionReviewApi = 'https://school-calendar-editor-service.vercel.app/api/template-packages/review';

@@ -24,7 +24,7 @@ test('generated SVG cover preview is externalized as a UTF-8 package image asset
 test('library settings publishing captures the explicitly loaded project instead of editor global state',()=>{assert.match(source,/capture\?\.\(projectData\)/);assert.match(studioRuntimeSource,/representativeCoverSvg\(sourceProject=project,pageIndex=0\)/);assert.match(studioRuntimeSource,/project=sourceProject/);assert.match(studioRuntimeSource,/project=previous\.project/)});
 
 test('cover representative preview is rasterized to PNG before publishing',()=>{assert.match(studioRuntimeSource,/return representativeSvgPng\(svg,width,height\)/);assert.match(studioRuntimeSource,/canvas\.toDataURL\('image\/png'\)/)});
-test('every editor and lifecycle save refreshes the actual first page thumbnail',()=>{const library=readFileSync(new URL('../apps/designer-studio/template-library-runtime.js',import.meta.url),'utf8');assert.match(studioRuntimeSource,/cover=sourceProject\.book\.pageInstances\[pageIndex\]/);assert.match(studioRuntimeSource,/source:'first-page'/);assert.match(studioRuntimeSource,/ACDLRepresentativePreview\.refresh\(project/);assert.match(library,/ACDLRepresentativePreview\.refresh\(projectData/);assert.match(library,/result\.version\?\.projectData\?\.template\?\.thumbnail/)});
+test('editor and lifecycle save refresh only changed previews and still verify the persisted first page thumbnail',()=>{const library=readFileSync(new URL('../apps/designer-studio/template-library-runtime.js',import.meta.url),'utf8');assert.match(studioRuntimeSource,/cover=sourceProject\.book\.pageInstances\[pageIndex\]/);assert.match(studioRuntimeSource,/source:'first-page'/);assert.match(studioRuntimeSource,/await refreshSavedPagePreviews\(project/);assert.match(library,/ACDLRepresentativePreview\.refreshPages\(projectData/);assert.match(source,/refreshPages\(projectData,\{all:true/);assert.match(library,/result\.version\?\.projectData\?\.template\?\.thumbnail/)});
 test('generated representative cover is persisted and verified as the editor library thumbnail',()=>{assert.match(source,/projectData\.template\.thumbnail\.packagePreview=\{templateId:id,version,assetId:representativeAsset\.id,storagePath:representativeAsset\.storagePath,sha256:representativeAsset\.sha256\}/);assert.match(studioRuntimeSource,/const persistedThumbnail=result\.version\?\.projectData\?\.template\?\.thumbnail/);assert.match(studioRuntimeSource,/REPRESENTATIVE_PREVIEW_MISMATCH/)});
 
 test('a hydrated blob thumbnail is converted before it becomes a required package representative asset',()=>{assert.match(source,/normalizedUploaded=uploaded\?await run\('기존 대표 이미지 준비',\(\)=>inlineBlobUrls\(uploaded\)\):null/);assert.match(source,/if\(!representativeAsset\)throw Object\.assign\(new Error\('대표 이미지를 게시 자산으로 준비하지 못했습니다.'/);assert.match(source,/code:'REPRESENTATIVE_ASSET_MISSING'/)});
@@ -109,7 +109,7 @@ test('final preflight reuses an existing package or prepares one when missing',(
  const finalPreflight=library.slice(start,end);
  assert.match(finalPreflight,/if\(!preflightIdentity\?\.templateId/);
  assert.doesNotMatch(finalPreflight,/draft\|\|/);
- assert.match(finalPreflight,/await prepareDraftPrintInspectionPackage\(\)/);
+ assert.match(finalPreflight,/await measurePrintPackage\(prepareDraftPrintInspectionPackage,status\)/);
  assert.match(finalPreflight,/preflightRenderParity=await captureRenderParity\(preflightProject\)/);
 });
 
@@ -189,7 +189,7 @@ test('retry tracks the fresh job on the same immutable package even when history
  const calls=[];
  const ctx=vm.createContext({
   preflightRecord:{state:'draft'},preflightProject:{},preflightRenderParity:{},preflightIdentity:identity,
-  preflightRequestedJob:null,preflightArtifact:old,preflightHistory:[],outputPollTimer:null,
+  preflightRequestedJob:null,preflightArtifact:old,preflightHistory:[],outputPollTimer:null,preflightActiveGate:2,outputVariant:null,confirmedWorkerVersion:"8",showPrintWorkerVersion:async()=>({dataset:{expected:"8"}}),
   window:{ACDLTemplatePublishing:{
    ensurePrintPreflight:async(pkg,{force})=>{calls.push([pkg,force]);return fresh},
    printPreflightHistory:async()=>({jobs:[old]})
@@ -207,4 +207,24 @@ test('retry tracks the fresh job on the same immutable package even when history
  ctx.window.ACDLTemplatePublishing.printPreflightHistory=async()=>({jobs:[old,{id:'new',status:'processing'}]});
  await ctx.loadPreflightHistory();
  assert.equal(ctx.preflightArtifact.status,'processing');
+});
+
+test('certified preview reuse preserves the original print asset and inactive inspection captures fresh previews',async()=>{
+ const perfSource=readFileSync(new URL('../apps/designer-studio/template-save-performance.js',import.meta.url),'utf8');
+ const data=value=>'data:image/png;base64,'+Buffer.from(value).toString('base64');
+ const calls=[];let captures=0,refreshes=0,version=0;
+ const window={crypto:globalThis.crypto,TextEncoder,ACDLTemplateRemotePersistence:{accessToken:()=> 'test-token',isRemote:()=>false},ACDLNativePrintPackageCompiler:{compileProject:()=>({status:'ready'})},fetch:async(_url,options)=>{const body=JSON.parse(options.body).reviewBody;calls.push(body);return {ok:true,json:async()=>body.mode==='next-version'?{version:'1.0.'+(++version)}:{}}}};
+ const ctx={window,TextEncoder,structuredClone,btoa,atob,decodeURIComponent,console};
+ vm.runInNewContext(perfSource,ctx);
+ const capture=async(_,index=0)=>{captures++;return data('preview-'+index)};
+ window.ACDLRepresentativePreview={capture,capturePage:capture,refreshPages:async(p,o)=>{refreshes++;return window.ACDLTemplateSavePerformance.refresh(p,{...o,capture})}};
+ vm.runInNewContext(source,ctx);
+ const original=data('original-print-image'),project={productType:{category:'desk',pageSize:{width:260,height:180,unit:'mm'}},settings:{year:2027},template:{remoteVersionNumber:1,metadata:{name:'current'},publishing:{packageId:'desk-current'}},book:{pageInstances:[{id:'cover',role:'cover-front'},{id:'month',role:'monthly-front'}],elementsByPage:{cover:[{id:'photo',type:'image',src:original}],month:[]}}};
+ const input={record:{id:'saved-template',version:1},projectData:project,name:'current',confirm:false};
+ function verifyBundle(activated){const bundle=JSON.parse(Buffer.concat(calls.filter(c=>c.mode==='chunk').map(c=>Buffer.from(c.data,'base64'))).toString());const id=bundle.template.projectData.book.elementsByPage.cover[0].src.replace('package-asset://','');assert.equal(Buffer.concat(calls.filter(c=>c.mode==='asset-chunk'&&c.assetId===id).map(c=>Buffer.from(c.data,'base64'))).toString(),'original-print-image');assert.equal(bundle.manifest.pagePreviews.pages.length,2);assert.equal(calls.some(c=>c.mode==='activate-review'),activated)}
+ const first=await window.ACDLTemplatePublishing.publish(input);verifyBundle(true);assert.equal(captures,2);assert.equal(refreshes,1);
+ window.ACDLTemplatePublishing.completePublication(first.templateId,first.version);calls.length=0;captures=0;
+ const second=await window.ACDLTemplatePublishing.publish(input);verifyBundle(true);assert.equal(captures,0);assert.equal(refreshes,2);
+ window.ACDLTemplatePublishing.completePublication(second.templateId,second.version);calls.length=0;
+ await window.ACDLTemplatePublishing.preparePrintInspection(input);verifyBundle(false);assert.equal(captures,2);assert.equal(refreshes,2);assert.equal(project.book.elementsByPage.cover[0].src,original);
 });
