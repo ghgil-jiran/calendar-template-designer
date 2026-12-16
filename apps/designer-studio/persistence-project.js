@@ -72,10 +72,17 @@
  function effectivePermissions(project,page,item){
   if(preset(project)==='individual')return {...item?.permissions};
   const rights=Object.fromEntries(ACTIONS.map(key=>[key,false]));
-  if(!eligiblePage(project,page)||!userLinked(item))return rights;
+  const themePhoto=item?.themeOrigin?.mediaPurpose==='user-replaceable-photo'&&userPhoto(item);
+  const themeReplace=themePhoto&&item.permissions?.replaceImage===true&&item.userReplaceable!==false&&item.customerEditingRestrictions?.replaceImage!==false;
+  // Explicit TC photo slots can accept photos on annual/inside pages as well.
+  // Do not grant other page/object rights or bypass an explicit author restriction.
+  if(!eligiblePage(project,page)||!userLinked(item)){
+   if(themeReplace){rights.replaceImage=true;rights.imageFit=item.permissions?.imageFit===true&&item.customerEditingRestrictions?.imageFit!==false;}
+   return rights;
+  }
   if(pageContext(project,page).role!=='monthly-back'){rights.move=true;rights.resize=true;}
   // Crop/fit is inside the fixed photo frame; no frame geometry is changed.
-  if(userPhoto(item)){rights.replaceImage=true;rights.imageFit=true;}
+  if(userPhoto(item)){rights.replaceImage=themePhoto?themeReplace:true;rights.imageFit=themePhoto?themeReplace&&item.permissions?.imageFit===true&&item.customerEditingRestrictions?.imageFit!==false:true;}
   return rights;
  }
  function effectiveAdditions(project,page){if(preset(project)!=='individual'){const allowed=eligiblePage(project,page);return {image:allowed,text:allowed}}return Object.fromEntries(ADDITIONS.map(key=>[key,typeof page?.userEditing?.additions?.[key]==='boolean'?page.userEditing.additions[key]:project?.template?.userEditing?.additions?.[key]===true]))}
@@ -92,3 +99,4 @@
  }
  root.ACDLPersistenceProject=Object.freeze({serialize,deserialize,clone,hash,createRecoveryRecord})
 })(typeof window!=="undefined"?window:globalThis);
+

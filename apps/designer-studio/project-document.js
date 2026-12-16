@@ -1009,6 +1009,71 @@
     },startMonth};
   }
 
+  // Only authored TC photo slots qualify; a frame alone does not establish intent.
+  const THEME_PHOTO_PURPOSE='user-replaceable-photo';
+  const themePhotoRoles=new Set(['photo','photos','image','images','monthly-image','monthly-image-secondary','monthly-image-tertiary','cover-photo']);
+  function themePhotoProtected(item) {
+    const role=String(item?.role||'');
+    return item?.type!=='image-frame'||item.locked===true||item.selectable===false||item.visible===false||
+      item.productionObject||/background|decoration|symbol|school-/i.test(role)||
+      item.graphicSource?.pdfSource||item.backgroundPresetId||item.metadata?.isBackground||
+      /^(school\.|calendar\.monthlyImages\.)/.test(item.image?.binding||item.binding||'')||
+      item.customerEditingRestrictions?.replaceImage===false||item.themeOrigin?.mediaPurpose==='template-artwork';
+  }
+  function themePhotoIntent(item,sourceObject) {
+    if(themePhotoProtected(item))return false;
+    if(sourceObject?.mediaPurpose==='template-artwork')return false;
+    if(sourceObject?.mediaPurpose===THEME_PHOTO_PURPOSE)return true;
+    if(sourceObject&&sourceObject.type==='image-frame'&&(themePhotoRoles.has(sourceObject.role)||sourceObject.role==='art'))return true;
+    return themePhotoRoles.has(item.role)||item.themeOrigin?.mediaPurpose===THEME_PHOTO_PURPOSE||
+      (item.role==='scheduler-layout'&&/\.photo$/.test(item.id||''));
+  }
+  function enableThemePhoto(item) {
+    item.mediaPurpose=THEME_PHOTO_PURPOSE;
+    item.replacementPolicy='replace-source-preserve-frame';
+    item.userReplaceable=true;
+    item.replaceable=true;
+    item.permissions={...item.permissions,replaceImage:true,imageFit:item.customerEditingRestrictions?.imageFit!==false};
+    item.themeOrigin={...item.themeOrigin,mediaPurpose:THEME_PHOTO_PURPOSE};
+  }
+  function markThemePhotoAuthorChoice(project,item) {
+    // An author can explicitly opt an ambiguous legacy frame (e.g. cover art) into photo replacement.
+    if(!project?.template?.themeSource||!item?.themeOrigin?.slotId||themePhotoProtected(item)||item.permissions?.replaceImage!==true)return false;
+    enableThemePhoto(item);
+    return true;
+  }
+  function themePhotoRepairCandidates(project) {
+    if(!project?.template?.themeSource||project.productionCorrection)return [];
+    const result=[];
+    const collect=(items,scope,key)=>{
+      for(const item of items||[]){
+        if(!item?.themeOrigin?.slotId||!themePhotoIntent(item))continue;
+        if(item.themeOrigin.mediaPurpose===THEME_PHOTO_PURPOSE)continue; // preserve subsequent manual choices
+        if(item.permissions?.replaceImage===true&&item.mediaPurpose===THEME_PHOTO_PURPOSE)continue;
+        result.push({scope,key,item});
+      }
+    };
+    for(const [key,items] of Object.entries(project.book.elementsByPage||{}))collect(items,'page',key);
+    for(const [key,items] of Object.entries(project.template.masterElements||{}))collect(items,'master',key);
+    return result;
+  }
+  function repairThemePhotoRights(project) {
+    const candidates=themePhotoRepairCandidates(project);
+    for(const {item} of candidates)enableThemePhoto(item);
+    return candidates.length;
+  }
+  function applyImportedThemePhotoRights(project,mapping) {
+    for(const {source,target} of mapping){
+      const objects=new Map((source.editorObjects||[]).map(object=>[object.slotId,object]));
+      for(const item of project.book.elementsByPage[target.id]||[]){
+        if(!item.themeOrigin?.slotId)continue;
+        if(themePhotoIntent(item,objects.get(item.themeOrigin.slotId)))enableThemePhoto(item);
+        else if(item.type==='image-frame'&&objects.get(item.themeOrigin.slotId)?.mediaPurpose==='template-artwork')
+          item.themeOrigin.mediaPurpose='template-artwork';
+      }
+    }
+  }
+
   function createThemeDeskDraft(design, options, dependencies, resolvedPhotos = {}, { allowMissingOriginals = false } = {}) {
     const spec = design?.design_spec;
     const year = Number(design?.year ?? spec?.canvas?.year);
@@ -1274,6 +1339,7 @@
         if(['preview','unresolved'].includes(element.themeAssetStatus))warnings.push({pageIndex:2,slotId:element.themeOrigin.slotId});
       }
     }
+    applyImportedThemePhotoRights(draft,mapping);
     if (warnings.length) draft.template.themeSource.assetWarnings=warnings;
     if (warnings.length && !allowMissingOriginals) throw new Error('시안 사진 원본을 먼저 확인해 주세요.');
     return draft;
@@ -1352,5 +1418,6 @@
   }
 
   function createPrintReadyProject(options,dependencies){const project=createProject(options,dependencies);return root.ACDLNativePrintAuthoring?.initializeProject(project)??project}
-  root.ACDLProjectDocument = Object.freeze({ createProject, createPrintReadyProject, mapDeskThemePages, matchLinedAnnual, syncImportedThemePeriod, prepareFamilyTimeline, applyFamilyTimeline, createThemeDeskDraft, describeThemeImportMatches, migrateProject, isDeskPlannerStandardDocument, isDeskSampleThreeDocument });
+  root.ACDLProjectDocument = Object.freeze({ createProject, createPrintReadyProject, mapDeskThemePages, matchLinedAnnual, syncImportedThemePeriod, prepareFamilyTimeline, applyFamilyTimeline, createThemeDeskDraft, themePhotoRepairCandidates, repairThemePhotoRights, markThemePhotoAuthorChoice, describeThemeImportMatches, migrateProject, isDeskPlannerStandardDocument, isDeskSampleThreeDocument });
 })(typeof window !== 'undefined' ? window : globalThis);
+

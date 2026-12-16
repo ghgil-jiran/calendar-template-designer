@@ -247,3 +247,10 @@
 - TE 이미지 등록 팝업 유지, 왼쪽 학교 정보 에셋/샘플 이미지 탭과 등록 후 즉시 갱신. 중복 관리 버튼 제거. 이미지 클릭은 선택, 드롭은 기존 이미지 프레임의 원본을 교체; 잘못된 학교 데이터 연결과 배경 개체 교체 방지. 개별 면 Master override와 전체 학교 연결 구분.
 - 새 등록 원본 저장 시 라이브러리 ID/원본 assetId 구분; 구형 원격 저장 이미지는 다시 로컬 원본 조회하지 않도록 보완. 기존 저장 형식 및 게시 템플릿 변경 없음.
 - 로딩 순서, 목록 분류, 이미지 교체/원본·인쇄 승인, 학교 연결, 저장·재열기 자동 회귀 검사 추가. 실제 관리자 화면의 드래그 및 실물 인쇄 확인은 별도.
+
+
+### 2026-12-16 · TC → TE photo replacement rights
+- TC editor-object handoff distinguishes replaceable photo slots from decorative artwork. TE uses existing image-frame/user-replaceable-photo/replace-source-preserve-frame properties and marks the source intent.
+- RT exposes the explicitly opted-in photo rights on inside and monthly faces even when other page edits remain disabled; respects per-object restrictions. UE uses the existing photo replacement engine.
+- Existing imported templates: TE image sidebar offers an explicit counted repair action for recognizable legacy photo slots. It preserves geometry, source, styles, unrelated objects, and explicit restrictions. Ambiguous legacy cover art is left unchanged unless the author explicitly grants photo replacement in the permission inspector. No automatic migration or published data writes.
+- Local tests: 208 TC source photo slots (13 pet preset), protected artwork 9, UE application of an uploaded photo, legacy repair/idempotence and restricted objects, earlier annual/monthly scheduler and family parity tests.

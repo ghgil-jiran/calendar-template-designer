@@ -400,6 +400,9 @@ let editorImageLibraryTab="school",editorImageLibrarySelectedId=null;
 function renderRegisteredAssetLibrary(){
  const section=el("registeredAssetSection"),grid=el("registeredAssetGrid");if(!section||!grid||!project)return;
  const library=window.ACDLTEImageLibrary,assets=library.entries(project,editorImageLibraryTab);
+ const repair=el("repairThemePhotoRights"),pending=window.ACDLProjectDocument.themePhotoRepairCandidates(project).length;
+ if(repair){repair.classList.toggle("hidden",!pending);repair.textContent=`TC 사진 교체 권한 보완 (${pending}개)`;}
+
  document.querySelectorAll("[data-image-library-tab]").forEach(tab=>tab.setAttribute("aria-pressed",String(tab.dataset.imageLibraryTab===editorImageLibraryTab)));
  section.classList.remove("hidden","library-filter-hidden");
  if(el("registeredAssetHeading"))el("registeredAssetHeading").textContent=editorImageLibraryTab==="school"?"학교 정보 에셋":"샘플 이미지";
@@ -1644,6 +1647,7 @@ function setupCalendarInspectorSections(container){
   }
  }
 }
+
 
 
 

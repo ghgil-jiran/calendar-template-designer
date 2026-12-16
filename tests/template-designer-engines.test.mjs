@@ -2186,3 +2186,52 @@ test('all 18 scheduler styles preserve source coverage across annual faces and t
         else globalThis.SchedulerLayouts=previous;
     }
 });
+
+
+test('TC pet and other preset photos retain UE replacement permissions through actual draft handoff', async()=>{
+    await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/calendar-domain-bridge.js');
+    await import('../apps/designer-studio/scheduler-template-layouts.js');
+    await import('../apps/designer-studio/persistence-project.js');
+    await import('../apps/designer-studio/shared-screen-composition.js');
+    await import('../apps/designer-studio/editor-session.js');
+    const {DesignerThemePresets2027:gallery,ACDLDesignerOrchestrator:engine,SchedulerLayouts}=engines(null);
+    const prior=globalThis.SchedulerLayouts;globalThis.SchedulerLayouts=SchedulerLayouts;
+    try {
+      const doc=globalThis.ACDLProjectDocument,policy=globalThis.ACDLUserEditingPolicy,session=globalThis.ACDLEditorSession;
+      let photoCount=0,petPhotos=0,artCount=0;
+      for(const raw of gallery.create([],rows=>rows??[])){
+        const design=engine.withDesignSpec(raw);
+        const assets=Object.fromEntries(design.design_spec.pages.flatMap(page=>page.editorObjects.filter(e=>e.mediaPurpose==='user-replaceable-photo').map(e=>[e.slotId,{src:'https://example.test/sample.webp',status:'original'}])));
+        const draft=doc.createThemeDeskDraft(design,{sizePresetId:'desk-standard'},{sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths},assets,{allowMissingOriginals:true});
+        policy.normalizeProject(draft);
+        for(const {source,target} of doc.mapDeskThemePages(draft,design.design_spec)){
+          const elements=draft.book.elementsByPage[target.id];
+          for(const sourcePhoto of source.editorObjects.filter(e=>e.mediaPurpose==='user-replaceable-photo')){
+            const item=elements.find(e=>e.themeOrigin?.slotId===sourcePhoto.slotId&&e.type==='image-frame');
+            assert.ok(item,raw.set_id+' '+sourcePhoto.slotId);
+            assert.equal(item.mediaPurpose,'user-replaceable-photo');
+            const ueTarget=session.targets(draft,target.id,'school-basic-v2').find(t=>t.elementId===item.id);
+            assert.equal(ueTarget?.rights.replaceImage,true,raw.set_id+' '+sourcePhoto.slotId);
+            photoCount++;
+            if(raw.set_id==='theme-preset-2027-pet-care'){
+              petPhotos++;
+              if(petPhotos===1){
+                const state={version:1,pageId:target.id,edits:[{pageId:target.id,scope:'page',elementId:item.id,photoId:'user-cat'}]};
+                const edited=session.apply(draft,state,[{id:'user-cat',url:'https://example.test/cat.webp'}],{capabilities:'school-basic-v2'});
+                const output=edited.book.elementsByPage[target.id].find(e=>e.id===item.id);
+                assert.equal(output.image.src,'https://example.test/cat.webp');
+                for(const k of ['x','y','width','height','rotation'])assert.equal(output[k],item[k]);
+              }
+            }
+          }
+          for(const item of elements.filter(e=>e.themeOrigin?.mediaPurpose==='template-artwork'||e.role==='graphic-library-background'||e.role==='page-decoration')){
+            artCount++;
+            assert.notEqual(policy.effectivePermissions(draft,target,item).replaceImage,true);
+          }
+        }
+      }
+      assert.ok(photoCount>20);assert.ok(petPhotos>0);assert.ok(artCount>0);
+      console.log('TC photo slots checked:',photoCount,'pet:',petPhotos,'protected artwork:',artCount);
+    }finally{globalThis.SchedulerLayouts=prior;}
+});

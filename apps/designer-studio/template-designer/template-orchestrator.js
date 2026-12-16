@@ -275,7 +275,10 @@
             ['monthly-schedule'].includes(type)||role==='schedule-entry'?'project-schedule':
             ['calendar-grid','mini-calendar','month-date-strip'].includes(type)?'page-month':
             type==='year-calendar'?'template-period':assetRefs.length?'asset':'literal';
-        return {slotId,role,type,valueSource,sourceType:slot.type??null,bounds:placed?bounds:null,assetRefs,
+        // A photo slot can carry a photo or a sample illustration. Decoration is not a user photo.
+        const photoPurpose=type==='image-frame'&&['photo','photos','images','image','art'].includes(role)
+            ?'user-replaceable-photo': ['image','image-frame'].includes(type)?'template-artwork':null;
+        return {slotId,role,type,valueSource,sourceType:slot.type??null,...(photoPurpose?{mediaPurpose:photoPurpose}:{}),bounds:placed?bounds:null,assetRefs,
             ...(Number.isInteger(slot.month)?{month:slot.month}:{}),
             ...(Number.isInteger(slot.monthOffset)?{monthOffset:slot.monthOffset}:{}),
             ...(Number.isInteger(slot.entry)?{entry:slot.entry}:{}),
@@ -568,3 +571,4 @@
 
     window.ACDLDesignerOrchestrator = Object.freeze({pageCopyBoxes, editCoverTextOnly, recommendCoverMedia, presetRebuildInput, createContext:curator.createBrief, generateDraft, selectCoverCandidate, recommendCoverYear, prepareDraft, withDesignSpec});
 })();
+

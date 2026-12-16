@@ -3,6 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const cases = [
+  ['tests/theme-photo-rights.test.mjs', 'legacy theme photo rights repair preserves artwork, explicit restrictions and geometry'],
+  ['tests/theme-photo-rights.test.mjs', 'TC photo replacement survives normalization and is exposed by UE without adding other page rights'],
+  ['tests/theme-photo-rights.test.mjs', 'an author can explicitly grant an ambiguous legacy frame photo rights without changing its design'],
+  ['tests/template-designer-engines.test.mjs', 'TC pet and other preset photos retain UE replacement permissions through actual draft handoff'],
   ['tests/tc-te-image-library.test.mjs', 'TE library separates registered school images and sample photos and survives serialization'],
   ['tests/tc-te-image-library.test.mjs', 'TE image drop preserves frame layout, bindings and original source while resetting print approval'],
   ['tests/tc-te-image-library.test.mjs', 'TE school image drop updates matching connected objects without replacing unrelated photos'],
@@ -40,3 +44,4 @@ export async function verifyThemeIntegration(root) {
   execFileSync(process.execPath, ['--experimental-strip-types', '--test', 'apps/customer-workspace/test/month-back-runtime.test.mjs'], { cwd: root, stdio: 'inherit' });
   console.log('THEME_INTEGRATION_OK');
 }
+

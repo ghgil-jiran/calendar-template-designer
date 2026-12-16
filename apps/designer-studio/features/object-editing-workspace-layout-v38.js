@@ -95,6 +95,15 @@ function openEditorImageRegistration(){
 
  $('sidebarSchoolInfo').addEventListener('click',()=>openResourceModal('school'));
  $('sidebarSchedule').addEventListener('click',()=>openResourceModal('schedule'));
+ $('repairThemePhotoRights')?.addEventListener('click',()=>{
+  if(!project||preview||appMode!=='designer'||project.productionCorrection||!confirmDiscardInspectorChanges())return;
+  const count=window.ACDLProjectDocument.themePhotoRepairCandidates(project).length;
+  if(!count)return;
+  if(!confirm(`TC에서 전달된 사진 프레임 ${count}개의 사용자 사진 교체 권한을 보완할까요? 배치·이미지·배경은 유지됩니다. 적용 후 템플릿 저장 및 게시가 필요합니다.`))return;
+  snapshot();const changed=window.ACDLProjectDocument.repairThemePhotoRights(project);
+  policy.normalizeProject(project);resetInspectorEditState();markDirty();render();
+  showEditorToast(`사진 프레임 ${changed}개의 교체 권한을 보완했습니다. 템플릿을 저장하고 다시 게시하세요.`);
+ });
  const imageTabs=[...panels.images.querySelectorAll('[data-image-library-tab]')];
  imageTabs.forEach(button=>button.addEventListener('click',()=>{
   editorImageLibraryTab=button.dataset.imageLibraryTab;editorImageLibrarySelectedId=null;
@@ -263,6 +272,7 @@ function openEditorImageRegistration(){
    if(policy.isImage(target)){
     target.userReplaceable=values.replaceImage===true;
     if(typeof target.replaceable==='boolean')target.replaceable=target.userReplaceable;
+    if(values.replaceImage===true)window.ACDLProjectDocument.markThemePhotoAuthorChoice(project,target);
    }
    policy.normalizeElement(target);
   });
@@ -342,4 +352,5 @@ function openEditorImageRegistration(){
  window.ACDLEditorPageFit=Object.freeze({fit:fitEditorPageToViewport,schedule:scheduleFit,setFit:setFitMode,setScale:setManualScale,state:()=>({mode,scale:Number(viewport()?.dataset.canvasScale)||manualScale}),designSize:()=>{const node=viewport();return node?{width:Number(node.dataset.designWidth),height:Number(node.dataset.designHeight),scale:Number(node.dataset.canvasScale)}:null}});
  scheduleFit();
 })();
+
 
