@@ -320,6 +320,7 @@ function schoolBindingValue(binding){
  return "";
 }
 function resolveTextContent(view,p=selectedPage()){
+ if(view.format==="year-scheduler-title")return window.ACDLProjectDocument.schedulerYearText(view,project.settings);
  if(window.ACDLProjectDocument.isPageMonthBinding(view.binding))return window.ACDLProjectDocument.pageMonthText(view,p,project.settings);
  const symbolText=window.ACDLPageObjectModel?.schoolText(view,project.book.school);if(symbolText!==undefined)return symbolText||view.content||"";
  if(view.metadata?.coverYearPart==="year"&&(view.binding!=="calendar.year"||view.bindingEnabled===false))return view.content||"";

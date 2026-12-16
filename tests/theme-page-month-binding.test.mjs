@@ -175,7 +175,11 @@ test('weekly and annual scheduler import retain native labels, editable checklis
    assert.equal(heading.format,'year-month-ko-title');
    const html=renderer.renderMonthlyScheduler(planner,target,{weekStart:draft.settings.weekStart});
    const count=Math.ceil((new Date(Date.UTC(target.calendarYear,target.calendarMonth-1,1)).getUTCDay()+new Date(Date.UTC(target.calendarYear,target.calendarMonth,0)).getUTCDate())/7);
-   assert.equal((html.match(/data-planner-todo-check/g)||[]).length,count*2);
+   assert.equal(planner.style.schedulerTodoLines,count===6?2:3);
+   assert.equal((html.match(/data-planner-todo-check/g)||[]).length,count*planner.style.schedulerTodoLines);
+   assert.match(html,/1주 · 1~/);
+   assert.ok(planner.style.lineWidth>=1);
+   assert.equal(planner.style.schedulerWeekLabelInline,true);
    assert.equal((html.match(/주간 일정<\/text>/g)||[]).length,count);
    assert.match(html,/할 일<\/text>/);
    assert.ok(adapter.legacyObject(heading,260,180,0,draft,{calendarYear:2028,calendarMonth:2}).value.startsWith('2028년 2월 · '));
@@ -188,7 +192,27 @@ test('weekly and annual scheduler import retain native labels, editable checklis
    for(let month=1;month<=12;month++)assert.ok(html.includes('>'+month+'월</text>'));
    assert.equal((html.match(/<rect /g)||[]).length,12);
    const updated={...draft,settings:{...draft.settings,year:2028}};
-   assert.ok(adapter.legacyObject(heading,260,180,0,updated,target).value.startsWith('2028 · '));
+   assert.equal(adapter.legacyObject(heading,260,180,0,updated,target).value,'2028 · 12개월 박스 메모형');
+   assert.equal(adapter.formatYearText(heading,target,updated),'2028 · 12개월 박스 메모형');
+   assert.equal(model.schedulerYearText({...heading,bindingEnabled:false},updated.settings),heading.content);
+   assert.equal(model.schedulerYearText({...heading,content:'2027'},updated.settings),'2028 · 12개월 박스 메모형');
+   assert.ok(planner.style.plannerGap>0);
+   assert.ok(planner.style.plannerBorderWidth>=1);
   }
  }
 });
+
+ test('TE resolves connected annual headings and retains source text when refreshing bound assets',()=>{
+ const source=readFileSync(new URL('features/object-editing.js',studio),'utf8');
+ const body=source.slice(source.indexOf('function resolveTextContent('),source.indexOf('function applyCoverTitleSize('));
+ const core=readFileSync(new URL('features/studio-runtime-core.js',studio),'utf8');
+ const apply=core.slice(core.indexOf('  function applyAllBoundAssets('),core.indexOf('  window.applyAllBoundAssets='));
+ const heading={type:'text',binding:'calendar.year',format:'year-scheduler-title',content:'2027 · 임의 계획 제목'};
+ const project={settings:{year:2029},book:{school:{},elementsByPage:{p:[heading]}},template:{masterElements:{}}};
+ const scope={window:{ACDLProjectDocument:model},project,selectedPage:()=>({}),roleImage:()=>null};
+ vm.runInNewContext(body+'\n'+apply+'\nthis.resolve=resolveTextContent;this.refresh=applyAllBoundAssets;',scope);
+ assert.equal(scope.resolve(heading),'2029 · 임의 계획 제목');
+ scope.refresh(project);
+ assert.equal(heading.content,'2027 · 임의 계획 제목');
+ assert.equal(scope.resolve(heading),'2029 · 임의 계획 제목');
+ });

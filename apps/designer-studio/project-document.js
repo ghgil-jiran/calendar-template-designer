@@ -971,6 +971,14 @@
   });
   const monthTextFormats = Object.freeze(Object.keys(monthFormats));
   function isPageMonthBinding(binding){return binding==='calendar.currentMonth'||binding==='calendar.month'}
+  function schedulerYearText(element,settings={}){
+    const fallback=String(element?.content??element?.value??'');
+    if(element?.binding!=='calendar.year'||element.bindingEnabled===false)return fallback;
+    const year=Number(settings.year);
+    if(!Number.isInteger(year)||year<1)return fallback;
+    const title=fallback.replace(/^\d{4}\s*[·・]\s*/,'').replace(/^\d{4}$/,'').trim()||element.schedulerHeadingTitle||'';
+    return title?year+' · '+title:String(year);
+  }
   function pageMonthText(element,page,settings={}){
     const legacy=element.binding==='calendar.month';
     const month=Number(page?.calendarMonth??(legacy?settings.startMonth:undefined));
@@ -1487,6 +1495,6 @@
   }
 
   function createPrintReadyProject(options,dependencies){const project=createProject(options,dependencies);return root.ACDLNativePrintAuthoring?.initializeProject(project)??project}
-  root.ACDLProjectDocument = Object.freeze({ createProject, createPrintReadyProject, monthTextFormats, isPageMonthBinding, pageMonthText, inferPageMonthFormat, mapDeskThemePages, matchLinedAnnual, syncImportedThemePeriod, prepareFamilyTimeline, applyFamilyTimeline, createThemeDeskDraft, themePhotoRepairCandidates, repairThemePhotoRights, markThemePhotoAuthorChoice, describeThemeImportMatches, migrateProject, isDeskPlannerStandardDocument, isDeskSampleThreeDocument });
+  root.ACDLProjectDocument = Object.freeze({ createProject, createPrintReadyProject, monthTextFormats, isPageMonthBinding, pageMonthText, schedulerYearText, inferPageMonthFormat, mapDeskThemePages, matchLinedAnnual, syncImportedThemePeriod, prepareFamilyTimeline, applyFamilyTimeline, createThemeDeskDraft, themePhotoRepairCandidates, repairThemePhotoRights, markThemePhotoAuthorChoice, describeThemeImportMatches, migrateProject, isDeskPlannerStandardDocument, isDeskSampleThreeDocument });
 })(typeof window !== 'undefined' ? window : globalThis);
 

@@ -12,7 +12,7 @@
   return undefined
  }
  function formatYearText(element,page,project){
-  if(element?.format==='year-scheduler-title'){const fallback=String(element.content??element.value??'');if(element.binding!=='calendar.year'||element.bindingEnabled===false)return fallback;const year=Number(project?.settings?.year);return Number.isInteger(year)&&year>0?year+' · '+(fallback.replace(/^\d{4} · /,'')||'제목'):fallback;}
+  if(element?.format==='year-scheduler-title')return root.ACDLProjectDocument.schedulerYearText(element,project?.settings);
   if(element?.format==='year-calendar-single-space'&&element.binding==='calendar.year'&&element.bindingEnabled!==false)return String(project?.settings?.year||page?.calendarYear||'')+' CALENDAR';
   if(element?.metadata?.coverYearPart==='year'){
    if(element.binding!=='calendar.year'||element.bindingEnabled===false)return element.content||'';

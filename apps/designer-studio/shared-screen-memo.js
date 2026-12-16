@@ -210,7 +210,7 @@
     const onDay=day=>events.filter(ev=>ev.startDate<=date(day)&&(ev.endDate||ev.startDate)>=date(day));
     const rowLines=bound(style.plannerLines,3,0,12),top=element.hideTitle?0:45;
     let content=element.hideTitle?'':text(8,32,element.title||month+'월 스케줄러',size*1.15,accent,' font-weight="700"');
-    const cell=(x,y,w,h,label,ink=accent)=>rect(x,y,w,h)+text(x+5,y+size+4,p.shorten(label,w-10),size,ink);
+    const cell=(x,y,w,h,label,ink=accent)=>rect(x,y,w,h)+text(x+5,y+size+4,p.shorten(label,w-10),size,ink,style.schedulerWeekLabelInline===true?' font-weight="700"':'');
     if(mode==='date-grid'){
       const w=1000/7,head=35,h=(650-top-head)/Math.max(5,weekCount);
       for(let col=0;col<7;col++)content+=text(col*w+8,top+size+4,['일','월','화','수','목','금','토'][(col+weekStart)%7],size,accent);
@@ -230,7 +230,13 @@
       const weights=mode==='weekly-bands'?[bound(style.schedulerWeekSchedulePct,50,20,80)/100,1-bound(style.schedulerWeekSchedulePct,50,20,80)/100]:[1/3,1/3,1/3];
       for(let i=0;i<weekCount;i++){
         const first=Math.max(1,i*7-offset+1),last=Math.min(count,(i+1)*7-offset),y=top+i*h;
-        if(headW)content+=(style.schedulerWeekHeaderBorder===false?text(5,y+size+4,(i+1)+'주',size,accent):cell(0,y,headW,h,(i+1)+'주'))+text(5,y+size*2+9,first+'~'+last+'일',size*.78,accent);
+        if(headW){
+          if(style.schedulerWeekLabelInline===true){
+            const label=(i+1)+'주 · '+first+'~'+last+'일',fs=Math.min(size,headW/(label.length*.72+1));
+            if(style.schedulerWeekHeaderBorder!==false)content+=rect(0,y,headW,h);
+            content+=text(5,y+fs+4,label,fs,accent,' font-weight="700"');
+          }else content+=(style.schedulerWeekHeaderBorder===false?text(5,y+size+4,(i+1)+'주',size,accent):cell(0,y,headW,h,(i+1)+'주'))+text(5,y+size*2+9,first+'~'+last+'일',size*.78,accent);
+        }
         let x=headW;labels.forEach((label,j)=>{
           const w=(1000-headW)*weights[j],title=headW?label:(i+1)+'주 · '+first+'~'+last+'일 · '+label;
           const todo=mode==='weekly-bands'&&j===1&&style.schedulerTodoChecks===true;

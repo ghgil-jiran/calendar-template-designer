@@ -695,7 +695,7 @@ fillContactEditor(el("userContactEditor"),[{label:"교무실"},{label:"행정실
       if(item.binding==='school.address')item.content=school.address||item.content;
       if(item.binding==='school.website')item.content=school.website||item.content;
       if(item.binding==='school.contacts')item.content=window.ACDLPageObjectModel.schoolContactsText(school)||item.content;
-      if(item.binding==='calendar.year'){
+      if(item.binding==='calendar.year'&&item.format!=='year-scheduler-title'&&item.bindingEnabled!==false){
         const year=String(prj.settings?.year||item.content||'');
         item.content=item.yearFormat==='number-calendar'
           ? `${year}${item.yearLines==='two'?'\n':' '}CALENDAR`
