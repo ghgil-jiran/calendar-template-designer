@@ -100,3 +100,20 @@ test(`linked ${kind} pair exposes one representative and both posted formats`,as
 });
 }
 
+
+test('editor page fingerprint cache does not expand customer catalog and source assets',async()=>{
+ const p=project();
+ p.book.pageInstances=Array.from({length:12},(_,i)=>({id:i===0?'cover':'p'+i,role:i===0?'cover-front':'monthly-front',number:i+1,masterId:'cover'}));
+ p.template.savedPagePreviews={schemaVersion:'saved-page-previews.v1',fingerprintSchema:'te-page-preview.v1',editorVersion:3,pages:p.book.pageInstances.map(page=>({pageId:page.id,dataUrl:'acdl-asset://'+assetId,fingerprint:'fixture'}))};
+ const reader=createPublishedReader({url:'https://fixture.supabase.invalid',key:'fixture-key',fetcher:async input=>{
+  const u=new URL(input);
+  if(u.pathname.endsWith('/template_paper_links'))return Response.json([]);
+  if(u.pathname.endsWith('/template_projects'))return Response.json([{id,name:'편집 캐시 검증',latest_version_id:versionId}]);
+  if(u.pathname.endsWith('/template_versions'))return Response.json([{id:versionId,template_id:id,version_number:3,project_data:p}]);
+  if(u.pathname.endsWith('/template_assets'))return Response.json([{id:assetId,storage_bucket:'template-assets',storage_path:'source/image.png'}]);
+  if(u.pathname.includes('/object/sign/'))return Response.json({signedURL:'/object/sign/template-assets/source/image.png'});
+  throw Error('Unexpected URL '+u);
+ }});
+ const card=(await reader.publishedCatalog()).templates[0];assert.equal(card.pages.filter(page=>page.imageUrl).length,5);
+ const source=await reader.publishedSource(id,3);assert.equal(source.project.template.savedPagePreviews,undefined);assert.ok(source.project.book.elementsByPage.cover[1].src.includes('template-assets'));
+});

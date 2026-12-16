@@ -248,9 +248,9 @@ export async function listTemplates() {
     throw error;
   });
   const ids = rows.map(row => row.latest_version_id).filter(Boolean);
-  const versions = ids.length ? await supabaseRequest(`template_versions?select=id,thumbnail:project_data->template->thumbnail,project_standard:project_data->template->metadata->isStandard,calendar_type_size:project_data->productType->pageSize,duplex:project_data->productType->duplex&id=in.(${ids.map(encodeURIComponent).join(',')})`) : [];
+  const versions = ids.length ? await supabaseRequest(`template_versions?select=id,thumbnail:project_data->template->thumbnail,project_standard:project_data->template->metadata->isStandard,calendar_type_size:project_data->productType->pageSize,review_package:project_data->template->publishing->lastReviewPackage,duplex:project_data->productType->duplex&id=in.(${ids.map(encodeURIComponent).join(',')})`) : [];
   const versionMeta = new Map(versions.map(version => [version.id, version]));
-  return rows.map(row => {const meta=versionMeta.get(row.latest_version_id);const item=rowToLibraryItem(row,meta?.project_standard===true,meta?.thumbnail,meta?.calendar_type_size);
+  return rows.map(row => {const meta=versionMeta.get(row.latest_version_id);const item={...rowToLibraryItem(row,meta?.project_standard===true,meta?.thumbnail,meta?.calendar_type_size),lastReviewPackage:meta?.review_package||null};
     if(links===null)return item;
     const pair=links.find(link=>row.id===link.a3_id||row.id===link.a2_id);
     return {...item,paperCatalog:{duplex:meta?.duplex,linkedId:pair?(row.id===pair.a3_id?pair.a2_id:pair.a3_id):null,
@@ -308,6 +308,16 @@ export async function deleteTemplate(input){
     removedAssetIds.push(...ids);
   }
   return {deleted:true,templateDeleted:result?.templateDeleted===true,catalogHidden:result?.catalogHidden===true,removedAssetCount:removedAssetIds.length,stableKey};
+}
+
+// Lightweight current-version check: do not fetch the complete project JSON.
+export async function getTemplateMetadata(templateId){
+ const id=encodeURIComponent(requiredText(templateId,'templateId',80));
+ const [row]=await supabaseRequest(`template_projects?select=*&id=eq.${id}&limit=1`);
+ if(!row)throw Object.assign(Error('Template not found'),{statusCode:404,code:'NOT_FOUND'});
+ const [meta]=await supabaseRequest(`template_versions?select=id,thumbnail:project_data->template->thumbnail,project_standard:project_data->template->metadata->isStandard&id=eq.${encodeURIComponent(row.latest_version_id)}&limit=1`);
+ if(!meta)throw Object.assign(Error('Latest version not found'),{statusCode:409,code:'VERSION_MISSING'});
+ return {template:rowToLibraryItem(row,meta.project_standard===true,meta.thumbnail)};
 }
 
 export async function getTemplate(templateId) {
@@ -489,3 +499,4 @@ export async function createThemeProfile(profile) {
   }
   return profile;
 }
+

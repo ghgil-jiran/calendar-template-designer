@@ -1,5 +1,28 @@
 (function(root){
- const signedToMarker=new Map();
+ const clock=()=>root.performance?.now?.()??Date.now();
+ const signedToMarker=new Map(),assetCache=new Map(),assetPending=new Map();
+ let cacheOwner='',cacheBytes=0;
+ const CACHE_LIMIT=128*1024*1024;
+ function cacheSession(){
+  const owner=root.ACDLAdminAuth?.currentUser?.()?.id||accessToken();
+  if(owner!==cacheOwner){assetCache.clear();assetPending.clear();cacheBytes=0;cacheOwner=owner;}
+  if(!owner)throw Object.assign(Error('Master Admin 로그인이 필요합니다.'),{code:'AUTH_REQUIRED'});
+  return owner;
+ }
+ function rememberBlob(id,blob){const old=assetCache.get(id);if(old)cacheBytes-=old.size;assetCache.delete(id);if(blob.size>CACHE_LIMIT)return;assetCache.set(id,blob);cacheBytes+=blob.size;while(cacheBytes>CACHE_LIMIT&&assetCache.size>1){const first=assetCache.keys().next().value;cacheBytes-=assetCache.get(first).size;assetCache.delete(first)}}
+ async function assetBlob(id,{fresh=false}={}){
+  const owner=cacheSession(),cached=assetCache.get(id);
+  if(cached&&!fresh){assetCache.delete(id);assetCache.set(id,cached);return cached}
+  if(!fresh&&assetPending.has(id))return assetPending.get(id);
+  const task=(async()=>{const response=await authenticatedFetch(`/api/template-assets?content=${encodeURIComponent(id)}`,{headers:{Authorization:`Bearer ${accessToken()}`},...(fresh?{cache:'no-store'}:{})});
+   if(!response.ok)throw Object.assign(Error('저장된 이미지 자산을 불러오지 못했습니다.'),{code:'TEMPLATE_ASSET_DOWNLOAD_FAILED',status:response.status});
+   const blob=await response.blob();if(cacheOwner===owner)rememberBlob(id,blob);return blob;
+  })();
+  if(!fresh)assetPending.set(id,task);
+  try{return await task}finally{if(assetPending.get(id)===task)assetPending.delete(id)}
+ }
+ root.ACDLAdminAuth?.onChange?.(()=>{try{cacheSession()}catch(_){}});
+
  let deletedCatalogKeys=[];
  const isRemote=()=>root.ACDL_LOCAL_API_PROXY===true||!['localhost','127.0.0.1',''].includes(root.location?.hostname||'');
  const authenticatedFetch=(...args)=>(root.ACDLAdminAuth?.authorizedFetch||root.fetch.bind(root))(...args);
@@ -11,10 +34,8 @@
   if(!response.ok){if(response.status===401)root.ACDLAdminAuth?.signOut?.();throw Object.assign(new Error((body.error==='INVALID_SESSION'||response.status===401)?'로그인이 만료되었습니다. 편집 내용을 유지한 채 다시 로그인해주세요.':response.status===403?'Master Admin 권한이 필요합니다.':response.status===503?'원격 저장 환경 설정이 필요합니다.':'원격 저장 요청에 실패했습니다.'),{code:body.error||'REMOTE_REQUEST_FAILED',status:response.status})}
   return body;
  }
- async function assetObjectUrl(id){
-  const token=accessToken(),response=await authenticatedFetch(`/api/template-assets?content=${encodeURIComponent(id)}`,{headers:{Authorization:`Bearer ${token}`}});
-  if(!response.ok)throw Object.assign(new Error('저장된 이미지 자산을 불러오지 못했습니다.'),{code:'TEMPLATE_ASSET_DOWNLOAD_FAILED',status:response.status});
-  const objectUrl=root.URL.createObjectURL(await response.blob());signedToMarker.set(objectUrl,`acdl-asset://${id}`);return objectUrl
+ async function assetObjectUrl(id,options){
+  const objectUrl=root.URL.createObjectURL(await assetBlob(id,options));signedToMarker.set(objectUrl,`acdl-asset://${id}`);return objectUrl
  }
  async function assetObjectUrls(ids,{concurrency=4}={}){
   const unique=[...new Set((ids||[]).filter(id=>/^[0-9a-f-]{36}$/i.test(id)))],urls={},failures=[];let next=0;
@@ -23,7 +44,7 @@
   return {urls,failures}
  }
  async function resolveAssetUrls(ids){const unique=[...new Set((ids||[]).filter(id=>/^[0-9a-f-]{36}$/i.test(id)))];if(!unique.length)return {};const result=await request(`/api/template-assets?ids=${encodeURIComponent(unique.join(','))}`);return Object.fromEntries((result.assets||[]).filter(asset=>asset?.id&&asset?.url).map(asset=>[asset.id,asset.url]))}
- function record(item){return {id:item.id,remoteId:item.id,stableKey:item.stableKey,name:item.name,description:item.description,edition:item.edition,state:item.state,isStandard:item.isStandard===true,type:item.productType,template:item.templateKey,thumbnail:item.thumbnail,calendarTypeSize:item.calendarTypeSize,paperCatalog:item.paperCatalog,version:item.latestVersionNumber,updatedAt:item.updatedAt,storage:'supabase',source:'local'}}
+ function record(item){return {id:item.id,remoteId:item.id,stableKey:item.stableKey,name:item.name,description:item.description,edition:item.edition,state:item.state,isStandard:item.isStandard===true,type:item.productType,template:item.templateKey,thumbnail:item.thumbnail,calendarTypeSize:item.calendarTypeSize,paperCatalog:item.paperCatalog,version:item.latestVersionNumber,lastReviewPackage:item.lastReviewPackage,updatedAt:item.updatedAt,storage:'supabase',source:'local'}}
  function visit(value,callback){if(typeof value==='string'){callback(value);return}if(Array.isArray(value)){value.forEach(item=>visit(item,callback));return}if(value&&typeof value==='object')Object.values(value).forEach(item=>visit(item,callback))}
  function replace(value,replacements){if(typeof value==='string')return replacements.get(value)||value;if(Array.isArray(value))return value.map(item=>replace(item,replacements));if(value&&typeof value==='object'){for(const key of Object.keys(value))value[key]=replace(value[key],replacements);return value}return value}
  function legacyStoragePath(value){
@@ -79,50 +100,63 @@
   for(let index=0;index<total;index++)await request('/api/template-assets',{method:'POST',body:JSON.stringify({operation:'original-chunk',uploadId,index,total,data:data.slice(index*partSize,(index+1)*partSize)})});
   return request('/api/template-assets',{method:'POST',body:JSON.stringify({operation:'original-complete',uploadId,total,byteSize,mimeType:match[1]})});
  }
- async function prepareProjectData(projectData,{onProgress,concurrency=4}={}){
+ async function prepareProjectData(projectData,{onProgress,concurrency=4,onPreparedSources}={}){
   root.ACDLSharedMiniCalendar?.normalizePosterProject(projectData);
-  const copy=assertAIDesignIntegrity(materializeAIDesignBackgrounds(await prepareImageOriginals(projectData))),images=new Set();visit(copy,value=>{if(value.startsWith('data:image/'))images.add(value)});const replacements=new Map(signedToMarker);
+  const performanceApi=root.ACDLTemplateSavePerformance,before=projectData.template?.savedPagePreviews?.fingerprintSchema&&performanceApi?await performanceApi.fingerprints(projectData):null;
+  const copy=assertAIDesignIntegrity(materializeAIDesignBackgrounds(await prepareImageOriginals(projectData))),images=new Set();visit(copy,value=>{if(value.startsWith('data:image/'))images.add(value)});const replacements=new Map(signedToMarker),uploaded=new Map();
   const pending=[...images],total=pending.length;let completed=0,next=0;onProgress?.({phase:'assets',completed,total});
-  const worker=async()=>{while(next<total){const index=next++,dataUrl=pending[index],result=await uploadImage(dataUrl);replacements.set(dataUrl,`acdl-asset://${result.asset.id}`);completed+=1;onProgress?.({phase:'assets',completed,total})}};
+  const worker=async()=>{while(next<total){const index=next++,dataUrl=pending[index],result=await uploadImage(dataUrl);replacements.set(dataUrl,`acdl-asset://${result.asset.id}`);uploaded.set(result.asset.id,dataUrl);completed+=1;onProgress?.({phase:'assets',completed,total})}};
   await Promise.all(Array.from({length:Math.min(Math.max(1,Number(concurrency)||1),total||1)},worker));
   const originalIds=new Map();visitOriginals(copy);function visitOriginals(value){if(!value||typeof value!=='object')return;if(value.originalPreserved&&value.assetId&&replacements.has(value.src)){const id=/^acdl-asset:\/\/([0-9a-f-]{36})$/i.exec(replacements.get(value.src))?.[1];if(id)originalIds.set(value.assetId,id)}for(const child of Object.values(value))if(child&&typeof child==='object')visitOriginals(child)}
   const prepared=replace(copy,replacements);
   function portable(value){if(!value||typeof value!=='object')return;if(originalIds.has(value.assetId))value.assetId=originalIds.get(value.assetId);if(value.originalPreserved&&typeof value.src==='string'){const id=/^acdl-asset:\/\/([0-9a-f-]{36})$/i.exec(value.src)?.[1];if(id)value.assetId=id;}for(const child of Object.values(value))if(child&&typeof child==='object')portable(child)}
-  portable(prepared);return assertAIDesignIntegrity(prepared);
+  portable(prepared);await performanceApi?.rebase?.(projectData,prepared,before);onPreparedSources?.(uploaded);return assertAIDesignIntegrity(prepared);
  }
- async function hydrateProjectData(projectData,{onProgress}={}){
+ async function hydrateProjectData(projectData,{onProgress,reuseProject,uploadedSources}={}){
+  const started=clock();
   onProgress?.({phase:'asset-scan',completed:0,total:1});
-  const copy=structuredClone(projectData),ids=new Set(),legacyUrls=new Map();visit(copy,value=>{const match=value.match(/^acdl-asset:\/\/([0-9a-f-]{36})$/i);if(match)ids.add(match[1]);else{const path=legacyStoragePath(value);if(path)legacyUrls.set(value,path)}});if(!ids.size&&!legacyUrls.size){onProgress?.({phase:'asset-resolve',completed:0,total:0});return assertAIDesignIntegrity(materializeAIDesignBackgrounds(copy))}
-  onProgress?.({phase:'asset-resolve',completed:0,total:ids.size+legacyUrls.size});
-  const result=ids.size?await request(`/api/template-assets?ids=${encodeURIComponent([...ids].join(','))}`):{assets:[]},replacements=new Map();
-  await Promise.all((result.assets||[]).map(async asset=>{const marker=`acdl-asset://${asset.id}`,url=await assetObjectUrl(asset.id);replacements.set(marker,url);signedToMarker.set(url,marker)}));
-  if(legacyUrls.size){const paths=[...new Set(legacyUrls.values())],legacy=await request(`/api/template-assets?paths=${paths.map(encodeURIComponent).join(',')}`),byPath=new Map((legacy.assets||[]).map(asset=>[asset.storagePath,asset]));await Promise.all([...legacyUrls].map(async([oldUrl,path])=>{const asset=byPath.get(path);if(!asset)return;const marker=`acdl-asset://${asset.id}`,url=await assetObjectUrl(asset.id);replacements.set(oldUrl,url);signedToMarker.set(url,marker)}))}
+  const copy=structuredClone(projectData),ids=new Set(),legacyUrls=new Map();visit(copy,value=>{const match=value.match(/^acdl-asset:\/\/([0-9a-f-]{36})$/i);if(match)ids.add(match[1]);else{const path=legacyStoragePath(value);if(path)legacyUrls.set(value,path)}});
+  if(ids.size||legacyUrls.size)cacheSession();
+  const replacements=new Map(),reused=new Map();
+  if(reuseProject)visit(reuseProject,value=>{const marker=signedToMarker.get(value);if(marker&&value.startsWith('blob:'))reused.set(marker,value)});
+  let completed=0,downloaded=0,reuseCount=0;const total=ids.size+legacyUrls.size;
+  const progress=()=>onProgress?.({phase:'asset-resolve',completed,total});progress();
+  const resolve=async id=>{const marker=`acdl-asset://${id}`;if(replacements.has(marker))return replacements.get(marker);let url=reused.get(marker);
+   if(url){reuseCount++}else if(uploadedSources?.has(id)){const data=uploadedSources.get(id);try{const response=await root.fetch(data),blob=await response.blob();rememberBlob(id,blob);url=root.URL.createObjectURL(blob);signedToMarker.set(url,marker);reuseCount++}catch(_){}}
+   if(!url){if(!assetCache.has(id))downloaded++;else reuseCount++;url=await assetObjectUrl(id)}
+   replacements.set(marker,url);return url;
+  };
+  const pending=[...ids];let next=0;
+  await Promise.all(Array.from({length:Math.min(6,pending.length)},async()=>{while(next<pending.length){const id=pending[next++];try{await resolve(id)}catch(error){console.warn('Template image asset unavailable',id,error)}completed++;progress()}}));
+  if(legacyUrls.size){const paths=[...new Set(legacyUrls.values())],legacy=await request(`/api/template-assets?paths=${paths.map(encodeURIComponent).join(',')}`),byPath=new Map((legacy.assets||[]).map(asset=>[asset.storagePath,asset]));for(const [oldUrl,path] of legacyUrls){const asset=byPath.get(path);if(asset)replacements.set(oldUrl,await resolve(asset.id));completed++;progress()}}
   const missing=[...ids].filter(id=>!replacements.has(`acdl-asset://${id}`)),missingLegacy=[...legacyUrls].filter(([url])=>!replacements.has(url));if(missing.length||missingLegacy.length)throw Object.assign(new Error(`저장된 이미지 자산 ${missing.length+missingLegacy.length}개를 불러오지 못했습니다.`),{code:'TEMPLATE_ASSETS_MISSING',missingAssetIds:missing,missingStoragePaths:missingLegacy.map(([,path])=>path)});
-  const hydrated=materializeAIDesignBackgrounds(replace(copy,replacements));onProgress?.({phase:'asset-resolve',completed:ids.size+legacyUrls.size,total:ids.size+legacyUrls.size});return assertAIDesignIntegrity(hydrated);
+  const hydrated=materializeAIDesignBackgrounds(replace(copy,replacements));console.info('[template-performance] assets',{total,downloaded,reused:reuseCount,durationMs:Math.round(clock()-started)});return assertAIDesignIntegrity(hydrated);
  }
  async function list(){const body=await request('/api/templates');deletedCatalogKeys=Array.isArray(body.deletedCatalogKeys)?body.deletedCatalogKeys:[];return (body.templates||[]).map(record)}
+ async function metadata(id){return request(`/api/templates?id=${encodeURIComponent(id)}&metadata=1`)}
  async function load(id,{onProgress,deferAssets=false}={}){onProgress?.({phase:'remote',completed:0,total:1});const result=await request(`/api/templates?id=${encodeURIComponent(id)}`);onProgress?.({phase:'remote',completed:1,total:1});if(result?.version?.projectData){const storedProjectData=structuredClone(result.version.projectData),revision=Number(result.version.versionNumber);if(Number.isInteger(revision)&&revision>0){storedProjectData.template||={};storedProjectData.template.remoteVersionNumber=revision;}result.version.storedProjectData=storedProjectData;result.version.projectData=structuredClone(storedProjectData);if(!deferAssets)result.version.projectData=await hydrateProjectData(storedProjectData,{onProgress})}return result}
  async function verifySavedThumbnail(result,expected){
   const templateId=result.template?.id,versionId=result.version?.id,stored=result.version?.projectData?.template?.thumbnail;
   if(!templateId||!versionId||!expected?.dataUrl||stored?.dataUrl!==expected.dataUrl||stored?.pageId!==expected.pageId)throw Object.assign(new Error('저장된 대표 이미지가 생성한 첫 페이지 이미지와 일치하지 않습니다.'),{code:'THUMBNAIL_SAVE_MISMATCH'});
-  const listing=await request('/api/templates'),item=(listing.templates||[]).find(template=>template.id===templateId);
+  const item=(await metadata(templateId)).template;
   if(item?.latestVersionId!==versionId||item?.thumbnail?.dataUrl!==expected.dataUrl)throw Object.assign(new Error('라이브러리가 최신 버전의 대표 이미지를 가리키지 않습니다.'),{code:'THUMBNAIL_LIBRARY_MISMATCH'});
   const match=expected.dataUrl.match(/^acdl-asset:\/\/([0-9a-f-]{36})$/i);
   if(!match)throw Object.assign(new Error('대표 이미지 자산 ID를 확인할 수 없습니다.'),{code:'THUMBNAIL_ASSET_INVALID'});
-  let objectUrl;try{objectUrl=await assetObjectUrl(match[1])}catch(error){throw Object.assign(new Error('저장된 대표 이미지 파일을 불러올 수 없습니다.'),{code:'THUMBNAIL_ASSET_INVALID',cause:error})}
+  let objectUrl;try{objectUrl=await assetObjectUrl(match[1],{fresh:true})}catch(error){throw Object.assign(new Error('저장된 대표 이미지 파일을 불러올 수 없습니다.'),{code:'THUMBNAIL_ASSET_INVALID',cause:error})}
   try{const image=new root.Image();image.src=objectUrl;await image.decode();if(!image.naturalWidth||!image.naturalHeight)throw new Error('Empty thumbnail image')}catch(error){throw Object.assign(new Error('저장된 대표 이미지 파일을 열 수 없습니다.'),{code:'THUMBNAIL_ASSET_INVALID',cause:error})}finally{root.URL.revokeObjectURL(objectUrl)}
  }
  async function savePaperCatalog(templateId,settings){
   return request('/api/templates',{method:'POST',body:JSON.stringify({operation:'save-paper-catalog',templateId,...settings})});
  }
  async function changeState(templateId,state,expectedVersion){return request('/api/templates',{method:'POST',body:JSON.stringify({operation:'change-state',templateId,state,expectedVersion})})}
- async function save(input,options={}){const projectData=input.state==='archived'?structuredClone(input.projectData):await prepareProjectData(input.projectData,options);options.onProgress?.({phase:'version',completed:1,total:1});const result=await request('/api/templates',{method:'POST',body:JSON.stringify({...input,projectData})});if(options.verifyThumbnail)await verifySavedThumbnail(result,projectData.template?.thumbnail);options.onProgress?.({phase:'complete',completed:1,total:1});return result}
+ async function save(input,options={}){const started=clock();let uploadedSources=new Map();const projectData=input.state==='archived'?structuredClone(input.projectData):await prepareProjectData(input.projectData,{...options,onPreparedSources:value=>{uploadedSources=value}});options.onProgress?.({phase:'version',completed:1,total:1});const result=await request('/api/templates',{method:'POST',body:JSON.stringify({...input,projectData})});if(options.verifyThumbnail)await verifySavedThumbnail(result,projectData.template?.thumbnail);options.onProgress?.({phase:'complete',completed:1,total:1});result.uploadedSources=uploadedSources;console.info('[template-performance] remote-save',{uploaded:uploadedSources.size,durationMs:Math.round(clock()-started)});return result}
  async function saveDraft(input){const projectData=await prepareProjectData(input.projectData);return request('/api/template-drafts',{method:'PUT',body:JSON.stringify({...input,projectData})})}
  async function versions(templateId){return request(`/api/template-versions?templateId=${encodeURIComponent(templateId)}`)}
  async function hydrateVersion(version){return version?.projectData?{...version,projectData:await hydrateProjectData(version.projectData)}:version}
  async function restore(templateId,versionId,saveNote){return request('/api/template-restore',{method:'POST',body:JSON.stringify({templateId,versionId,saveNote})})}
  async function packagePreflight(templateId){return request(`/api/template-package-preflight?templateId=${encodeURIComponent(templateId)}`)}
  async function remove({templateId=null,stableKey,hideCatalog=false}){return request('/api/templates',{method:'DELETE',body:JSON.stringify({templateId,stableKey,hideCatalog})})}
- root.ACDLTemplateRemotePersistence=Object.freeze({isRemote,hasSession:()=>Boolean(accessToken()),accessToken,list,load,changeState,savePaperCatalog,save,saveDraft,versions,hydrateVersion,restore,packagePreflight,remove,deletedCatalogKeys:()=>[...deletedCatalogKeys],toLibraryRecord:record,materializeAIDesignBackgrounds,aiDesignIntegrity,assertAIDesignIntegrity,prepareImageOriginals,prepareProjectData,hydrateProjectData,assetObjectUrl,assetObjectUrls,resolveAssetUrls,legacyStoragePath,canonicalAssetSource:src=>signedToMarker.get(src)||src});
+ root.ACDLTemplateRemotePersistence=Object.freeze({isRemote,hasSession:()=>Boolean(accessToken()),accessToken,list,metadata,load,changeState,savePaperCatalog,save,saveDraft,versions,hydrateVersion,restore,packagePreflight,remove,deletedCatalogKeys:()=>[...deletedCatalogKeys],toLibraryRecord:record,materializeAIDesignBackgrounds,aiDesignIntegrity,assertAIDesignIntegrity,prepareImageOriginals,prepareProjectData,hydrateProjectData,assetObjectUrl,assetObjectUrls,resolveAssetUrls,legacyStoragePath,canonicalAssetSource:src=>signedToMarker.get(src)||src});
 })(window);
+
 

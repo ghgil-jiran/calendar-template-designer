@@ -1,4 +1,4 @@
-import { assertInternalAccess, changeTemplateState, deleteTemplate, getTemplate, listDeletedCatalogKeys, listTemplates, readJson, savePaperCatalog, saveVersion, sendError, sendJson, supabaseRequest } from '../server/template-persistence.js';
+import { assertInternalAccess, changeTemplateState, deleteTemplate, getTemplate, getTemplateMetadata, listDeletedCatalogKeys, listTemplates, readJson, savePaperCatalog, saveVersion, sendError, sendJson, supabaseRequest } from '../server/template-persistence.js';
 import { forwardReviewPackage } from '../server/user-service-review-publisher.js';
 import {createHash} from 'node:crypto';
 import {resolvePdfBackgroundPrintSources} from '../server/pdf-background-print-source.js';
@@ -31,7 +31,7 @@ export default async function handler(request, response) {
       if(query.has('printRenderJob')){response.setHeader('Cache-Control','no-store');return sendJson(response,200,await printRenderSource(request.url,request));}
       await assertInternalAccess(request);
       const templateId = query.get('id');
-      if(templateId)return sendJson(response,200,await getTemplate(templateId));
+      if(templateId)return sendJson(response,200,await (query.get('metadata')==='1'?getTemplateMetadata(templateId):getTemplate(templateId)));
       const startedAt=Date.now(),[templates,deletedCatalogKeys]=await Promise.all([listTemplates(),listDeletedCatalogKeys()]);
       console.log('[template-library] remote list loaded',{templateCount:templates.length,deletedCatalogKeyCount:deletedCatalogKeys.length,durationMs:Date.now()-startedAt});
       return sendJson(response,200,{templates,deletedCatalogKeys});
@@ -42,4 +42,5 @@ export default async function handler(request, response) {
     return sendJson(response, 405, { error: 'METHOD_NOT_ALLOWED' });
   } catch (error) { return sendError(response, error); }
 }
+
 

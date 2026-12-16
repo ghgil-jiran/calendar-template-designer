@@ -59,7 +59,8 @@ async function publishedCatalog():Promise<CatalogResponse>{
   if(saved){
    item.coverUrl=null;
    if(saved.schemaVersion==='saved-page-previews.v1'&&saved.editorVersion===item.version){
-    const previewData=await hydrate({pages:saved.pages});
+    const wanted=new Set([1,...item.representativePages,...(item.majorPages||[])].map(n=>record.project_data.book.pageInstances[n-1]?.id));
+    const previewData=await hydrate({pages:saved.fingerprintSchema==='te-page-preview.v1'?(saved.pages||[]).filter((entry:NativeProject)=>wanted.has(entry.pageId)):saved.pages});
     for(const entry of previewData.pages||[]){const index=record.project_data.book.pageInstances.findIndex((p:NativeProject)=>p.id===entry.pageId);if(index>=0&&typeof entry.dataUrl==='string')item.pages[index].imageUrl=entry.dataUrl;}
     if(item.pages[0]?.imageUrl)item.coverUrl=item.pages[0].imageUrl;
    }
@@ -128,6 +129,7 @@ async function publishedSource(id:string,version:number){
  const project=JSON.parse(JSON.stringify(record.project_data,(_key,value)=>typeof value==='string'
   ?value.replace(/^(?:\.\/|\/)?assets\/sample-school\/(jiran-(?:(?:building|flower|logo|song|tree)\.webp|logo-composite\.svg))$/,'/generated/page-runtime/assets/sample-school/$1')
   :value));
+ if(project.template?.savedPagePreviews?.fingerprintSchema==='te-page-preview.v1')delete project.template.savedPagePreviews; // editor cache is not part of customer editing/backup
  return {templateId:id,version,project:await hydrate(project)};
 }
 
