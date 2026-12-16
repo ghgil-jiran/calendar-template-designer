@@ -810,6 +810,27 @@
       ? [x,y,width,height] : null;
   }
 
+  // Convert CSS computed colors to editable standard paint; keep alpha separately.
+  function themeMemoPaint(memo) {
+    if(!memo)return {};
+    const parse=value=>{
+      if(/^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(value||''))return {color:value.slice(0,7),opacity:value.length===9?Math.round(parseInt(value.slice(7),16)/255*100):100};
+      const rgb=String(value||'').match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
+      if(!rgb){
+        const srgb=String(value||'').match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\s*\)$/i);
+        if(!srgb||srgb.slice(1,4).some(v=>Number(v)>1))return null;
+        return {color:'#'+srgb.slice(1,4).map(v=>Math.round(Number(v)*255).toString(16).padStart(2,'0')).join(''),opacity:Math.round(Math.max(0,Math.min(1,Number(srgb[4]??1)))*100)};
+      }
+      if(rgb.slice(1,4).some(v=>Number(v)>255))return null;
+      return {color:'#'+rgb.slice(1,4).map(v=>Number(v).toString(16).padStart(2,'0')).join(''),opacity:Math.round(Math.max(0,Math.min(1,Number(rgb[4]??1)))*100)};
+    };
+    const rule=parse(memo.rule),background=parse(memo.background),style={};
+    if(rule){style.lineColor=rule.color;style.lineOpacity=rule.opacity;}
+    if(Number.isFinite(memo.ruleWidth))style.lineWidth=Math.max(0,Math.min(8,memo.ruleWidth));
+    if(['solid','dashed','dotted','none'].includes(memo.ruleStyle))style.lineStyle=memo.ruleStyle;
+    if(background&&background.opacity>0){style.background=true;style.backgroundColor=background.color;style.backgroundOpacity=background.opacity;}
+    return style;
+  }
   const themeShapeTypes = new Set(['line','rect','rounded','circle','ellipse','triangle','diamond',
     'pentagon','hexagon','octagon','star','heart','cross','speech','ribbon','cloud','arch']);
 
@@ -1305,7 +1326,7 @@
         }
         const received=objects.get(memoSlot.slotId);
         const lines=received?.lines??memoSlot.lines;
-        add('memo','memo',bounds,{memoLayout:'lines',title:'',hideTitle:Number.isInteger(lines),lineCount:lines??6,
+        add('memo','memo',bounds,{memoLayout:'lines',title:'',hideTitle:Number.isInteger(lines),lineCount:lines??6,style:themeMemoPaint(received?.themeMemo),
           ...origin(memoSlot)});
       }
       const strip = slots.find(slot => slot.role === 'date-strip');
@@ -1417,7 +1438,7 @@
         if(native.monthSource!=='page')notes.push('현재 면의 월과 연결되지 않았습니다.');
         if([1,2].includes(source.sourceDisplay?.dateRows))notes.push('날짜 줄 수 매칭 없음 · TE 기본 띠력 스타일을 사용합니다.');
       }
-      if(expectedType==='memo'&&source.themeMemo)notes.push('미리보기 메모 줄 위치와 색 매칭 없음 · TE 메모 스타일을 사용합니다.');
+      if(expectedType==='memo'&&source.themeMemo)notes.push('메모 줄 위치는 TE 표준 균등 간격으로 매칭합니다.');
       if(expectedType==='memo'&&Number.isInteger(source.lines)&&native.lineCount!==source.lines)
         notes.push(`메모 줄 수가 다릅니다 (${source.lines} → ${native.lineCount??'미지정'}).`);
     }

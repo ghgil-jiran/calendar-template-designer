@@ -3,6 +3,9 @@ import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import '../apps/designer-studio/project-document.js';
+import '../apps/designer-studio/shared-page-object-model.js';
+import '../apps/designer-studio/shared-screen-schedule.js';
+import '../apps/designer-studio/inspector-graphic.js';
 import '../apps/designer-studio/calendar-domain-bridge.js';
 import '../apps/designer-studio/scheduler-template-layouts.js';
 import '../apps/designer-studio/page-composition-runtime.js';
@@ -112,4 +115,42 @@ test('memo heading typography is editable and shared without replacing monthly t
  assert.equal(composition.propagateMemoHeadingStyle(draft,fronts[2],memo(fronts[2]),matches),11);
  assert.deepEqual(headings.map(e=>({text:e.content,frame:[e.x,e.y,e.width,e.height]})),originals);
  for(const heading of headings)for(const [key,value] of Object.entries(style))assert.equal(heading.style[key],value);
+});
+
+test('TC measured memo colors become editable standard paint and survive serialization',()=>{
+ const preset=gallery.find(p=>p.set_id==='theme-bundle-korea-small-cities'),initial=engine.withDesignSpec(preset);
+ const page=initial.design_spec.pages.find(p=>p.pageRole==='month-front'),note=page.editorObjects.find(o=>o.type==='memo');
+ const themeMemo={background:'rgb(234, 239, 239)',rule:'rgba(35, 33, 30, 0.2)',ruleWidth:1,ruleStyle:'dashed',positions:[51,65,79,93]};
+ const design=engine.withDesignSpec(initial,{keepImagePlan:true,measured:{[page.pageIndex]:{[note.slotId]:{x:66,y:16,width:30,height:24}}},presentations:{[page.pageIndex]:{[note.slotId]:{themeMemo,lines:4}}}});
+ const draft=makeDraft(design);
+ const target=model.mapDeskThemePages(draft,design.design_spec).find(x=>x.source.pageIndex===page.pageIndex).target;
+ const memo=draft.book.elementsByPage[target.id].find(e=>e.themeOrigin?.slotId===note.slotId);
+ assert.equal(memo.lineCount,4);assert.equal(memo.style.lineColor,'#23211e');assert.equal(memo.style.lineOpacity,20);assert.equal(memo.style.lineStyle,'dashed');assert.equal(memo.style.backgroundColor,'#eaefef');
+ const reopened=JSON.parse(JSON.stringify(memo)),paint=globalThis.ACDLPageObjectModel;
+ assert.match(paint.renderPlanLines(reopened),/1px dashed rgba\(35,33,30,0.2\)/);
+ reopened.style={...reopened.style,lineColor:'#334455',lineOpacity:100,lineWidth:2,lineStyle:'dotted',background:false};
+ assert.match(paint.renderPlanLines(reopened),/2px dotted #334455/);
+ assert.match(paint.renderPlanLines(reopened),/background:transparent/);
+ assert.equal((paint.renderPlanLines({...reopened,lineCount:0}).match(/data-print-rule/g)||[]).length,0);
+});
+test('page background edits win while unedited TC gradient is preserved',()=>{
+ const paint=globalThis.ACDLPageObjectModel;
+ const page={overrides:{themeBackgroundCss:'linear-gradient(90deg, #112233, #abcdef)',pageBackgroundColor:'#112233'}};
+ assert.equal(paint.resolvePageBackground(page),page.overrides.themeBackgroundCss);
+ page.overrides.pageBackgroundColor='#ffcc33';page.overrides.pageBackgroundEdited=true;
+ assert.equal(paint.resolvePageBackground(JSON.parse(JSON.stringify(page))),'#ffcc33');
+ assert.equal(paint.resolvePageBackground({overrides:{themeBackgroundCss:'url(evil)'}},'#abcdef'),'#abcdef');
+});
+test('annual lined scheduler uses independent recording and card border colors',()=>{
+ const element={scheduleLayoutType:'schedule-lined-grid',style:{lineColor:'#333333',recordLineColor:'#224466',recordLineWidth:2,recordLineStyle:'dashed',monthBorderWidth:1}};
+ const html=globalThis.ACDLSharedSchedule.renderYearScheduleMarkup({groups:[{year:2027,month:1,items:[]}]},element,2027);
+ assert.match(html,/border-bottom:2px dashed #224466/);
+ assert.match(html,/border:1px solid #333333/);
+});
+test('imported rectangle fill updates independently of page color',()=>{
+ const item={type:'shape',role:'background-decoration',shapeType:'rect',style:{fill:'#aabbcc',stroke:'#333333',strokeWidth:0}};
+ const page={overrides:{pageBackgroundColor:'#eeeeee'}};
+ globalThis.ACDLInspectorGraphic.apply(item,'style',{fill:'#445566',stroke:'#333333',strokeWidth:0});
+ assert.equal(JSON.parse(JSON.stringify(item)).style.fill,'#445566');
+ assert.equal(page.overrides.pageBackgroundColor,'#eeeeee');
 });

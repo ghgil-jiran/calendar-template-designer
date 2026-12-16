@@ -197,7 +197,7 @@
     });
     return {
       layout, title,
-      lineCount: bounded(element?.lineCount, 8, 3, 20),
+      lineCount: bounded(element?.lineCount, 8, 0, 20),
       weekCount: bounded(element?.weekCount, 5, 1, 5),
       itemCount: bounded(element?.itemCount, 6, 1, 20),
       showMemo: element?.showMemo !== false,

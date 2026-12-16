@@ -990,12 +990,14 @@ body[data-import-review]>:not(#themeImportPanel){display:none!important}
                                     treatment:font.includes('Georgia')?'serif':undefined,ink:text.getAttribute('fill'),
                                     weight:Number(text.getAttribute('font-weight')),align:'center',natural:true}};
                             }
-                            if(node.hasAttribute('data-theme-note')){
-                                const rules=[...node.querySelectorAll('[data-theme-note-rule]')];
+                            if(node.hasAttribute('data-theme-note')||id.endsWith('.memo')){
+                                const rules=[...node.querySelectorAll(node.hasAttribute('data-theme-note')?'[data-theme-note-rule]':':scope > .border-b')];
                                 const css=getComputedStyle(node);
-                                presentations[number][id]={...presentations[number][id],lines:rules.length,themeMemo:{
+                                if(rules.length)presentations[number][id]={...presentations[number][id],lines:rules.length,themeMemo:{
                                     background:css.backgroundColor,border:css.borderTopColor,
                                     rule:rules[0]?getComputedStyle(rules[0]).borderBottomColor:null,
+                                    ruleWidth:rules[0]?parseFloat(getComputedStyle(rules[0]).borderBottomWidth):undefined,
+                                    ruleStyle:rules[0]?getComputedStyle(rules[0]).borderBottomStyle:undefined,
                                     positions:rules.map(rule=>pct(rule.getBoundingClientRect().bottom-inner.top,inner.height))
                                 }};
                             }

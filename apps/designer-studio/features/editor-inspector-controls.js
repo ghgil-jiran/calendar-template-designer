@@ -105,3 +105,55 @@
   return result;
  };
 })();
+
+/* TE inspector presentation policy. Nodes, IDs and existing save handlers stay intact. */
+(()=>{
+ const remembered=new Map();
+ const panelNames={content:'내용과 표시',design:'스타일',layout:'위치와 크기',data:'데이터 연결',permission:'편집 권한'};
+ const groupSelectors='.inspector-group,.text-effect-group,.section';
+ const directHeading=group=>[...group.children].find(node=>node.matches('.inspector-group-title,.text-effect-heading,strong,legend,h3,h4'));
+ const previous=renderInspector;
+ renderInspector=function(){
+  const result=previous.apply(this,arguments);
+  if(appMode!=='designer')return result;
+  const inspector=document.getElementById('inspector'),item=sourceElement();
+  if(!inspector)return result;
+  const kind=item?[item.type,item.memoLayout||item.shapeType||item.displayMode||''].join(':'):monthTitleEditing?'month-title':calendarEditing?'calendar-grid':'page:'+selectedPage()?.role;
+  for(const panel of inspector.querySelectorAll('[data-panel]')){
+   const tab=panel.dataset.panel,occurrences=new Map();
+   let topIndex=0;
+   for(const group of panel.querySelectorAll(groupSelectors)){
+    if(group.matches('details,.master-apply-card,.hint,.inspector-tab-empty')||group.closest('details')||group.querySelector(':scope > .inspector-fold-toggle'))continue;
+    if(!group.querySelector('input,select,textarea,button'))continue;
+    const heading=directHeading(group);
+    if(!heading&&group.querySelector('.inspector-group,.text-effect-group,.section'))continue;
+    // Do not hide scope labels, notices or entire multi-group panels.
+    if(!heading&&!group.matches('.inspector-group,.section'))continue;
+    const title=heading?(heading.querySelector('span,strong')?.textContent||heading.textContent).trim():panelNames[tab]||'설정';
+    if(!title)continue;
+    const nested=!!group.parentElement.closest(groupSelectors),signature=kind+':'+tab+':'+title;
+    const ordinal=(occurrences.get(signature)||0)+1;occurrences.set(signature,ordinal);
+    const key=signature+':'+ordinal;
+    const button=document.createElement('button');button.type='button';button.className='inspector-fold-toggle';
+    button.textContent=title;
+    const headingHasControls=heading?.querySelector('input,select,button,textarea');
+    if(heading&&!headingHasControls)heading.classList.add('inspector-fold-original');
+    group.classList.add('inspector-fold-group');
+    group.prepend(button);
+    const advanced=/그림자|외곽선|글자 효과|정렬과 간격|가장자리|고급/.test(title);
+    const defaultOpen=nested?!advanced:topIndex++===0||/기록선과 배경/.test(title);
+    const setOpen=open=>{group.classList.toggle('inspector-fold-closed',!open);button.setAttribute('aria-expanded',String(open));};
+    setOpen(remembered.get(key)??defaultOpen);
+    button.addEventListener('click',()=>{const open=button.getAttribute('aria-expanded')!=='true';remembered.set(key,open);setOpen(open);});
+   }
+  }
+  // Reopen a collapsed group when validation needs to focus an invalid input.
+  return result;
+ };
+ const inspector=document.getElementById('inspector');
+ inspector?.addEventListener('invalid',event=>{
+  for(let node=event.target;node&&node!==inspector;node=node.parentElement){
+   if(node.classList?.contains('inspector-fold-closed'))node.querySelector(':scope > .inspector-fold-toggle')?.click();
+  }
+ },true);
+})();

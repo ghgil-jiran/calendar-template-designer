@@ -3,6 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const cases = [
+  ['tests/theme-page-month-binding.test.mjs', 'TC measured memo colors become editable standard paint and survive serialization'],
+  ['tests/theme-page-month-binding.test.mjs', 'page background edits win while unedited TC gradient is preserved'],
+  ['tests/theme-page-month-binding.test.mjs', 'annual lined scheduler uses independent recording and card border colors'],
+  ['tests/theme-page-month-binding.test.mjs', 'imported rectangle fill updates independently of page color'],
   ['tests/theme-page-month-binding.test.mjs', 'every transferred monthly heading retains its appearance and becomes page relative'],
   ['tests/theme-page-month-binding.test.mjs', 'Korean compound headings retain the imported frame and follow the page month'],
   ['tests/theme-page-month-binding.test.mjs', 'month formats, legacy bindings, missing data and explicitly fixed text'],

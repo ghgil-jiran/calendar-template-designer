@@ -153,11 +153,30 @@
   }
   return project;
  }
- function renderPlanLines(element){
-  const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),s=element.style||{},line=/^#[0-9a-f]{3,8}$/i.test(s.lineColor||'')?s.lineColor:'#d7dce5',count=Math.max(0,Math.min(20,Number(element.lineCount??4)));
-  return '<div class="widget-memo editable-plan-lines" style="border:0;border-radius:0;background:transparent;padding:4px;height:100%;box-sizing:border-box"><div style="position:relative;height:100%">'+Array.from({length:count},(_,i)=>'<span data-print-rule="'+(i+1)+'" style="position:absolute;left:0;right:0;top:'+((i+1)/count*100)+'%;border-bottom:1px solid '+escape(line)+'"></span>').join('')+'</div></div>';
+ // A designer's saved page color takes priority over an imported visual background.
+ function resolvePageBackground(page,fallback='#ffffff'){
+  const o=page?.overrides||{},explicit=/^#[0-9a-f]{6}$/i.test(o.pageBackgroundColor||'')?o.pageBackgroundColor:null;
+  const theme=o.themeBackgroundCss,validTheme=typeof theme==='string'&&theme.length<2048&&/^[a-z0-9 ,.()%#/+-]+$/i.test(theme)&&!/url\s*\(/i.test(theme);
+  return explicit&&o.pageBackgroundEdited===true?explicit:validTheme?theme:explicit||fallback;
  }
-
+ // Standard writing-line paint is shared by authoring, customer runtime and print.
+ function memoLinePaint(element, fallback='#d7dce5'){
+  const s=element?.style||{},color=(v,d)=>/^#[0-9a-f]{6}$/i.test(v||'')?v:d;
+  const n=(v,d,min,max)=>v==null||!Number.isFinite(Number(v))?d:Math.max(min,Math.min(max,Number(v)));
+  const lineColor=color(s.lineColor,fallback),lineOpacity=n(s.lineOpacity,100,0,100),lineWidth=n(s.lineWidth,1,0,8);
+  const lineStyle=['solid','dashed','dotted','none'].includes(s.lineStyle)?s.lineStyle:'solid';
+  const backgroundColor=color(s.backgroundColor,'#ffffff'),backgroundOpacity=n(s.backgroundOpacity,100,0,100);
+  const rgba=(hex,opacity)=>opacity===100?hex:'rgba('+[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(',')+','+opacity/100+')';
+  const legacyColor=/^#[0-9a-f]{3,8}$/i.test(s.lineColor||'')&&!/^#[0-9a-f]{6}$/i.test(s.lineColor)?s.lineColor:null;
+  return {lineColor,lineOpacity,lineWidth,lineStyle,backgroundColor,backgroundOpacity,background:s.background===true,
+   ruleCss:'border-bottom:'+(lineStyle==='none'?0:lineWidth)+'px '+(lineStyle==='none'?'solid':lineStyle)+' '+(legacyColor||rgba(lineColor,lineOpacity))+';background:transparent;height:0',
+   backgroundCss:s.background===true?rgba(backgroundColor,backgroundOpacity):'transparent'};
+ }
+ function renderPlanLines(element){
+  const paint=memoLinePaint(element),count=Math.max(0,Math.min(20,Math.round(Number(element.lineCount??4)||0)));
+  return '<div class="widget-memo editable-plan-lines" style="border:0;border-radius:0;background:'+paint.backgroundCss+';padding:4px;height:100%;box-sizing:border-box"><div style="position:relative;height:100%">'+Array.from({length:count},(_,i)=>'<span data-print-rule="'+(i+1)+'" style="position:absolute;left:0;right:0;top:'+((i+1)/count*100)+'%;'+paint.ruleCss+'"></span>').join('')+'</div></div>';
+ }
+ 
  // Contact display order is independent of input-row order. Keep complete
  // label/number pairs together and let the authored frame decide line breaks.
  function schoolContactItems(input){
@@ -182,6 +201,6 @@
   const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   return '<div class="school-contact-list" style="display:flex;flex-wrap:wrap;justify-content:inherit;align-content:flex-start;column-gap:.8em;row-gap:0;width:100%;min-width:0;white-space:normal">'+items.map(item=>'<span class="school-contact-item" style="display:inline-block;white-space:nowrap">'+'<strong style="font-weight:700">'+escape(item.label)+'</strong>&nbsp;'+escape(item.value)+'</span>').join('')+'</div>';
  }
- root.ACDLPageObjectModel=Object.freeze({version:'1.1.0',normalizeProject,normalizeWallSampleA,updateBoundSchoolImage,updateSchoolSymbolMetadata,schoolText,connectSymbolText,splitCoverYear,coverYearText,monthText,renderPlanLines,schoolContactItems,schoolContactsText,renderSchoolContacts});
+ root.ACDLPageObjectModel=Object.freeze({version:'1.1.0',normalizeProject,normalizeWallSampleA,updateBoundSchoolImage,updateSchoolSymbolMetadata,schoolText,connectSymbolText,splitCoverYear,coverYearText,monthText,resolvePageBackground,memoLinePaint,renderPlanLines,schoolContactItems,schoolContactsText,renderSchoolContacts});
 })(globalThis);
 

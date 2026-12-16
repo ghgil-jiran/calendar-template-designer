@@ -721,3 +721,14 @@ body:has(.page.poster[data-wall-sample="a"]) #inspector label:has(>input[type="c
 #settingsScheduleMount .schedule-table td:last-child { white-space: nowrap; }
 #settingsScheduleMount .paste-schedule textarea { display: block; width: 100%; margin: 8px 0; }
 #settingsScheduleMount .field-error { color: #a02525; }
+
+/* Collapsible inspector groups: preserve all original forms and actions. */
+#inspector .inspector-fold-group{min-width:0}
+#inspector .inspector-fold-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;width:100%;min-height:34px;padding:8px 10px;border:1px solid #dbe2ea;border-radius:7px;background:#f4f6f9;color:#17263a;font-size:13px;font-weight:650;cursor:pointer;margin:0 0 9px}
+#inspector .inspector-fold-toggle::after{content:"";width:7px;height:7px;flex:none;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:3px}
+#inspector .inspector-fold-toggle[aria-expanded="false"]::after{transform:rotate(-45deg)}
+#inspector .inspector-fold-group>.inspector-fold-original{display:none!important}
+#inspector .inspector-fold-group.inspector-fold-closed>:not(.inspector-fold-toggle){display:none!important}
+#inspector .inspector-fold-group.inspector-fold-closed>.inspector-fold-toggle{margin-bottom:0}
+#inspector .text-effect-group>.inspector-fold-toggle{background:#fff;font-size:12px}
+#inspector .inspector-fold-group.is-dirty>.inspector-fold-toggle{border-color:#2563eb}

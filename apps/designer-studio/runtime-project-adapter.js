@@ -73,7 +73,7 @@
     const sourcePageId=page.sourcePageId||page.id,master=project.template.masterElements?.[page.masterId]||[],pageElements=project.book.elementsByPage||{},local=Object.prototype.hasOwnProperty.call(pageElements,page.id)?pageElements[page.id]:(pageElements[sourcePageId]||[]),visibleElements=root.ACDLPageCompositionRuntime.visibleElements(page,master,local),objects=visibleElements.map((element,objectIndex)=>legacyObject(element,size.width,size.height,objectIndex,project,page));
     const surfaceRole=String(page.surfaceRole||page.role||'page'),contentPurpose=String(page.contentPurpose||page.semanticPageRole||page.packageRole||'');
     const fill=page.overrides?.pageBackgroundColor;
-    const background=['monthly-front','monthly-back'].includes(surfaceRole)&&/^#[0-9a-f]{6}$/i.test(fill??'')?{fill}:{};
+    const background=(page.overrides?.pageBackgroundEdited===true||['monthly-front','monthly-back'].includes(surfaceRole))&&/^#[0-9a-f]{6}$/i.test(fill??'')?{fill}:{};
     const hasExplicitCalendar=objects.some(object=>['calendar','calendar-grid'].includes(object.type)||object.role==='current-calendar');
     if((surfaceRole==='monthly-front'||contentPurpose==='monthly-calendar')&&!hasExplicitCalendar){
      const region=page.overrides?.calendarRegion||project.template.masters?.calendar?.calendarRegionsByType?.[project.productType.category]||project.template.masters?.calendar?.calendarRegion||{x:5,y:16,width:90,height:79};

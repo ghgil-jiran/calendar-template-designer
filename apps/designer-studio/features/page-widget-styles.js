@@ -6,7 +6,7 @@
   const candidates=allVisibleElements().filter(e=>e.type==='year-calendar');if(candidates.length!==1)return null;const annual=candidates[0];
   return (project.book.elementsByPage[selectedPage().id]||[]).find(e=>e.id===annual.id)||(project.template.masterElements[selectedPage().masterId]||[]).find(e=>e.id===annual.id)||null;
  }
- const limits={dateScale:[60,200,5],titleScale:[60,200,5],dateSize:[3,36,.5],titleSize:[3,72,.5],fontSize:[3,72,.5],lineHeight:[.8,4,.05],monthBorderWidth:[0,8,.5],containerBorderWidth:[0,8,.5],scheduleRowsPerMonth:[1,12,1],scheduleGap:[0,30,1],noteSize:[3,72,.5]};
+ const limits={dateScale:[60,200,5],titleScale:[60,200,5],dateSize:[3,36,.5],titleSize:[3,72,.5],fontSize:[3,72,.5],lineHeight:[.8,4,.05],monthBorderWidth:[0,8,.5],containerBorderWidth:[0,8,.5],scheduleRowsPerMonth:[1,12,1],scheduleGap:[0,30,1],noteSize:[3,72,.5],recordLineWidth:[0,8,.1]};
  const input=(key,label,type,value)=>`<label>${label}<input data-page-style="${key}" type="${type}" ${type==='number'?`min="${limits[key][0]}" max="${limits[key][1]}" step="${limits[key][2]}"`:''} value="${escape(value)}"></label>`;
  const select=(key,label,value,options)=>`<label>${label}<select data-page-style="${key}">${options.map(([id,name])=>`<option value="${escape(id)}" ${String(value)===String(id)?'selected':''}>${escape(name)}</option>`).join('')}</select></label>`;
  function addPlannerStyles(panel,item){
@@ -68,6 +68,7 @@
    if(yearly){
     html+=select('yearScheduleLayout','연간 스케줄러 구성',item.scheduleLayoutType||'schedule-open-grid',[['schedule-open-grid','기본 열린 격자'],['schedule-month-cards','월별 카드'],['schedule-vertical-groups','세로 그룹'],['schedule-horizontal-groups','가로 그룹'],['schedule-lined-grid','월별 일정·메모 밑줄형']]);
     html+=input('scheduleRowsPerMonth','월별 줄 수 (밑줄형)','number',s.scheduleRowsPerMonth??3)+input('scheduleGap','월 간격 (밑줄형)','number',s.scheduleGap??8)+select('monthLabelStyle','월 제목 표시 (밑줄형)',s.monthLabelStyle||'number-ko',[['number-ko','3월'],['number-en','3월 MAR']])+input('noteSize','월별 설명 글자 크기 (밑줄형)','number',s.noteSize??s.fontSize??8)+input('noteColor','월별 설명 색','color',s.noteColor||s.color||'#17202e');
+    html+=input('recordLineColor','기록선 색 (밑줄형)','color',s.recordLineColor||s.lineColor||'#cbd4c8')+input('recordLineWidth','기록선 굵기 (px)','number',s.recordLineWidth??1)+select('recordLineStyle','기록선 종류',s.recordLineStyle||'solid',[['solid','실선'],['dashed','파선'],['dotted','점선'],['none','없음']]);
     html+='<details><summary>월별 설명 편집 (밑줄형)</summary>'+Array.from({length:12},(_,i)=>'<label>'+(i+1)+'월<input type="text" data-schedule-note="'+(i+1)+'" value="'+escape(s.scheduleMonthNotes?.[i+1]??'')+'"></label>').join('')+'</details>';
    }
    html+=input('fontSize','일정 글자 크기 (px)','number',s.fontSize??item.fontSize??8)+select('fontWeight','글자 굵기',s.fontWeight||400,[[400,'보통'],[500,'중간'],[700,'굵게']])+input('color','일정 글자색','color',s.color||'#17202e')+input('lineHeight','행간','number',s.lineHeight??1.3);
