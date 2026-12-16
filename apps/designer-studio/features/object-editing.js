@@ -399,7 +399,7 @@ function renderSampleAssetLibrary(){renderResourceAssetManager();renderRegistere
 let editorImageLibraryTab="school",editorImageLibrarySelectedId=null;
 function renderRegisteredAssetLibrary(){
  const section=el("registeredAssetSection"),grid=el("registeredAssetGrid");if(!section||!grid||!project)return;
- const library=window.ACDLTEImageLibrary,assets=library.entries(project,editorImageLibraryTab);
+ const library=window.ACDLTEImageLibrary,assets=library.entries(project,editorImageLibraryTab),used=library.usedImageIds(project,assets);
  const repair=el("repairThemePhotoRights"),pending=window.ACDLProjectDocument.themePhotoRepairCandidates(project).length;
  if(repair){repair.classList.toggle("hidden",!pending);repair.textContent=`TC 사진 교체 권한 보완 (${pending}개)`;}
 
@@ -410,10 +410,12 @@ function renderRegisteredAssetLibrary(){
  grid.replaceChildren();
  if(!assets.length){const empty=document.createElement("p");empty.className="resource-description te-image-empty";empty.textContent="등록된 이미지가 없습니다. ‘이미지 추가’로 등록하세요.";grid.append(empty);return;}
  for(const asset of assets){
-  const card=document.createElement("button");card.type="button";card.className="registered-asset-card te-image-card";card.dataset.libraryImageId=asset.id;card.draggable=true;card.setAttribute("aria-pressed",String(asset.id===editorImageLibrarySelectedId));card.title=asset.name;
+  const card=document.createElement("button");card.type="button";card.className="registered-asset-card te-image-card";card.dataset.libraryImageId=asset.id;card.draggable=true;card.setAttribute("aria-pressed",String(asset.id===editorImageLibrarySelectedId));card.title=asset.name+(used.has(asset.id)?" · 사용 중":"");
   const image=document.createElement("img");image.src=asset.thumbnail;image.alt=asset.name;image.draggable=false;image.loading="lazy";
   const label=document.createElement("strong");label.textContent=asset.name;
-  card.append(image,label);
+  const thumb=document.createElement("span");thumb.className="te-image-thumb";thumb.append(image);
+  if(used.has(asset.id)){const badge=document.createElement("small");badge.className="te-image-used";badge.textContent="사용";badge.setAttribute("aria-label","템플릿에서 사용 중");thumb.append(badge);}
+  card.append(thumb,label);
   if(asset.category==="school"){const role=document.createElement("span");role.textContent=semanticRoleLabel(asset.role);card.append(role);}
   card.addEventListener("click",()=>{editorImageLibrarySelectedId=asset.id;for(const other of grid.querySelectorAll("[data-library-image-id]"))other.setAttribute("aria-pressed",String(other===card));});
   card.addEventListener("dragstart",event=>{editorImageLibrarySelectedId=asset.id;event.dataTransfer.setData(library.MIME,asset.id);event.dataTransfer.effectAllowed="copy";document.body.classList.add("te-image-dragging");});

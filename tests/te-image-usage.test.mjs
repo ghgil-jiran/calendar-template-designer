@@ -1,0 +1,56 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const load=path=>readFileSync(new URL('../apps/designer-studio/'+path,import.meta.url),'utf8');
+const context=vm.createContext({window:{},console});context.globalThis=context.window;
+vm.runInContext(load('shared-screen-composition.js'),context);
+vm.runInContext(load('te-image-library.js'),context);
+const lib=context.window.ACDLTEImageLibrary;
+const photo=(id)=>({id:'editor-photo.'+id,assetId:id,origin:'editor-monthly-photo',src:'image:'+id,previewSrc:'preview:'+id});
+const make=()=>({template:{resources:{assets:[photo('a'),photo('b')],sampleAssets:[{id:'logo',role:'school-logo',image:'logo-png'}]},masterElements:{m:[]}},book:{school:{profile:{logo:{assetId:'logo',image:'logo-png'}}},pageInstances:[{id:'p1',masterId:'m'},{id:'p2',masterId:'m'}],elementsByPage:{p1:[],p2:[]}}});
+const used=p=>Array.from(lib.usedImageIds(p)).sort();
+test('registration alone is unused; drop, reuse on another page, replace/delete and undo follow actual placement',()=>{
+ const p=make(),a=lib.find(p,'editor-photo.a'),b=lib.find(p,'editor-photo.b');
+ const frame={id:'f',type:'image-frame',image:{}},image={id:'i',type:'image'};
+ assert.deepEqual(used(p),[]);
+ p.book.elementsByPage.p1.push(frame);lib.apply(p,frame,a);
+ assert.deepEqual(used(p),[a.id]);
+ p.book.elementsByPage.p2.push(image);lib.apply(p,image,a);
+ lib.apply(p,frame,b);assert.deepEqual(used(p),[a.id,b.id]);
+ const undo=JSON.parse(JSON.stringify(p));
+ p.book.elementsByPage.p2=[];assert.deepEqual(used(p),[b.id]);
+ assert.deepEqual(used(undo),[a.id,b.id]);
+ p.book.elementsByPage.p1=[];assert.deepEqual(used(p),[]);
+});
+test('master overrides, hidden objects, unused masters and replaced compositions do not count',()=>{
+ const p=make(),a=lib.find(p,'editor-photo.a'),master={id:'m1',type:'image-frame',image:{}};
+ p.template.masterElements.m.push(master);lib.apply(p,master,a);
+ assert.deepEqual(used(p),[a.id]);
+ p.book.elementsByPage.p1.push({id:'override',shadowOfMasterElementId:'m1',type:'image-frame',image:{}});
+ assert.deepEqual(used(p),[a.id]);
+ p.book.pageInstances[1].schedulerLayout={replaceMasterContent:true};
+ assert.deepEqual(used(p),[]);
+ p.book.pageInstances[1].schedulerLayout=undefined;master.hidden=true;
+ p.template.masterElements.unused=[{type:'image',src:a.src}];
+ assert.deepEqual(used(p),[]);
+});
+test('school images, portable sources, stale asset IDs and identical thumbnails resolve safely',()=>{
+ const p=make(),a=lib.find(p,'editor-photo.a'),b=lib.find(p,'editor-photo.b');
+ p.book.elementsByPage.p1.push({type:'semantic-object',role:'school-logo',binding:'school.profile.logo',sampleContent:{image:'logo-png',assetId:'logo'}});
+ p.book.elementsByPage.p2.push({type:'image-frame',image:{src:b.previewSrc,assetId:a.assetId}});
+ assert.deepEqual(used(p),[b.id,'logo']);
+ p.book.elementsByPage.p2[0].image.src='blob:loaded';
+ context.window.ACDLTemplateRemotePersistence={canonicalAssetSource:s=>s==='blob:loaded'?b.src:s};
+ assert.deepEqual(used(JSON.parse(JSON.stringify(p))),[b.id,'logo']);
+ p.book.elementsByPage.p2[0].image.src='other-file';assert.deepEqual(used(p),['logo']);
+ p.book.elementsByPage.p1=[];assert.deepEqual(used(p),[]);
+});
+test('sidebar marks usage like UE and leaves used assets draggable',()=>{
+ const ui=load('features/object-editing.js'),layout=load('features/object-editing-workspace-layout-v38.js'),css=load('te-insert-sidebar.css');
+ assert.match(ui,/library\.usedImageIds\(project,assets\)/);
+ assert.match(ui,/badge\.textContent="사용"/);
+ assert.match(ui,/card\.draggable=true/);
+ assert.match(layout,/if\(!panels\.images\.classList\.contains\('hidden'\)\)renderRegisteredAssetLibrary\(\)/);
+ assert.match(css,/\.te-image-used\{position:absolute;bottom:3px;right:3px/);
+});

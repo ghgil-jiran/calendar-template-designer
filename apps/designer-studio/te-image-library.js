@@ -23,6 +23,47 @@
   const match=/^school\.profile\.(logo|building|song|tree|flower)(?:\.image)?$/.exec(binding);
   return match?.[1]||(!binding?keyOf(item.role):null);
  }
+ // Derived from the actual visible page composition, never from upload history.
+ function usedImageIds(project,assets=[...entries(project,'school'),...entries(project,'sample')]){
+  const used=new Set(),byId=new Map(),bySource=new Map();
+  const canonical=value=>typeof value==='string'&&value?(root.ACDLTemplateRemotePersistence?.canonicalAssetSource?.(value)||value):'';
+  const add=(map,key,asset)=>{if(!key)return;const set=map.get(key)||new Set();set.add(asset.id);map.set(key,set);};
+  for(const asset of assets){
+   for(const id of [asset.id,asset.assetId])add(byId,id,asset);
+   for(const source of [asset.src,asset.thumbnail,asset.previewSrc])add(bySource,canonical(source),asset);
+  }
+  const book=project?.book||{},masters=project?.template?.masterElements||{},pages=book.pageInstances||[];
+  const composition=root.ACDLPageCompositionRuntime||root.ACDLSharedScreenComposition;
+  function mark(item){
+   if(!item||!['image','image-frame','semantic-object'].includes(item.type)||item.visible===false||item.hidden===true)return;
+   const image=item.image||{},sample=item.sampleContent||{},key=schoolKey(item),profile=key&&book.school?.profile?.[key];
+   let src,ids;
+   if(item.type==='semantic-object'){
+    if(item.role==='school-motto')return;
+    src=sample.image||(!item.sampleContent?profile?.image:'');
+    ids=[sample.assetId,item.sampleAssetId,...(!item.sampleContent?[profile?.assetId]:[])];
+   }else{
+    src=item.type==='image-frame'?(image.src||item.src):(item.src||image.src);
+    ids=[image.assetId,item.assetRef?.id,item.assetId,item.sampleAssetId];
+    if(!src){
+     src=root.ACDLProjectAssetResolver?.elementSource?.(project,item)||profile?.image;
+     if(profile)ids.push(profile.assetId);
+    }
+   }
+   const sources=bySource.get(canonical(src)),matches=new Set(ids.flatMap(id=>[...(byId.get(id)||[])]));
+   // A concrete replacement URL takes precedence over stale metadata.
+   if(src){if(sources){const exact=[...sources].filter(id=>matches.has(id));for(const id of exact.length?exact:sources)used.add(id);}return;}
+   // A resource-only object may refer to a registered photo by ID.
+   if(item.type!=='semantic-object'&&(item.assetRef?.id||item.assetId))for(const id of matches)used.add(id);
+  }
+  for(const page of pages){
+   const local=book.elementsByPage?.[page.id]||[],master=masters[page.masterId]||[];
+   const shadowed=new Set(local.map(item=>item.shadowOfMasterElementId).filter(Boolean));
+   const visible=composition?.visibleElements?composition.visibleElements(page,master,local):[...master.filter(item=>!shadowed.has(item.id)),...local];
+   visible.forEach(mark);
+  }
+  return used;
+ }
  function eligible(item,asset){
   if(!item||!asset?.src||item.locked||item.visible===false||item.productionObject||backgrounds.has(item.role))return false;
   const key=schoolKey(item);
@@ -80,5 +121,5 @@
   }
   return true;
  }
- root.ACDLTEImageLibrary=Object.freeze({MIME,entries,find,schoolKey,eligible,apply});
+ root.ACDLTEImageLibrary=Object.freeze({MIME,entries,find,schoolKey,usedImageIds,eligible,apply});
 })(typeof window!=='undefined'?window:globalThis);

@@ -32,3 +32,7 @@
 #insertImagesPanel .te-image-card strong,#insertImagesPanel .te-image-card span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;line-height:1.45}
 #insertImagesPanel .te-image-empty{grid-column:1/-1}
 .te-image-dragging #page .te-image-drop-target{outline:3px solid #2563eb!important;outline-offset:1px;box-shadow:0 0 0 4px #2563eb40!important}
+
+/* Match the UE library's small usage tag without disabling drag reuse. */
+#insertImagesPanel .te-image-card .te-image-thumb{position:relative;display:block}
+#insertImagesPanel .te-image-card .te-image-used{position:absolute;bottom:3px;right:3px;padding:1px 4px;border-radius:3px;background:#2563eb;color:#fff;font-size:9px;line-height:1.5;font-weight:700;pointer-events:none}
