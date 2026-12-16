@@ -3,6 +3,11 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const cases = [
+  ['tests/theme-page-month-binding.test.mjs', 'every transferred monthly heading retains its appearance and becomes page relative'],
+  ['tests/theme-page-month-binding.test.mjs', 'Korean compound headings retain the imported frame and follow the page month'],
+  ['tests/theme-page-month-binding.test.mjs', 'month formats, legacy bindings, missing data and explicitly fixed text'],
+  ['tests/theme-page-month-binding.test.mjs', 'imported monthly titles are common peers within each side, including previously imported drafts'],
+  ['tests/theme-page-month-binding.test.mjs', 'memo heading typography is editable and shared without replacing monthly titles or geometry'],
   ['tests/theme-photo-rights.test.mjs', 'legacy theme photo rights repair preserves artwork, explicit restrictions and geometry'],
   ['tests/theme-photo-rights.test.mjs', 'TC photo replacement survives normalization and is exposed by UE without adding other page rights'],
   ['tests/theme-photo-rights.test.mjs', 'an author can explicitly grant an ambiguous legacy frame photo rights without changing its design'],

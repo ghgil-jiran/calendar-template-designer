@@ -74,6 +74,13 @@
   // Object identity is independent of the month and of the surface number.
   function monthlyObjectKey(page, item) {
     if (item?.monthlyObjectKey) return item.monthlyObjectKey;
+    if (["monthly-front","monthly-back"].includes(page?.role)) {
+      const slot = item?.themeOrigin?.slotId;
+      if (typeof slot === "string" && /^p\d+\./.test(slot))
+        return "theme:"+slot.replace(/^p\d+\./,"");
+      if (item?.id?.startsWith("theme.") && item.type==="text" && ["month-label","planner-month"].includes(item.role))
+        return "theme:month-label";
+    }
     if (page?.schedulerLayout?.id && item?.id?.startsWith("scheduler."+page.id+".")) {
       return "scheduler:"+page.schedulerLayout.id+":"+item.id.slice(("scheduler."+page.id+".").length).replace(/^p\d+\./,"");
     }
@@ -90,10 +97,55 @@
   function monthlyKeyMatches(project,page,item) {
     const key=monthlyObjectKey(page,item);
     if(!key)return null;
+    if(visibleObjectRefs(project,page).filter(candidate=>monthlyObjectKey(page,candidate)===key&&candidate.type===item.type).length!==1)return [item];
     return (project.book.pageInstances||[]).filter(target=>target.role===page.role).flatMap(target=>{
       const matches=visibleObjectRefs(project,target).filter(candidate=>monthlyObjectKey(target,candidate)===key&&candidate.type===item.type);
       return matches.length===1?matches:[];
     }).filter((value,index,array)=>array.indexOf(value)===index);
+  }
+
+  // The imported note and its heading are independently editable text/lines,
+  // but use their stable source-slot identity to expose the title on the note too.
+  function linkedMemoHeading(project,page,memo) {
+    if(memo?.type!=="memo"||monthlyObjectKey(page,memo)!=="theme:memo")return null;
+    const visible=visibleObjectRefs(project,page);
+    if(visible.filter(candidate=>candidate.type==="memo"&&monthlyObjectKey(page,candidate)==="theme:memo").length!==1)return null;
+    const headings=visible.filter(candidate=>candidate.type==="text"&&candidate.role==="memo-heading"&&monthlyObjectKey(page,candidate)==="theme:memo-heading");
+    return headings.length===1?headings[0]:null;
+  }
+  function applyMonthTextFormat(project,page,item,format) {
+    const model=root.ACDLProjectDocument;
+    if(!model?.isPageMonthBinding(item?.binding)||!model.monthTextFormats.includes(format))return 0;
+    const matches=monthlyKeyMatches(project,page,item);
+    if(!matches||matches.length<2)return 0;
+    for(const other of matches){
+      other.binding="calendar.currentMonth";other.bindingEnabled=true;other.format=format;
+    }
+    return matches.length;
+  }
+  function applyMemoHeadingStyle(project,page,item,style) {
+    const heading=linkedMemoHeading(project,page,item);
+    if(!heading)return false;
+    heading.style={...heading.style,...style};
+    return true;
+  }
+  function propagateMemoHeadingStyle(project,page,item,matches) {
+    const heading=linkedMemoHeading(project,page,item);
+    if(!heading)return 0;
+    let count=0;
+    for(const target of project.book.pageInstances||[]){
+      if(target.role!==page.role||target.id===page.id)continue;
+      const memo=visibleObjectRefs(project,target).find(candidate=>matches.includes(candidate));
+      const other=linkedMemoHeading(project,target,memo);
+      if(!other||other===heading)continue;
+      // Only typography is copied. The destination's own text, frame and month remain intact.
+      other.style||={};
+      for(const key of ["fontFamily","fontSize","fontWeight","color","textAlign"]){
+        if(Object.hasOwn(heading.style||{},key))other.style[key]=heading.style[key];else delete other.style[key];
+      }
+      count++;
+    }
+    return count;
   }
 
   // On a per-page composition, a shared Master object would be hidden on the
@@ -143,7 +195,7 @@
     };
   }
 
-  const api = Object.freeze({ version, contentFrame, pageFrame, contentRelativeFrame, visibleElements, visibleObjectRefs, monthlyObjectKey, monthlyKeyMatches, addMonthlyPageCopies, hasAuthoredBackground, isMonthBackCompositionElement, frameFromPercent, frameToPercent });
+  const api = Object.freeze({ version, contentFrame, pageFrame, contentRelativeFrame, visibleElements, visibleObjectRefs, monthlyObjectKey, monthlyKeyMatches, linkedMemoHeading, applyMonthTextFormat, applyMemoHeadingStyle, propagateMemoHeadingStyle, addMonthlyPageCopies, hasAuthoredBackground, isMonthBackCompositionElement, frameFromPercent, frameToPercent });
   root.ACDLSharedScreenComposition = api;
   // This package is ESM; consumers share the explicit global API.
   // A free module.exports here can overwrite the enclosing Next.js page bundle.

@@ -192,8 +192,9 @@ function renderWidgetContent(view,p){
    return `<div class="widget-memo" data-memo-layout="weekly"><strong class="planner-ribbon">${title}</strong><div class="planner-week-list">${cards.join("")}</div></div>`
   }
   if(layout==="checklist")return window.ACDLSharedMemo.renderChecklist(memoModel);
+  const ms=view.style||{},memoTitleCss=[ms.fontFamily&&!/[;{}]/.test(ms.fontFamily)?"font-family:"+ms.fontFamily:"",Number(ms.fontSize)>0?"font-size:"+Number(ms.fontSize)+"px":"",Number(ms.fontWeight)>0?"font-weight:"+Number(ms.fontWeight):"",/^#[0-9a-f]{6}$/i.test(ms.color||"")?"color:"+ms.color:"",["left","center","right"].includes(ms.textAlign)?"text-align:"+ms.textAlign:""].filter(Boolean).join(";");
   const lineCount=memoModel.lineCount,rules=Array.from({length:lineCount},(_,index)=>`<i class="memo-rule" data-print-rule="true" style="top:${((index+1)/lineCount)*100}%"></i>`).join("");
-  return `<div class="widget-memo" data-memo-layout="${layout}">${view.hideTitle?"":`<strong>${title}</strong>`}<div class="memo-lines" data-print-memo-lines="true" style="--memo-line-count:${lineCount}">${rules}</div></div>`
+  return `<div class="widget-memo" data-memo-layout="${layout}">${view.hideTitle?"":`<strong${memoTitleCss?` style="${escapeAttr(memoTitleCss)}"`:""}>${title}</strong>`}<div class="memo-lines" data-print-memo-lines="true" style="--memo-line-count:${lineCount}">${rules}</div></div>`
  }
  if(view.type==="monthly-quote"){
   const q=monthlyQuoteForPage(p),s=view.style||{},css=`--quote-title-size:${Number(s.titleSize||13)}px;--quote-ko-size:${Number(s.quoteKoSize||18)}px;--quote-en-size:${Number(s.quoteEnSize||10)}px;--quote-source-size:${Number(s.sourceSize||9)}px;--quote-align:${s.textAlign||"center"};--quote-color:${s.color||"#17202e"};--quote-accent:${s.accentColor||"#315e9e"};--quote-secondary:${s.secondaryColor||"#667085"};--quote-gap:${Number(s.itemGap||7)}px`;
@@ -825,7 +826,33 @@ function applySelectedMonthlySettings(kind){
  if(matches.length<2){showEditorToast('대응 개체를 하나로 구분할 수 없습니다. 선택한 개체의 설정은 유지됩니다.');return;}
  snapshot();
  for(const other of matches){if(other===item)continue;for(const key of fields){if(Object.hasOwn(item,key))other[key]=structuredClone(item[key]);else delete other[key];}}
+ if(kind==="style"&&item.type==="memo")window.ACDLSharedScreenComposition.propagateMemoHeadingStyle(project,page,item,matches);
  markDirty();render();showEditorToast(`저장된 ${kind==='geometry'?'배치':'스타일'}을 ${monthlyMasterLabel(page)}의 대응 개체에 적용했습니다. (${matches.length}개 개체)`);
+}
+function importedPageMonthTitle(page=selectedPage()){
+ const model=window.ACDLProjectDocument,composition=window.ACDLSharedScreenComposition;
+ const matches=composition.visibleObjectRefs(project,page).filter(item=>item.type==="text"&&["month-label","planner-month"].includes(item.role)&&model.isPageMonthBinding(item.binding)&&composition.monthlyObjectKey(page,item));
+ return matches.length===1?matches[0]:null;
+}
+function applyPageMonthFormatToAll(item,format){
+ const page=selectedPage(),composition=window.ACDLSharedScreenComposition;
+ if(!item||!["monthly-front","monthly-back"].includes(page.role))return;
+ const matches=composition.monthlyKeyMatches(project,page,item);
+ if(!matches||matches.length<2){showEditorToast("대응하는 월 표시 개체를 찾을 수 없습니다.");return;}
+ snapshot();
+ const count=composition.applyMonthTextFormat(project,page,item,format);
+ if(!count){history.pop();return;}
+ markDirty();render();showEditorToast(`월 표시 형식을 ${monthlyMasterLabel(page)}에 적용했습니다. (${count}개 개체)`);
+}
+function memoTitleStylePanel(item,page){
+ const heading=window.ACDLSharedScreenComposition.linkedMemoHeading(project,page,item);
+ if(!heading&&(item.hideTitle||!["lines",undefined].includes(item.memoLayout)))return "";
+ const style=(heading||item).style||{},fonts=window.ACDLFontCatalog.choices(style.fontFamily);
+ return `<div class="section inspector-group"><div class="inspector-group-title"><span>메모 제목 글꼴과 글자</span></div>${heading?`<p class="hint">${v21Escape(heading.content||"")} · 월별 제목 내용은 유지됩니다.</p>`:""}
+ <label>제목 글꼴<select id="memoTitleFont"><option value="">템플릿 기본 글꼴</option>${fonts.map(font=>`<option value="${escapeAttr(font)}" ${style.fontFamily===font?"selected":""}>${escapeAttr(font)}</option>`).join("")}</select></label>
+ <div class="grid2"><label>제목 크기<input id="memoTitleSize" type="number" min="1" max="240" step=".5" value="${style.fontSize||18}"></label><label>제목 굵기<select id="memoTitleWeight">${[100,200,300,400,500,600,700,800,900].map(weight=>`<option value="${weight}" ${Number(style.fontWeight||500)===weight?"selected":""}>${weight}</option>`).join("")}</select></label></div>
+ <div class="grid2"><label>제목 색<input id="memoTitleColor" type="color" value="${/^#[0-9a-f]{6}$/i.test(style.color||"")?style.color:"#17202e"}"></label><label>제목 정렬<select id="memoTitleAlign">${[["left","왼쪽"],["center","가운데"],["right","오른쪽"]].map(([v,l])=>`<option value="${v}" ${(style.textAlign||"left")===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
+ <button id="applyMemoTitleStyle" class="action">메모 제목 스타일 저장</button></div>`;
 }
 function promoteSelectedToMonthlyMaster(){
  if(!canPromoteSelectedToMonthlyMaster())return;
@@ -890,7 +917,7 @@ function promoteSelectedToMonthlyMaster(){
 }
 
 function duplicateSelected(){
- const item=sourceElement();if(!item)return;const scope=selectedElementScope,arr=scope==="master"?masterElements():pageElements();snapshot();const copy=structuredClone(item);copy.id=`element.${item.type}.${Date.now()}`;if(selectedPage()?.role==="monthly-back"&&scope==="page")copy.monthlyObjectKey="added:"+copy.id;copy.x=Math.min(item.x+3,100-item.width);copy.y=Math.min(item.y+3,100-item.height);copy.zIndex=maxZ(scope)+1;arr.push(copy);selectedElementId=copy.id;render()
+ const item=sourceElement();if(!item)return;const scope=selectedElementScope,arr=scope==="master"?masterElements():pageElements();snapshot();const copy=structuredClone(item);copy.id=`element.${item.type}.${Date.now()}`;if(["monthly-front","monthly-back"].includes(selectedPage()?.role)&&scope==="page")copy.monthlyObjectKey="added:"+copy.id;copy.x=Math.min(item.x+3,100-item.width);copy.y=Math.min(item.y+3,100-item.height);copy.zIndex=maxZ(scope)+1;arr.push(copy);selectedElementId=copy.id;render()
 }
 function deleteSelected(){
  const item=sourceElement();if(!item)return;snapshot();const arr=selectedElementScope==="master"?masterElements():pageElements();arr.splice(arr.findIndex(e=>e.id===selectedElementId),1);selectedElementId=null;selectedElementScope=null;render()
@@ -1137,6 +1164,7 @@ const INSPECTOR_SAVE_MESSAGES={
  applySemanticTemplate:"개체 레이아웃과 스타일을 저장했습니다.",
  applyCalendarRegion:"월력 위치와 크기를 저장했습니다.",
  applyMemoWidget:"메모 설정을 저장했습니다.",
+ applyMemoTitleStyle:"메모 제목 스타일을 저장했습니다.",
  applyScheduleWidget:"일정 위젯 설정을 저장했습니다.",
  applyTextContent:"텍스트 콘텐츠를 저장했습니다.",
  applyElementStyle:"텍스트 디자인을 저장했습니다.",
@@ -1278,6 +1306,14 @@ function renderInspector(){
  const designPreset=calendarDesign.monthTitleStyle==="number-inline"&&calendarDesign.monthTitleAlign==="center"&&calendarDesign.weekdayStyle==="outlined-pills"&&calendarDesign.gridStyle==="open-rows"?"sample-3":calendarDesign.monthTitleStyle==="number-stack"&&calendarDesign.monthTitleAlign==="left"&&calendarDesign.weekdayStyle==="filled-tabs"&&calendarDesign.gridStyle==="boxed"?"sample-6":"custom";
   design+=`<div class="section designer-only-control"><span class="layer-chip">12개월 공통 월력 디자인</span><label>빠른 디자인 조합<select id="masterCalendarDesignPreset"><option value="sample-6" ${designPreset==="sample-6"?"selected":""}>6번 원본형 · 큰 숫자/채움 탭/박스 셀</option><option value="sample-3" ${designPreset==="sample-3"?"selected":""}>3번 원본형 · 가로 제목/테두리 요일/가로줄</option><option value="custom" ${designPreset==="custom"?"selected":""}>사용자 조합</option></select></label><label>월 표시 형식<select id="masterMonthTitleStyle"><option value="number-stack" ${calendarDesign.monthTitleStyle!=="number-inline"&&calendarDesign.monthTitleStyle!=="korean-label"?"selected":""}>큰 숫자 + 연도·영문월 · 6번 방식</option><option value="number-inline" ${calendarDesign.monthTitleStyle==="number-inline"?"selected":""}>숫자 + 연도·영문월 가로형 · 3번 방식</option><option value="korean-label" ${calendarDesign.monthTitleStyle==="korean-label"?"selected":""}>연도년 월월 한글형</option></select></label><label>월 표시 위치<select id="masterMonthTitleAlign"><option value="left" ${calendarDesign.monthTitleAlign!=="center"?"selected":""}>왼쪽 · 6번 방식</option><option value="center" ${calendarDesign.monthTitleAlign==="center"?"selected":""}>가운데 · 3번 방식</option></select></label><label>요일 표시<select id="masterWeekdayStyle"><option value="filled-tabs" ${!["outlined-pills","outlined-rects"].includes(calendarDesign.weekdayStyle)?"selected":""}>연결형 채움 탭 · 6번 방식</option><option value="outlined-pills" ${calendarDesign.weekdayStyle==="outlined-pills"?"selected":""}>독립 테두리 캡슐 · 3번 방식</option><option value="outlined-rects" ${calendarDesign.weekdayStyle==="outlined-rects"?"selected":""}>독립 테두리 사각</option></select></label><label>날짜 격자<select id="masterGridStyle"><option value="boxed" ${calendarDesign.gridStyle==="boxed"||!["open-rows","top-rules","row-underlines","minimal","detached-cards"].includes(calendarDesign.gridStyle)?"selected":""}>전체 박스 격자 · 6번 방식</option><option value="row-underlines" ${calendarDesign.gridStyle==="row-underlines"?"selected":""}>밑줄 · 주 전체 연결</option><option value="top-rules" ${calendarDesign.gridStyle==="top-rules"?"selected":""}>독립 윗줄</option><option value="open-rows" ${calendarDesign.gridStyle==="open-rows"?"selected":""}>독립 밑줄 · 첨부 디자인 1</option><option value="minimal" ${calendarDesign.gridStyle==="minimal"?"selected":""}>미니멀 무선 · 첨부 디자인 2</option><option value="number-led" ${calendarDesign.gridStyle==="number-led"?"selected":""}>숫자 중심 월력</option><option value="detached-cards" ${calendarDesign.gridStyle==="detached-cards"?"selected":""}>개별 사각 셀</option></select></label><label>월 제목 크기<input id="masterTitleSize" type="number" min="14" max="36" value="${project.template.masters.calendar.monthTitleSize}"></label>${project.productType?.category==='desk'?'':`<label>단일 일정 표시 개수<select id="masterMaxEvents">${[1,2,3,4].map(n=>`<option ${n===project.template.masters.calendar.eventMaxVisiblePerDay?"selected":""}>${n}</option>`).join("")}</select></label>`}<button id="applyMaster" class="action">월력 기본 스타일 저장</button></div>`;
  design=design.replace("큰 숫자 + 연도·영문월 · 6번 방식","큰 월 숫자 + 연도·영문월 세로").replace("숫자 + 연도·영문월 가로형 · 3번 방식","연도 + 큰 월 숫자 + 영문월 가로").replace(/<option value="korean-label"[^>]*>연도년 월월 한글형<\/option>/,`<option value="number-only" ${calendarDesign.monthTitleStyle==="number-only"?"selected":""}>큰 월 숫자만</option><option value="year-month-korean" ${["year-month-korean","korean-label"].includes(calendarDesign.monthTitleStyle)?"selected":""}>연도년 월월 한글형</option><option value="month-korean" ${calendarDesign.monthTitleStyle==="month-korean"?"selected":""}>월월 한글형</option><option value="english-month" ${calendarDesign.monthTitleStyle==="english-month"?"selected":""}>영문 월 + 연도</option>`).replace(/(<option value="center"[^>]*>가운데 · 3번 방식<\/option>)/,`$1<option value="right" ${calendarDesign.monthTitleAlign==="right"?"selected":""}>오른쪽</option>`);if(["number-only","year-month-korean","month-korean","english-month"].includes(calendarDesign.monthTitleStyle))design=design.replace(/(<option value="number-stack") selected/,"$1");if(calendarDesign.monthTitleAlign==="right")design=design.replace(/(<option value="left") selected/,"$1");
+ if(!sourceElement()&&["monthly-front","monthly-back"].includes(p.role)&&!calendarEditing&&!monthTitleEditing){
+  const imported=importedPageMonthTitle(p);
+  if(imported){
+   for(const id of ["masterCalendarDesignPreset","masterMonthTitleStyle","masterMonthTitleAlign","masterTitleSize"])design=design.replace(new RegExp(`<label>[^<]*<(?:select|input) id="${id}"[\\s\\S]*?</label>`),"");
+   const model=window.ACDLProjectDocument,format=model.monthTextFormats.includes(imported.format)?imported.format:"month-ko";
+   design+=`<div class="section"><span class="layer-chip">${monthlyMasterLabel(p)} · 월 표시</span><label>월 표시 형식<select id="importedMonthFormat">${model.monthTextFormats.map(value=>`<option value="${value}" ${value===format?"selected":""}>${v21Escape(model.pageMonthText({binding:"calendar.currentMonth",format:value},{calendarMonth:4,calendarYear:2027}))}</option>`).join("")}</select></label><button id="applyImportedMonthFormat" class="action">월 표시 형식을 전체 월에 적용</button><button id="selectImportedMonthTitle" class="secondary">월 표시 개체 선택 · 글꼴 및 배치</button></div>`;
+  }
+ }
  if(p.role==="monthly-front"&&monthTitleEditing){
   design="";
   const config=project.template.masters.calendar.calendarLayout?.monthTitle?.style||{};
@@ -1333,6 +1369,10 @@ function renderInspector(){
   const item=sourceElement(),overridden=monthlyPagesForRole(p.role).filter(page=>pageElements(page).some(local=>local.shadowOfMasterElementId===item.id));
   layout+=`<div class="section master-apply-card"><strong>12개월 공통 개체</strong><p>이 개체의 위치와 크기는 ${monthlyMasterLabel(p)}에 공통으로 반영됩니다.${overridden.length?` 단, 별도 편집된 ${overridden.length}개 월은 현재 공통 배치를 따르지 않습니다.`:""}</p><button id="detachMonthlyMaster" class="secondary" type="button">이 월만 별도 편집</button></div>`;
  }
+ if(sourceElement()?.type==="memo")design+=memoTitleStylePanel(sourceElement(),p);
+ if(sourceElement()?.type==="text"&&["monthly-front","monthly-back"].includes(p.role)&&window.ACDLProjectDocument.isPageMonthBinding(sourceElement().binding)&&window.ACDLSharedScreenComposition.monthlyKeyMatches(project,p,sourceElement())?.length>1){
+  content+=`<div class="section master-apply-card"><strong>${monthlyMasterLabel(p)}에 적용</strong><p>현재 저장된 월 표시 형식만 적용합니다. 각 페이지의 월 값과 대체 텍스트는 유지됩니다.</p><button id="applyMonthlyObjectFormat" class="action">저장된 월 표시 형식을 전체 월에 적용</button></div>`;
+ }
  if(sourceElement()&&['monthly-front','monthly-back'].includes(p.role)){
   const note=`<p>먼저 위의 변경사항을 저장한 뒤 적용하세요. 월별 사진·문구·연결 데이터는 유지됩니다.</p>`;
   const adding=p.role==="monthly-back"&&canPromoteSelectedToMonthlyMaster();
@@ -1363,7 +1403,7 @@ function renderInspector(){
  if(selected?.type==="memo"&&selected.hideTitle&&selected.memoLayout!=="monthly-scheduler"&&!selected.style?.structuredPlanner){
   content=content.replace(/<label(?: [^>]*)?>[\s\S]*?<\/label>/g,label=>/id="(?:memoLayout|widgetTitle)"/.test(label)?"":label);
   content=content.replace('min="3" max="20"','min="0" max="20"').replace('value="'+(selected.lineCount||8)+'"','value="'+(selected.lineCount??8)+'"');
-  content+=`<div class="section hint">제목과 월 표시는 각각의 텍스트 개체에서 편집합니다.</div>`;
+  content+=`<div class="section hint">${window.ACDLSharedScreenComposition.linkedMemoHeading(project,p,selected)?"제목 글꼴은 스타일 탭에서 수정할 수 있습니다. 월별 제목 문구 편집은 제목 텍스트를 선택하세요.":"제목과 월 표시는 각각의 텍스트 개체에서 편집합니다."}</div>`;
  }
  const schedulerRole=window.ACDLSchedulerTemplateLayouts?.roleFor(p);
  if(!sourceElement()&&appMode==='designer'&&project.productType.category==='desk'&&schedulerRole){
@@ -1577,6 +1617,13 @@ function bindInspector(){
   s.maxLanes=window.ACDLCalendarDomain.SCHEDULE_MAX_LANES;
   s.overflowStyle=el('rangeOverflowStyle').value;
   calendar.rangeEventStyle=s;
+ }));
+ bind("applyMonthlyObjectFormat",()=>{if(inspectorDirty){showEditorToast("먼저 변경한 표시 방식을 저장하세요.");return;}const item=sourceElement();applyPageMonthFormatToAll(item,item?.format);});
+ bind("applyImportedMonthFormat",()=>{if(inspectorDirty){showEditorToast("먼저 변경한 설정을 저장하세요.");return;}applyPageMonthFormatToAll(importedPageMonthTitle(),el("importedMonthFormat")?.value);});
+ bind("selectImportedMonthTitle",()=>{if(!confirmDiscardInspectorChanges())return;const page=selectedPage(),item=importedPageMonthTitle(page);if(!item)return;calendarEditing=false;monthTitleEditing=false;selectedElementId=item.id;selectedElementScope=pageElements(page).includes(item)?"page":"master";inspectorActiveTab="design";render();});
+ bind("applyMemoTitleStyle",()=>changeElement(item=>{
+  const style={fontFamily:el("memoTitleFont").value,fontSize:Number(el("memoTitleSize").value),fontWeight:Number(el("memoTitleWeight").value),color:el("memoTitleColor").value,textAlign:el("memoTitleAlign").value};
+  if(!window.ACDLSharedScreenComposition.applyMemoHeadingStyle(project,selectedPage(),item,style))item.style={...item.style,...style};
  }));
  bind("applyMonthlyObjectStyle",()=>applySelectedMonthlySettings("style"));
  bind("applyMonthlyObjectGeometry",()=>applySelectedMonthlySettings("geometry"));

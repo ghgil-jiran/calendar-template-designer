@@ -6,6 +6,7 @@ import '../apps/designer-studio/project-document.js';
 import '../apps/designer-studio/calendar-domain-bridge.js';
 import '../apps/designer-studio/scheduler-template-layouts.js';
 import '../apps/designer-studio/page-composition-runtime.js';
+import '../apps/designer-studio/shared-screen-composition.js';
 import '../apps/designer-studio/runtime-project-adapter.js';
 const model=globalThis.ACDLProjectDocument;
 const studio=new URL('../apps/designer-studio/',import.meta.url);
@@ -73,4 +74,42 @@ test('month formats, legacy bindings, missing data and explicitly fixed text',()
  assert.equal(model.pageMonthText({binding:'calendar.month',format:'month-2'},{calendarMonth:4}),'04');
  assert.equal(model.inferPageMonthFormat('다시 걷고 싶은 4월',4,2027),null);
  assert.equal(model.pageMonthText({binding:'calendar.currentMonth'},{calendarMonth:4}),'4');
+});
+
+test('imported monthly titles are common peers within each side, including previously imported drafts',()=>{
+ const design=measuredDesign(gallery.find(p=>p.set_id==='theme-bundle-korea-small-cities'));
+ const draft=makeDraft(design),composition=globalThis.ACDLSharedScreenComposition;
+ const fronts=draft.book.pageInstances.filter(p=>p.role==='monthly-front'),backs=draft.book.pageInstances.filter(p=>p.role==='monthly-back');
+ const label=p=>draft.book.elementsByPage[p.id].find(item=>item.role==='month-label');
+ const frontContents=fronts.map(p=>label(p).content),backFormats=backs.map(p=>label(p).format);
+ // Existing imported drafts lack a persisted common key; derive the same stable source slot.
+ for(const p of [...fronts,...backs])delete label(p).monthlyObjectKey;
+ assert.equal(composition.monthlyKeyMatches(draft,fronts[1],label(fronts[1])).length,12);
+ assert.equal(composition.applyMonthTextFormat(draft,fronts[1],label(fronts[1]),'month-number-en'),12);
+ assert.deepEqual(fronts.map(p=>label(p).content),frontContents);
+ assert.deepEqual(backs.map(p=>label(p).format),backFormats);
+ assert.equal(model.pageMonthText(label(fronts[0]),fronts[0]),'1 JAN');
+ assert.equal(model.pageMonthText(label(fronts[2]),fronts[2]),'3 MAR');
+ assert.equal(composition.applyMonthTextFormat(draft,backs[1],label(backs[1]),'month-2-ko'),12);
+ assert.equal(model.pageMonthText(label(backs[1]),backs[1]),'02 2월');
+ const saved=JSON.parse(JSON.stringify(draft));
+ assert.equal(composition.monthlyKeyMatches(saved,fronts[1],saved.book.elementsByPage[fronts[1].id].find(e=>e.role==='month-label')).length,12);
+ // An ambiguous duplicate is not used as a common source.
+ draft.book.elementsByPage[fronts[1].id].push({...label(fronts[1]),id:'duplicate'});
+ assert.equal(composition.applyMonthTextFormat(draft,fronts[1],label(fronts[1]),'month-ko'),0);
+});
+test('memo heading typography is editable and shared without replacing monthly titles or geometry',()=>{
+ const draft=makeDraft(measuredDesign(gallery.find(p=>p.set_id==='theme-bundle-korea-small-cities'))),composition=globalThis.ACDLSharedScreenComposition;
+ const fronts=draft.book.pageInstances.filter(p=>p.role==='monthly-front');
+ const memo=p=>draft.book.elementsByPage[p.id].find(e=>e.role==='memo');
+ const headings=fronts.map(p=>composition.linkedMemoHeading(draft,p,memo(p)));
+ assert.ok(headings.every(Boolean));
+ const originals=headings.map(e=>({text:e.content,frame:[e.x,e.y,e.width,e.height]}));
+ const style={fontFamily:'Georgia',fontSize:23,fontWeight:700,color:'#123456',textAlign:'center'};
+ assert.equal(composition.applyMemoHeadingStyle(draft,fronts[2],memo(fronts[2]),style),true);
+ const matches=composition.monthlyKeyMatches(draft,fronts[2],memo(fronts[2]));
+ assert.equal(matches.length,12);
+ assert.equal(composition.propagateMemoHeadingStyle(draft,fronts[2],memo(fronts[2]),matches),11);
+ assert.deepEqual(headings.map(e=>({text:e.content,frame:[e.x,e.y,e.width,e.height]})),originals);
+ for(const heading of headings)for(const [key,value] of Object.entries(style))assert.equal(heading.style[key],value);
 });

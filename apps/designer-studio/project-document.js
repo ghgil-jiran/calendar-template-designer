@@ -1229,7 +1229,7 @@
       const positioned = slot => [slot.xPct, slot.yPct, slot.wPct ?? slot.widthPct, slot.hPct];
       const boundsFor = (slot, fallback) => themeBounds(objects.get(slot.slotId)) ??
         (positioned(slot).every(Number.isFinite) ? positioned(slot) : fallback);
-      const origin = slot => slot ? {themeOrigin:{slotId:slot.slotId,
+      const origin = slot => slot ? {...(["monthly-front","monthly-back"].includes(target.role)&&/^p\d+\./.test(slot.slotId)?{monthlyObjectKey:"theme:"+slot.slotId.replace(/^p\d+\./,"")}:{}),themeOrigin:{slotId:slot.slotId,
         placement:themeBounds(objects.get(slot.slotId))?'transferred':'fallback',
         valueSource:objects.get(slot.slotId)?.valueSource}} : {};
       const deliveredImages=(source.editorObjects??[]).filter(object=>['image','image-frame'].includes(object.type));
@@ -1254,7 +1254,7 @@
         });
       });
       if (target.role === 'monthly-back' && source.arrangement === 'monthly-planner') {
-        if(!slots.some(slot=>slot.role==='month-label'))text('planner-month', `${target.calendarMonth}월`, [4, 4, 24, 9], { fontSize: 30, fontWeight: 700 }, {binding:'calendar.currentMonth',format:'month-ko',bindingEnabled:true});
+        if(!slots.some(slot=>slot.role==='month-label'))text('planner-month', `${target.calendarMonth}월`, [4, 4, 24, 9], { fontSize: 30, fontWeight: 700 }, {binding:'calendar.currentMonth',format:'month-ko',bindingEnabled:true,monthlyObjectKey:'theme:month-label'});
         const schedule = slots.find(slot => slot.role === 'events');
         add('monthly-schedule', 'monthly-schedule', schedule ? boundsFor(schedule,[4,17,45,68]) : [4,17,45,68],
           { title:'이달의 일정',maxItems:10,...origin(schedule) });
@@ -1288,7 +1288,7 @@
           if(!slots.some(slot=>slot.role==='month-label')){
             const title=memoSlot.memoLayout==='habit-tracker'?`${target.calendarMonth}월 기록표`:
               new Intl.DateTimeFormat('en',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(target.calendarYear,target.calendarMonth-1,1))).toUpperCase();
-            text('month-label',title,[4,4,26,10],{fontSize:35,fontWeight:700},{binding:'calendar.currentMonth',format:memoSlot.memoLayout==='habit-tracker'?'month-ko-record':'month-en-long',bindingEnabled:true});
+            text('month-label',title,[4,4,26,10],{fontSize:35,fontWeight:700},{binding:'calendar.currentMonth',format:memoSlot.memoLayout==='habit-tracker'?'month-ko-record':'month-en-long',bindingEnabled:true,monthlyObjectKey:'theme:month-label'});
           }
           continue;
         }
