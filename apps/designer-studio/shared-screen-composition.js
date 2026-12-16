@@ -62,12 +62,23 @@
       ['graphic-library-background','cover-background'].includes(element.role) &&
       Boolean(element.themeOrigin?.slotId);
   }
-  function savePageBackgroundColor(page,color,elements=[]) {
+  // A near-full, axis-aligned background rectangle is the paper surface, not
+  // a scheduler cell or an independent decorative object. Use the same rule
+  // for every page role, including imported annual and special pages.
+  function isPageBackgroundPanel(element) {
+    if(element?.type!=='shape'||element.role!=='background-decoration'||(element.shapeType||'rect')!=='rect'
+      ||element.visible===false||element.hidden===true||Number(element.rotation||0)!==0
+      ||!/^#[0-9a-f]{6}$/i.test(element.style?.fill||''))return false;
+    const {x,y,width,height}=element;
+    return [x,y,width,height].every(Number.isFinite)&&x<=5&&y<=5&&width>=95&&height>=90&&x+width>=95&&y+height>=90;
+  }
+  function savePageBackgroundColor(page,color,elements=[],masterElements=[]) {
     if(!page||!/^#[0-9a-f]{6}$/i.test(color))return false;
     page.overrides||={};
     page.overrides.pageBackgroundColor=color;
     page.overrides.pageBackgroundEdited=true;
-    if(elements.some(isImportedPageBackground))page.overrides.pageBackgroundArtworkHidden=true;
+    if([...elements,...masterElements].some(isImportedPageBackground))page.overrides.pageBackgroundArtworkHidden=true;
+    for(const element of elements.filter(isPageBackgroundPanel))element.style={...element.style,fill:color};
     return true;
   }
   function visibleElements(page, masterElements = [], localElements = []) {
@@ -81,7 +92,10 @@
         && (page?.aiMonthBackComposition?.mode !== "generated-layout" || !isMonthBackCompositionElement(element))
       ).map(element => ({ ...element, _scope: "master" })),
       ...localElements.map(element => ({ ...element, _scope: "page" })),
-    ].filter(element => element.visible !== false && element.hidden !== true && !(page?.overrides?.pageBackgroundArtworkHidden===true&&isImportedPageBackground(element))).sort((left, right) => (Number(left.zIndex) || 0) - (Number(right.zIndex) || 0));
+    ].map(element=>element._scope==='master'&&page?.overrides?.pageBackgroundEdited===true
+      &&/^#[0-9a-f]{6}$/i.test(page.overrides.pageBackgroundColor||'')&&isPageBackgroundPanel(element)
+      ?{...element,style:{...element.style,fill:page.overrides.pageBackgroundColor}}:element)
+    .filter(element => element.visible !== false && element.hidden !== true && !(page?.overrides?.pageBackgroundArtworkHidden===true&&isImportedPageBackground(element))).sort((left, right) => (Number(left.zIndex) || 0) - (Number(right.zIndex) || 0));
   }
 
   // Object identity is independent of the month and of the surface number.
@@ -208,7 +222,7 @@
     };
   }
 
-  const api = Object.freeze({ version, contentFrame, pageFrame, contentRelativeFrame, visibleElements, isImportedPageBackground, savePageBackgroundColor, visibleObjectRefs, monthlyObjectKey, monthlyKeyMatches, linkedMemoHeading, applyMonthTextFormat, applyMemoHeadingStyle, propagateMemoHeadingStyle, addMonthlyPageCopies, hasAuthoredBackground, isMonthBackCompositionElement, frameFromPercent, frameToPercent });
+  const api = Object.freeze({ version, contentFrame, pageFrame, contentRelativeFrame, visibleElements, isImportedPageBackground, isPageBackgroundPanel, savePageBackgroundColor, visibleObjectRefs, monthlyObjectKey, monthlyKeyMatches, linkedMemoHeading, applyMonthTextFormat, applyMemoHeadingStyle, propagateMemoHeadingStyle, addMonthlyPageCopies, hasAuthoredBackground, isMonthBackCompositionElement, frameFromPercent, frameToPercent });
   root.ACDLSharedScreenComposition = api;
   // This package is ESM; consumers share the explicit global API.
   // A free module.exports here can overwrite the enclosing Next.js page bundle.

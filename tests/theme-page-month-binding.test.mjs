@@ -257,3 +257,45 @@ test('TC page artwork is resolved on open, while solid page paint survives save 
  assert.equal(noOriginal.book.elementsByPage[cover.id].some(item=>item.themeOrigin?.slotId===slotId),false);
  assert.ok(noOriginal.template.themeSource.assetWarnings.some(w=>w.slotId===slotId));
 });
+
+test('paper background panel updates on every page role without changing independently editable ornament or scheduler paint',()=>{
+ const shared=globalThis.ACDLSharedScreenComposition,paint=globalThis.ACDLPageObjectModel;
+ const panel={id:'panel',type:'shape',role:'background-decoration',shapeType:'rect',x:2,y:2,width:96,height:95,style:{fill:'#f8f5f1',stroke:'#897966',strokeWidth:2}};
+ const decorative={...panel,id:'ornament',x:10,y:10,width:20,height:20};
+ const planner={...panel,id:'planner',role:'scheduler-frame'};
+ const transparent={...panel,id:'transparent',style:{fill:'transparent'}};
+ const rotated={...panel,id:'rotated',rotation:45};
+ const offPage={...panel,id:'offset',x:25};
+ for(const role of ['cover-front','cover-back','monthly-front','monthly-back','back-cover-front','back-cover-back','front-insert']){
+  const page={role,overrides:{themeBackgroundCss:'rgb(203, 209, 217)',pageBackgroundColor:'#b4beca'}};
+  assert.equal(paint.solidPageBackgroundColor(paint.resolvePageBackground(page)),'#cbd1d9');
+  const objects=structuredClone([panel,decorative,planner,transparent,rotated,offPage]);
+  assert.ok(shared.savePageBackgroundColor(page,'#e9c4ab',objects));
+  assert.equal(objects[0].style.fill,'#e9c4ab');
+  assert.equal(objects[0].style.stroke,panel.style.stroke);
+  assert.deepEqual(objects.slice(1),[decorative,planner,transparent,rotated,offPage]);
+  const restored=JSON.parse(JSON.stringify({page,objects}));
+  assert.equal(paint.resolvePageBackground(restored.page),'#e9c4ab');
+  assert.equal(shared.visibleElements(restored.page,[],restored.objects)[0].style.fill,'#e9c4ab');
+  const master={...panel,id:'master'};
+  assert.equal(shared.visibleElements(restored.page,[master],[])[0].style.fill,'#e9c4ab');
+  assert.equal(master.style.fill,'#f8f5f1');
+ }
+});
+
+test('normal and scheduler year formats share the real TE entry point and no workspace override',()=>{
+ const src=readFileSync(new URL('features/object-editing.js',studio),'utf8');
+ const body=src.slice(src.indexOf('function resolveTextContent('),src.indexOf('function applyCoverTitleSize('));
+ const wrapper=readFileSync(new URL('features/template-settings-workspace-runtime.js',studio),'utf8');
+ assert.doesNotMatch(wrapper,/window\.resolveTextContent\s*=/);
+ const adapter=globalThis.ACDLRuntimeProjectAdapter;
+ const project={settings:{year:2029},book:{school:{}},template:{}};
+ const scope={window:{ACDLProjectDocument:model,ACDLPageObjectModel:globalThis.ACDLPageObjectModel,ACDLRuntimeProjectAdapter:adapter},project,selectedPage:()=>({})};
+ vm.runInNewContext(body+'\nthis.resolve=resolveTextContent;',scope);
+ for(const [format,expected] of [['year-scheduler-title','2029 · 임의 계획 제목'],['academic-year','2029학년도'],['year-range','2029–2030'],['year-ko','2029년'],['year-plain','2029']]){
+  const heading={type:'text',binding:'calendar.year',format,content:'2027 · 임의 계획 제목'};
+  assert.equal(scope.resolve(heading),expected);
+  assert.equal(adapter.formatYearText(heading,{},project),expected);
+  assert.equal(scope.resolve({...heading,bindingEnabled:false}),heading.content);
+ }
+});

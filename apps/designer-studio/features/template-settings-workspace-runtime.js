@@ -190,15 +190,8 @@
  // Semantic year/month objects.
  function addBoundText(binding,label,format){const scope=$('elementScope')?.value||'page',arr=scope==='master'?masterElements():pageElements(),elem={id:`element.text.${Date.now()}`,type:'text',binding,content:label,format,x:10,y:10,width:28,height:12,zIndex:maxZ(scope)+1,style:{fontSize:24,textAlign:'left',background:false,color:'#17202e'}};snapshot();arr.push(elem);selectedElementId=elem.id;selectedElementScope=scope;render()}
  const basicSection=document.querySelector('[data-library-section="basic"] .object-grid');if(basicSection&&!basicSection.querySelector('[data-v36-year]')){const y=document.createElement('button');y.className='object-card';y.dataset.v36Year='1';y.innerHTML='<strong>해당 연도</strong><span>프로젝트 연도 자동 연결</span>';const m=document.createElement('button');m.className='object-card';m.dataset.v36Month='1';m.innerHTML='<strong>해당 월</strong><span>현재 페이지 월 자동 연결</span>';basicSection.prepend(m);basicSection.prepend(y);y.onclick=()=>addBoundText('calendar.year','2027','year-plain');m.onclick=()=>addBoundText('calendar.currentMonth','3월','month-ko')}
- const oldResolve=window.resolveTextContent||resolveTextContent;window.resolveTextContent=resolveTextContent=function(view,p=selectedPage()){
-  if(window.ACDLProjectDocument.isPageMonthBinding(view.binding))return window.ACDLProjectDocument.pageMonthText(view,p,project.settings);
-  if(view.format==='plan-month')return oldResolve(view,p);
-  if(view.binding==='calendar.year'){
-   if((p.role==='cover-front'||p.role==='back-cover-back')&&project.template?.settings?.aiDesignSpec?.pageSettings?.roleCompositions?.[p.role==='cover-front'?'cover':'back-cover-back'])return oldResolve(view,p);
-   const year=Number(p.calendarYear||project.settings?.year||view.content||'');if(!year)return view.content||'';if(view.format==='academic-year')return `${year}학년도`;if(view.format==='year-range')return `${year}–${year+1}`;if(view.format==='year-ko')return `${year}년`;return String(year)
-  }
-  return oldResolve(view,p)
- };
+ // Text resolution is owned by object-editing and the shared Runtime adapter.
+ // Do not replace connected year formats in a workspace-specific wrapper.
 
  // Make text color authoritative for every text role.
  function applyTextColors(){if(!project)return;document.querySelectorAll('.free-element[data-element-type="text"]').forEach(box=>{const arr=box.dataset.scope==='master'?masterElements():pageElements(),item=arr.find(x=>x.id===box.dataset.elementId),text=box.querySelector('.free-text');if(item&&text)text.style.setProperty('color',item.style?.color||'#17202e','important')})}

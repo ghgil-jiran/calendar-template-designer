@@ -159,6 +159,13 @@
   const theme=o.themeBackgroundCss,validTheme=typeof theme==='string'&&theme.length<2048&&/^[a-z0-9 ,.()%#/+-]+$/i.test(theme)&&!/url\s*\(/i.test(theme);
   return explicit&&o.pageBackgroundEdited===true?explicit:validTheme?theme:explicit||fallback;
  }
+ // A color picker and a solid Runtime fill use the same normalized color.
+ function solidPageBackgroundColor(value,fallback=null){
+  if(/^#[0-9a-f]{6}$/i.test(value||''))return value.toLowerCase();
+  const rgb=typeof value==='string'&&value.match(/^rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)$/i);
+  if(rgb&&rgb.slice(1).every(c=>Number(c)<=255))return '#'+rgb.slice(1).map(c=>Number(c).toString(16).padStart(2,'0')).join('');
+  return fallback;
+ }
  // Standard writing-line paint is shared by authoring, customer runtime and print.
  function memoLinePaint(element, fallback='#d7dce5'){
   const s=element?.style||{},color=(v,d)=>/^#[0-9a-f]{6}$/i.test(v||'')?v:d;
@@ -201,6 +208,6 @@
   const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   return '<div class="school-contact-list" style="display:flex;flex-wrap:wrap;justify-content:inherit;align-content:flex-start;column-gap:.8em;row-gap:0;width:100%;min-width:0;white-space:normal">'+items.map(item=>'<span class="school-contact-item" style="display:inline-block;white-space:nowrap">'+'<strong style="font-weight:700">'+escape(item.label)+'</strong>&nbsp;'+escape(item.value)+'</span>').join('')+'</div>';
  }
- root.ACDLPageObjectModel=Object.freeze({version:'1.1.0',normalizeProject,normalizeWallSampleA,updateBoundSchoolImage,updateSchoolSymbolMetadata,schoolText,connectSymbolText,splitCoverYear,coverYearText,monthText,resolvePageBackground,memoLinePaint,renderPlanLines,schoolContactItems,schoolContactsText,renderSchoolContacts});
+ root.ACDLPageObjectModel=Object.freeze({version:'1.1.0',normalizeProject,normalizeWallSampleA,updateBoundSchoolImage,updateSchoolSymbolMetadata,schoolText,connectSymbolText,splitCoverYear,coverYearText,monthText,resolvePageBackground,solidPageBackgroundColor,memoLinePaint,renderPlanLines,schoolContactItems,schoolContactsText,renderSchoolContacts});
 })(globalThis);
 

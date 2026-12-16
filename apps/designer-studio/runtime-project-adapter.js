@@ -13,6 +13,7 @@
  }
  function formatYearText(element,page,project){
   if(element?.format==='year-scheduler-title')return root.ACDLProjectDocument.schedulerYearText(element,project?.settings);
+  if(element?.binding==='calendar.year'&&element.bindingEnabled===false)return element.content??element.value??'';
   if(element?.format==='year-calendar-single-space'&&element.binding==='calendar.year'&&element.bindingEnabled!==false)return String(project?.settings?.year||page?.calendarYear||'')+' CALENDAR';
   if(element?.metadata?.coverYearPart==='year'){
    if(element.binding!=='calendar.year'||element.bindingEnabled===false)return element.content||'';
@@ -25,6 +26,11 @@
   const composition=role?project?.template?.settings?.aiDesignSpec?.pageSettings?.roleCompositions?.[role]:null;
   const format=composition?.yearFormat||element?.yearFormat||element?.runtimeWidget?.yearFormat;
   const lines=composition?.yearLines||element?.yearLines||element?.runtimeWidget?.yearLines;
+  if(!composition){
+   if(element?.format==='academic-year')return year?year+'학년도':'';
+   if(element?.format==='year-range')return year?year+'–'+(Number(year)+1):'';
+   if(element?.format==='year-ko')return year?year+'년':'';
+  }
   return format==='number-calendar'?`${year}${lines==='two'?'\n':' '}CALENDAR`:year
  }
  function pageScopedEvents(object,page,dataset,project){
@@ -57,7 +63,7 @@
   if(value===undefined&&(element.type==='image'||element.type==='image-frame'))value=root.ACDLProjectAssetResolver?.elementValue(project,element)||element.src||element.image||null;
   const monthBound=root.ACDLProjectDocument?.isPageMonthBinding(element.binding),schedulerYear=element.format==='year-scheduler-title'&&element.binding==='calendar.year';
   if(schedulerYear)value=formatYearText(element,page,project);
-  const binding=(element.metadata?.coverYearPart==='year'||monthBound)&&element.bindingEnabled===false?undefined:typeof element.binding==='string'?element.binding:typeof element.image?.binding==='string'?element.image.binding:undefined;
+  const binding=(element.metadata?.coverYearPart==='year'||monthBound||element.binding==='calendar.year')&&element.bindingEnabled===false?undefined:typeof element.binding==='string'?element.binding:typeof element.image?.binding==='string'?element.image.binding:undefined;
   const printIntent=element.printIntent||root.ACDLNativePrintAuthoring?.intentFor(element),compiled=project?.template?.nativePrintAuthoring?.enabled===true?root.ACDLNativePrintPackageCompiler?.compileElement({...element,printIntent},project.template.resources?.nativePrint||{}):null;
   return {id:String(element.id||`legacy.object.${index}`),sourceObjectId:String(element.id||`legacy.object.${index}`),type:objectType(element.type),role:String(element.role||''),...(isLine?{shapeType:'line',rotation:element.rotation,opacity:element.opacity}:element.shapeType?{shapeType:element.shapeType}:{}),frame:{x:pct(element.x,width),y:pct(element.y,height),width:pct(element.width==null?10:element.width,width),height:pct(element.height==null?10:element.height,height)},binding:monthBound||schedulerYear?undefined:binding,value,metadata:{...element.metadata,...(element.frameType?{frameType:element.frameType}:{})},...((element.metadata?.coverYearPart||element.format==='school-song-title'&&element.binding==='school.name'&&element.bindingEnabled!==false)?{format:element.format}:{}),...(printIntent?{printIntent:structuredClone(printIntent)}:{}),...(compiled?.status==='promoted'?{print:structuredClone(compiled.policy),...(compiled.asset?{printAsset:structuredClone(compiled.asset)}:{})}:{}),runtimeWidget:{scheduleMonth:element.scheduleMonth,scheduleEntry:element.scheduleEntry,schedulerDay:element.schedulerDay,hideTitle:element.hideTitle,year:element.year,yearFormat:element.yearFormat,yearLines:element.yearLines,month:element.month,rows:element.rows,weekStart:element.weekStart,showWeekday:element.showWeekday,showDate:element.showDate,memoLayout:element.memoLayout,habitRows:element.habitRows,title:element.title,lineCount:element.lineCount,itemCount:element.itemCount,weekCount:element.weekCount,showMemo:element.showMemo,columns:element.columns,startMonth:element.startMonth,monthCount:element.monthCount,monthLabelStyle:element.monthLabelStyle,yearlyColumns:element.yearlyColumns,linesPerMonth:element.linesPerMonth,baseYear:element.baseYear,yearlyLayoutType:element.yearlyLayoutType,yearlyGroupSize:element.yearlyGroupSize,yearlyContainerStyle:element.yearlyContainerStyle,scheduleLayoutType:element.scheduleLayoutType,displayMode:element.displayMode,dateBased:element.dateBased,equalCells:element.equalCells,monthSource:element.monthSource,showEmptyMessage:element.showEmptyMessage,emptyStatePresentation:element.emptyStatePresentation,layoutType:element.layoutType},style:{...style,...lineStyle,legacyRole:element.role,maxItems:element.maxItems},visible:element.visible!==false,zIndex:Number(element.zIndex==null?index:element.zIndex)}
  }
@@ -74,7 +80,8 @@
    const pages=pageInstances.map((page,index)=>{
     const sourcePageId=page.sourcePageId||page.id,master=project.template.masterElements?.[page.masterId]||[],pageElements=project.book.elementsByPage||{},local=Object.prototype.hasOwnProperty.call(pageElements,page.id)?pageElements[page.id]:(pageElements[sourcePageId]||[]),visibleElements=root.ACDLPageCompositionRuntime.visibleElements(page,master,local),objects=visibleElements.filter(element=>!root.ACDLSharedScreenComposition.isImportedPageBackground(element)||Boolean(root.ACDLProjectAssetResolver?.elementSource(project,element)||element.src||element.image?.src)).map((element,objectIndex)=>legacyObject(element,size.width,size.height,objectIndex,project,page));
     const surfaceRole=String(page.surfaceRole||page.role||'page'),contentPurpose=String(page.contentPurpose||page.semanticPageRole||page.packageRole||'');
-    const fill=page.overrides?.pageBackgroundColor;
+    const resolvedPaint=root.ACDLPageObjectModel.resolvePageBackground(page,'');
+    const fill=root.ACDLPageObjectModel.solidPageBackgroundColor(resolvedPaint,page.overrides?.pageBackgroundColor);
     const background=(page.overrides?.pageBackgroundEdited===true||project.template.themeSource||['monthly-front','monthly-back'].includes(surfaceRole))&&/^#[0-9a-f]{6}$/i.test(fill??'')?{fill}:{};
     const hasExplicitCalendar=objects.some(object=>['calendar','calendar-grid'].includes(object.type)||object.role==='current-calendar');
     if((surfaceRole==='monthly-front'||contentPurpose==='monthly-calendar')&&!hasExplicitCalendar){
