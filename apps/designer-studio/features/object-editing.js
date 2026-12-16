@@ -706,7 +706,7 @@ function renderFreeElements(pageNode){
    const t=document.createElement("div");t.className="free-text";t.textContent=resolveTextContent(view,selectedPage());applyTextElementStyles(t,view);if(view.binding==="school.contacts"&&view.bindingEnabled!==false){const contacts=window.ACDLPageObjectModel.renderSchoolContacts(project.book.school,view);if(contacts){t.innerHTML=contacts;t.style.padding=Number(view.style?.padding||0)+"px";}}box.appendChild(t)
   }else if(resolveElementImageSource(view)){
    const img=document.createElement("img");img.className="free-image";img.src=resolveElementImageSource(view);img.alt=view.alt||"사용자 이미지";img.style.objectFit=view.fit||"cover";if(view.image?.fit){img.style.cssText+=userImageFitStyle(view);box.style.overflow="hidden";}box.appendChild(img)
-  }else{
+  }else if(!window.ACDLSharedScreenComposition.isImportedPageBackground(view)){
    const empty=document.createElement("div");empty.className="free-image empty";empty.textContent="이미지를 선택하세요";box.appendChild(empty)
   }
   if(view.id===selectedElementId&&view._scope===selectedElementScope&&!preview){
@@ -1299,10 +1299,11 @@ function renderInspector(){
  let content=panels.content||"",design=panels.design||"",layout=panels.layout||"";
  if(!sourceElement()&&!calendarEditing&&!monthTitleEditing){
   const canvas=el("page"),monthly=["monthly-front","monthly-back"].includes(p.role),fill=monthly?monthlySurfaceBackground(p)?.style?.fill:null;
-  const color=(p.overrides?.pageBackgroundEdited===true?p.overrides.pageBackgroundColor:null)||fill||canvas.style.backgroundColor||p.overrides?.pageBackgroundColor||"#ffffff";
+  const color=(p.overrides?.pageBackgroundEdited===true?p.overrides.pageBackgroundColor:null)||fill||p.overrides?.pageBackgroundColor||canvas.style.backgroundColor||"#ffffff";
+  const artwork=(project.book.elementsByPage[p.id]||[]).some(window.ACDLSharedScreenComposition.isImportedPageBackground);
   const rgb=color.match(/^rgb\((\d+), *(\d+), *(\d+)\)$/);
   const current=/^#[0-9a-f]{6}$/i.test(color)?color:rgb?"#"+rgb.slice(1).map(channel=>Number(channel).toString(16).padStart(2,"0")).join(""):"#ffffff";
-  design=`<div class="section"><strong>페이지 배경색</strong><p class="hint">페이지 바탕색입니다. 별도 도형과 스케줄러의 채우기 색은 해당 개체에서 수정합니다.</p><label>배경색<input id="monthlyPageBackground" type="color" value="${current}"></label><button id="saveMonthlyPageBackground" class="action">이 페이지 배경색 저장</button>${monthly?`<button id="applyMonthlyPageBackground" class="action">전체 월력 ${p.role==="monthly-front"?"앞면":"뒷면"}에 적용</button>`:""}</div>`+design;
+  design=`<div class="section"><strong>페이지 배경색</strong><p class="hint">페이지 바탕색입니다. 별도 도형과 스케줄러의 채우기 색은 해당 개체에서 수정합니다.${artwork?" 배경색을 저장하면 가져온 배경 이미지를 숨깁니다. 원본 이미지는 유지됩니다.":""}</p><label>배경색<input id="monthlyPageBackground" type="color" value="${current}"></label><button id="saveMonthlyPageBackground" class="action">이 페이지 배경색 저장</button>${artwork&&p.overrides?.pageBackgroundArtworkHidden===true?`<button id="restoreThemePageBackground" class="action secondary">가져온 배경 이미지 다시 표시</button>`:""}${monthly?`<button id="applyMonthlyPageBackground" class="action">전체 월력 ${p.role==="monthly-front"?"앞면":"뒷면"}에 적용</button>`:""}</div>`+design;
  }
 
  if(p.role==="monthly-front"&&(calendarEditing||monthTitleEditing)){
@@ -1565,13 +1566,13 @@ function bindInspector(){
   if(!page||sourceElement()||!/^#[0-9a-f]{6}$/i.test(color)||all&&!["monthly-front","monthly-back"].includes(page.role))return;
   change(()=>{
    for(const target of all?monthlyPagesForRole(page.role):[page]){
-    target.overrides||={};
-    target.overrides.pageBackgroundColor=color;target.overrides.pageBackgroundEdited=true;
+    window.ACDLSharedScreenComposition.savePageBackgroundColor(target,color,project.book.elementsByPage[target.id]||[]);
     const background=["monthly-front","monthly-back"].includes(target.role)?monthlySurfaceBackground(target):null;
     if(background)background.style={...background.style,fill:color};
    }
   });
  };
+ bind("restoreThemePageBackground",()=>change(()=>{const page=selectedPage();page.overrides||={};page.overrides.pageBackgroundArtworkHidden=false;}));
  bind("saveMonthlyPageBackground",()=>savePageBackground(false));
  bind("applyMonthlyPageBackground",()=>savePageBackground(true));
  bind("applyMiniCalendarStyle",()=>changeElement(i=>{i.style||={};i.style.preset=el("miniPreset").value;for(const key of ["dateSize","monthNumberSize","monthEnglishSize","titleGap","rowGap","dateWeight","ruleWidth","ruleGap"])i.style[key]=Number(el("miniExtra-"+key).value);for(const key of ["dateFontFamily","monthNumberFontFamily","monthEnglishFontFamily"])i.style[key]=el("miniExtra-"+key).value;i.style.bottomRule=el("miniBottomRule").checked;i.style.titleSize=Number(el("miniTitleSize").value);i.style.titleAlign=el("miniTitleAlign").value;i.style.primary=el("miniPrimary").value;i.style.lineColor=el("miniLineColor").value;i.style.weekdayColor=el("miniWeekdayColor").value;i.style.dateColor=el("miniDateColor").value;i.style.sunday=el("miniSunday").value;i.style.saturday=el("miniSaturday").value;i.style.gridLine=el("miniGridLine").checked;}));

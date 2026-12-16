@@ -216,3 +216,44 @@ test('weekly and annual scheduler import retain native labels, editable checklis
  assert.equal(heading.content,'2027 · 임의 계획 제목');
  assert.equal(scope.resolve(heading),'2029 · 임의 계획 제목');
  });
+
+test('TC page artwork is resolved on open, while solid page paint survives save and runtime conversion',async()=>{
+ await import('../apps/designer-studio/project-asset-resolver.js');
+ const resolver=globalThis.ACDLProjectAssetResolver,shared=globalThis.ACDLSharedScreenComposition;
+ const design=JSON.parse(JSON.stringify(measuredDesign(gallery[0])));
+ const source=design.design_spec.pages[0],slotId='p1.background.regression';
+ source.style.background={pattern:'solid',color:'#e4d8c7'};
+ source.editorObjects.push({slotId,role:'cover-background',type:'image',bounds:{x:0,y:0,width:100,height:100},assetRefs:[{assetId:'catalog-background',usage:'cover-background'}]});
+ const url='data:image/png;base64,iVBORw0KGgo=';
+ const draft=model.createThemeDeskDraft(design,{sizePresetId:'desk-standard'},deps,{[slotId]:{src:url,status:'preview',fit:'cover'}},{allowMissingOriginals:true});
+ const cover=draft.book.pageInstances.find(page=>page.role==='cover-front');
+ const items=draft.book.elementsByPage[cover.id],background=items.find(item=>item.themeOrigin?.slotId===slotId);
+ assert.equal(background.type,'image');assert.equal(background.role,'graphic-library-background');
+ assert.equal(resolver.elementSource(draft,background),url);
+ assert.equal(background.themeAssetStatus,'preview');
+ const adapt=globalThis.ACDLRuntimeProjectAdapter.create({datasetDomain:{resolvePageBinding:binding=>binding}}).adapt;
+ const render=(project,page)=>adapt(project,[page],{calendar:{events:[]},monthlyQuotes:{}}).template.pages[0];
+ const initial=render(draft,cover);assert.equal(initial.background.fill,'#e4d8c7');
+ assert.equal(initial.objects.find(item=>item.id===background.id).value.src,url);
+ // Existing image-frame data and its user-editable crop stay untouched.
+ const photo={id:'photo.test',type:'image-frame',role:'photo',image:{src:'/photo.png',scale:1.4},x:10,y:10,width:30,height:30};
+ items.push(photo);
+ assert.equal(shared.isImportedPageBackground(photo),false);
+ assert.equal(shared.savePageBackgroundColor(cover,'#cc8855',items),true);
+ const restored=JSON.parse(JSON.stringify(draft)),page=restored.book.pageInstances.find(p=>p.id===cover.id),saved=restored.book.elementsByPage[page.id];
+ assert.equal(globalThis.ACDLPageObjectModel.resolvePageBackground(page),'#cc8855');
+ assert.equal(saved.find(item=>item.id===background.id).image.src,url);
+ assert.equal(shared.visibleElements(page,[],saved).some(item=>item.id===background.id),false);
+ assert.ok(shared.visibleElements(page,[],saved).some(item=>item.id===photo.id));
+ const edited=render(restored,page);assert.equal(edited.background.fill,'#cc8855');
+ assert.equal(edited.objects.some(item=>item.id===background.id),false);
+ assert.equal(edited.objects.find(item=>item.id===photo.id).value.scale,1.4);
+ page.overrides.pageBackgroundArtworkHidden=false;
+ assert.equal(render(restored,page).objects.find(item=>item.id===background.id).value.src,url);
+ delete saved.find(item=>item.id===background.id).image.src;
+ assert.equal(render(restored,page).objects.some(item=>item.id===background.id),false);
+ assert.equal(render(restored,page).background.fill,'#cc8855');
+ const noOriginal=makeDraft(design);
+ assert.equal(noOriginal.book.elementsByPage[cover.id].some(item=>item.themeOrigin?.slotId===slotId),false);
+ assert.ok(noOriginal.template.themeSource.assetWarnings.some(w=>w.slotId===slotId));
+});

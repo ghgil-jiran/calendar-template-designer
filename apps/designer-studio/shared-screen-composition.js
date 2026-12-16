@@ -57,6 +57,19 @@
     };
   }
 
+  function isImportedPageBackground(element) {
+    return ['image','image-frame'].includes(element?.type) &&
+      ['graphic-library-background','cover-background'].includes(element.role) &&
+      Boolean(element.themeOrigin?.slotId);
+  }
+  function savePageBackgroundColor(page,color,elements=[]) {
+    if(!page||!/^#[0-9a-f]{6}$/i.test(color))return false;
+    page.overrides||={};
+    page.overrides.pageBackgroundColor=color;
+    page.overrides.pageBackgroundEdited=true;
+    if(elements.some(isImportedPageBackground))page.overrides.pageBackgroundArtworkHidden=true;
+    return true;
+  }
   function visibleElements(page, masterElements = [], localElements = []) {
     const shadowed = new Set(localElements.map(element => element.shadowOfMasterElementId).filter(Boolean));
     return [
@@ -68,7 +81,7 @@
         && (page?.aiMonthBackComposition?.mode !== "generated-layout" || !isMonthBackCompositionElement(element))
       ).map(element => ({ ...element, _scope: "master" })),
       ...localElements.map(element => ({ ...element, _scope: "page" })),
-    ].filter(element => element.visible !== false && element.hidden !== true).sort((left, right) => (Number(left.zIndex) || 0) - (Number(right.zIndex) || 0));
+    ].filter(element => element.visible !== false && element.hidden !== true && !(page?.overrides?.pageBackgroundArtworkHidden===true&&isImportedPageBackground(element))).sort((left, right) => (Number(left.zIndex) || 0) - (Number(right.zIndex) || 0));
   }
 
   // Object identity is independent of the month and of the surface number.
@@ -195,7 +208,7 @@
     };
   }
 
-  const api = Object.freeze({ version, contentFrame, pageFrame, contentRelativeFrame, visibleElements, visibleObjectRefs, monthlyObjectKey, monthlyKeyMatches, linkedMemoHeading, applyMonthTextFormat, applyMemoHeadingStyle, propagateMemoHeadingStyle, addMonthlyPageCopies, hasAuthoredBackground, isMonthBackCompositionElement, frameFromPercent, frameToPercent });
+  const api = Object.freeze({ version, contentFrame, pageFrame, contentRelativeFrame, visibleElements, isImportedPageBackground, savePageBackgroundColor, visibleObjectRefs, monthlyObjectKey, monthlyKeyMatches, linkedMemoHeading, applyMonthTextFormat, applyMemoHeadingStyle, propagateMemoHeadingStyle, addMonthlyPageCopies, hasAuthoredBackground, isMonthBackCompositionElement, frameFromPercent, frameToPercent });
   root.ACDLSharedScreenComposition = api;
   // This package is ESM; consumers share the explicit global API.
   // A free module.exports here can overwrite the enclosing Next.js page bundle.

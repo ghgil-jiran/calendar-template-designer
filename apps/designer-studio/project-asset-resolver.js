@@ -18,7 +18,7 @@
   return project
  }
  function asset(project,id){const store=project?.template?.resources||{};return [...(store.aiDesignAssets||[]),...(store.assets||[])].find(item=>item?.id===id)||null}
- function elementSource(project,element){if(element?.src)return element.src;const id=element?.assetRef?.ref==='template'?element.assetRef.id:element?.assetId||element?.aiDesign?.resourceId;return asset(project,id)?.src||''}
+ function elementSource(project,element){if(element?.src)return element.src;const id=element?.assetRef?.ref==='template'?element.assetRef.id:element?.assetId||element?.aiDesign?.resourceId;return asset(project,id)?.src||(element?.type==='image'?element.image?.src:'')||''}
  function elementValue(project,element){const id=element?.assetRef?.ref==='template'?element.assetRef.id:element?.assetId||element?.aiDesign?.resourceId,linked=asset(project,id),src=elementSource(project,element);if(!id&&!src)return element?.value!==undefined?element.value:element?.content;return {assetId:id||linked?.id||`inline.${element?.id||'image'}`,src,fit:element?.fit||element?.image?.fit||'cover',focalPoint:element?.focalPoint||element?.image?.focalPoint||{x:.5,y:.5},...(id?{assetRef:{ref:'template',id}}:{})}}
  function runtimeAssets(project){normalize(project);const store=project?.template?.resources||{},unique=new Map([...(store.assets||[]),...(store.aiDesignAssets||[])].filter(Boolean).map(item=>[item.id,item]));return [...unique.values()].map(item=>({...item}))}
  root.ACDLProjectAssetResolver=Object.freeze({normalize,asset,elementSource,elementValue,runtimeAssets})
