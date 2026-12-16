@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {assertNativeProject,fieldsForProject,photoSlotsForProject,type NativeProject} from '../lib/materials/native-project.ts';
 import {majorPageNumbers,calendarKind} from '../lib/materials/template-preview.ts';
 import type {CatalogResponse,TemplateCard} from '../lib/api/contracts';
@@ -17,17 +18,25 @@ async function publishedRows(id?:string){
  for(let offset=0;;offset+=100){const page=await rows(query+`&limit=100&offset=${offset}`);result.push(...page);if(page.length<100)return result;}
 }
 function card(row:NativeProject,version:NativeProject):TemplateCard{
- const p=version.project_data;assertNativeProject(p);const pages=p.book.pageInstances,thumbnail=p.template.thumbnail,kind=calendarKind(p);
- const cover=typeof thumbnail==='string'?thumbnail:thumbnail?.dataUrl||thumbnail?.src||null;
+ const p=version.project_data;assertNativeProject(p);const pages=p.book.pageInstances,kind=calendarKind(p);
  const configuredAudience=p.template.metadata?.audience;
  const audience=configuredAudience==='business'||configuredAudience==='personal'?configuredAudience:'school';
- return {audience,calendarKind:kind,majorPages:majorPageNumbers(pages),id:row.id,version:Number(version.version_number),name:row.name,description:audience!=='school'?p.template.metadata?.description||`${pages.length}면 탁상달력이에요.`:kind==='poster'?`${pages.length}면 벽보형 학사달력이에요.`:/사계절.*산수/.test(row.name)?'사계절 산수 배경에 학교 사진과 학사일정을 담아, 우리 학교의 일 년을 따뜻하게 전해요.':/플라워|꽃/.test(row.name)?'꽃의 계절감과 학교 사진이 어우러져, 우리 학교의 일 년을 화사하게 담아요.':`학교 사진과 학사일정을 담아 우리 학교의 일 년을 완성하는 ${pages.length}면 탁상달력이에요.`,note:`${p.productType.pageSize.width} × ${p.productType.pageSize.height} mm · ${kind==='poster'?'벽보형':'탁상형'}`,previewKind:'published',sourceUrl:`/api/workspace/templates/${row.id}?version=${version.version_number}`,coverUrl:cover,representativePages:pages.map((_:unknown,i:number)=>i+1).filter((_:unknown,i:number)=>[1,2,3,4].includes(i)),pageCount:pages.length,widthMm:p.productType.pageSize.width,heightMm:p.productType.pageSize.height,period:`${p.settings.year}년 ${p.settings.startMonth||1}월부터`,pages:pages.map((page:NativeProject,i:number)=>({number:i+1,label:kind==='poster'?`벽보형 ${i+1}면`:page.label||(page.calendarMonth?`${page.calendarMonth}월 ${String(page.role).endsWith('front')?'월력 앞면':'월력 뒷면'}`:page.role==='cover-front'?'표지':page.semanticPageRole==='school-symbols'?'학교 상징':`달력 ${i+1}면`),imageUrl:null})),composition:[{label:'전체',count:pages.length}],fields:fieldsForProject(p),photoSlots:photoSlotsForProject(p),photoGuide:'교체할 수 있는 사진 영역에 준비한 사진을 배정해 주세요.'};
+ return {audience,calendarKind:kind,majorPages:majorPageNumbers(pages),id:row.id,version:Number(version.version_number),name:row.name,description:audience!=='school'?p.template.metadata?.description||`${pages.length}면 탁상달력이에요.`:kind==='poster'?`${pages.length}면 벽보형 학사달력이에요.`:/사계절.*산수/.test(row.name)?'사계절 산수 배경에 학교 사진과 학사일정을 담아, 우리 학교의 일 년을 따뜻하게 전해요.':/플라워|꽃/.test(row.name)?'꽃의 계절감과 학교 사진이 어우러져, 우리 학교의 일 년을 화사하게 담아요.':`학교 사진과 학사일정을 담아 우리 학교의 일 년을 완성하는 ${pages.length}면 탁상달력이에요.`,note:`${p.productType.pageSize.width} × ${p.productType.pageSize.height} mm · ${kind==='poster'?'벽보형':'탁상형'}`,previewKind:'published',sourceUrl:`/api/workspace/templates/${row.id}?version=${version.version_number}`,coverUrl:null,representativePages:pages.map((_:unknown,i:number)=>i+1).filter((_:unknown,i:number)=>[1,2,3,4].includes(i)),pageCount:pages.length,widthMm:p.productType.pageSize.width,heightMm:p.productType.pageSize.height,period:`${p.settings.year}년 ${p.settings.startMonth||1}월부터`,pages:pages.map((page:NativeProject,i:number)=>({number:i+1,label:kind==='poster'?`벽보형 ${i+1}면`:page.label||(page.calendarMonth?`${page.calendarMonth}월 ${String(page.role).endsWith('front')?'월력 앞면':'월력 뒷면'}`:page.role==='cover-front'?'표지':page.semanticPageRole==='school-symbols'?'학교 상징':`달력 ${i+1}면`),imageUrl:null})),composition:[{label:'전체',count:pages.length}],fields:fieldsForProject(p),photoSlots:photoSlotsForProject(p),photoGuide:'교체할 수 있는 사진 영역에 준비한 사진을 배정해 주세요.'};
 }
-async function publishedCatalog():Promise<CatalogResponse>{
+async function catalogIndex(){
  const [published,links]=await Promise.all([publishedRows(),rows('template_paper_links?select=a3_id,a2_id,representative_id').catch(error=>{
   if(['PGRST205','42P01'].includes(error.code))return [];
   throw error;
  })]);
+ const revision=createHash('sha256').update(JSON.stringify([
+  published.map(r=>[r.id,r.latest_version_id,r.updated_at,r.visible_in_customer_catalog,r.name]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))),
+  links.map(r=>[r.a3_id,r.a2_id,r.representative_id]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))
+ ])).digest('hex');
+ return {published,links,revision};
+}
+async function publishedCatalogRevision(){return (await catalogIndex()).revision;}
+async function publishedCatalog():Promise<CatalogResponse>{
+ const {published,links,revision}=await catalogIndex();
  const templates=published.filter(row=>{
   const pair=links.find(link=>row.id===link.a3_id||row.id===link.a2_id);
   return pair?row.id===pair.representative_id:row.visible_in_customer_catalog!==false;
@@ -55,7 +64,7 @@ async function publishedCatalog():Promise<CatalogResponse>{
     if(item.pages[0]?.imageUrl)item.coverUrl=item.pages[0].imageUrl;
    }
   }
-  if(!item.pages[0]?.imageUrl)await storedPreviews(item,record?.project_data);
+  if([1,...item.representativePages].some(n=>!item.pages[n-1]?.imageUrl))await storedPreviews(item,record?.project_data);
   if(item.coverUrl?.startsWith('acdl-asset://')){const hydrated=await hydrate({image:item.coverUrl});item.coverUrl=hydrated.image;}
  }));
  const paperPairs=links.flatMap((link):[TemplateCard,TemplateCard][]=>{
@@ -71,7 +80,7 @@ async function publishedCatalog():Promise<CatalogResponse>{
    :base.calendarKind==='desk'&&base.widthMm===260&&base.heightMm===180&&large.widthMm===297&&large.heightMm===205.615;
   return validSize?[[base,large]]:[];
  });
- return {paperPairs,mode:'published' as const,notice:'게시된 템플릿입니다. 입력 자료의 서버 저장·로그인 연결은 준비 중입니다.',templates:cards};
+ return {revision,paperPairs,mode:'published' as const,notice:'게시된 템플릿입니다. 입력 자료의 서버 저장·로그인 연결은 준비 중입니다.',templates:cards};
 }
 // Read only the package explicitly linked by this saved editor version.
 async function storedPreviews(item:TemplateCard,project:NativeProject){
@@ -83,9 +92,9 @@ async function storedPreviews(item:TemplateCard,project:NativeProject){
  const [record]=await rows(`template_packages?select=template_id,version,package_sha256,manifest&template_id=eq.${encodeURIComponent(identity.templateId)}&version=eq.${encodeURIComponent(identity.version)}&limit=1`);
  if(!record||record.template_id!==identity.templateId||record.version!==identity.version||!fromThumbnail&&record.package_sha256!==identity.sha256)return;
  if(fromThumbnail&&!(record.manifest?.assets||[]).some((a:NativeProject)=>a.id===preview.assetId&&a.sha256===preview.sha256&&a.storagePath===preview.storagePath))return;
- const manifest=record.manifest;if(manifest?.sourceEditorRevision!==item.version){item.coverUrl=null;return;}if(manifest?.templateId!==identity.templateId||manifest?.version!==identity.version)return;
+ const manifest=record.manifest;if(manifest?.sourceEditorRevision!==item.version)return;if(manifest?.templateId!==identity.templateId||manifest?.version!==identity.version)return;
  const prefix=`${identity.templateId}/${identity.version}/assets/`,assets=manifest.assets||[],pages=project.book.pageInstances;
- const entries=(manifest.pagePreviews?.pages||[]).filter((entry:NativeProject)=>Number.isInteger(entry.index)&&entry.index>=0&&(entry.index===0||item.representativePages.includes(entry.index+1))&&entry.index<pages.length&&entry.pageId===pages[entry.index].id);
+ const entries=(manifest.pagePreviews?.pages||[]).filter((entry:NativeProject)=>Number.isInteger(entry.index)&&entry.index>=0&&(entry.index===0||item.representativePages.includes(entry.index+1))&&entry.index<pages.length&&entry.pageId===pages[entry.index].id&&!item.pages[entry.index]?.imageUrl);
  await Promise.all(entries.map(async(entry:NativeProject)=>{
   const asset=assets.find((a:NativeProject)=>a.id===entry.assetId&&a.sha256===entry.sha256);
   if(!asset?.storagePath?.startsWith(prefix)||asset.storagePath.split('/').includes('..'))return;
@@ -166,6 +175,7 @@ async function illustrationImage(id:string,version:string){
  });
  return response.ok?{body:response.body,mimeType:item.image.mimeType}:null;
 }
-return {publishedCatalog,publishedSource,receiptSource,illustrations,illustrationImage};
+return {publishedCatalog,publishedCatalogRevision,publishedSource,receiptSource,illustrations,illustrationImage};
 }
+
 

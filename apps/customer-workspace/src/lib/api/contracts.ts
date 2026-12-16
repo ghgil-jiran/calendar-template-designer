@@ -34,6 +34,7 @@ export type TemplateCard = {
 };
 export type CatalogResponse = {
   mode: 'review' | 'published';
+  revision?: string;
   notice: string;
   templates: TemplateCard[];
   paperPairs?: [TemplateCard, TemplateCard][];
@@ -48,4 +49,5 @@ export type PhotoAssignment = {photoId:string;url:string};
 
 export type PhotoCategory='school'|'monthly'|'both';
 export type PhotoSelections=Record<string,PhotoAssignment|null>;
+
 

@@ -12,7 +12,7 @@ import {orderSpec,putPreviewCart,type OrderOptions} from '@/lib/projects/order-d
 import {PhotoEditor} from '@/features/editor/photo-editor';
 import {applyEditor,type EditorState} from '@/lib/editor/session';
 
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {CatalogResponse, TemplateAudience, SchoolInput, TemplateCard, ScheduleEvent, PhotoAssignment,PhotoInputMode,PhotoSelections} from '@/lib/api/contracts';
 import {emptySchoolInput, validateSchoolInput} from '@/lib/api/school-input';
 import {Button} from '@/components/ui/button';
@@ -21,6 +21,7 @@ import {TextField} from '@/components/ui/text-field';
 
 import {ScheduleInput} from '@/features/materials/schedule-input';
 import {PhotoInput,type PhotoFile} from '@/features/materials/photo-input';
+import {createCatalogRefresh,currentCatalogCard} from '@/lib/materials/catalog-refresh';
 import {fetchTemplateSource} from '@/lib/materials/template-source';
 import {NativePreview} from '@/features/materials/native-preview';
 import {applyMaterials,assertNativeProject,photoSlotsForProject,photoPageLabel,fieldsForProject,schoolSamples,schedulePublicHolidays,type NativeProject} from '@/lib/materials/native-project';
@@ -42,6 +43,9 @@ type Step = 'editor' | 'schedule' | 'photos' | 'catalog' | 'guide' | 'school' | 
 
 export function Onboarding() {
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
+  const catalogLoader=useRef<ReturnType<typeof createCatalogRefresh>|null>(null);
+  if(!catalogLoader.current)catalogLoader.current=createCatalogRefresh();
+  const refreshCatalog=useCallback(async(force=false)=>{const result=await catalogLoader.current!.refresh(force);setCatalog(result);return result;},[]);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState('');
   const [request, setRequest] = useState(0);
@@ -66,9 +70,12 @@ export function Onboarding() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [visiblePreview,setVisiblePreview]=useState<CatalogPreviewPage|null>(null);
   const [previewIndex, setPreviewIndex] = useState(0);
-  const [previewSource,setPreviewSource]=useState<NativeProject|null>(null);
+  const [previewRecord,setPreviewSource]=useState<{id:string;version:number;project:NativeProject}|null>(null);
+  const requestedPreviewKey=useRef<string|null>(null);
+  const catalogAction=useRef(false);
   const [previewSourceFailed,setPreviewSourceFailed]=useState(false);
   const [previewTemplate, setPreviewTemplate] = useState<TemplateCard|null>(null);
+  const previewSource=previewRecord&&previewTemplate&&previewRecord.id===previewTemplate.id&&previewRecord.version===previewTemplate.version?previewRecord.project:null;
   const [audience,setAudience]=useState<TemplateAudience>('school');
   const audienceTemplates=(catalog?.templates??[]).filter(t=>(t.audience??'school')===audience);
   if(audience==='school'){
@@ -114,19 +121,29 @@ export function Onboarding() {
   const editedProject=useMemo(()=>materialProject&&editorState?applyEditor(materialProject,editorState,photos.map(p=>({id:p.id,url:p.url}))):materialProject,[materialProject,editorState,photos]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true); setFailure('');
-    fetch('/api/workspace/catalog', {signal: controller.signal})
-      .then(async response => {
-        if (!response.ok) throw new Error('catalog unavailable');
-        const result = await response.json() as CatalogResponse;
-        if (!['review','published'].includes(result.mode) || !Array.isArray(result.templates)) throw new Error('invalid catalog');
-        setCatalog(result);
-      })
-      .catch(error => {if (error.name !== 'AbortError') setFailure('디자인 목록을 불러오지 못했어요. 다시 시도해 주세요.');})
-      .finally(() => {if (!controller.signal.aborted) setLoading(false);});
-    return () => controller.abort();
-  }, [request]);
+    let active=true;
+    setLoading(true);setFailure('');
+    void refreshCatalog(request>0).catch(()=>{if(active)setFailure('디자인 목록을 불러오지 못했어요. 다시 시도해 주세요.');})
+      .finally(()=>{if(active)setLoading(false);});
+    return ()=>{active=false;};
+  },[request,refreshCatalog]);
+  useEffect(()=>{
+    if(step!=='catalog')return;
+    const sync=()=>{if(!document.hidden)void refreshCatalog().catch(()=>{});};
+    sync();
+    window.addEventListener('focus',sync);window.addEventListener('pageshow',sync);document.addEventListener('visibilitychange',sync);
+    const timer=window.setInterval(sync,30000);
+    return ()=>{window.removeEventListener('focus',sync);window.removeEventListener('pageshow',sync);document.removeEventListener('visibilitychange',sync);window.clearInterval(timer);};
+  },[step,refreshCatalog]);
+  useEffect(()=>{
+    if(!catalog||!previewTemplate||previewTemplate.previewKind!=='published')return;
+    const latest=currentCatalogCard(catalog,previewTemplate);
+    if(!latest){setPreviewTemplate(null);return;}
+    if(latest.version!==previewTemplate.version){
+      setVisiblePreview(null);setPreviewSource(null);setPreviewSourceFailed(false);
+      setPreviewIndex(i=>Math.max(0,Math.min(i,latest.pages.length-1)));setPreviewTemplate(latest);
+    }
+  },[catalog,previewTemplate]);
 
   useEffect(() => {
     if (started.current) {headingRef.current?.focus(); window.scrollTo({top: 0, behavior: 'instant'});}
@@ -141,7 +158,7 @@ export function Onboarding() {
   useEffect(()=>{
     if(!previewTemplate?.sourceUrl)return;
     let active=true;
-    void fetchTemplateSource(previewTemplate).then(source=>{if(active)setPreviewSource(source);}).catch(()=>{if(active)setPreviewSourceFailed(true);});
+    void fetchTemplateSource(previewTemplate).then(source=>{if(active)setPreviewSource({id:previewTemplate.id,version:previewTemplate.version,project:source});}).catch(()=>{if(active)setPreviewSourceFailed(true);});
     return ()=>{active=false;};
   },[previewTemplate]);
 
@@ -160,7 +177,17 @@ export function Onboarding() {
   }, [playing, heroHover, step]);
 
   async function choose(template: TemplateCard) {
-    if(saving||nativeLoading)return;
+    if(saving||nativeLoading||catalogAction.current)return;
+    if(template.previewKind==='published'){
+      catalogAction.current=true;
+      try{
+        const latest=currentCatalogCard(await refreshCatalog(),template);
+        if(!latest){window.alert('이 템플릿은 더 이상 게시되어 있지 않아요.');return;}
+        if(previewTemplate&&latest.version!==template.version)return; // updated dialog must be confirmed again
+        template=latest;
+      }catch{window.alert('최신 게시 버전을 확인하지 못했어요. 다시 시도해 주세요.');return;}
+      finally{catalogAction.current=false;}
+    }
     if(selectedId!==template.id&&dirty&&hasInput&&!window.confirm('저장하지 않은 변경사항이 있어요. 저장본은 유지하고 다른 디자인으로 이동할까요?'))return;
     const requestId=++selectionRequest.current;
     if(selectedId!==template.id){
@@ -170,7 +197,7 @@ export function Onboarding() {
     setWorkingTemplate(template);setSelectedId(template.id);setNativeFailure('');
     if(!template.sourceUrl){setNativeFailure('편집용 템플릿을 아직 준비 중이에요.');return;}
     setNativeLoading(true);
-    try{const project=(previewTemplate?.id===template.id?previewSource:null)||await fetchTemplateSource(template);if(requestId!==selectionRequest.current)return;setPreviewTemplate(null);setStep('editor');setNativeSource(project);setWorkingTemplate(current=>current?.id===template.id?{...current,fields:fieldsForProject(project),photoSlots:photoSlotsForProject(project)}:current);setSchool(current=>({...current,values:{...schoolSamples(project,fieldsForProject(project)),...Object.fromEntries(Object.entries(current.values).filter(([,v])=>v.trim()))},omitEmptyContacts:false,calendarDisplay:resolveCalendarDisplay(templateCalendarDisplay(project),current.calendarDisplay)}));}
+    try{const project=(previewTemplate?.id===template.id&&previewTemplate.version===template.version?previewSource:null)||await fetchTemplateSource(template);if(requestId!==selectionRequest.current)return;setPreviewTemplate(null);setStep('editor');setNativeSource(project);setWorkingTemplate(current=>current?.id===template.id?{...current,fields:fieldsForProject(project),photoSlots:photoSlotsForProject(project)}:current);setSchool(current=>({...current,values:{...schoolSamples(project,fieldsForProject(project)),...Object.fromEntries(Object.entries(current.values).filter(([,v])=>v.trim()))},omitEmptyContacts:false,calendarDisplay:resolveCalendarDisplay(templateCalendarDisplay(project),current.calendarDisplay)}));}
     catch(error){if(requestId===selectionRequest.current)setNativeFailure(error instanceof Error?error.message:'템플릿을 불러오지 못했습니다.');}
     finally{if(requestId===selectionRequest.current)setNativeLoading(false);}
   }
@@ -295,7 +322,19 @@ export function Onboarding() {
       });
     }catch{}
   },[]);
-  function openPreview(template: TemplateCard,index=0) {if(nativeLoading)return;setNativeFailure('');setVisiblePreview(null);setPreviewIndex(Math.max(0,index));setPreviewSource(null);setPreviewSourceFailed(false);setPreviewTemplate(template);}
+  async function openPreview(template: TemplateCard,index=0) {
+    if(nativeLoading||catalogAction.current)return;
+    catalogAction.current=true;
+    try{
+      if(template.previewKind==='published'){
+        const latest=currentCatalogCard(await refreshCatalog(),template);
+        if(!latest){window.alert('이 템플릿은 더 이상 게시되어 있지 않아요.');return;}
+        template=latest;
+      }
+      setNativeFailure('');setVisiblePreview(null);setPreviewIndex(Math.max(0,Math.min(index,template.pages.length-1)));setPreviewSource(null);setPreviewSourceFailed(false);setPreviewTemplate(template);
+    }catch{window.alert('최신 게시 버전을 확인하지 못했어요. 다시 시도해 주세요.');}
+    finally{catalogAction.current=false;}
+  }
   function continueSchool(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected) return;
@@ -309,16 +348,17 @@ export function Onboarding() {
 
   const previewPage=previewTemplate?.pages[previewIndex];
   const previewPageId=previewSource?.book.pageInstances[previewIndex]?.id;
-  // Poster previews wait for the edited page so a stored image cannot flash first.
-  const waitingForPoster=previewTemplate?.calendarKind==='poster'&&previewTemplate.sourceUrl&&!previewSource&&!previewSourceFailed;
-  const requestedPreview=previewTemplate&&!waitingForPoster?{
-    key:JSON.stringify([previewTemplate.id,previewIndex,previewPageId]),
+  // All published formats wait for the exact live source instead of flashing a saved image.
+  const waitingForSource=previewTemplate?.previewKind==='published'&&previewTemplate.sourceUrl&&!previewSource&&!previewSourceFailed;
+  const requestedPreview=previewTemplate&&!waitingForSource?{
+    key:JSON.stringify([previewTemplate.id,previewTemplate.version,previewIndex,previewPageId]),
     index:previewIndex,
     project:previewSource,
     pageId:previewPageId,
     url:(previewPage&&largePreviewUrl(previewPage))||(!previewIndex?previewTemplate.coverUrl:null),
     label:previewPage?.label||'페이지',
   }:null;
+  requestedPreviewKey.current=requestedPreview?.key??null;
   const displayedIndex=visiblePreview?.index??previewIndex;
   const previewLayers=[visiblePreview,requestedPreview?.key===visiblePreview?.key?null:requestedPreview];
   if(step==='editor'&&materialProject)return <PhotoEditor audience={selected!.audience} onOrder={orderProject} projectSaved={!!activeProject} onSaveProject={name=>saveWorking('editor',name?{name}:{})} calendarDefaults={templateCalendarDisplay(nativeSource)} key={selected!.id} paperOptions={catalog?.paperPairs?.find(pair=>pair.some(item=>item.id===selected!.id))} onTemplateChange={changeTemplate} templateName={selected!.name} templates={compatibleCatalogTemplates(selected!,catalog?.templates||[],catalog?.paperPairs)} currentTemplateId={selected!.id} onNavigationPause={setNavigationPaused} onHome={(save,name)=>leaveEditor('catalog',save,name)} commonPhotoIds={Object.fromEntries((nativeSource?photoSlotsForProject(nativeSource):[]).flatMap(slot=>assignments[slot.id]?[[slot.binding||'',assignments[slot.id].photoId]]:[]))} assignedPhotoIds={Object.values(assignments).map(a=>a.photoId)} project={materialProject} photos={photos} onPhotos={next=>{setPhotos(next);setAssignments(current=>Object.fromEntries(Object.entries(current).filter(([,a])=>next.some(p=>p.id===a.photoId))));setEditorState(current=>current?{...current,edits:current.edits.filter(e=>!e.photoId||next.some(p=>p.id===e.photoId))}:current);}} initialState={editorState} onChange={setEditorState} saveFailure={saveError} onProjects={(save,name)=>leaveEditor('projects',save,name)} name={displayName} saving={saving} onSave={()=>saveWorking(undefined,{},false,true)} school={school} events={events} fields={selected!.fields} onFieldChange={(key,value)=>setSchool(p=>updateSchoolField(p,key,value))} onFieldHide={(key,hidden)=>setSchool(p=>({...p,hidden:hidden?[...new Set([...p.hidden,key])]:p.hidden.filter(k=>k!==key)}))} onSchoolPhoto={(binding,photo)=>{const slots=photoSlotsForProject(nativeSource!).filter(s=>s.binding===binding);setAssignments(p=>({...p,...Object.fromEntries(slots.map(s=>[s.id,{photoId:photo.id,url:photo.url}]))}));}} onMaterialsSave={async(nextSchool,nextEvents,images=[])=>{const staged=stageSchoolImages(photos,assignments,photoSlotsForProject(nativeSource!),editorState,images);const nextPhotos=staged.photos,nextAssignments=staged.assignments,nextEditor=staged.editorState;if(!await saveWorking('editor',{school:nextSchool,events:nextEvents,photos:nextPhotos,assignments:nextAssignments,editorState:nextEditor},true,true))return false;setSchool(nextSchool);setEvents(nextEvents);setPhotos(nextPhotos);setAssignments(nextAssignments);setEditorState(nextEditor);return true;}}/>;
@@ -393,7 +433,7 @@ export function Onboarding() {
         </div>
         <div className="template-preview-with-binding" ref={node=>{if(node){const ratio=previewTemplate.widthMm/previewTemplate.heightMm;node.style.aspectRatio=String(ratio);node.style.width=`min(100%, calc(62dvh * ${ratio}))`;}}}>
           {previewLayers.map(page=>page&&<CatalogPreviewLayer key={page.key} page={page} template={previewTemplate}
-            pending={page.key!==visiblePreview?.key} onReady={()=>setVisiblePreview(page)}/>)}
+            pending={page.key!==visiblePreview?.key} onReady={()=>{if(requestedPreviewKey.current===page.key)setVisiblePreview(page);}}/>)}
           {!visiblePreview&&<p className="catalog-preview-loading" role="status">미리보기를 준비하고 있어요.</p>}
         </div>
         <div className="preview-controls">
@@ -457,10 +497,13 @@ function TemplateCardArtwork({template,onPreview}:{template:TemplateCard;onPrevi
   const artwork=useRef<HTMLDivElement>(null);
   const [source,setSource]=useState<NativeProject|null>(null);
   const [sourceFailed,setSourceFailed]=useState(false);
-  const livePoster=poster&&Boolean(template.sourceUrl);
-  const loading=livePoster&&!source&&!sourceFailed;
+  const topPages=poster&&template.pageCount===2?[1,2]:[1];
+  const smallPages=poster?template.pages.map(page=>page.number):template.representativePages;
+  const needsLive=(number:number)=>poster||!(template.pages.find(page=>page.number===number)?.imageUrl||(number===1?template.coverUrl:null));
+  const livePreview=Boolean(template.sourceUrl)&&[...topPages,...smallPages].some(needsLive);
+  const loading=livePreview&&!source&&!sourceFailed;
   useEffect(()=>{
-    if(!livePoster||!artwork.current)return;
+    if(!livePreview||!artwork.current)return;
     let active=true;
     const load=()=>void fetchTemplateSource(template).then(project=>{if(active)setSource(project);}).catch(()=>{if(active)setSourceFailed(true);});
     const observer=new IntersectionObserver(entries=>{
@@ -468,17 +511,15 @@ function TemplateCardArtwork({template,onPreview}:{template:TemplateCard;onPrevi
     });
     observer.observe(artwork.current);
     return ()=>{active=false;observer.disconnect();};
-  },[livePoster,template]);
-  const topPages=poster&&template.pageCount===2?[1,2]:[1];
-  const smallPages=poster?template.pages.map(page=>page.number):template.representativePages;
+  },[livePreview,template]);
   return <div className="template-art" ref={artwork}>
     <div className={`card-main-preview${topPages.length===2?' card-main-pair':''}`}>
-      {topPages.map(number=><button type="button" className="card-preview-trigger" key={number} onClick={()=>onPreview(number)} disabled={!template.pages.some(page=>page.number===number)}><CardPreviewPage template={template} number={number} project={source} loading={loading}/></button>)}
+      {topPages.map(number=><button type="button" className="card-preview-trigger" key={number} onClick={()=>onPreview(number)} disabled={!template.pages.some(page=>page.number===number)}><CardPreviewPage template={template} number={number} project={needsLive(number)?source:null} loading={needsLive(number)&&loading}/></button>)}
     </div>
     {poster?<div className="poster-mini-previews" aria-label={`${template.name} 전체 ${template.pageCount}면`}>
-      {smallPages.map(number=><button type="button" className="card-preview-trigger" key={number} onClick={()=>onPreview(number)} disabled={!template.pages.some(page=>page.number===number)}><CardPreviewPage template={template} number={number} project={source} loading={loading}/></button>)}
+      {smallPages.map(number=><button type="button" className="card-preview-trigger" key={number} onClick={()=>onPreview(number)} disabled={!template.pages.some(page=>page.number===number)}><CardPreviewPage template={template} number={number} project={needsLive(number)?source:null} loading={needsLive(number)&&loading}/></button>)}
     </div>:<div className="mini-previews" tabIndex={0} aria-label={`${template.name} 대표 ${smallPages.length}면 · 마우스를 올리거나 초점을 두면 멈춥니다`}><div className="mini-track">
-      {[...smallPages,...smallPages].map((number,index)=><div className="card-mini-slot" key={index}>{index<smallPages.length?<button type="button" className="card-preview-trigger" onClick={()=>onPreview(number)} disabled={!template.pages.some(page=>page.number===number)}><CardPreviewPage template={template} number={number}/></button>:<CardPreviewPage template={template} number={number} decorative/>}</div>)}
+      {[...smallPages,...smallPages].map((number,index)=><div className="card-mini-slot" key={index}>{index<smallPages.length?<button type="button" className="card-preview-trigger" onClick={()=>onPreview(number)} disabled={!template.pages.some(page=>page.number===number)}><CardPreviewPage template={template} number={number} project={needsLive(number)?source:null} loading={needsLive(number)&&loading}/></button>:<CardPreviewPage template={template} number={number} decorative project={needsLive(number)?source:null} loading={needsLive(number)&&loading}/>}</div>)}
     </div></div>}
   </div>;
 }
@@ -508,4 +549,5 @@ function SchoolPrintFooter() {
     </footer>
   );
 }
+
 
