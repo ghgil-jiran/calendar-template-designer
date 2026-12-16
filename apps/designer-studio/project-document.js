@@ -928,6 +928,48 @@
   }
 
 
+  // Page-relative month text is shared by editor, customer runtime and print adapter.
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const monthFormats = Object.freeze({
+    'month-ko': (m)=>m+'월',
+    'month-2': (m)=>String(m).padStart(2,'0'),
+    'month-number': (m)=>String(m),
+    'month-en-short': (m)=>monthNames[m-1].slice(0,3).toUpperCase(),
+    'month-en-long': (m)=>monthNames[m-1].toUpperCase(),
+    'month-en-title': (m)=>monthNames[m-1],
+    'month-en-short-title': (m)=>monthNames[m-1].slice(0,3),
+    'month-number-en': (m)=>m+' '+monthNames[m-1].slice(0,3).toUpperCase(),
+    'month-2-en-short': (m)=>String(m).padStart(2,'0')+' '+monthNames[m-1].slice(0,3).toUpperCase(),
+    'month-2-en-long': (m)=>String(m).padStart(2,'0')+' '+monthNames[m-1].toUpperCase(),
+    'month-2-en-title': (m)=>String(m).padStart(2,'0')+' '+monthNames[m-1],
+    'month-2-ko': (m)=>String(m).padStart(2,'0')+' '+m+'월',
+    'month-2-ko-tight': (m)=>String(m).padStart(2,'0')+m+'월',
+    'month-ko-record': (m)=>m+'월 기록표',
+    'year-month-ko': (m,y)=>y+'년 '+m+'월'
+  });
+  const monthTextFormats = Object.freeze(Object.keys(monthFormats));
+  function isPageMonthBinding(binding){return binding==='calendar.currentMonth'||binding==='calendar.month'}
+  function pageMonthText(element,page,settings={}){
+    const legacy=element.binding==='calendar.month';
+    const month=Number(page?.calendarMonth??(legacy?settings.startMonth:undefined));
+    const year=Number(page?.calendarYear??(legacy?settings.year:undefined));
+    const fallback=String(element.content??element.value??'');
+    if(element.bindingEnabled===false||!Number.isInteger(month)||month<1||month>12)return fallback;
+    const format=monthFormats[element.format]||monthFormats[legacy?'month-ko':'month-number'];
+    if(element.format==='year-month-ko'&&(!Number.isInteger(year)||year<1))return fallback;
+    return format(month,year);
+  }
+  function inferPageMonthFormat(content,month,year){
+    const m=Number(month),y=Number(year);
+    if(!Number.isInteger(m)||m<1||m>12)return null;
+    return monthTextFormats.find(key=>(key!=='year-month-ko'||Number.isInteger(y)&&y>0)&&monthFormats[key](m,y)===String(content))??null;
+  }
+  function monthLabelFields(role,content,source,target,year){
+    if(!['monthly-front','monthly-back'].includes(target.role)||!['month-label','planner-month'].includes(role))return {};
+    const format=inferPageMonthFormat(content,source.month??target.calendarMonth,year);
+    return format?{binding:'calendar.currentMonth',format,bindingEnabled:true}:{};
+  }
+
   // Keep existing text styling and user-authored copy when the calendar period moves.
   function syncImportedThemePeriod(previous, rebuilt) {
     if (!previous.template?.themeSource) return;
@@ -952,7 +994,7 @@
           element.startMonth = newStart;
         }
         const oldMonth=oldPage?.calendarMonth, month=page.calendarMonth;
-        if (!oldMonth || !month || element.type !== 'text' || !['month-label','planner-month'].includes(element.role)) continue;
+        if (isPageMonthBinding(element.binding) || element.bindingEnabled===false || !oldMonth || !month || element.type !== 'text' || !['month-label','planner-month'].includes(element.role)) continue;
         const forms = [
           m=>pad(m)+' '+monthName(m).toUpperCase(),
           m=>pad(m)+' '+monthName(m),
@@ -1212,7 +1254,7 @@
         });
       });
       if (target.role === 'monthly-back' && source.arrangement === 'monthly-planner') {
-        if(!slots.some(slot=>slot.role==='month-label'))text('planner-month', `${target.calendarMonth}월`, [4, 4, 24, 9], { fontSize: 30, fontWeight: 700 });
+        if(!slots.some(slot=>slot.role==='month-label'))text('planner-month', `${target.calendarMonth}월`, [4, 4, 24, 9], { fontSize: 30, fontWeight: 700 }, {binding:'calendar.currentMonth',format:'month-ko',bindingEnabled:true});
         const schedule = slots.find(slot => slot.role === 'events');
         add('monthly-schedule', 'monthly-schedule', schedule ? boundsFor(schedule,[4,17,45,68]) : [4,17,45,68],
           { title:'이달의 일정',maxItems:10,...origin(schedule) });
@@ -1246,7 +1288,7 @@
           if(!slots.some(slot=>slot.role==='month-label')){
             const title=memoSlot.memoLayout==='habit-tracker'?`${target.calendarMonth}월 기록표`:
               new Intl.DateTimeFormat('en',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(target.calendarYear,target.calendarMonth-1,1))).toUpperCase();
-            text('month-label',title,[4,4,26,10],{fontSize:35,fontWeight:700});
+            text('month-label',title,[4,4,26,10],{fontSize:35,fontWeight:700},{binding:'calendar.currentMonth',format:memoSlot.memoLayout==='habit-tracker'?'month-ko-record':'month-en-long',bindingEnabled:true});
           }
           continue;
         }
@@ -1328,7 +1370,7 @@
           ...(Number.isFinite(slot.textStyle?.letterSpacing)?{letterSpacingEm:slot.textStyle.letterSpacing}:{}),
           ...(slot.textStyle?.onPhoto?{themeOnPhoto:true}:{}),
           ...(['month-label','calendar-label'].includes(slot.role)?{whiteSpace:'nowrap'}:{})
-        }, {...origin(slot), ...(boundYear ? {binding:'calendar.year'} : {}),...(slot.yearStyle?{themeYearStyle:{...slot.yearStyle}}:{}),...(slot.yearArtwork?{themeYearArtwork:slot.yearArtwork}:{})});
+        }, {...origin(slot), ...(boundYear ? {binding:'calendar.year'} : monthLabelFields(slot.role,content,source,target,year)),...(slot.yearStyle?{themeYearStyle:{...slot.yearStyle}}:{}),...(slot.yearArtwork?{themeYearArtwork:slot.yearArtwork}:{})});
       });
       if (source.style?.background?.color) target.overrides.pageBackgroundColor = source.style.background.color;
       draft.book.elementsByPage[target.id] = elements;
@@ -1348,6 +1390,10 @@
   // A source slot can generate several objects. Validate the native calendar or
   // memo among them, rather than counting a decorative object as a match.
   function reviewThemeImportRule(source, matches) {
+    if(source.type==='text'&&source.role==='month-label'&&matches.length){
+      const native=matches.find(object=>object.type==='text'&&isPageMonthBinding(object.binding));
+      return {expectedType:'text',status:native?'matched':'review',notes:native?[]:['월 표시 형식 자동 매칭 불가 · 고정 텍스트 유지, 월 데이터 연결 확인 필요']};
+    }
     let expectedType;
     switch(source.type) {
       case 'shape': expectedType='shape'; break;
@@ -1418,6 +1464,6 @@
   }
 
   function createPrintReadyProject(options,dependencies){const project=createProject(options,dependencies);return root.ACDLNativePrintAuthoring?.initializeProject(project)??project}
-  root.ACDLProjectDocument = Object.freeze({ createProject, createPrintReadyProject, mapDeskThemePages, matchLinedAnnual, syncImportedThemePeriod, prepareFamilyTimeline, applyFamilyTimeline, createThemeDeskDraft, themePhotoRepairCandidates, repairThemePhotoRights, markThemePhotoAuthorChoice, describeThemeImportMatches, migrateProject, isDeskPlannerStandardDocument, isDeskSampleThreeDocument });
+  root.ACDLProjectDocument = Object.freeze({ createProject, createPrintReadyProject, monthTextFormats, isPageMonthBinding, pageMonthText, inferPageMonthFormat, mapDeskThemePages, matchLinedAnnual, syncImportedThemePeriod, prepareFamilyTimeline, applyFamilyTimeline, createThemeDeskDraft, themePhotoRepairCandidates, repairThemePhotoRights, markThemePhotoAuthorChoice, describeThemeImportMatches, migrateProject, isDeskPlannerStandardDocument, isDeskSampleThreeDocument });
 })(typeof window !== 'undefined' ? window : globalThis);
 

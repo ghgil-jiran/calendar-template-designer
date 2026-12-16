@@ -254,3 +254,6 @@
 - RT exposes the explicitly opted-in photo rights on inside and monthly faces even when other page edits remain disabled; respects per-object restrictions. UE uses the existing photo replacement engine.
 - Existing imported templates: TE image sidebar offers an explicit counted repair action for recognizable legacy photo slots. It preserves geometry, source, styles, unrelated objects, and explicit restrictions. Ambiguous legacy cover art is left unchanged unless the author explicitly grants photo replacement in the permission inspector. No automatic migration or published data writes.
 - Local tests: 208 TC source photo slots (13 pet preset), protected artwork 9, UE application of an uploaded photo, legacy repair/idempotence and restricted objects, earlier annual/monthly scheduler and family parity tests.
+
+## 2026-12-16 월 표시 연결 개선
+연도처럼 TC 월 제목을 TE 페이지 월 데이터로 연결하고 기존 디자인·고정 문구 보존. RT 및 UE의 공통 표시 함수와 인쇄 어댑터 반영, 새 회귀 테스트 3개 통과. 통합 Preview용 변경이며 운영 데이터는 변경하지 않음.

@@ -273,7 +273,7 @@
             ['photo','event-year','event-title'].includes(role);
         const valueSource=input?'editable-input':role==='year'?'template-year':
             ['monthly-schedule'].includes(type)||role==='schedule-entry'?'project-schedule':
-            ['calendar-grid','mini-calendar','month-date-strip'].includes(type)?'page-month':
+            (['calendar-grid','mini-calendar','month-date-strip'].includes(type)||role==='month-label'&&type==='text')?'page-month':
             type==='year-calendar'?'template-period':assetRefs.length?'asset':'literal';
         // A photo slot can carry a photo or a sample illustration. Decoration is not a user photo.
         const photoPurpose=type==='image-frame'&&['photo','photos','images','image','art'].includes(role)
@@ -452,7 +452,7 @@
             const authoredBackLabel=Boolean(monthBackWriting.headerCopy||monthBackWriting.panels||monthBackWriting.memo||
                 (page.role==='month-back'&&['number-memo','habit-tracker'].includes(composition.arrangement)));
             if (page.month&&(positions[monthLabelId]||authoredBackLabel)) {
-                slots.push({slotId:monthLabelId,type:'text',role:'month-label',
+                slots.push({slotId:monthLabelId,type:'text',role:'month-label',binding:{source:'template-editor.schedule',field:'currentMonth'},
                     ...(authoredBackLabel?{xPct:3,yPct:3,wPct:26,hPct:11}:{}),
                     textStyle:{sizeCqw:composition.arrangement==='number-month'?22:4.2,weight:composition.arrangement==='number-month'?900:600,
                         color:pageStyle.accent,align:composition.arrangement==='number-month'?'center':'left'},
