@@ -976,6 +976,18 @@
     const objects=source.editorObjects??[],frames=objects.filter(o=>o.role==='scheduler-frame');
     const headings=objects.filter(o=>o.role==='scheduler-heading'),entries=objects.filter(o=>o.role==='schedule-entry'),notes=objects.filter(o=>o.role==='scheduler-card');
     if(frames.length!==12||headings.length!==12||!entries.length)return null;
+    const all=[...frames,...headings,...entries,...notes];
+    const completelyUnmeasured=all.every(object=>!themeBounds(object));
+    if(completelyUnmeasured){
+      const columns=Math.min(6,Math.max(2,Number(source.composition?.columns)||4));
+      const counts=Array.from({length:12},(_,i)=>entries.filter(o=>o.month===i+1).length);
+      if(!counts[0]||counts[0]>12||counts.some(n=>n!==counts[0])||new Set(frames.map(o=>Number(o.slotId?.split('.').at(-1)))).size!==12||
+        Array.from({length:12},(_,i)=>i+1).some(m=>!frames.some(o=>Number(o.slotId?.split('.').at(-1))===m)||headings.filter(o=>o.month===m).length!==1||notes.filter(o=>o.month===m).length>1))return null;
+      return {sourceIds:all.map(o=>o.slotId),bounds:[4,15,92,79],columns,startMonth,unmeasured:true,style:{
+        scheduleRowsPerMonth:counts[0],scheduleMonthNotes:Object.fromEntries(notes.map(o=>[o.month,o.text??''])),
+        monthLabelStyle:'number-en',titleSize:18,noteSize:13,fontSize:13,titleColor:source.style?.accent??source.style?.ink??'#292524',
+        color:source.style?.ink??'#292524',lineColor:'#cbd4c8'}};
+    }
     const frameByMonth=new Map(frames.map(o=>[Number(o.slotId?.split('.').at(-1)),themeBounds(o)]));
     if(frameByMonth.size!==12||Array.from({length:12},(_,i)=>i+1).some(m=>!frameByMonth.get(m)))return null;
     const inside=(o,f)=>{const b=themeBounds(o);return b&&b[0]>=f[0]-1.5&&b[1]>=f[1]-1.5&&b[0]+b[2]<=f[0]+f[2]+1.5&&b[1]+b[3]<=f[1]+f[3]+1.5;};
@@ -1050,11 +1062,33 @@
       if(typeof backgroundCss==='string'&&backgroundCss.length<2048&&/^[a-z0-9 ,.()%#/+\-]+$/i.test(backgroundCss)&&!/url\s*\(/i.test(backgroundCss))
         target.overrides.themeBackgroundCss=backgroundCss;
       const schedulerId=source.composition?.schedulerLayout;
-      if(schedulerId&&root.ACDLSchedulerTemplateLayouts?.roleFor(target)){
-        const plan=root.ACDLSchedulerTemplateLayouts.apply(draft,target,schedulerId,resolvedPhotos);
+      if(schedulerId&&root.SchedulerLayouts?.get(schedulerId,root.ACDLSchedulerTemplateLayouts?.roleFor(target))){
+        const plan=root.ACDLSchedulerTemplateLayouts.apply(draft,target,schedulerId,resolvedPhotos,source);
         target.schedulerMatch=plan.match;
-        draft.book.elementsByPage[target.id].unshift(...themeBackgroundDecorations(source,`theme.${target.id}.background`));
-        for(const slot of source.slots.filter(slot=>slot.type==='image'&&slot.previewBindings?.length)){
+        const native=draft.book.elementsByPage[target.id];
+        const used=new Set(native.flatMap(element=>element.themeOrigin?.sourceIds??[element.themeOrigin?.slotId]));
+        // Page-level artwork is not part of the scheduler widget itself.
+        // Preserve every supported independent ornament instead of dropping it.
+        for(const object of source.editorObjects??[]){
+          if(used.has(object.slotId)||object.slotId?.includes('.'+schedulerId+'.'))continue;
+          const b=themeBounds(object);if(!b)continue;
+          const [x,y,width,height]=b,id=`theme.${target.id}.extra.${object.slotId}`;
+          const common={id,x,y,width,height,role:object.role,themeOrigin:{slotId:object.slotId,placement:'transferred'}};
+          if(object.type==='shape'){
+            const values=themeShapeValues(object);
+            if(values)native.push({...common,type:'shape',...values});
+          }else if(['image','image-frame'].includes(object.type)){
+            const asset=resolvedPhotos[object.slotId],background=object.role==='cover-background';
+            const fit=object.fit==='contain'?'contain':'cover';
+            if(background&&!asset?.src)continue;
+            native.push({...common,type:background||object.role==='page-decoration'?'image':'image-frame',
+              role:background?'graphic-library-background':object.role,zIndex:background?-2:object.zIndex??native.length+1,
+              fit,image:{fit,...(asset?.src?{src:asset.src}:{})},themeAssetStatus:asset?.src?(asset.status??'original'):(object.assetMode==='empty-frame'?'empty-frame':'unresolved')});
+          }else if(object.type==='text'&&object.text){
+            native.push({...common,type:'text',zIndex:object.zIndex??native.length+1,content:object.text,style:{padding:0,fontSize:(object.textStyle?.sizeCqw??2.2)*10,fontReferenceWidthPx:1000,verticalAlign:'middle',color:object.textStyle?.color??source.style?.ink,fontFamily:object.textStyle?.family,fontWeight:object.textStyle?.weight,textAlign:object.textStyle?.align}});
+          }
+        }
+        for(const slot of [...source.slots,...(source.editorObjects??[]).filter(object=>!source.slots.some(slot=>slot.slotId===object.slotId))].filter(slot=>['image','image-frame','illustration'].includes(slot.type)&&(slot.previewBindings?.length||slot.assetRefs?.length))){
           const asset=resolvedPhotos[slot.slotId];
           if(!asset?.src||asset.status==='preview')warnings.push({pageIndex:source.pageIndex,slotId:slot.slotId});
         }
@@ -1062,7 +1096,8 @@
         continue;
       }
       const lined=matchLinedAnnual(source,startMonth);
-      if(source.arrangement==="scheduler")target.schedulerMatch=lined?{status:"review",style:"schedule-lined-grid",note:"월별 일정·메모 밑줄형으로 통합 · 개별 위치 대신 공통 격자 사용"}:{status:"review",note:"표준 밑줄형과 배치가 달라 기존 개별 개체 유지"};
+      if(schedulerId)target.schedulerMatch={status:"missing",note:"표준 스케줄러 ID를 지원하지 않습니다 · 개별 전달 개체 확인 필요"};
+      if(!schedulerId&&source.arrangement==="scheduler")target.schedulerMatch=lined?{status:"review",style:"schedule-lined-grid",note:lined.unmeasured?"시안 좌표 미전달 · 12개월 표준 일정 격자로 복원":"월별 일정·메모 밑줄형으로 통합 · 개별 위치 대신 공통 격자 사용"}:{status:"review",note:"표준 밑줄형과 배치가 달라 기존 개별 개체 유지"};
       const elements = [];
       const add = (type, role, bounds, values = {}) => elements.push({
         id: `theme.${target.id}.${elements.length + 1}`, type, role, zIndex: elements.length + 1,
@@ -1181,9 +1216,12 @@
         const bounds=themeBounds(mini);
         if(type&&bounds)add(type,type,bounds,origin(mini));
       }
-      if(!minis.length&&target.role==='monthly-front'&&slots.some(slot=>slot.role==='adjacent-months')){
-        add('mini-calendar-prev','mini-calendar-prev',[68,57,13,30]);
-        add('mini-calendar-next','mini-calendar-next',[83,57,13,30]);
+      if(target.role==='monthly-front'&&slots.some(slot=>slot.role==='adjacent-months')){
+        for(const [offset,type,bounds] of [[-1,'mini-calendar-prev',[68,57,13,30]],[1,'mini-calendar-next',[83,57,13,30]]]){
+          const sourceMini=minis.find(mini=>mini.monthOffset===offset);
+          if(sourceMini&&themeBounds(sourceMini))continue;
+          add(type,type,bounds,sourceMini?origin(sourceMini):{});
+        }
       }
       const textSlots=target.role==='cover-front'&&(source.editorObjects??[]).some(object=>object.role==='year'&&object.type==='text')
         ? source.editorObjects.filter(object=>object.type==='text') : slots.filter(slot=>slot.type==='text'||slot.role==='year');
@@ -1301,9 +1339,13 @@
       }
       const rules=Object.fromEntries((source.editorObjects??[]).flatMap(object=>{
         const matches=matchesBySlot.get(object.slotId)??[];
-        const unified=matches.find(element=>element.scheduleLayoutType==='schedule-lined-grid'&&element.themeOrigin?.sourceIds?.includes(object.slotId));
-        const result=unified?{expectedType:'event-list',status:'review',notes:['표준 연간 스케줄러로 통합 · 공통 배열·글꼴·줄 수 편집 가능']}:reviewThemeImportRule(object,matches);
-        return result?[[object.slotId,result]]:[];
+        const unified=matches.find(element=>element.themeOrigin?.placement==='standard-style'&&element.themeOrigin?.sourceIds?.includes(object.slotId));
+        const nativeRule=reviewThemeImportRule(object,matches);
+        const result=unified?{expectedType:unified.type,status:'review',notes:[target.schedulerMatch?.note??'표준 달력 개체로 통합 · 개체 스타일에서 공통 편집 가능']}:
+          target.schedulerLayout&&matches.length?{expectedType:matches[0].type,status:'review',notes:['표준 편집 개체로 재구성 · 배치와 스타일 확인 필요']}:
+          nativeRule??(!matches.length?{expectedType:object.type??object.sourceType,status:'missing',notes:[!themeBounds(object)?'시안 좌표 또는 개체 내용 미전달':'TE 대응 개체 없음']}:
+          {expectedType:matches[0].type,status:'matched',notes:[]});
+        return [[object.slotId,result]];
       }));
       return {pageIndex:source.pageIndex, targetPageId:target.id, output, rules,...(target.schedulerMatch?{schedulerMatch:target.schedulerMatch}:{})};
     });

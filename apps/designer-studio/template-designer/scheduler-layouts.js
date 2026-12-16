@@ -223,8 +223,10 @@
     }
 
     function elements(draft,page,entry,monthGrid) {
-        const year = Number(draft.year) || 2027;
+        const baseYear = Number(draft.year) || 2027;
         const month = page.month ?? 1;
+        const startMonth=Math.max(1,Math.min(12,Number(draft.start_month??draft.startMonth)||1));
+        const year = baseYear+Number(Boolean(page.month)&&month<startMonth);
         const slots = [];
         const put = (id,type,label,x,y,w,h,extra = {}) => slots.push({
             slotId:`p${page.number}.${entry.id}.${id}`,role:type,type,label,xPct:x,yPct:y,wPct:w,hPct:h,...extra
@@ -233,7 +235,7 @@
             const rows = Math.ceil(labels.length/columns);
             labels.forEach((label,index)=>put(prefix+'.'+index,type,label,x+(index%columns)*w/columns,y+Math.floor(index/columns)*h/rows,w/columns,h/rows));
         };
-        const months = Array.from({length:12},(_,index)=>index+1);
+        const months = Array.from({length:12},(_,index)=>(startMonth-1+index)%12+1);
         const monthColors = ['#edf3fb','#f8eaf0','#edf5e8','#fcf1dd','#eeeafb','#e4f3ef',
             '#faeade','#e8eef6','#f5eddb','#f0eaf1','#e5eff3','#f6e8e4'];
         const schedule = (index,x,y,w,h,extra) => {
@@ -241,7 +243,7 @@
             const content = (Array.isArray(events) ? events : []).map(event=>typeof event==='string' ? event : [event?.date,event?.title].filter(Boolean).join(' '));
             put('events.'+index,'schedule',index+'월',x,y,w,h,{month:index,content,binding:{source:'template-editor.schedule',field:'events',month:index},...extra});
         };
-        const mini = (index,x,y,w,h,extra) => put('calendar.'+index,'monthly-calendar',index+'월',x,y,w,h,{month:index,grid:monthGrid(year,index),...extra});
+        const mini = (index,x,y,w,h,extra) => put('calendar.'+index,'monthly-calendar',index+'월',x,y,w,h,{month:index,grid:monthGrid(baseYear+Number(index<startMonth),index),...extra});
         const grid = monthGrid(year,month);
         const days = Array.from({length:grid.days},(_,index)=>index+1);
         const dates = days.map(day=>day+'일');
@@ -289,7 +291,7 @@
             case 7:
                 months.forEach((i,index)=>{
                     mini(i,3+index%3*15,14+Math.floor(index/3)*20.5,15,20.5,{fill:monthColors[index]});
-                    put('goals.'+index,'goal',i+'월 · 핵심 목표 3가지',49+index%2*24,14+Math.floor(index/2)*82/6,24,82/6,{fill:monthColors[index],lines:7});
+                    put('goals.'+index,'goal',i+'월 · 핵심 목표 3가지',49+index%2*24,14+Math.floor(index/2)*82/6,24,82/6,{fill:monthColors[index],lines:3});
                 });
                 break;
             case 8: {

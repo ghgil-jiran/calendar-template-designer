@@ -27,9 +27,10 @@
     html+=field('columns','월 배열 열 수 (열린 격자·박스형)',item.yearlyColumns??4,2,6)+field('lines','월별 기록 줄 수',item.linesPerMonth??5,0,12)+field('gap','월 사이 간격',s.plannerGap??10,0,35)+choice('monthLabel','월 제목',item.monthLabelStyle||'number-en',[['number-en','숫자와 영문'],['number-ko','숫자 월']]);
    }else{
     html+=field('lines','기록 줄 수 (격자·주간형)',s.plannerLines??3,0,12)+string('labels','목표·구성원 이름 (쉼표 구분)',(s.schedulerLabels||[]).join(', '))+choice('mark','습관 체크 모양',s.schedulerMark||'circle',[['circle','원형'],['square','사각형']])+choice('mood','한 줄 기록 감정 표시',s.schedulerMood===false?'hide':'show',[['show','표시'],['hide','숨김']]);
+    html+=field('trackerColumns','습관 체크 열 수',s.schedulerTrackerColumns??8,4,10)+field('weekColumnPct','주차 머리글 폭 (%)',s.schedulerWeekColumnPct??17,0,40)+field('weekSchedulePct','주간 일정 영역 비율 (%)',s.schedulerWeekSchedulePct??50,20,80)+field('moodCount','감정 표시 수',s.schedulerMoodCount??1,1,3);
    }
    if(!yearly)html+=color('sunday','일요일·공휴일색',s.sundayColor||'#ba4242')+color('saturday','토요일색',s.saturdayColor||'#3466ad');
-   html+=choice('cellFill','영역 배경',s.cellBackground?'fill':'none',[['none','없음'],['fill','색상 지정']])+color('cellBackground','영역 배경색',s.cellBackground||'#ffffff');
+   html+=choice('cellFill','영역 배경',s.cellBackground&&s.cellBackground!=='#ffffff00'?'fill':'none',[['none','없음'],['fill','색상 지정']])+color('cellBackground','영역 배경색',/^#[0-9a-f]{6}$/i.test(s.cellBackground||'')?s.cellBackground:'#ffffff');
    html+=choice('font','글꼴',s.fontFamily||'',fonts)+field('size','글자 크기',s.fontSize??14,6,36,.5)+color('ink','글자색',s.color||'#253653')+color('accent','제목색',s.titleColor||'#253653')+color('line','선 색',s.lineColor||'#afbac5')+field('lineWidth','선 두께',s.lineWidth??.6,0,4,.1)+choice('lineStyle','기록선 모양',s.lineStyle||'solid',[['solid','실선'],['dotted','점선'],['dashed','파선'],['none','없음']]);
   }
   section.innerHTML=html+'<p class="hint">'+(annual?'선택한 연력 개체의 배치만 변경합니다. 위치와 상세 글꼴은 유지됩니다.':'날짜와 반복 구조는 달력에 연결되어 자동으로 구성됩니다.')+'</p><button id="saveStandardPlannerStyles" type="button" class="action" disabled>스타일셋 저장</button>';
@@ -42,7 +43,7 @@
     if(read('cellFill')==='fill')i.style.cellBackground=read('cellBackground');else delete i.style.cellBackground;
     if(!yearly){i.style.sundayColor=read('sunday');i.style.saturdayColor=read('saturday');}
     if(yearly){i.yearlyLayoutType=read('layout');i.yearlyColumns=Number(read('columns'));i.linesPerMonth=Number(read('lines'));i.monthLabelStyle=read('monthLabel');i.style.plannerGap=Number(read('gap'));i.style.structuredPlanner=true;}
-    else{i.style.schedulerPreset=read('layout');i.style.plannerLines=Number(read('lines'));i.style.schedulerLabels=read('labels').split(',').map(v=>v.trim()).filter(Boolean).slice(0,6);i.style.schedulerMark=read('mark');i.style.schedulerMood=read('mood')==='show';i.dateBased=true;}
+    else{i.style.schedulerPreset=read('layout');i.style.plannerLines=Number(read('lines'));i.style.schedulerLabels=read('labels').split(',').map(v=>v.trim()).filter(Boolean).slice(0,6);i.style.schedulerMark=read('mark');i.style.schedulerMood=read('mood')==='show';i.style.schedulerTrackerColumns=Number(read('trackerColumns'));i.style.schedulerWeekColumnPct=Number(read('weekColumnPct'));i.style.schedulerWeekSchedulePct=Number(read('weekSchedulePct'));i.style.schedulerMoodCount=Number(read('moodCount'));i.dateBased=true;}
   });};
  }
  const previous=renderInspector;

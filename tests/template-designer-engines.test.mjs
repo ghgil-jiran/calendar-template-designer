@@ -2135,3 +2135,43 @@ test('catalog color blocks and native cover shapes survive the TE draft save for
         assert.match(audit.rules['p1.unsupported'].notes[0],/대응 도형 없음/);
     }
 });
+
+
+test('all 18 scheduler styles preserve source coverage across annual faces and twelve monthly backs', async () => {
+    await import('../apps/designer-studio/project-document.js');
+    await import('../apps/designer-studio/calendar-domain-bridge.js');
+    await import('../apps/designer-studio/scheduler-template-layouts.js');
+    const {SchedulerLayouts:catalog,DesignerThemePresets2027:gallery,ACDLDesignerOrchestrator:engine}=engines(null);
+    const previous=globalThis.SchedulerLayouts;
+    globalThis.SchedulerLayouts=catalog;
+    try {
+        const base=gallery.create([],rows=>rows??[])[0], doc=globalThis.ACDLProjectDocument;
+        const options={sizePresetId:'desk-standard'};
+        const deps={sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},buildMonths:globalThis.ACDLCalendarDomain.buildTwelveMonths};
+        let count=0;
+        for(const role of ['inside-front','inside-back','month-back']){
+            for(const layout of catalog.choices(role)){
+                const design=engine.withDesignSpec({...base,year:2027,start_month:3,
+                    draft_layout:{...base.draft_layout,pages:base.draft_layout.pages.map(p=>p.role===role?{...p,layout:'scheduler'}:p)},
+                    scheduler_layouts:{[catalog.fields[role]]:layout.id}});
+                const draft=doc.createThemeDeskDraft(design,options,deps,{}, {allowMissingOriginals:true});
+                const audit=doc.describeThemeImportMatches(draft,design.design_spec);
+                for(const source of design.design_spec.pages.filter(p=>p.pageRole===role)){
+                    const result=audit.find(a=>a.pageIndex===source.pageIndex);
+                    assert.ok(result.output.length,layout.id);
+                    assert.equal(result.schedulerMatch.status,'review');
+                    const ids=new Set(result.output.map(o=>o.sourceId));
+                    for(const object of source.editorObjects){
+                        assert.ok(ids.has(object.slotId),layout.id+' missing '+object.slotId);
+                        assert.notEqual(result.rules[object.slotId]?.status,'missing');
+                    }
+                    count++;
+                }
+            }
+        }
+        assert.equal(count,136);
+    }finally{
+        if(previous===undefined)delete globalThis.SchedulerLayouts;
+        else globalThis.SchedulerLayouts=previous;
+    }
+});

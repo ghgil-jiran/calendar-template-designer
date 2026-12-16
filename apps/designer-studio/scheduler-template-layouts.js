@@ -8,7 +8,7 @@
     return roles[page?.role] ?? roles[page?.role?.replace(/-(front|back)$/, '')];
   }
 
-  function create(project, page, layoutId, resolvedPhotos = {}) {
+  function create(project, page, layoutId, resolvedPhotos = {}, source = null) {
     const role=roleFor(page), layout=root.SchedulerLayouts.get(layoutId,role);
     if(!layout)throw new RangeError('이 페이지에 적용할 수 없는 스케줄러입니다.');
     const year=role==='month-back'?page.calendarYear:project.settings.year;
@@ -20,20 +20,45 @@
       const days=new Date(Date.UTC(year,month,0)).getUTCDate();
       return {offset,days,weekRows:Math.max(5,Math.ceil((offset+days)/7))};
     };
-    const slots=root.SchedulerLayouts.elements({year},{number:page.number,month:monthly?month:undefined},layout,monthGrid);
+    const catalogSlots=root.SchedulerLayouts.elements({year},{number:page.number,month:monthly?month:undefined},layout,monthGrid);
+    // Imported compositions carry their authored slots, measured rectangles and
+    // original identifiers. Native TE layout selection still uses the catalog.
+    const sourceObjects=new Map((source?.editorObjects??[]).map(object=>[object.slotId,object]));
+    const authored=(source?.slots??[]).filter(slot=>slot.slotId?.includes('.'+layout.id+'.'));
+    const slots=authored.length?authored.map(slot=>{
+      const item=sourceObjects.get(slot.slotId),b=item?.bounds;
+      const valid=b&&[b.x,b.y,b.width,b.height].every(Number.isFinite)&&b.width>0&&b.height>0&&b.x>=0&&b.y>=0&&b.x+b.width<=100.01&&b.y+b.height<=100.01;
+      return {...slot,...(valid?{xPct:b.x,yPct:b.y,wPct:b.width,hPct:b.height}:{}),
+        ...(typeof item?.text==='string'?{label:item.text}:{}),...(item?.textStyle?{textStyle:item.textStyle}:{}),
+        ...(item?.style?.fill?{fill:item.style.fill}:{})};
+    }):catalogSlots;
+    const color=(value,fallback)=>/^#[0-9a-f]{6}$/i.test(value??'')?value:fallback;
+    const ink=color(source?.style?.ink,'#24364b'),accent=color(source?.style?.accent,ink);
+    const mix=(c,weight)=>'#'+[1,3,5].map(i=>Math.round(parseInt(c.slice(i,i+2),16)*weight+255*(1-weight)).toString(16).padStart(2,'0')).join('');
+    const line=source?mix(ink,.32):'#b9cada',border=source?mix(accent,.45):'#b9cada';
+    const cardFill=source?'#ffffff00':'#f6f9fc';
+    const group=(items,fallback)=>{
+      if(!items.length)return fallback;
+      const x=Math.min(...items.map(s=>s.xPct)),y=Math.min(...items.map(s=>s.yPct));
+      return [x,y,Math.max(...items.map(s=>s.xPct+s.wPct))-x,Math.max(...items.map(s=>s.yPct+s.hPct))-y];
+    };
+    const headingText=slot=>source?String(slot.label??'').replace(/^\d{4}년 (?=\d+월 · )/,year+'년 '):(monthly?`${year}년 ${month}월 · ${layout.title}`:layout.title);
+    const origin=items=>({sourceIds:items.map(s=>s.slotId),placement:'standard-style'});
+    const commonStyle={fontSize:14,color:ink,titleColor:accent,lineColor:line};
     const objects=[];
     const add=(slot,part,type,x,y,width,height,fields={})=>{
       if(width<=0||height<=0)return;
       objects.push({id:`scheduler.${page.id}.${slot.slotId}.${part}`,type,role:'scheduler-layout',
         x,y,width,height,zIndex:objects.length+1,...fields,
+        ...(sourceObjects.has(slot.slotId)&&!fields.themeOrigin?{themeOrigin:{slotId:slot.slotId,placement:"transferred"}}:{}),
         ...(monthly?{monthlyObjectKey:"scheduler:"+layout.id+":"+slot.slotId.replace(/^p\d+\./,"")+"."+part}: {})});
     };
     const text=(slot,part,value,x,y,w,h,options={})=>add(slot,part,'text',x,y,w,h,{
       content:String(value??''),style:{padding:0,fontSize:16,fontReferenceWidthPx:1000,
-        verticalAlign:'middle',color:'#24364b',...options}
+        verticalAlign:'middle',color:ink,...options,...(slot.textStyle?{fontSize:slot.textStyle.sizeCqw*10||options.fontSize,fontWeight:slot.textStyle.weight??options.fontWeight,color:color(slot.textStyle.color,ink),textAlign:slot.textStyle.align??'left',...(slot.textStyle.family?{fontFamily:slot.textStyle.family}:{})}:{})}
     });
     const shape=(slot,part,x,y,w,h,shapeType='rect',fill='#ffffff')=>add(slot,part,'shape',x,y,w,h,{
-      shapeType,style:{fill,stroke:'#b9cada',strokeWidth:.5}
+      shapeType,style:{fill,stroke:border,strokeWidth:.5}
     });
     const schedule=(slot,part,x,y,w,h,day)=>add(slot,part,'monthly-schedule',x,y,w,h,{
       title:'',hideTitle:true,emptyStatePresentation:'blank',maxItems:day?2:6,...(day?{schedulerDay:day}:{}),
@@ -41,76 +66,77 @@
     });
     if(layout.id==='sched_annual_01'){
       const heading=slots.find(slot=>slot.slotId.endsWith('.heading'));
-      if(heading)text(heading,'label',layout.title,heading.xPct,heading.yPct,heading.wPct,heading.hPct,{fontSize:26,fontWeight:700});
-      add({slotId:`p${page.number}.${layout.id}`},'annual-plan','memo',3,14,94,82,{
-        role:'annual-scheduler',memoLayout:'yearly-grid',title:layout.title,hideTitle:true,yearlyLayoutType:'yearly-month-cards',yearlyColumns:4,linesPerMonth:5,
-        style:{structuredPlanner:true,fontSize:14,lineColor:'#b9cada',cellBackground:'#f6f9fc'},
+      if(heading)text(heading,'label',headingText(heading),heading.xPct,heading.yPct,heading.wPct,heading.hPct,{fontSize:26,fontWeight:700});
+      add({slotId:`p${page.number}.${layout.id}`},'annual-plan','memo',...group(slots.filter(s=>s.type==='memo'),[3,14,94,82]),{
+        role:'annual-scheduler',memoLayout:'yearly-grid',title:layout.title,hideTitle:true,yearlyLayoutType:'yearly-month-cards',yearlyColumns:4,startMonth:project.settings.startMonth||1,monthLabelStyle:'number-ko',linesPerMonth:5,
+        style:{...commonStyle,structuredPlanner:true,cellBackground:cardFill},
         themeOrigin:{sourceIds:slots.filter(slot=>slot.type==='memo').map(slot=>slot.slotId),placement:'standard-style'}
       });
       return {id:layout.id,title:layout.title,objects,match:{status:'review',style:'yearly-month-cards',note:'연간 계획표 · 월별 박스형으로 통합 (전체 편집 가능)'}};
     }
     if(layout.id==='sched_annual_08'){
       const heading=slots.find(slot=>slot.slotId.endsWith('.heading'));
-      if(heading)text(heading,'label',layout.title,3,3,94,8,{fontSize:26,fontWeight:700});
+      if(heading)text(heading,'label',headingText(heading),heading.xPct,heading.yPct,heading.wPct,heading.hPct,{fontSize:26,fontWeight:700});
       const whole={slotId:`p${page.number}.${layout.id}`};
-      add(whole,'annual-calendar','year-calendar',3,14,45,82,{
+      add(whole,'annual-calendar','year-calendar',...group(slots.filter(s=>s.type==='monthly-calendar'),[3,14,45,82]),{
         startMonth:project.settings.startMonth||1,monthCount:12,columns:3,layoutType:'individual-month-boxes',showWeekdayHeader:true,
-        style:{columnGap:4,rowGap:4,dateSize:7},themeOrigin:{sourceIds:slots.filter(s=>s.type==='monthly-calendar').map(s=>s.slotId),placement:'standard-style'}
+        style:{columnGap:4,rowGap:4,dateSize:7,color:ink,titleColor:accent},themeOrigin:{sourceIds:slots.filter(s=>s.type==='monthly-calendar').map(s=>s.slotId),placement:'standard-style'}
       });
-      add(whole,'goals','memo',49,14,48,82,{
-        memoLayout:'yearly-grid',title:'월별 핵심 목표',hideTitle:true,yearlyLayoutType:'yearly-month-cards',yearlyColumns:2,linesPerMonth:7,
-        style:{structuredPlanner:true,fontSize:12,lineColor:'#b9cada',cellBackground:'#f6f9fc'},
+      add(whole,'goals','memo',...group(slots.filter(s=>s.type==='goal'),[49,14,48,82]),{
+        memoLayout:'yearly-grid',title:'월별 핵심 목표',hideTitle:true,yearlyLayoutType:'yearly-month-cards',yearlyColumns:2,startMonth:project.settings.startMonth||1,monthLabelStyle:'number-ko',linesPerMonth:source?3:7,
+        style:{...commonStyle,structuredPlanner:true,fontSize:12,cellBackground:cardFill},
         themeOrigin:{sourceIds:slots.filter(s=>s.type==='goal').map(s=>s.slotId),placement:'standard-style'}
       });
       return {id:layout.id,title:layout.title,objects,match:{status:'review',style:'year-calendar+yearly-grid',note:'기존 연력과 연간 계획표 조합 · 개별 월 카드 색·목표 표시 차이는 검토 대상'}};
     }
     if(layout.id==='sched_monthly_11'||layout.id==='sched_monthly_15'){
       const heading=slots.find(slot=>slot.slotId.endsWith('.heading'));
-      if(heading)text(heading,'label',`${year}년 ${month}월 · ${layout.title}`,3,3,94,8,{fontSize:26,fontWeight:700});
+      if(heading)text(heading,'label',headingText(heading),heading.xPct,heading.yPct,heading.wPct,heading.hPct,{fontSize:26,fontWeight:700});
       if(layout.id==='sched_monthly_11'){
         const cal=slots.find(s=>s.type==='monthly-calendar'),events=slots.find(s=>s.type==='schedule'),memo=slots.find(s=>s.type==='memo');
         add(cal,'calendar','mini-calendar',cal.xPct,cal.yPct,cal.wPct,cal.hPct,{showAdjacentMonths:false});
         schedule(events,'schedule',events.xPct,events.yPct,events.wPct,events.hPct);
-        add(memo,'notes','memo',memo.xPct,memo.yPct,memo.wPct,memo.hPct,{memoLayout:'lines',title:memo.label,lineCount:10,style:{lineColor:'#b9cada'}});
+        add(memo,'notes','memo',memo.xPct,memo.yPct,memo.wPct,memo.hPct,{memoLayout:'lines',title:memo.label,lineCount:source?Math.max(2,Math.min(12,Math.floor((memo.hPct-4)/4))):10,style:{...commonStyle}});
         return {id:layout.id,title:layout.title,objects,match:{status:'review',style:'mini-calendar+monthly-schedule+memo',note:'기존 미니 월력·월 일정·자유 메모 표준 개체 조합'}};
       }
       const tracker=slots.find(s=>s.type==='habit'),memos=slots.filter(s=>s.type==='memo');
-      add(tracker,'tracker','memo',tracker.xPct,14,tracker.wPct,69,{memoLayout:'monthly-scheduler',title:tracker.label,hideTitle:true,dateBased:true,style:{schedulerPreset:'habit-cards',schedulerLabels:[tracker.label],fontSize:14,lineColor:'#b9cada'}});
-      for(const slot of memos)add(slot,'notes','memo',slot.xPct,14+(slot.yPct-14)*69/82,slot.wPct,slot.hPct*69/82,{memoLayout:'lines',title:slot.label,lineCount:3,style:{lineColor:'#b9cada'}});
+      add(tracker,'tracker','memo',tracker.xPct,tracker.yPct,tracker.wPct,source?tracker.hPct:69,{memoLayout:'monthly-scheduler',title:tracker.label,hideTitle:true,dateBased:true,style:{...commonStyle,schedulerPreset:'habit-cards',schedulerLabels:[tracker.label],...(source?{schedulerTrackerColumns:7}:{})}});
+      for(const slot of memos)add(slot,'notes','memo',slot.xPct,source?slot.yPct:14+(slot.yPct-14)*69/82,slot.wPct,source?slot.hPct:slot.hPct*69/82,{memoLayout:'lines',title:slot.label,lineCount:source?Math.max(2,Math.min(12,Math.floor((slot.hPct-4)/4))):3,style:{...commonStyle}});
       const event={slotId:'month-events'};
-      text(event,'label','이달의 일정',3,84,94,3,{fontSize:14,fontWeight:650});schedule(event,'schedule',3,88,94,8);
+      if(!source){text(event,'label','이달의 일정',3,84,94,3,{fontSize:14,fontWeight:650});schedule(event,'schedule',3,88,94,8);}
       return {id:layout.id,title:layout.title,objects,match:{status:'review',style:'habit-cards+memo',note:'일일 기록 트래커와 범용 메모 개체 조합'}};
     }
     const mappedMonthly={sched_monthly_09:'date-grid',sched_monthly_10:'weekly-bands',sched_monthly_12:'habit-cards',sched_monthly_13:'member-lanes',sched_monthly_16:'time-blocks',sched_monthly_17:'daily-notes'};
     if(mappedMonthly[layout.id]){
       const heading=slots.find(slot=>slot.slotId.endsWith('.heading'));
-      if(heading)text(heading,'label',`${year}년 ${month}월 · ${layout.title}`,heading.xPct,heading.yPct,heading.wPct,heading.hPct,{fontSize:26,fontWeight:700});
+      if(heading)text(heading,'label',headingText(heading),heading.xPct,heading.yPct,heading.wPct,heading.hPct,{fontSize:26,fontWeight:700});
       const preset=mappedMonthly[layout.id],hasDateEvents=preset==='date-grid',side=preset==='time-blocks',highlight=preset==='daily-notes';
-      const mainH=hasDateEvents?78:highlight?60:69;
+      const mainH=hasDateEvents?83:highlight?60:69;
       const width=side?71:94;
       const mainSlot={slotId:`p${page.number}.${layout.id}`};
-      add(mainSlot,'monthly','memo',3,hasDateEvents?18:14,width,mainH,{
+      const mainItems=slots.filter(slot=>!slot.slotId.endsWith('.heading')&&!slot.slotId.includes('.sidebar.')&&!slot.slotId.includes('.highlight.'));
+      add(mainSlot,'monthly','memo',...(source?group(mainItems,[3,hasDateEvents?13:14,width,mainH]):[3,hasDateEvents?13:14,width,mainH]),{
         role:'monthly-scheduler',memoLayout:'monthly-scheduler',title:layout.title,hideTitle:true,dateBased:true,
-        style:{schedulerPreset:preset,plannerLines:3,fontSize:12,lineColor:'#b9cada',...(preset==='habit-cards'?{schedulerLabels:slots.filter(slot=>slot.type==='habit').map(slot=>slot.label)}:{})},
-        themeOrigin:{sourceIds:slots.filter(slot=>!slot.slotId.endsWith('.heading')).map(slot=>slot.slotId),placement:'standard-style'}
+        style:{...commonStyle,schedulerPreset:preset,plannerLines:3,fontSize:12,...(source&&preset==='habit-cards'?{schedulerTrackerColumns:7}:{}),...(source&&preset==='weekly-bands'?{schedulerWeekColumnPct:27,schedulerWeekSchedulePct:64}:{}),...(source&&preset==='time-blocks'?{schedulerWeekColumnPct:0}:{}),...(source&&preset==='daily-notes'?{schedulerMoodCount:3}:{}),...(preset==='habit-cards'?{schedulerLabels:slots.filter(slot=>slot.type==='habit').map(slot=>slot.label)}:{})},
+        themeOrigin:origin(mainItems)
       });
       if(side)for(const slot of slots.filter(slot=>slot.slotId.includes('.sidebar.'))){
-        const y=14+(slot.yPct-14)*69/82,h=slot.hPct*69/82;
+        const y=source?slot.yPct:14+(slot.yPct-14)*69/82,h=source?slot.hPct:slot.hPct*69/82;
         add(slot,'checklist','memo',slot.xPct,y,slot.wPct,h,{memoLayout:'checklist',title:slot.label,itemCount:4});
       }
-      if(highlight)add(mainSlot,'highlight','memo',3,75,94,8,{memoLayout:'lines',title:'이달의 기억',lineCount:2});
-      if(!hasDateEvents){const slot={slotId:'month-events'};text(slot,'label','이달의 일정',3,84,94,3,{fontSize:14,fontWeight:650});schedule(slot,'schedule',3,88,94,8);}
+      if(highlight){const slot=slots.find(s=>s.slotId.includes('.highlight.'))??mainSlot;add(slot,'highlight','memo',...(source?group([slot],[3,87,94,9]):[3,75,94,8]),{memoLayout:'lines',title:slot.label||'이달의 기억',lineCount:2,style:commonStyle});}
+      if(!hasDateEvents&&!source){const slot={slotId:'month-events'};text(slot,'label','이달의 일정',3,84,94,3,{fontSize:14,fontWeight:650});schedule(slot,'schedule',3,88,94,8);}
       return {id:layout.id,title:layout.title,objects,match:{status:'review',style:preset,note:'월간 표준 스케줄러로 매칭 · TC 원본과 표현 차이 검토 필요'}};
     }
     if(layout.id==='sched_annual_02'){
       const heading=slots.find(slot=>slot.slotId.endsWith('.heading'));
-      if(heading)text(heading,'label',layout.title,heading.xPct,heading.yPct,heading.wPct,heading.hPct,{fontSize:26,fontWeight:700});
+      if(heading)text(heading,'label',headingText(heading),heading.xPct,heading.yPct,heading.wPct,heading.hPct,{fontSize:26,fontWeight:700});
       const entries=slots.filter(slot=>slot.type==='schedule');
       const first=entries[0];
-      add({slotId:`p${page.number}.${layout.id}`},'annual','event-list',3,14,94,82,{
+      add({slotId:`p${page.number}.${layout.id}`},'annual','event-list',...group(entries,[3,14,94,82]),{
         role:'annual-scheduler',binding:'calendar.events',displayMode:'year-by-month',scheduleLayoutType:'schedule-lined-grid',
         startMonth:project.settings.startMonth||1,monthCount:12,columns:4,hideTitle:true,
-        style:{scheduleRowsPerMonth:first?.lines??5,monthBackground:'#f6f9fc',monthBorderWidth:.5,lineColor:'#b9cada',titleSize:16,fontSize:10},
+        style:{scheduleRowsPerMonth:first?.lines??5,monthBackground:cardFill,monthBorderWidth:.5,lineColor:line,titleSize:16,fontSize:10,titleColor:accent,color:ink},
         themeOrigin:{sourceIds:entries.map(slot=>slot.slotId),placement:'standard-style'}
       });
       return {id:layout.id,title:layout.title,objects,match:{status:'review',style:'schedule-lined-grid',note:'기존 연간 일정 개체 · 월별 일정·메모 밑줄형으로 통합'}};
@@ -119,7 +145,7 @@
     const hasSchedule=slots.some(slot=>slot.type==='schedule'||slot.type==='day-memo');
     for(const slot of slots){
       let {xPct:x,yPct:y,wPct:w,hPct:h,label,type}=slot;
-      if(monthly&&!hasSchedule&&y>=13){y=13+(y-13)*.83;h*=.83;}
+      if(monthly&&!hasSchedule&&!source&&y>=13){y=13+(y-13)*.83;h*=.83;}
       if(type==='text'){
         const heading=slot.slotId.endsWith('.heading');
         const weekday=slot.slotId.match(/\.weekday\.(\d+)$/);
@@ -132,7 +158,7 @@
         if(slot.fill)shape(slot,'card',x+.4,y+.4,w-.8,h-.8,'rounded',slot.fill);
         if(monthly)add(slot,'calendar','mini-calendar',x,y,w,h,{showAdjacentMonths:false});
         else add(slot,'calendar','year-calendar',x,y,w,h,{
-          baseYear:year,startMonth:slot.month,monthCount:1,columns:1,showWeekdayHeader:true,layoutType:'open-grid'
+          baseYear:year+Number(slot.month<(project.settings.startMonth||1)),startMonth:slot.month,monthCount:1,columns:1,showWeekdayHeader:true,layoutType:'open-grid'
         });
         continue;
       }
@@ -140,7 +166,7 @@
       if(type==='image'){
         const asset=resolvedPhotos[slot.slotId];
         add(slot,'photo','image-frame',x+.45,y+.45,w-.9,h-.9,{
-          fit:'cover',image:{fit:'cover',...(asset?.src?{src:asset.src}:{})}
+          fit:'cover',themeAssetStatus:asset?.src?(asset.status??'original'):'empty-frame',image:{fit:'cover',...(asset?.src?{src:asset.src}:{})}
         });
         continue;
       }
@@ -150,7 +176,7 @@
         continue;
       }
       x+=.4;y+=.4;w-=.8;h-=.8;
-      shape(slot,'card',x,y,w,h,'rounded',slot.fill??'#f6f9fc');
+      shape(slot,'card',x,y,w,h,'rounded',slot.fill??cardFill);
       const titleHeight=Math.min(4,h*.27);
       if(type==='day-memo'&&!label)continue;
       text(slot,'label',label,x+.65,y+.2,w-1.3,titleHeight,{fontSize:Math.min(17,h*5),fontWeight:650});
@@ -160,7 +186,7 @@
         const lineHeight=type==='progress'?bodyH*.67:bodyH;
         const bodyWidth=x+w-.65-bodyX;
         add(slot,'notes','memo',bodyX,bodyY,bodyWidth,lineHeight,{
-          memoLayout:'lines',hideTitle:true,lineCount:slot.lines,style:{lineColor:'#8796a4'}
+          memoLayout:'lines',hideTitle:true,lineCount:slot.lines,style:{...commonStyle}
         });
         if(type==='checklist'){
           for(let index=0;index<slot.lines;index++){
@@ -173,9 +199,9 @@
           columns:1,style:{fontSize:10}
         });
         if(type==='progress'){
-          const width=(w-1.3)/slot.count,height=bodyH-lineHeight;
+          const cols=5,width=(w-1.3)/cols,height=(bodyH-lineHeight)/Math.ceil(slot.count/cols);
           for(let index=0;index<slot.count;index++){
-            const left=x+.65+index*width,top=bodyY+lineHeight;
+            const left=x+.65+(index%cols)*width,top=bodyY+lineHeight+Math.floor(index/cols)*height;
             const diameter=Math.min(width*.84,height*.72);
             shape(slot,'mark.'+index,left+(width-diameter)/2,top+(height-diameter)/2,diameter,diameter,'circle','transparent');
             text(slot,'number.'+index,index+1,left,top,width,height,{fontSize:9,textAlign:'center'});
@@ -202,18 +228,22 @@
         }
         if(type==='progress')text(slot,'notes','',x+.8,bodyY+bodyH*.67,w-1.6,bodyH*.3);
       }else if(type==='checklist'||type==='goal'||type==='review'||type==='mood'){
-        const rows=type==='mood'?1:3;
+        const rows=type==='mood'?1:source&&type==='checklist'?Math.max(2,Math.min(9,Math.floor((slot.hPct-4)/4))):source&&type==='review'?Math.max(3,Math.min(6,Math.floor((slot.hPct-4)/4))):3;
+        if(source&&type!=='mood'){
+          const start=type==='review'?1:0,offset=type==='checklist'||type==='goal'?2.5:0;
+          add(slot,'record-lines','memo',x+.65+offset,bodyY+bodyH*start/rows,w-1.3-offset,bodyH*(rows-start)/rows,{memoLayout:'lines',hideTitle:true,lineCount:rows-start,style:{...commonStyle}});
+        }
         for(let index=0;index<rows;index++){
           const rowY=bodyY+bodyH*index/rows;
           const bullet=type==='checklist'?'□':type==='goal'?`${index+1}.`:type==='review'&&index===0?'☆☆☆☆☆':type==='mood'?'○':'';
-          text(slot,'record.'+index,bullet,x+.65,rowY,w-1.3,bodyH/rows,{fontSize:Math.min(14,h*5)});
+          text(slot,'record.'+index,bullet,x+.65,rowY,source&&type==='checklist'?2:w-1.3,bodyH/rows,{fontSize:Math.min(14,h*5)});
         }
       }else{
         if(type==='timeline')shape(slot,'bar',x+.8,bodyY+.3,w-1.6,Math.min(1.2,bodyH*.13),'rounded','#d9e8f5');
         text(slot,'notes','',x+.65,bodyY,w-1.3,bodyH,{fontSize:Math.min(14,h*5),verticalAlign:'top'});
       }
     }
-    if(monthly&&!hasSchedule){
+    if(monthly&&!hasSchedule&&!source){
       const slot={slotId:'month-events'};
       text(slot,'label','이달의 일정',3,84,94,3,{fontSize:14,fontWeight:650});
       schedule(slot,'schedule',3,88,94,8);
@@ -265,8 +295,8 @@
     }
     return plan;
   }
-  function apply(project,page,layoutId,resolvedPhotos) {
-    return commitPlan(project,page,create(project,page,layoutId,resolvedPhotos));
+  function apply(project,page,layoutId,resolvedPhotos,source) {
+    return commitPlan(project,page,create(project,page,layoutId,resolvedPhotos,source));
   }
   // Construct every page before changing any page. An invalid style never leaves
   // half of the selected months changed.

@@ -29,6 +29,8 @@
    if(key==='schedulerPreset')return memoLayout==='monthly-scheduler'&&['date-grid','weekly-bands','habit-cards','member-lanes','time-blocks','daily-notes'].includes(value);
    if(key==='schedulerLabels')return Array.isArray(value)&&value.length<=6&&value.every(label=>typeof label==='string');
    if(key==='schedulerMark')return ['circle','square'].includes(value);
+   const schedulerLimits={schedulerTrackerColumns:[4,10],schedulerWeekColumnPct:[0,40],schedulerWeekSchedulePct:[20,80],schedulerMoodCount:[1,3]};
+   if(Object.hasOwn(schedulerLimits,key))return memoLayout==='monthly-scheduler'&&Number.isInteger(value)&&value>=schedulerLimits[key][0]&&value<=schedulerLimits[key][1];
    if(key==='schedulerMood')return typeof value==='boolean';
    if(key==='lineWidth')return Number.isFinite(value)&&value>=0&&value<=4;
    if(key==='lineStyle')return ['solid','dotted','dashed','none'].includes(value);

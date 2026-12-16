@@ -225,18 +225,19 @@
         content+=lines(x+6,y+size+7+used,w-12,Math.max(0,available-used),rowLines);
       }
     }else if(mode==='weekly-bands'||mode==='time-blocks'){
-      const h=(650-top)/weekCount,labels=mode==='time-blocks'?['오전','오후','저녁']:['주간 일정','할 일'],headW=170,w=(1000-headW)/labels.length;
+      const h=(650-top)/weekCount,labels=mode==='time-blocks'?['오전','오후','저녁']:['주간 일정','할 일'],headW=bound(style.schedulerWeekColumnPct,17,0,40)*10;
+      const weights=mode==='weekly-bands'?[bound(style.schedulerWeekSchedulePct,50,20,80)/100,1-bound(style.schedulerWeekSchedulePct,50,20,80)/100]:[1/3,1/3,1/3];
       for(let i=0;i<weekCount;i++){
         const first=Math.max(1,i*7-offset+1),last=Math.min(count,(i+1)*7-offset),y=top+i*h;
-        content+=cell(0,y,headW,h,(i+1)+'주')+text(5,y+size*2+9,first+'~'+last+'일',size*.78,accent);
-        labels.forEach((label,j)=>{const x=headW+j*w;content+=cell(x,y,w,h,label)+lines(x+7,y+size+8,w-14,Math.max(0,h-size-13),rowLines);});
+        if(headW)content+=cell(0,y,headW,h,(i+1)+'주')+text(5,y+size*2+9,first+'~'+last+'일',size*.78,accent);
+        let x=headW;labels.forEach((label,j)=>{const w=(1000-headW)*weights[j],title=headW?label:(i+1)+'주 · '+first+'~'+last+'일 · '+label;content+=cell(x,y,w,h,title)+lines(x+7,y+size+8,w-14,Math.max(0,h-size-13),rowLines);x+=w;});
       }
     }else if(mode==='habit-cards'){
-      const names=(Array.isArray(style.schedulerLabels)&&style.schedulerLabels.length?style.schedulerLabels:['목표 1','목표 2','목표 3','목표 4']).slice(0,6),cols=names.length===1?1:2,rows=Math.ceil(names.length/cols),w=1000/cols,h=(650-top)/rows,dx=(w-24)/8,dy=(h-size-15)/4;
+      const names=(Array.isArray(style.schedulerLabels)&&style.schedulerLabels.length?style.schedulerLabels:['목표 1','목표 2','목표 3','목표 4']).slice(0,6),cols=names.length===1?1:2,rows=Math.ceil(names.length/cols),w=1000/cols,h=(650-top)/rows,checkCols=Math.round(bound(style.schedulerTrackerColumns,8,4,10)),dx=(w-24)/checkCols,dy=(h-size-15)/Math.ceil(count/checkCols);
       names.forEach((name,i)=>{
         const x=i%cols*w,y=top+Math.floor(i/cols)*h;content+=cell(x,y,w,h,name);
         for(let d=1;d<=count;d++){
-          const cx=x+12+(d-1)%8*dx+dx/2,cy=y+size+12+Math.floor((d-1)/8)*dy+dy/2,r=Math.max(1,Math.min(dx,dy)*.32);
+          const cx=x+12+(d-1)%checkCols*dx+dx/2,cy=y+size+12+Math.floor((d-1)/checkCols)*dy+dy/2,r=Math.max(1,Math.min(dx,dy)*.32);
           content+=style.schedulerMark==='square'?rect(cx-r,cy-r,r*2,r*2,'none'): '<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" stroke="'+line+'" stroke-width="'+p.stroke+'" fill="none"/>';
           content+=text(cx,cy+r*.35,d,Math.min(size*.65,r*.9),dayColor(d),' text-anchor="middle" data-plan-date="'+date(d)+'"');
         }
@@ -248,7 +249,7 @@
       for(let d=1;d<=count;d++){
         const group=Math.floor((d-1)/rows),x=group*groupW,y=top+head+((d-1)%rows)*h,fs=Math.min(size,h*.68);
         content+=rect(x,y,dateW,h)+text(x+4,y+fs+2,d,fs,dayColor(d),' data-plan-date="'+date(d)+'"');
-        names.forEach((_,j)=>{const cx=x+dateW+j*w;content+=rect(cx,y,w,h);if(!isLane&&style.schedulerMood!==false)content+='<circle cx="'+(cx+9)+'" cy="'+(y+h/2)+'" r="'+Math.min(5,h*.28)+'" fill="none" stroke="'+line+'"/>';});
+        names.forEach((_,j)=>{const cx=x+dateW+j*w;content+=rect(cx,y,w,h);if(!isLane&&style.schedulerMood!==false)for(let k=0;k<bound(style.schedulerMoodCount,1,1,3);k++)content+='<circle cx="'+(cx+9+k*13)+'" cy="'+(y+h/2)+'" r="'+Math.min(5,h*.28)+'" fill="none" stroke="'+line+'"/>';});
       }
     }
     return svg(content,'monthly-scheduler');
