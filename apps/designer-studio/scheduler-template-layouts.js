@@ -42,7 +42,7 @@
       const x=Math.min(...items.map(s=>s.xPct)),y=Math.min(...items.map(s=>s.yPct));
       return [x,y,Math.max(...items.map(s=>s.xPct+s.wPct))-x,Math.max(...items.map(s=>s.yPct+s.hPct))-y];
     };
-    const headingText=slot=>source?String(slot.label??'').replace(/^\d{4}년 (?=\d+월 · )/,year+'년 '):(monthly?`${year}년 ${month}월 · ${layout.title}`:layout.title);
+    const headingText=slot=>source?String(slot.label??'').replace(/^\d{4}년 \d{1,2}월(?= · )/,`${year}년 ${month}월`).replace(/^\d{4}(?= · )/,String(year)):(monthly?`${year}년 ${month}월 · ${layout.title}`:`${year} · ${layout.title}`);
     const origin=items=>({sourceIds:items.map(s=>s.slotId),placement:'standard-style'});
     const commonStyle={fontSize:14,color:ink,titleColor:accent,lineColor:line};
     const objects=[];
@@ -54,7 +54,7 @@
         ...(monthly?{monthlyObjectKey:"scheduler:"+layout.id+":"+slot.slotId.replace(/^p\d+\./,"")+"."+part}: {})});
     };
     const text=(slot,part,value,x,y,w,h,options={})=>add(slot,part,'text',x,y,w,h,{
-      content:String(value??''),style:{padding:0,fontSize:16,fontReferenceWidthPx:1000,
+      content:String(value??''),...(slot.slotId.endsWith('.heading')&&/^\d{4}년 \d{1,2}월 · /.test(value)?{binding:'calendar.currentMonth',format:'year-month-ko-title'}:slot.slotId.endsWith('.heading')&&/^\d{4} · /.test(value)?{binding:'calendar.year',format:'year-scheduler-title'}:{}),style:{padding:0,fontSize:16,fontReferenceWidthPx:1000,
         verticalAlign:'middle',color:ink,...options,...(slot.textStyle?{fontSize:slot.textStyle.sizeCqw*10||options.fontSize,fontWeight:slot.textStyle.weight??options.fontWeight,color:color(slot.textStyle.color,ink),textAlign:slot.textStyle.align??'left',...(slot.textStyle.family?{fontFamily:slot.textStyle.family}:{})}:{})}
     });
     const shape=(slot,part,x,y,w,h,shapeType='rect',fill='#ffffff')=>add(slot,part,'shape',x,y,w,h,{
@@ -69,7 +69,7 @@
       if(heading)text(heading,'label',headingText(heading),heading.xPct,heading.yPct,heading.wPct,heading.hPct,{fontSize:26,fontWeight:700});
       add({slotId:`p${page.number}.${layout.id}`},'annual-plan','memo',...group(slots.filter(s=>s.type==='memo'),[3,14,94,82]),{
         role:'annual-scheduler',memoLayout:'yearly-grid',title:layout.title,hideTitle:true,yearlyLayoutType:'yearly-month-cards',yearlyColumns:4,startMonth:project.settings.startMonth||1,monthLabelStyle:'number-ko',linesPerMonth:5,
-        style:{...commonStyle,structuredPlanner:true,cellBackground:cardFill},
+        style:{...commonStyle,structuredPlanner:true,cellBackground:cardFill,...(source?{plannerGap:0,lineColor:mix(ink,.60),lineWidth:.8,plannerBorderColor:mix(ink,.72),plannerBorderWidth:.8}: {})},
         themeOrigin:{sourceIds:slots.filter(slot=>slot.type==='memo').map(slot=>slot.slotId),placement:'standard-style'}
       });
       return {id:layout.id,title:layout.title,objects,match:{status:'review',style:'yearly-month-cards',note:'연간 계획표 · 월별 박스형으로 통합 (전체 편집 가능)'}};
@@ -117,7 +117,7 @@
       const mainItems=slots.filter(slot=>!slot.slotId.endsWith('.heading')&&!slot.slotId.includes('.sidebar.')&&!slot.slotId.includes('.highlight.'));
       add(mainSlot,'monthly','memo',...(source?group(mainItems,[3,hasDateEvents?13:14,width,mainH]):[3,hasDateEvents?13:14,width,mainH]),{
         role:'monthly-scheduler',memoLayout:'monthly-scheduler',title:layout.title,hideTitle:true,dateBased:true,
-        style:{...commonStyle,schedulerPreset:preset,plannerLines:3,fontSize:12,...(source&&preset==='habit-cards'?{schedulerTrackerColumns:7}:{}),...(source&&preset==='weekly-bands'?{schedulerWeekColumnPct:27,schedulerWeekSchedulePct:64}:{}),...(source&&preset==='time-blocks'?{schedulerWeekColumnPct:0}:{}),...(source&&preset==='daily-notes'?{schedulerMoodCount:3}:{}),...(preset==='habit-cards'?{schedulerLabels:slots.filter(slot=>slot.type==='habit').map(slot=>slot.label)}:{})},
+        style:{...commonStyle,schedulerPreset:preset,plannerLines:3,fontSize:12,...(source&&preset==='habit-cards'?{schedulerTrackerColumns:7}:{}),...(preset==='weekly-bands'?{schedulerTodoChecks:true,schedulerTodoLines:2,...(source?{schedulerWeekColumnPct:26.6,schedulerWeekSchedulePct:63.8,schedulerWeekHeaderBorder:false,plannerLines:2,lineColor:mix(ink,.60),lineWidth:.8,plannerBorderColor:mix(ink,.72),plannerBorderWidth:.8}: {})}:{}),...(source&&preset==='time-blocks'?{schedulerWeekColumnPct:0}:{}),...(source&&preset==='daily-notes'?{schedulerMoodCount:3}:{}),...(preset==='habit-cards'?{schedulerLabels:slots.filter(slot=>slot.type==='habit').map(slot=>slot.label)}:{})},
         themeOrigin:origin(mainItems)
       });
       if(side)for(const slot of slots.filter(slot=>slot.slotId.includes('.sidebar.'))){
@@ -150,7 +150,7 @@
         const heading=slot.slotId.endsWith('.heading');
         const weekday=slot.slotId.match(/\.weekday\.(\d+)$/);
         if(weekday && monday)label='월화수목금토일'[Number(weekday[1])];
-        text(slot,'label',heading?(monthly?`${year}년 ${month}월 · ${layout.title}`:layout.title):label,
+        text(slot,'label',heading?headingText(slot):label,
           x,y,w,h,{fontSize:heading?26:14,fontWeight:heading?700:550});
         continue;
       }

@@ -154,3 +154,41 @@ test('imported rectangle fill updates independently of page color',()=>{
  assert.equal(JSON.parse(JSON.stringify(item)).style.fill,'#445566');
  assert.equal(page.overrides.pageBackgroundColor,'#eeeeee');
 });
+
+test('weekly and annual scheduler import retain native labels, editable checklist and period bindings',async()=>{
+ await import('../apps/designer-studio/shared-screen-memo.js');
+ const values={title:'Work scheduler QA',description:'기업용 일정',insideFront:'annual',insideBack:'scheduler',front:'1',back:'scheduler',annualBackScheduler:'sched_annual_01',monthlyScheduler:'sched_monthly_10'};
+ const design=engine.withDesignSpec(engine.generateDraft(engine.createContext(values),'scheduler-native-review-test',[],()=>[]));
+ const draft=JSON.parse(JSON.stringify(makeDraft(design)));
+ const audit=model.describeThemeImportMatches(draft,design.design_spec);
+ const renderer=globalThis.ACDLSharedMemo,adapter=globalThis.ACDLRuntimeProjectAdapter;
+ for(const {source,target} of model.mapDeskThemePages(draft,design.design_spec)){
+  if(!['sched_monthly_10','sched_annual_01'].includes(source.composition?.schedulerLayout))continue;
+  const items=draft.book.elementsByPage[target.id],heading=items.find(e=>e.type==='text'&&e.role==='scheduler-layout');
+  const planner=items.find(e=>e.type==='memo'&&['monthly-scheduler','yearly-grid'].includes(e.memoLayout));
+  assert.ok(heading&&planner);
+  const rules=Object.values(audit.find(p=>p.pageIndex===source.pageIndex).rules);
+  assert.ok(rules.some(r=>r.status==='standard'));
+  assert.ok(rules.every(r=>['standard','matched'].includes(r.status)));
+  if(planner.memoLayout==='monthly-scheduler'){
+   assert.equal(heading.binding,'calendar.currentMonth');
+   assert.equal(heading.format,'year-month-ko-title');
+   const html=renderer.renderMonthlyScheduler(planner,target,{weekStart:draft.settings.weekStart});
+   const count=Math.ceil((new Date(Date.UTC(target.calendarYear,target.calendarMonth-1,1)).getUTCDay()+new Date(Date.UTC(target.calendarYear,target.calendarMonth,0)).getUTCDate())/7);
+   assert.equal((html.match(/data-planner-todo-check/g)||[]).length,count*2);
+   assert.equal((html.match(/주간 일정<\/text>/g)||[]).length,count);
+   assert.match(html,/할 일<\/text>/);
+   assert.ok(adapter.legacyObject(heading,260,180,0,draft,{calendarYear:2028,calendarMonth:2}).value.startsWith('2028년 2월 · '));
+   assert.equal((renderer.renderMonthlyScheduler({...planner,style:{...planner.style,schedulerTodoChecks:false}},target).match(/data-planner-todo-check/g)||[]).length,0);
+  }else{
+   assert.equal(heading.binding,'calendar.year');
+   assert.equal(heading.format,'year-scheduler-title');
+   assert.equal(planner.yearlyColumns,4);assert.equal(planner.linesPerMonth,5);
+   const html=renderer.renderStructuredYearlyPlan(planner,{year:2027,startMonth:1});
+   for(let month=1;month<=12;month++)assert.ok(html.includes('>'+month+'월</text>'));
+   assert.equal((html.match(/<rect /g)||[]).length,12);
+   const updated={...draft,settings:{...draft.settings,year:2028}};
+   assert.ok(adapter.legacyObject(heading,260,180,0,updated,target).value.startsWith('2028 · '));
+  }
+ }
+});

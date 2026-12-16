@@ -67,10 +67,50 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
  const reviewStatus = document.getElementById('themePagePreviewStatus');
  const reviewRetry = document.getElementById('themePagePreviewRetry');
  let confirmedTheme = null;
+ let reviewDraft=null,reviewRequestId=null;
  let reviewTimer;
+ // Capture the exact authoring renderer, not the older TC-slot approximation.
+ // The temporary canvas is mounted offscreen, so dimensions resolve even in setup mode.
+ function renderThemeImportPage(draft,pageId){
+  const original=document.getElementById('page');
+  const face=draft.book.pageInstances.find(p=>p.id===pageId);
+  if(!original||!face)throw new Error('미리보기 페이지 없음');
+  const state={project,selectedPageId,selectedElementId,selectedElementScope,selectedDate,calendarEditing,monthTitleEditing,preview};
+  const host=document.createElement('div'),canvas=document.createElement('div');
+  const width=850,height=width*draft.productType.pageSize.height/draft.productType.pageSize.width;
+  host.style.cssText='position:fixed;left:-20000px;top:0;width:'+width+'px;height:'+height+'px;pointer-events:none;';
+  original.id='theme-import-original-page';
+  canvas.id='page';
+  canvas.style.cssText='width:'+width+'px!important;height:'+height+'px!important;max-width:none!important;max-height:none!important;transform:none!important;zoom:1!important;position:relative!important;left:0!important;top:0!important;box-sizing:border-box;overflow:hidden;';
+  host.append(canvas);document.body.append(host);
+  try{
+   project=draft;selectedPageId=pageId;selectedElementId=null;selectedElementScope=null;selectedDate=null;calendarEditing=false;monthTitleEditing=false;preview=true;
+   renderPage({deferDeskSchedule:true});applyThemeTokens();
+   const fit=typeof deskSchedulePageFitter==='function'?deskSchedulePageFitter(face):null;
+   if(fit)fit(canvas);else window.ACDLSharedCalendarAnnotations?.fit(canvas);
+   const clone=canvas.cloneNode(true);
+   const originals=[canvas,...canvas.querySelectorAll('*')],copies=[clone,...clone.querySelectorAll('*')];
+   // Computed layout values are retained when the sandboxed review scales the
+   // page. Only render markup is passed, never the project or event handlers.
+   const properties=('display position inset top right bottom left width height min-width min-height max-width max-height box-sizing margin margin-top margin-right margin-bottom margin-left padding padding-top padding-right padding-bottom padding-left border border-top border-right border-bottom border-left border-radius background background-color background-image background-size background-position background-repeat color font-family font-size font-style font-weight line-height letter-spacing text-align text-decoration text-transform white-space overflow overflow-wrap word-break text-overflow vertical-align opacity transform transform-origin z-index box-shadow text-shadow object-fit object-position flex flex-direction flex-wrap align-items align-self align-content justify-content justify-items justify-self grid-template-columns grid-template-rows grid-column grid-row gap row-gap column-gap visibility clip-path filter mix-blend-mode -webkit-text-stroke paint-order text-box-trim text-box-edge').split(' ');
+   originals.forEach((node,i)=>{
+    const copy=copies[i],computed=getComputedStyle(node);
+    for(const name of properties){const value=computed.getPropertyValue(name);if(value)copy.style.setProperty(name,value);}
+    if(node instanceof HTMLImageElement){copy.src=node.currentSrc||node.src;copy.removeAttribute('loading');}
+   });
+   clone.removeAttribute('id');
+   clone.className='theme-import-native-surface';
+   clone.style.cssText+=';position:relative!important;left:0!important;top:0!important;margin:0!important;width:'+width+'px!important;height:'+height+'px!important;transform:none!important;zoom:1!important;overflow:hidden!important;';
+   clone.querySelectorAll('.editor-only,.non-output,.resize-handle,.elem-handle,.elem-label,.semantic-role-badge,.binding-status-badge,.workspace-binding-badge,.cover-role-badge,.s2-selection-toolbar,.s2-key-hint,script,iframe').forEach(node=>node.remove());
+   return {html:clone.outerHTML,width,height};
+  }finally{
+   host.remove();original.id='page';
+   ({project,selectedPageId,selectedElementId,selectedElementScope,selectedDate,calendarEditing,monthTitleEditing,preview}=state);
+  }
+ }
  function resetReviewFrame(){
   clearTimeout(reviewTimer);
-  confirmedTheme=null;
+  confirmedTheme=null;reviewDraft=null;reviewRequestId=null;
   if(!reviewFrame)return;
   reviewFrame.style.display='none';
   reviewFrame.style.height='';
@@ -88,6 +128,10 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
   },25000);
  }
  reviewRetry?.addEventListener('click',()=>{resetReviewFrame();updateNewTemplateSettingsActions();openReviewFrame();});
+ resourceModal?.addEventListener('change',event=>{
+  if(event.target?.closest('#themeImportStartMonthField')&&reviewFrame?.hasAttribute('src'))
+   reviewFrame.contentWindow.postMessage({channel:'template-designer-storage',action:'review-refresh'},'*');
+ });
  window.ACDLThemeImportReview = Object.freeze({
   open:openReviewFrame,
   reset:resetReviewFrame,
@@ -150,7 +194,7 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
   const review = source === reviewFrame?.contentWindow && reviewFrame.hasAttribute('src') &&
    resourceModal?.hasAttribute('data-theme-creation');
   if (!review && (source !== viewer.contentWindow || !dialog.open)) return;
-  if (review && !['load','load-new-theme-assets','review-ready','review-height','review-selection','review-audit'].includes(data.action)) return;
+  if (review && !['load','load-new-theme-assets','review-ready','review-height','review-selection','review-audit','review-render-page'].includes(data.action)) return;
 
   const reply = payload => source.postMessage({ channel: data.channel, ...payload }, '*');
   if (data.action === 'creator-ready') {
@@ -170,6 +214,7 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
   } else if (data.action === 'review-audit') {
    if (!review || !Number.isSafeInteger(data.design?.requestId)) return;
    const {requestId,source:theme,assets}=data.design;
+   reviewRequestId=requestId;reviewDraft=null;
    if (theme?.design_spec?.pages?.length!==28 || !Array.isArray(assets)) {
     reply({action:'review-audit-result',requestId,error:'시안의 28면 또는 에셋 정보를 확인할 수 없습니다.'});
     return;
@@ -177,14 +222,29 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
    try {
     if(activeResourcePage==="theme-page-settings")showThemeImportStartMonth(true,{source:theme});
     const draft=await buildThemeImportDraft({source:theme,title:theme.title,assets},project);
-    reply({action:'review-audit-result',requestId,pages:window.ACDLProjectDocument.describeThemeImportMatches(draft,theme.design_spec)});
+    if(reviewRequestId!==requestId)return;
+    const pages=window.ACDLProjectDocument.describeThemeImportMatches(draft,theme.design_spec);
+    reviewDraft={draft,pages};
+    reply({action:'review-audit-result',requestId,pages});
    } catch (error) {
     reply({action:'review-audit-result',requestId,error:error.message});
+   }
+  } else if (data.action === 'review-render-page') {
+   if(!review||!reviewDraft||data.design?.requestId!==reviewRequestId)return;
+   const {requestId,pageIndex}=data.design;
+   const mapping=reviewDraft.pages.find(item=>item.pageIndex===pageIndex);
+   if(!mapping)return;
+   try{
+    const markup=renderThemeImportPage(reviewDraft.draft,mapping.targetPageId);
+    reply({action:'review-render-page-result',requestId,pageIndex,markup});
+   }catch(error){
+    console.warn('실제 TE 초안 미리보기 실패',error);
+    reply({action:'review-render-page-result',requestId,pageIndex,error:'실제 TE 초안 화면을 표시할 수 없습니다.'});
    }
   } else if (data.action === 'review-selection') {
    if (!review) return;
    const candidate=data.design;
-   if (candidate===null) {confirmedTheme=null;updateNewTemplateSettingsActions();}
+   if (candidate===null) {confirmedTheme=null;reviewDraft=null;reviewRequestId=null;updateNewTemplateSettingsActions();}
    else if (typeof candidate?.setId==='string' && typeof candidate.title==='string' &&
             Array.isArray(candidate.pages) && candidate.pages.length>0 && candidate.pages.length<=100) {
     confirmedTheme=structuredClone(candidate);
@@ -277,3 +337,4 @@ document.querySelectorAll('.production-review-nav').forEach(link=>link.addEventL
   if (!viewerReady) openViewer();
  });
 })();
+

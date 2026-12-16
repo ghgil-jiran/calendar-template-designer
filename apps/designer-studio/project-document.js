@@ -966,7 +966,8 @@
     'month-2-ko': (m)=>String(m).padStart(2,'0')+' '+m+'월',
     'month-2-ko-tight': (m)=>String(m).padStart(2,'0')+m+'월',
     'month-ko-record': (m)=>m+'월 기록표',
-    'year-month-ko': (m,y)=>y+'년 '+m+'월'
+    'year-month-ko': (m,y)=>y+'년 '+m+'월',
+    'year-month-ko-title': (m,y)=>y+'년 '+m+'월 · 제목'
   });
   const monthTextFormats = Object.freeze(Object.keys(monthFormats));
   function isPageMonthBinding(binding){return binding==='calendar.currentMonth'||binding==='calendar.month'}
@@ -977,13 +978,14 @@
     const fallback=String(element.content??element.value??'');
     if(element.bindingEnabled===false||!Number.isInteger(month)||month<1||month>12)return fallback;
     const format=monthFormats[element.format]||monthFormats[legacy?'month-ko':'month-number'];
-    if(element.format==='year-month-ko'&&(!Number.isInteger(year)||year<1))return fallback;
+    if(['year-month-ko','year-month-ko-title'].includes(element.format)&&(!Number.isInteger(year)||year<1))return fallback;
+    if(element.format==='year-month-ko-title')return year+'년 '+month+'월 · '+(fallback.replace(/^\d{4}년 \d{1,2}월 · /,'')||'제목');
     return format(month,year);
   }
   function inferPageMonthFormat(content,month,year){
     const m=Number(month),y=Number(year);
     if(!Number.isInteger(m)||m<1||m>12)return null;
-    return monthTextFormats.find(key=>(key!=='year-month-ko'||Number.isInteger(y)&&y>0)&&monthFormats[key](m,y)===String(content))??null;
+    return monthTextFormats.find(key=>key!=='year-month-ko-title'&&(!['year-month-ko','year-month-ko-title'].includes(key)||Number.isInteger(y)&&y>0)&&monthFormats[key](m,y)===String(content))??null;
   }
   function monthLabelFields(role,content,source,target,year){
     if(!['monthly-front','monthly-back'].includes(target.role)||!['month-label','planner-month'].includes(role))return {};
@@ -1011,7 +1013,7 @@
       const oldPage = oldByRole.get(page.role)?.[index];
       indexes.set(page.role,index+1);
       for (const element of rebuilt.book.elementsByPage[page.id] ?? []) {
-        if ((element.type === 'year-calendar'||element.type==='event-list'&&element.role==='annual-scheduler') && element.themeOrigin && Number(element.startMonth) === oldStart) {
+        if ((element.type === 'year-calendar'||element.type==='event-list'&&element.role==='annual-scheduler'||element.type==='memo'&&element.memoLayout==='yearly-grid') && element.themeOrigin && Number(element.startMonth) === oldStart) {
           element.startMonth = newStart;
         }
         const oldMonth=oldPage?.calendarMonth, month=page.calendarMonth;
@@ -1474,8 +1476,8 @@
         const matches=matchesBySlot.get(object.slotId)??[];
         const unified=matches.find(element=>element.themeOrigin?.placement==='standard-style'&&element.themeOrigin?.sourceIds?.includes(object.slotId));
         const nativeRule=reviewThemeImportRule(object,matches);
-        const result=unified?{expectedType:unified.type,status:'review',notes:[target.schedulerMatch?.note??'표준 달력 개체로 통합 · 개체 스타일에서 공통 편집 가능']}:
-          target.schedulerLayout&&matches.length?{expectedType:matches[0].type,status:'review',notes:['표준 편집 개체로 재구성 · 배치와 스타일 확인 필요']}:
+        const result=unified?{expectedType:unified.type,status:'standard',notes:['표준 달력 개체로 통합 · 개체 스타일에서 공통 편집 가능']}:
+          target.schedulerLayout&&matches.length&&object.slotId?.includes('.'+target.schedulerLayout.id+'.')?{expectedType:matches[0].type,status:matches.length>1?'standard':'matched',notes:matches.length>1?['표준 편집 개체 조합으로 구성']:[]}:
           nativeRule??(!matches.length?{expectedType:object.type??object.sourceType,status:'missing',notes:[!themeBounds(object)?'시안 좌표 또는 개체 내용 미전달':'TE 대응 개체 없음']}:
           {expectedType:matches[0].type,status:'matched',notes:[]});
         return [[object.slotId,result]];

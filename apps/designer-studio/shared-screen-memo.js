@@ -171,7 +171,8 @@
     const size=bound(style.fontSize,14,6,36)*1.65,ink=color('color','#253653'),line=color('lineColor','#afbac5'),accent=color('titleColor',ink),fill=color('cellBackground','none'),stroke=bound(style.lineWidth,.6,0,4);
     const dash=style.lineStyle==='dotted'?' stroke-dasharray="2 3"':style.lineStyle==='dashed'?' stroke-dasharray="7 4"':'';
     const text=(x,y,value,fs=size,c=ink,extra='')=>'<text x="'+x+'" y="'+y+'" font-size="'+fs+'" fill="'+c+'"'+extra+'>'+escapeText(value)+'</text>';
-    const rect=(x,y,w,h,bg=fill,outline=line)=>'<rect x="'+x+'" y="'+y+'" width="'+Math.max(0,w)+'" height="'+Math.max(0,h)+'" fill="'+bg+'" stroke="'+outline+'" stroke-width="'+stroke+'"/>';
+    const border=color('plannerBorderColor',line),borderWidth=bound(style.plannerBorderWidth,stroke,0,4);
+    const rect=(x,y,w,h,bg=fill,outline=border)=>'<rect x="'+x+'" y="'+y+'" width="'+Math.max(0,w)+'" height="'+Math.max(0,h)+'" fill="'+bg+'" stroke="'+outline+'" stroke-width="'+borderWidth+'"/>';
     const rule=(x,y,w)=>style.lineStyle==='none'?'':'<path d="M'+x+' '+y+'h'+Math.max(0,w)+'" fill="none" stroke="'+line+'" stroke-width="'+stroke+'"'+dash+'/>';
     const lines=(x,y,w,h,count)=>Array.from({length:count},(_,i)=>rule(x,y+(i+1)*h/(count+1),w)).join('');
     const svg=(content,kind)=>'<svg class="shared-writing-planner" xmlns="http://www.w3.org/2000/svg" data-memo-layout="'+kind+'" width="100%" height="100%" viewBox="0 0 1000 650" preserveAspectRatio="none" font-family="'+font+'" overflow="hidden">'+content+'</svg>';
@@ -229,8 +230,18 @@
       const weights=mode==='weekly-bands'?[bound(style.schedulerWeekSchedulePct,50,20,80)/100,1-bound(style.schedulerWeekSchedulePct,50,20,80)/100]:[1/3,1/3,1/3];
       for(let i=0;i<weekCount;i++){
         const first=Math.max(1,i*7-offset+1),last=Math.min(count,(i+1)*7-offset),y=top+i*h;
-        if(headW)content+=cell(0,y,headW,h,(i+1)+'주')+text(5,y+size*2+9,first+'~'+last+'일',size*.78,accent);
-        let x=headW;labels.forEach((label,j)=>{const w=(1000-headW)*weights[j],title=headW?label:(i+1)+'주 · '+first+'~'+last+'일 · '+label;content+=cell(x,y,w,h,title)+lines(x+7,y+size+8,w-14,Math.max(0,h-size-13),rowLines);x+=w;});
+        if(headW)content+=(style.schedulerWeekHeaderBorder===false?text(5,y+size+4,(i+1)+'주',size,accent):cell(0,y,headW,h,(i+1)+'주'))+text(5,y+size*2+9,first+'~'+last+'일',size*.78,accent);
+        let x=headW;labels.forEach((label,j)=>{
+          const w=(1000-headW)*weights[j],title=headW?label:(i+1)+'주 · '+first+'~'+last+'일 · '+label;
+          const todo=mode==='weekly-bands'&&j===1&&style.schedulerTodoChecks===true;
+          content+=cell(x,y,w,h,title);
+          if(todo){
+            const n=Math.round(bound(style.schedulerTodoLines,2,0,12)),available=Math.max(0,h-size-13),stride=available/(n+1);
+            const box=Math.max(0,Math.min(size*.64,stride*.65,w*.12));
+            for(let k=0;k<n;k++){const ry=y+size+8+(k+1)*stride;content+='<g data-planner-todo-check="true">'+'<rect x="'+(x+7)+'" y="'+(ry-box)+'" width="'+box+'" height="'+box+'" fill="none" stroke="'+line+'" stroke-width="'+Math.max(.6,p.stroke)+'"/>'+'</g>'+lines(x+12+box,ry-1,w-19-box,2,1);}
+          }else content+=lines(x+7,y+size+8,w-14,Math.max(0,h-size-13),rowLines);
+          x+=w;
+        });
       }
     }else if(mode==='habit-cards'){
       const names=(Array.isArray(style.schedulerLabels)&&style.schedulerLabels.length?style.schedulerLabels:['목표 1','목표 2','목표 3','목표 4']).slice(0,6),cols=names.length===1?1:2,rows=Math.ceil(names.length/cols),w=1000/cols,h=(650-top)/rows,checkCols=Math.round(bound(style.schedulerTrackerColumns,8,4,10)),dx=(w-24)/checkCols,dy=(h-size-15)/Math.ceil(count/checkCols);
