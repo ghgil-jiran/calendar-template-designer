@@ -3,6 +3,11 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const cases = [
+  ['tests/theme-page-month-binding.test.mjs', 'paper background panel updates on every page role without changing independently editable ornament or scheduler paint'],
+  ['tests/theme-page-month-binding.test.mjs', 'normal and scheduler year formats share the real TE entry point and no workspace override'],
+  ['tests/theme-page-month-binding.test.mjs', 'TC page artwork is resolved on open, while solid page paint survives save and runtime conversion'],
+  ['tests/theme-page-month-binding.test.mjs', 'weekly and annual scheduler import retain native labels, editable checklist and period bindings'],
+  ['tests/theme-page-month-binding.test.mjs', 'TE resolves connected annual headings and retains source text when refreshing bound assets'],
   ['tests/theme-page-month-binding.test.mjs', 'TC measured memo colors become editable standard paint and survive serialization'],
   ['tests/theme-page-month-binding.test.mjs', 'page background edits win while unedited TC gradient is preserved'],
   ['tests/theme-page-month-binding.test.mjs', 'annual lined scheduler uses independent recording and card border colors'],

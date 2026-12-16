@@ -80,8 +80,8 @@
    const pages=pageInstances.map((page,index)=>{
     const sourcePageId=page.sourcePageId||page.id,master=project.template.masterElements?.[page.masterId]||[],pageElements=project.book.elementsByPage||{},local=Object.prototype.hasOwnProperty.call(pageElements,page.id)?pageElements[page.id]:(pageElements[sourcePageId]||[]),visibleElements=root.ACDLPageCompositionRuntime.visibleElements(page,master,local),objects=visibleElements.filter(element=>!root.ACDLSharedScreenComposition.isImportedPageBackground(element)||Boolean(root.ACDLProjectAssetResolver?.elementSource(project,element)||element.src||element.image?.src)).map((element,objectIndex)=>legacyObject(element,size.width,size.height,objectIndex,project,page));
     const surfaceRole=String(page.surfaceRole||page.role||'page'),contentPurpose=String(page.contentPurpose||page.semanticPageRole||page.packageRole||'');
-    const resolvedPaint=root.ACDLPageObjectModel.resolvePageBackground(page,'');
-    const fill=root.ACDLPageObjectModel.solidPageBackgroundColor(resolvedPaint,page.overrides?.pageBackgroundColor);
+    const resolvedPaint=root.ACDLPageObjectModel?.resolvePageBackground?.(page,'');
+    const fill=root.ACDLPageObjectModel?.solidPageBackgroundColor?.(resolvedPaint,page.overrides?.pageBackgroundColor)??page.overrides?.pageBackgroundColor;
     const background=(page.overrides?.pageBackgroundEdited===true||project.template.themeSource||['monthly-front','monthly-back'].includes(surfaceRole))&&/^#[0-9a-f]{6}$/i.test(fill??'')?{fill}:{};
     const hasExplicitCalendar=objects.some(object=>['calendar','calendar-grid'].includes(object.type)||object.role==='current-calendar');
     if((surfaceRole==='monthly-front'||contentPurpose==='monthly-calendar')&&!hasExplicitCalendar){
