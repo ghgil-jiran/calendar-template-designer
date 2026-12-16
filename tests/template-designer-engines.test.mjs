@@ -1331,7 +1331,11 @@ test('family theme cover reverse becomes editable objects in a standard 28-face 
     assert.ok(imported.book.elementsByPage['surface.1.front'].some(item => item.type === 'image-frame'));
     assert.ok(imported.book.elementsByPage['surface.1.back'].some(item => item.image?.src === '/test/family-original.webp'));
     assert.ok(imported.book.elementsByPage['surface.2.back'].some(item => item.type === 'monthly-schedule'));
-    assert.equal(imported.book.elementsByPage['surface.14.front'].filter(item => item.role === 'scheduler-month').length, 12);
+    const annualSchedule=imported.book.elementsByPage['surface.14.front'].find(item=>item.scheduleLayoutType==='schedule-lined-grid');
+    assert.ok(annualSchedule,'unmeasured regular scheduler uses a single editable annual calendar schedule');
+    assert.equal(annualSchedule.monthCount,12);
+    assert.equal(annualSchedule.startMonth,3);
+    assert.equal(annualSchedule.themeOrigin.sourceIds.filter(id=>id.includes('scheduler')&&id.includes('frame')).length,12);
 
     const before = JSON.stringify(draft);
     assert.deepEqual(prepareFamilyTimeline(spec).pendingPhotos, [{slotId: photo.slotId, assetIds: ['test-asset']}]);
@@ -2156,6 +2160,13 @@ test('all 18 scheduler styles preserve source coverage across annual faces and t
                     scheduler_layouts:{[catalog.fields[role]]:layout.id}});
                 const draft=doc.createThemeDeskDraft(design,options,deps,{}, {allowMissingOriginals:true});
                 const audit=doc.describeThemeImportMatches(draft,design.design_spec);
+                if(role==='inside-front'&&layout.id==='sched_annual_01'){
+                    const unavailable=JSON.parse(JSON.stringify(design));
+                    const source=unavailable.design_spec.pages.find(p=>p.pageRole===role);
+                    source.composition.schedulerLayout='unavailable-scheduler';
+                    const fallback=doc.createThemeDeskDraft(unavailable,options,deps,{}, {allowMissingOriginals:true});
+                    assert.equal(doc.describeThemeImportMatches(fallback,unavailable.design_spec).find(a=>a.pageIndex===source.pageIndex).schedulerMatch.status,'missing');
+                }
                 for(const source of design.design_spec.pages.filter(p=>p.pageRole===role)){
                     const result=audit.find(a=>a.pageIndex===source.pageIndex);
                     assert.ok(result.output.length,layout.id);
