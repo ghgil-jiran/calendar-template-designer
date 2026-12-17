@@ -4,7 +4,7 @@ import {templateCalendarDisplay,resolveCalendarDisplay} from '@/lib/materials/ca
 import {BindingPreview} from '@/features/materials/binding-preview';
 import {SchoolFieldSections} from '@/features/materials/school-field-sections';
 import {createSaveQueue} from '@/lib/editor/save-queue';
-import {largePreviewUrl} from '@/lib/materials/template-preview';
+import {largePreviewUrl,cardUsesLivePreview} from '@/lib/materials/template-preview';
 import {normalizeSchoolVisibility} from '@/lib/api/school-visibility';
 import {updateSchoolField,stageSchoolImages} from '@/lib/editor/materials';
 import {compatibleCatalogTemplates,compatibleTemplate,templateChangeDraft} from '@/lib/editor/template-change';
@@ -489,7 +489,7 @@ function CardPreviewPage({template,number,decorative=false,project,loading=false
   const page=template.pages.find(page=>page.number===number);
   const url=page?.imageUrl||(number===1?template.coverUrl:null);
   const pageId=project?.book.pageInstances[number-1]?.id;
-  return <div ref={frame} className="card-preview-page" aria-hidden={decorative||undefined}><div className="card-preview-content">{project&&pageId?<NativePreview project={project} pageId={pageId} compact showAssetWarning={false}/>:loading?<div className="preview-placeholder" role="status">미리보기를 준비하고 있어요.</div>:url?<PreviewImage url={url} label={page?.label||`${number}면`} decorative={decorative}/>:<div className="preview-placeholder" role="img" aria-label="저장된 미리보기 준비 중"><strong>미리보기 준비 중</strong><span>미리 보기에서 확인해 주세요.</span></div>}</div></div>;
+  return <div ref={frame} className="card-preview-page" aria-hidden={decorative||undefined}><div className="card-preview-content">{project&&pageId?<NativePreview project={project} pageId={pageId} compact showAssetWarning={false} showBinding={false}/>:loading?<div className="preview-placeholder" role="status">미리보기를 준비하고 있어요.</div>:url?<PreviewImage url={url} label={page?.label||`${number}면`} decorative={decorative}/>:<div className="preview-placeholder" role="img" aria-label="저장된 미리보기 준비 중"><strong>미리보기 준비 중</strong><span>미리 보기에서 확인해 주세요.</span></div>}</div></div>;
 }
 
 function TemplateCardArtwork({template,onPreview}:{template:TemplateCard;onPreview:(number:number)=>void}) {
@@ -499,7 +499,7 @@ function TemplateCardArtwork({template,onPreview}:{template:TemplateCard;onPrevi
   const [sourceFailed,setSourceFailed]=useState(false);
   const topPages=poster&&template.pageCount===2?[1,2]:[1];
   const smallPages=poster?template.pages.map(page=>page.number):template.representativePages;
-  const needsLive=(number:number)=>poster||!(template.pages.find(page=>page.number===number)?.imageUrl||(number===1?template.coverUrl:null));
+  const needsLive=(number:number)=>cardUsesLivePreview(template,number,topPages.includes(number));
   const livePreview=Boolean(template.sourceUrl)&&[...topPages,...smallPages].some(needsLive);
   const loading=livePreview&&!source&&!sourceFailed;
   useEffect(()=>{

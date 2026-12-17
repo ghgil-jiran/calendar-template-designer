@@ -16,3 +16,11 @@ export function majorPageNumbers(pages: {role?:string;semanticPageRole?:string;m
  take(p=>String(p.role).startsWith('back-cover'));return chosen;
 }
 export function calendarKind(project: {productType?:{category?:string};settings?:{type?:string}}):'desk'|'poster'{return /poster|wall|single-sheet/.test(String(project.productType?.category||project.settings?.type))?'poster':'desk';}
+
+// The main catalog artwork must match the detailed preview's live renderer.
+// Saved raster previews remain useful for the carousel and as a network-error fallback.
+export function cardUsesLivePreview(template:Pick<TemplateCard,'sourceUrl'|'calendarKind'|'coverUrl'|'pages'>,number:number,primary:boolean):boolean{
+ if(!template.sourceUrl)return false;
+ const stored=template.pages.find(page=>page.number===number)?.imageUrl||(number===1?template.coverUrl:null);
+ return primary||template.calendarKind==='poster'||!stored;
+}

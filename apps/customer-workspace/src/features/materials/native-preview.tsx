@@ -55,7 +55,7 @@ function hasWallScheduleOverflow(page:HTMLElement){
  return false;
 }
 
-export function NativePreview({project,pageId,compact=false,guides=false,showAssetWarning=true,onReady,onWallScheduleOverflow}:{project:NativeProject;pageId:string;compact?:boolean;guides?:boolean;showAssetWarning?:boolean;onReady?:()=>void;onWallScheduleOverflow?:(overflow:boolean)=>void}){
+export function NativePreview({project,pageId,compact=false,guides=false,showAssetWarning=true,showBinding=true,onReady,onWallScheduleOverflow}:{project:NativeProject;pageId:string;compact?:boolean;guides?:boolean;showAssetWarning?:boolean;showBinding?:boolean;onReady?:()=>void;onWallScheduleOverflow?:(overflow:boolean)=>void}){
  const host=useRef<HTMLDivElement>(null);
  const [surface,setSurface]=useState<{page:HTMLElement;shadow:ShadowRoot}|null>(null);
  const engine=useRef<Engine|null>(null);
@@ -150,6 +150,6 @@ export function NativePreview({project,pageId,compact=false,guides=false,showAss
   });
   return ()=>{alive=false;cancelAnimationFrame(frame);observer.disconnect();};
  },[surface,project,pageId,guides,poster,designWidth,designHeight,onWallScheduleOverflow]);
- return <div className="native-preview"><div className="binding-preview-surface"><div ref={host} aria-label="학교 자료가 반영된 달력" role="img" />{!guides&&<BindingPreview width={Number(project.productType.pageSize.width)} height={Number(project.productType.pageSize.height)} enabled={project.productType.category==='desk'}/>}</div>{showAssetWarning&&(!compact||project.productType.category==='poster')&&assetWarning&&<p className="field-error" role="alert">{assetWarning}</p>}{!compact&&loading&&<p role="status">달력을 표시하고 있어요.</p>}{failure&&<div role="alert"><p>{failure}</p>{!compact&&<button type="button" className="button" onClick={()=>setRetry(v=>v+1)}>다시 불러오기</button>}</div>}</div>;
+ return <div className="native-preview"><div className="binding-preview-surface"><div ref={host} aria-label="학교 자료가 반영된 달력" role="img" />{!guides&&showBinding&&<BindingPreview width={Number(project.productType.pageSize.width)} height={Number(project.productType.pageSize.height)} enabled={project.productType.category==='desk'}/>}</div>{showAssetWarning&&(!compact||project.productType.category==='poster')&&assetWarning&&<p className="field-error" role="alert">{assetWarning}</p>}{!compact&&loading&&<p role="status">달력을 표시하고 있어요.</p>}{failure&&<div role="alert"><p>{failure}</p>{!compact&&<button type="button" className="button" onClick={()=>setRetry(v=>v+1)}>다시 불러오기</button>}</div>}</div>;
 }
 
