@@ -1,6 +1,6 @@
 (function(root){
  const list=v=>Array.isArray(v)?v:[],text=v=>String(v??'');
- const VERSION='template-image-print-quality.v3@0.1.0';
+ const VERSION='template-image-print-quality.v3@0.1.1';
  const COMMON=[['identity','사용 이미지·페이지·개체 연결'],['frameSuitability','원본 접근·파일 정상 여부'],['effectiveResolution','사진·이미지 실배치 300 DPI (PDF 배경 제외)'],['placementIntegrity','확대 선명도·잘림·CMYK 색상·계조'],['visualArtifacts','흐림·노이즈·깨짐']];
  const AI=[['generationStandard','AI 생성 기준·최대 품질'],['contentLegibility','AI 비정상 형상·원치 않는 문자·숫자']];
  const probes=new Map();
@@ -10,16 +10,24 @@
   for(const page of list(project?.book?.pageInstances||project?.pages)){
    const unique=new Map([...list(project?.template?.masterElements?.[page.masterId]),...list(project?.book?.elementsByPage?.[page.id]),...list(page.elements),...list(page.objects)].map(e=>[e.id,e]));
    for(const e of unique.values()){
-    if(!['image','image-frame'].includes(e.type)||e.hidden===true||e.visible===false||e.printable===false)continue;
-    const binding=e.image?.binding||e.binding||'',id=e.image?.assetId||e.assetRef?.id||e.assetId||e.aiDesign?.resourceId,asset=byId.get(id)||{},school=project?.book?.school||{};
+    if(!['image','image-frame','semantic-object'].includes(e.type)||e.hidden===true||e.visible===false||e.printable===false)continue;
+    const binding=e.bindingEnabled===false?'':(e.image?.binding??e.binding??''),id=e.image?.assetId||e.assetRef?.id||e.assetId||e.aiDesign?.resourceId,asset=byId.get(id)||{},school=project?.book?.school||{};
     let bound=binding.startsWith('school.')?binding.slice(7).split('.').reduce((v,k)=>v?.[k],school):null;
     if(bound?.image)bound=bound.image;
     if(/(?:calendar\.)?monthlyImages\./.test(binding)){const m=binding.endsWith('.current')?page.calendarMonth:Number(binding.split('.').pop());bound=project?.book?.monthlyImages?.[`${page.calendarYear||project.settings?.year}-${String(m).padStart(2,'0')}`]}
-    const src=text((typeof bound==='string'?bound:bound?.src)||e.image?.src||e.src||asset.src||root.ACDLProjectAssetResolver?.elementSource?.(project,e)||'');
+    const boundSrc=text(typeof bound==='string'?bound:bound?.src),sampleSrc=text(e.sampleContent?.image);
+    const authoring=project?.mode!=='calendar-workspace'&&!project?.productionCorrection;
+    const semanticSrc=e.type==='semantic-object'?(authoring||e.bindingEnabled===false?sampleSrc||boundSrc:boundSrc||sampleSrc):'';
+    if(e.type==='semantic-object'&&!semanticSrc)continue;
+    const src=text(semanticSrc||boundSrc||e.image?.src||e.src||asset.src||root.ACDLProjectAssetResolver?.elementSource?.(project,e)||'');
+    const activeBound=Boolean(boundSrc&&src===boundSrc);
+    // A linked school asset can override a locally uploaded frame original.
+    // Do not probe a stale local asset ID in place of the rendered school image.
+    const originalAssetId=activeBound?(src.startsWith('acdl-asset://')?src.slice('acdl-asset://'.length):null):(e.graphicSource?.originalAssetId||e.printSource?.assetId||e.image?.assetId||null);
     const ai=Boolean(e.aiDesign)||/^ai-(design-)?background$/.test(e.role||'')||asset.origin==='ai-generated'||asset.source?.type==='live-ai-generation'||text(id).startsWith('ai-design.');
     const pdfSource=e.graphicSource?.pdfSource||null;
     const widthMm=e.frame?.width??Number(size.width)*Number(e.width)/100,heightMm=e.frame?.height??Number(size.height)*Number(e.height)/100;
-    items.push({id:`${page.id}:${e.id}`,pageId:page.id,objectId:e.id,assetId:id||null,src,ai,pdfSource,sourceKind:pdfSource?'pdf-background':'image',role:e.role||null,binding,placeholder:!src&&e.type==='image-frame'&&e.replaceable===true&&e.emptyBehavior==='placeholder',widthMm,heightMm,x:e.x,y:e.y,rotation:e.rotation||0,fit:e.image?.fit||e.fit||'cover',scale:Math.max(.01,Number(e.image?.scale)||1),offsetX:e.image?.offsetX||0,offsetY:e.image?.offsetY||0,origin:ai?'ai':e.graphicSource?'graphic-library':binding?'bound':'editor',originalAssetId:e.graphicSource?.originalAssetId||e.printSource?.assetId||e.image?.assetId||null,originalVersion:e.graphicSource?.version||null,generationEvidence:asset.generationEvidence||asset.generation?.generationEvidence||null,style:e.style||{},imageStyle:{flipX:e.image?.flipX,flipY:e.image?.flipY,brightness:e.image?.brightness,contrast:e.image?.contrast,saturation:e.image?.saturation}});
+    items.push({id:`${page.id}:${e.id}`,pageId:page.id,objectId:e.id,assetId:id||null,src,ai,pdfSource,sourceKind:pdfSource?'pdf-background':'image',role:e.role||null,binding,placeholder:!src&&e.type==='image-frame'&&e.replaceable===true&&e.emptyBehavior==='placeholder',widthMm,heightMm,x:e.x,y:e.y,rotation:e.rotation||0,fit:e.image?.fit||e.fit||(e.type==='semantic-object'&&e.role!=='school-building'?'contain':'cover'),scale:Math.max(.01,Number(e.image?.scale)||1),offsetX:e.image?.offsetX||0,offsetY:e.image?.offsetY||0,origin:ai?'ai':e.graphicSource?'graphic-library':binding?'bound':'editor',originalAssetId,originalVersion:e.graphicSource?.version||null,generationEvidence:asset.generationEvidence||asset.generation?.generationEvidence||null,style:e.style||{},imageStyle:{flipX:e.image?.flipX,flipY:e.image?.flipY,brightness:e.image?.brightness,contrast:e.image?.contrast,saturation:e.image?.saturation}});
    }
   }
   return {items,count:items.length,signature:signature(items),aiCount:items.filter(i=>i.ai).length};
@@ -77,4 +85,5 @@
  }
  root.ACDLTemplateImageInspection=Object.freeze({inventory,resolution,probe,inspect,VERSION});
 })(typeof window!=='undefined'?window:globalThis);
+
 

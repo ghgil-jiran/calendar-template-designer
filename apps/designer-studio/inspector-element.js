@@ -35,7 +35,7 @@
       item.style.fontWeight = clamp(finite(values.fontWeight, item.style.fontWeight || 400), 100, 900);
       item.style.fontStyle = values.fontStyle === 'italic' ? 'italic' : 'normal';
       item.style.textDecoration = [values.underline ? 'underline' : '', values.strike ? 'line-through' : ''].filter(Boolean).join(' ') || 'none';
-      item.style.textAlign = ['left', 'center', 'right', 'justify'].includes(values.textAlign) ? values.textAlign : 'left';
+      item.style.textAlign = ['left', 'center', 'right', 'justify', 'distributed'].includes(values.textAlign) ? values.textAlign : 'left';
       item.style.verticalAlign = ['top', 'middle', 'bottom'].includes(values.verticalAlign) ? values.verticalAlign : 'top';
       item.style.color = values.color || '#17202e';
       item.style.letterSpacing = clamp(finite(values.letterSpacing, item.style.letterSpacing || 0), -20, 100);

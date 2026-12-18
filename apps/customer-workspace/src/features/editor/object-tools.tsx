@@ -66,7 +66,7 @@ function TextStyleFields({style,theme,onChange}:{style:Omit<TextStyle,'backgroun
   </div>
   <div className="editor-font-grid">
    <label>가로 정렬<select value={style.textAlign||'left'} onChange={e=>onChange({textAlign:e.target.value as TextStyle['textAlign']})}>
-    <option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option><option value="justify">양쪽</option>
+    <option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option><option value="justify">양쪽</option><option value="distributed">균등 분할</option>
    </select></label>
    <label>세로 정렬<select value={style.verticalAlign||'top'} onChange={e=>onChange({verticalAlign:e.target.value as TextStyle['verticalAlign']})}>
     <option value="top">위</option><option value="middle">가운데</option><option value="bottom">아래</option>
