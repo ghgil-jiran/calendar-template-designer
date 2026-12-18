@@ -109,9 +109,20 @@
 /* TE inspector presentation policy. Nodes, IDs and existing save handlers stay intact. */
 (()=>{
  const remembered=new Map();
- const panelNames={content:'내용과 표시',design:'스타일',layout:'위치와 크기',data:'데이터 연결',permission:'편집 권한'};
  const groupSelectors='.inspector-group,.text-effect-group,.section';
- const directHeading=group=>[...group.children].find(node=>node.matches('.inspector-group-title,.text-effect-heading,strong,legend,h3,h4'));
+ const directHeading=group=>[...group.children].find(node=>node.matches('.inspector-group-title,.text-effect-heading,strong,legend,h3,h4,.layer-chip'));
+ // Older page-level controls use a layer chip as their semantic heading.
+ // Prefer authored names; only infer an unambiguous name from a save action.
+ const sectionTitle=(group,heading)=>{
+  const explicit=group.dataset.inspectorTitle?.trim();
+  if(explicit)return explicit;
+  const authored=(heading?.querySelector('span,strong')?.textContent||heading?.textContent||'').trim();
+  if(authored)return authored;
+  const actions=[...group.querySelectorAll('button.action')].filter(button=>button.closest(groupSelectors)===group);
+  if(actions.length!==1)return '';
+  const label=actions[0].textContent.trim().replace(/\s+(?:저장|적용)$/,'');
+  return /^(?:스타일|설정|저장|적용)$/.test(label)?'':label;
+ };
  const previous=renderInspector;
  renderInspector=function(){
   const result=previous.apply(this,arguments);
@@ -129,7 +140,7 @@
     if(!heading&&group.querySelector('.inspector-group,.text-effect-group,.section'))continue;
     // Do not hide scope labels, notices or entire multi-group panels.
     if(!heading&&!group.matches('.inspector-group,.section'))continue;
-    const title=heading?(heading.querySelector('span,strong')?.textContent||heading.textContent).trim():panelNames[tab]||'설정';
+    const title=sectionTitle(group,heading);
     if(!title)continue;
     const nested=!!group.parentElement.closest(groupSelectors),signature=kind+':'+tab+':'+title;
     const ordinal=(occurrences.get(signature)||0)+1;occurrences.set(signature,ordinal);
