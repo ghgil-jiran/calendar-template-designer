@@ -1305,10 +1305,7 @@ function renderInspector(){
  if(sourceElement())monthTitleEditing=false;
  const p=selectedPage(),ins=el("inspector"),panels=elementInspectorPanels();
  let content=panels.content||"",design=panels.design||"",layout=panels.layout||"";
- if(!sourceElement()&&!calendarEditing&&!monthTitleEditing){
-  const bg=p.overrides?.pageBackground||{},mode=window.ACDLSharedScreenComposition.backgroundMode(p),asset=window.ACDLProjectAssetResolver.asset(project,bg.assetId);
-  design=`<div class="section page-background-settings"><strong>페이지 배경</strong><p class="hint">${mode==='image'?'이미지 배경':mode==='color'?'단색 배경':'기존 템플릿 배경'}${asset?' · '+escapeAttr(asset.alt||'등록 이미지'):''}</p><button id="openPageBackgroundEditor" type="button" class="action">배경 설정</button></div>`+design;
- }
+
 
  if(p.role==="monthly-front"&&(calendarEditing||monthTitleEditing)){
   const r=calendarEditRegion();layout=`<div class="section"><span class="layer-chip">${monthTitleEditing?"월 표시 개체":"월력 격자 개체"}</span><div class="calendar-master-note">위치와 크기 변경은 12개월 모든 월력 앞면에 적용됩니다. Canvas의 파란 테두리를 드래그하거나 아래 값을 입력하세요.</div><div class="grid2"><label>X (%)<input id="calX" type="number" step=".5" value="${r.x.toFixed(1)}"></label><label>Y (%)<input id="calY" type="number" step=".5" value="${r.y.toFixed(1)}"></label><label>폭 (%)<input id="calW" type="number" step=".5" value="${r.width.toFixed(1)}"></label><label>높이 (%)<input id="calH" type="number" step=".5" value="${r.height.toFixed(1)}"></label></div><button id="applyCalendarRegion" class="action">${monthTitleEditing?"월 표시 배치 저장":"격자 배치 저장"}</button>${monthTitleEditing?"":`<div class="calendar-size-presets"><button id="calendarPresetFull" class="secondary">크게</button><button id="calendarPresetStandard" class="secondary">기본</button><button id="calendarPresetCompact" class="secondary">작게</button><button id="calendarPresetCenter" class="secondary">가운데 정렬</button></div>`}<button id="closeCalendarEditing" class="action secondary" style="margin-top:6px">월력 선택 해제</button></div>`+layout
@@ -1438,7 +1435,7 @@ function renderInspector(){
   if(photos.length)content+=`<section class="section"><strong>등록된 월력 사진</strong><select id="registeredMonthlyPhoto"><option value="">사진 선택</option>${photos.map(asset=>`<option value="${escapeAttr(asset.id)}">${escapeAttr(asset.alt||asset.id)}</option>`).join('')}</select><button type="button" class="action" id="applyRegisteredMonthlyPhoto">선택 사진 적용</button></section>`;
  }
  const empty=tab=>`<div class="inspector-tab-empty">${!sourceElement()?"개체를 선택하면 해당 개체의 콘텐츠·스타일·배치 설정이 표시됩니다.":tab==="content"?"선택한 개체의 콘텐츠 설정이 없습니다.":tab==="design"?"선택한 개체의 디자인 설정이 없습니다.":"선택한 개체의 배치 설정이 없습니다."}</div>`;
- ins.innerHTML=`${p.role==="monthly-front"&&(monthTitleEditing||calendarEditing)?`<div class="section"><strong>현재 선택: ${monthTitleEditing?"월 표시":"월력 격자"}</strong></div>`:""}${inspectorTabsHTML()}<div class="inspector-tab-panel ${inspectorActiveTab==="content"?"active":""}" data-panel="content">${content||empty("content")}</div><div class="inspector-tab-panel ${inspectorActiveTab==="design"?"active":""}" data-panel="design">${design||empty("design")}</div><div class="inspector-tab-panel ${inspectorActiveTab==="layout"?"active":""}" data-panel="layout">${layout||empty("layout")}</div>`;
+ ins.innerHTML=`${appMode==="designer"?pageSettingsEntryHTML(p):""}${p.role==="monthly-front"&&(monthTitleEditing||calendarEditing)?`<div class="section"><strong>현재 선택: ${monthTitleEditing?"월 표시":"월력 격자"}</strong></div>`:""}${inspectorTabsHTML()}<div class="inspector-tab-panel ${inspectorActiveTab==="content"?"active":""}" data-panel="content">${content||empty("content")}</div><div class="inspector-tab-panel ${inspectorActiveTab==="design"?"active":""}" data-panel="design">${design||empty("design")}</div><div class="inspector-tab-panel ${inspectorActiveTab==="layout"?"active":""}" data-panel="layout">${layout||empty("layout")}</div>`;
  el("monthBackBasicSelect")?.addEventListener("change",()=>{
   const value=el("monthBackBasicSelect").value;
   el("schedulerChoiceGroup").hidden=value!=="scheduler";
@@ -1732,15 +1729,29 @@ function setupCalendarInspectorSections(container){
 
 
 
+// Page-level controls are independent of object selection and never change page composition.
+function pageSettingsEntryHTML(page){
+ const mode=window.ACDLSharedScreenComposition.backgroundMode(page);
+ const label=mode==='image'?'이미지 배경':mode==='color'?'단색 배경':'기존 배경';
+ return `<div class="page-settings-entry" style="margin:0 0 10px"><button id="openPageBackgroundEditor" type="button" class="action secondary" aria-haspopup="dialog" style="margin:0;width:100%;display:flex;justify-content:space-between;align-items:center"><strong>페이지 설정</strong><span>${label} ›</span></button></div>`;
+}
+function pageBackgroundScopeTargets(project,page,scope){
+ if(scope!=='all'||!['monthly-front','monthly-back'].includes(page.role))return [page];
+ return project.book.pageInstances.filter(target=>target.role===page.role);
+}
 function openPageBackgroundEditor(){
- if(appMode!=='designer'||sourceElement()||calendarEditing||monthTitleEditing||!confirmDiscardInspectorChanges())return;
+ if(appMode!=='designer'||!project||!selectedPage()||document.querySelector('.page-background-dialog[open]'))return;
  const initial=project,page=selectedPage(),model=window.ACDLSharedScreenComposition,settings=page.overrides?.pageBackground||{},frame=model.productionFrame(project);
+ const peers=pageBackgroundScopeTargets(initial,page,'all');
+ const monthly=['monthly-front','monthly-back'].includes(page.role);
+ const originalMode=model.backgroundMode(page);
  const assets=(project.template.resources?.assets||[]).filter(a=>a?.src&&a.kind==='image'&&['editor-page-background','editor-monthly-photo'].includes(a.origin));
- let asset=window.ACDLProjectAssetResolver.asset(project,settings.assetId)||null,busy=false;
- const dialog=document.createElement('dialog');dialog.className='page-background-dialog inspector-controls';dialog.setAttribute('aria-label','페이지 배경 설정');
- dialog.innerHTML=`<header class="background-dialog-header"><h2>페이지 배경 설정</h2><button type="button" class="secondary background-close" data-close aria-label="닫기">×</button></header>
+ const initialAsset=window.ACDLProjectAssetResolver.asset(project,settings.assetId)||null;
+ let asset=initialAsset,busy=false;
+ const dialog=document.createElement('dialog');dialog.className='page-background-dialog inspector-controls';dialog.setAttribute('aria-label','페이지 설정');
+ dialog.innerHTML=`<header class="background-dialog-header"><h2>페이지 설정</h2><button type="button" class="secondary background-close" data-close aria-label="닫기">×</button></header>
  <div class="background-dialog-body"><div class="background-dialog-fields">
- <label>배경 유형<select id="pageBgMode"><option value="original">기존 배경 유지 / 복원</option><option value="color">단색 배경</option><option value="image">이미지 배경</option></select></label>
+ <label>페이지 배경<select id="pageBgMode"><option value="keep">기존 설정 유지</option><option value="original">원래 템플릿 배경 복원</option><option value="color">단색 배경</option><option value="image">이미지 배경</option></select></label>
  <div data-legacy hidden><label class="inline-check"><span>기존 테마 그림 다시 표시</span><input type="checkbox" id="pageBgLegacy"></label></div>
  <div data-color><label>배경색<input type="color" id="pageBgColor" value="#ffffff"></label></div>
  <div data-image><label>등록된 이미지<select id="pageBgAsset"><option value="">이미지 선택</option></select></label>
@@ -1748,28 +1759,39 @@ function openPageBackgroundEditor(){
  <label>이미지 맞춤<select id="pageBgFit"><option value="cover">페이지 채우기 (권장)</option><option value="contain">이미지 전체 표시</option><option value="fill">페이지 크기에 맞춰 늘이기</option></select></label>
  <div class="grid2"><label>가로 기준<select id="pageBgX"><option value="0">왼쪽</option><option value=".5">가운데</option><option value="1">오른쪽</option></select></label><label>세로 기준<select id="pageBgY"><option value="0">위쪽</option><option value=".5">가운데</option><option value="1">아래쪽</option></select></label></div>
  <label>이미지 확대 (%)<input id="pageBgZoom" type="number" min="100" max="200" step="5" value="100"></label><p class="hint">JPG · PNG · WebP · 최대 25MB</p></div>
- <label>적용 범위<select id="pageBgScope"><option value="page">현재 페이지</option>${['monthly-front','monthly-back'].includes(page.role)?'<option value="all">동일 유형 전체 월력</option>':''}</select></label>
- </div><div class="background-preview-panel"><strong>도련 포함 배경 미리보기</strong><div class="background-preview" data-preview style="aspect-ratio:${frame.widthMm}/${frame.heightMm}"><img data-preview-image alt="페이지 배경"><div class="background-original-placeholder" data-original>기존 템플릿 배경 유지</div><div class="background-trim" style="inset:${-frame.y/frame.height*100}% ${-frame.x/frame.width*100}%"></div></div><p class="hint">빨간 점선: 재단선 · 제작 크기 ${frame.widthMm} × ${frame.heightMm} mm</p><p data-quality role="status"></p><p data-status role="status"></p></div></div>
+ <label>적용 범위<select id="pageBgScope"><option value="page">현재 페이지</option>${monthly&&peers.length>1?`<option value="all">전체 월력 ${page.role==='monthly-front'?'앞면':'뒷면'} (${peers.length}면)</option>`:''}</select></label>
+ </div><div class="background-preview-panel"><strong>도련 포함 배경 미리보기</strong><div class="background-preview" data-preview style="aspect-ratio:${frame.widthMm}/${frame.heightMm}"><img data-preview-image alt="페이지 배경"><div class="background-original-placeholder" data-original>기존 배경</div><div class="background-trim" style="inset:${-frame.y/frame.height*100}% ${-frame.x/frame.width*100}%"></div></div><p class="hint">빨간 점선: 재단선 · 제작 크기 ${frame.widthMm} × ${frame.heightMm} mm</p><p data-quality role="status"></p><p data-status role="status"></p></div></div>
  <footer class="background-dialog-footer"><button type="button" data-cancel class="secondary">취소</button><button type="button" data-save class="action">페이지 배경 저장</button></footer>`;
  document.body.append(dialog);
  const q=selector=>dialog.querySelector(selector),field=id=>q('#pageBg'+id);
  const mode=field('Mode'),color=field('Color'),fit=field('Fit'),x=field('X'),y=field('Y'),zoom=field('Zoom'),file=field('File'),choice=field('Asset'),save=q('[data-save]'),status=q('[data-status]'),quality=q('[data-quality]'),img=q('[data-preview-image]'),previewBox=q('[data-preview]');
  const optionValue=value=>String(value??.5).replace(/^0\./,'.');
- mode.value=model.backgroundMode(page);color.value=/^#[0-9a-f]{6}$/i.test(settings.color||'')?settings.color:window.ACDLPageObjectModel.solidPageBackgroundColor(el('page').style.backgroundColor,'#ffffff');
+ mode.value='keep';color.value=/^#[0-9a-f]{6}$/i.test(settings.color||'')?settings.color:window.ACDLPageObjectModel.solidPageBackgroundColor(el('page').style.backgroundColor,'#ffffff');
  fit.value=settings.fit||'cover';x.value=optionValue(settings.focalX);y.value=optionValue(settings.focalY);zoom.value=String((settings.zoom||1)*100);
  const addChoice=a=>{if(a&&!Array.from(choice.options).some(o=>o.value===a.id))choice.add(new Option(a.alt||a.name||'등록 이미지',a.id));};
  assets.forEach(addChoice);addChoice(asset);choice.value=asset?.id||'';
  const zoomValue=()=>fit.value==='fill'?1:Math.min(2,Math.max(1,Number(zoom.value)/100||1));
  function refresh(){
-  const image=mode.value==='image';
-  q('[data-legacy]').hidden=mode.value!=='original'||page.overrides?.pageBackgroundArtworkHidden!==true;q('[data-color]').hidden=mode.value==='original';q('[data-image]').hidden=!image;
-  img.hidden=!image||!asset;q('[data-original]').hidden=mode.value!=='original';previewBox.style.backgroundColor=mode.value==='original'?'#f4f6f9':color.value;
-  if(image&&asset){const src=asset.previewSrc||asset.src;if(img.getAttribute('src')!==src)img.src=src;img.style.objectFit=fit.value;img.style.objectPosition=Number(x.value)*100+'% '+Number(y.value)*100+'%';img.style.transform='scale('+zoomValue()+')';}
+  const keep=mode.value==='keep',restore=mode.value==='original',image=mode.value==='image';
+  const viewMode=keep?originalMode:mode.value,viewAsset=keep?initialAsset:asset;
+  const viewFit=keep?(settings.fit||'cover'):fit.value,viewZoom=keep?(settings.zoom||1):zoomValue();
+  const viewColor=keep?(settings.color||'#ffffff'):color.value;
+  const scopeTargets=pageBackgroundScopeTargets(initial,page,field('Scope').value);
+  q('[data-legacy]').hidden=!restore||!scopeTargets.some(target=>target.overrides?.pageBackgroundArtworkHidden===true);
+  q('[data-color]').hidden=keep||restore;q('[data-image]').hidden=!image;
+  field('Scope').disabled=keep;
+  img.hidden=viewMode!=='image'||!viewAsset;
+  q('[data-original]').hidden=viewMode!=='original';
+  q('[data-original]').textContent=keep?'현재 배경 유지 (캔버스 참조)':'원래 템플릿 배경 복원';
+  previewBox.style.backgroundColor=viewMode==='original'?'#f4f6f9':viewColor;
+  if(viewMode==='image'&&viewAsset){const src=viewAsset.previewSrc||viewAsset.src;if(img.getAttribute('src')!==src)img.src=src;img.style.objectFit=viewFit;img.style.objectPosition=(keep?(settings.focalX??.5):Number(x.value))*100+'% '+(keep?(settings.focalY??.5):Number(y.value))*100+'%';img.style.transform='scale('+viewZoom+')';}
   x.disabled=y.disabled=zoom.disabled=fit.value==='fill';
   const dpi=image&&asset?model.backgroundDpi(initial,asset,fit.value,zoomValue()):null;
-  quality.textContent=mode.value==='original'?'기존 배경과 인쇄 연결을 복원합니다.':image&&asset?(dpi===null?'원본 해상도 확인 필요':`${asset.width} × ${asset.height}px · 유효 ${dpi}dpi${dpi<300?' · 300dpi 미만 (인쇄 품질 확인)':''}`):image?'이미지를 선택하세요.':'단색 배경이 도련까지 채워집니다.';
+  quality.textContent=keep?'현재 페이지 및 다른 페이지의 배경·인쇄 연결을 변경하지 않습니다.':restore?'새로 등록한 배경을 제거하고 원래 템플릿 배경으로 복원합니다.':image&&asset?(dpi===null?'원본 해상도 확인 필요':`${asset.width} × ${asset.height}px · 유효 ${dpi}dpi${dpi<300?' · 300dpi 미만 (인쇄 품질 확인)':''}`):image?'이미지를 선택하세요.':'단색 배경이 도련까지 채워집니다.';
   quality.classList.toggle('background-quality-warning',dpi!==null&&dpi<300);save.disabled=busy||image&&!asset;field('Upload').disabled=busy;choice.disabled=busy;
+  save.textContent=keep?'닫기 (변경 없음)':'페이지 설정 적용';
  }
+
  const readDimensions=()=>{const current=asset;if(!current||current.width&&current.height)return;const source=new Image();source.onload=()=>{if(asset?.id===current.id){asset={...asset,width:source.naturalWidth,height:source.naturalHeight};refresh();}};source.src=current.src;};
  dialog.addEventListener('change',refresh);dialog.addEventListener('input',refresh);
  choice.onchange=()=>{asset=assets.find(a=>a.id===choice.value)||(asset?.id===choice.value?asset:null);refresh();readDimensions();};
@@ -1786,9 +1808,11 @@ function openPageBackgroundEditor(){
  q('[data-cancel]').onclick=q('[data-close]').onclick=()=>{if(!busy)dialog.close();};
  save.onclick=()=>{
   if(busy||project!==initial||selectedPage()!==page)return;
-  const targets=field('Scope').value==='all'?initial.book.pageInstances.filter(p=>p.role===page.role):[page];
-  if(targets.length>1&&!confirm(`${targets.length}면의 배경을 변경하시겠습니까? 다른 콘텐츠와 원본 배경은 유지됩니다.`))return;
-  try{snapshot();const count=model.setPageBackground(initial,targets,{mode:mode.value,color:color.value,fit:fit.value,zoom:zoomValue(),focalX:Number(x.value),focalY:Number(y.value)},asset);if(mode.value==='original'&&field('Legacy').checked)for(const target of targets){target.overrides||={};target.overrides.pageBackgroundArtworkHidden=false;}markDirty();dialog.close();render();showEditorToast(`${count}면 배경을 반영했습니다. 템플릿 저장으로 확정하세요.`);}
+  if(mode.value==='keep'){dialog.close();return;}
+  const targets=pageBackgroundScopeTargets(initial,page,field('Scope').value);
+  if(!confirmDiscardInspectorChanges())return;
+  if(targets.length>1&&!confirm(`${targets.length}면의 배경을 변경하시겠습니까? 각 월의 기존 배경 표시가 바뀝니다. 다른 개체는 변경하지 않습니다.`))return;
+  try{snapshot();const count=model.setPageBackground(initial,targets,{mode:mode.value,color:color.value,fit:fit.value,zoom:zoomValue(),focalX:Number(x.value),focalY:Number(y.value)},asset);if(mode.value==='original'&&field('Legacy').checked)for(const target of targets){if(target.overrides?.pageBackgroundArtworkHidden===true)target.overrides.pageBackgroundArtworkHidden=false;}markDirty();dialog.close();render();showEditorToast(`${count}면 배경을 반영했습니다. 템플릿 저장으로 확정하세요.`);}
   catch(error){status.textContent=error.message;}
  };
  refresh();readDimensions();dialog.showModal();
