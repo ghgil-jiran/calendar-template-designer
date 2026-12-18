@@ -141,7 +141,7 @@
     group.classList.add('inspector-fold-group');
     group.prepend(button);
     const advanced=/그림자|외곽선|글자 효과|정렬과 간격|가장자리|고급/.test(title);
-    const defaultOpen=nested?!advanced:topIndex++===0||/기록선과 배경/.test(title);
+    const defaultOpen=nested?!advanced&&/기본|양식별 설정/.test(title):topIndex++===0;
     const setOpen=open=>{group.classList.toggle('inspector-fold-closed',!open);button.setAttribute('aria-expanded',String(open));};
     setOpen(remembered.get(key)??defaultOpen);
     button.addEventListener('click',()=>{const open=button.getAttribute('aria-expanded')!=='true';remembered.set(key,open);setOpen(open);});

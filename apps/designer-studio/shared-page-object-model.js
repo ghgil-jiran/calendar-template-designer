@@ -155,7 +155,7 @@
  }
  // A designer's saved page color takes priority over an imported visual background.
  function resolvePageBackground(page,fallback='#ffffff'){
-  const o=page?.overrides||{},explicit=/^#[0-9a-f]{6}$/i.test(o.pageBackgroundColor||'')?o.pageBackgroundColor:null;
+  const o=page?.overrides||{};if(['color','image'].includes(o.pageBackground?.mode)&&/^#[0-9a-f]{6}$/i.test(o.pageBackground.color||''))return o.pageBackground.color;const explicit=/^#[0-9a-f]{6}$/i.test(o.pageBackgroundColor||'')?o.pageBackgroundColor:null;
   const theme=o.themeBackgroundCss,validTheme=typeof theme==='string'&&theme.length<2048&&/^[a-z0-9 ,.()%#/+-]+$/i.test(theme)&&!/url\s*\(/i.test(theme);
   return explicit&&o.pageBackgroundEdited===true?explicit:validTheme?theme:explicit||fallback;
  }

@@ -732,3 +732,82 @@ body:has(.page.poster[data-wall-sample="a"]) #inspector label:has(>input[type="c
 #inspector .inspector-fold-group.inspector-fold-closed>.inspector-fold-toggle{margin-bottom:0}
 #inspector .text-effect-group>.inspector-fold-toggle{background:#fff;font-size:12px}
 #inspector .inspector-fold-group.is-dirty>.inspector-fold-toggle{border-color:#2563eb}
+
+/* Inspector control system: shared by the existing right panel and background dialog.
+   Limit selectors to ordinary form controls, leaving alignment/icon buttons,
+   sliders, custom toggles and calendar content at their original dimensions. */
+#inspector,.page-background-dialog{
+ --inspector-control-height:34px;
+ --inspector-control-radius:6px;
+ --inspector-control-font:12px;
+ --inspector-field-gap:6px;
+ --inspector-group-gap:10px;
+ --inspector-border:var(--acds-border,#dce3ee);
+ --inspector-ink:var(--acds-text,#17263a);
+ --inspector-muted:var(--muted,#64748b);
+ --inspector-surface:var(--acds-surface,#fff);
+ --inspector-subtle:var(--acds-surface-subtle,#f4f6f9);
+ --inspector-primary:var(--accent,#2563eb);
+ font-family:inherit;
+}
+#inspector [hidden],.page-background-dialog [hidden]{display:none!important}
+:is(#inspector,.page-background-dialog) :is(button.action,button.secondary,button.inspector-save):not(.inspector-fold-toggle){
+ box-sizing:border-box;min-height:var(--inspector-control-height);border-radius:var(--inspector-control-radius);
+ font-size:var(--inspector-control-font);line-height:1.35;font-weight:600;padding:8px 10px;white-space:normal;
+}
+:is(#inspector,.page-background-dialog) button.secondary:not(.inspector-fold-toggle){
+ border:1px solid var(--inspector-border);background:var(--inspector-surface);color:var(--inspector-ink);
+}
+:is(#inspector,.page-background-dialog) button.secondary:not(:disabled):hover{background:var(--inspector-subtle);border-color:var(--inspector-primary)}
+:is(#inspector,.page-background-dialog) button:disabled{cursor:not-allowed}
+:is(#inspector,.page-background-dialog) :is(button,input,select,textarea):focus-visible{outline:2px solid var(--inspector-primary);outline-offset:2px}
+:is(#inspector,.page-background-dialog) label:not(:has(>input:is([type=checkbox],[type=radio],[type=range]))):not(.style-toggle){
+ font-size:var(--inspector-control-font);line-height:1.4;gap:var(--inspector-field-gap);min-width:0;
+}
+:is(#inspector,.page-background-dialog) label > :is(select,input[type=text],input[type=number],input[type=color],input[type=date],textarea){
+ box-sizing:border-box;min-width:0;max-width:100%;min-height:var(--inspector-control-height);
+ border:1px solid var(--inspector-border);border-radius:var(--inspector-control-radius);
+ font-size:var(--inspector-control-font);background:var(--inspector-surface);color:var(--inspector-ink);
+}
+:is(#inspector,.page-background-dialog) label > :is(select,input[type=text],input[type=number],input[type=date]){padding:6px 8px}
+:is(#inspector,.page-background-dialog) label > input[type=color]{padding:3px;cursor:pointer}
+:is(#inspector,.page-background-dialog) label > :is(select,input,textarea):disabled{opacity:.6;cursor:not-allowed}
+#inspector :is(.inspector-group,.section,.text-effect-group).inspector-fold-group{
+ box-sizing:border-box;padding:10px;margin:0 0 var(--inspector-group-gap);border:1px solid var(--inspector-border);border-radius:8px;background:var(--inspector-surface);min-width:0;
+}
+#inspector .inspector-fold-group>.inspector-fold-toggle{
+ min-height:var(--inspector-control-height);border-radius:var(--inspector-control-radius);padding:7px 9px;margin:0 0 8px;
+ font-size:var(--inspector-control-font);font-weight:650;background:var(--inspector-subtle);border-color:var(--inspector-border);color:var(--inspector-ink);
+}
+#inspector .inspector-fold-group.inspector-fold-closed>.inspector-fold-toggle{margin-bottom:0}
+#inspector .text-effect-group{margin-top:8px}
+#inspector .text-effect-group.inspector-fold-group{padding:8px;background:var(--inspector-surface)}
+#inspector .inspector-fold-toggle:hover{border-color:var(--inspector-primary)}
+#inspector .inspector-fold-group.is-dirty>.inspector-fold-toggle{border-color:var(--inspector-primary)}
+#inspector :is(#standardPlannerStyles,#pageWidgetStyles) label{margin:6px 0}
+#inspector :is(#standardPlannerStyles,#pageWidgetStyles) .hint{margin:8px 0;line-height:1.45}
+.page-background-dialog{width:min(820px,94vw);box-sizing:border-box;max-height:90vh;overflow:auto;padding:0;border:1px solid var(--inspector-border);border-radius:12px;background:var(--inspector-surface);color:var(--inspector-ink);box-shadow:0 18px 64px #17203330}
+.page-background-dialog::backdrop{background:#17203366}
+.background-dialog-header,.background-dialog-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 20px}
+.background-dialog-header{border-bottom:1px solid var(--inspector-border)}
+.background-dialog-header h2{font-size:16px;line-height:1.4;font-weight:700;margin:0}
+.background-dialog-header .background-close{width:34px;min-height:34px;padding:0;font-size:20px}
+.background-dialog-body{padding:16px 20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px}
+.background-dialog-fields label{display:flex;flex-direction:column;margin:0 0 10px;font-weight:600}
+.background-dialog-fields label.inline-check{flex-direction:row;align-items:center;justify-content:space-between}
+.background-dialog-fields label>select,.background-dialog-fields label>input:not([type=checkbox]){width:100%}
+.background-dialog-fields button{width:100%;margin:0 0 10px}
+.background-dialog-fields .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.background-preview-panel{min-width:0;padding:12px;border-radius:8px;border:1px solid var(--inspector-border);background:var(--inspector-subtle);align-self:start}
+.background-preview-panel strong{font-size:12px}
+.background-preview{position:relative;overflow:hidden;width:100%;margin-top:8px;border:1px solid var(--inspector-border);background:#fff}
+.background-preview img{width:100%;height:100%;display:block}
+.background-original-placeholder{position:absolute;inset:0;display:grid;place-items:center;color:var(--inspector-muted);font-size:12px}
+.background-trim{position:absolute;pointer-events:none;border:1px dashed #b91c1c}
+.background-preview-panel p,.background-dialog-fields .hint{font-size:11px;line-height:1.5;color:var(--inspector-muted);margin:8px 0}
+.background-preview-panel .background-quality-warning{color:#a85b13;font-weight:600}
+.background-dialog-footer{justify-content:flex-end;border-top:1px solid var(--inspector-border)}
+.background-dialog-footer>button{width:auto;min-width:90px;margin:0}
+.background-dialog-footer>button.action{background:var(--inspector-primary);color:#fff;border:1px solid var(--inspector-primary)}
+.background-dialog-footer>button.action:disabled{opacity:.45}
+@media(max-width:620px){.background-dialog-body{grid-template-columns:1fr}.background-dialog-header,.background-dialog-footer,.background-dialog-body{padding:12px}}

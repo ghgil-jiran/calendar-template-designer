@@ -81,6 +81,42 @@
     for(const element of elements.filter(isPageBackgroundPanel))element.style={...element.style,fill:color};
     return true;
   }
+  // A page-local replacement never overwrites authored or native PDF artwork.
+  const replacementBackground = e => e?.metadata?.pageBackgroundReplacement === true;
+  const originalBackground = e => !replacementBackground(e) && (['graphic-package-background','graphic-library-background','ai-design-background','cover-background'].includes(e?.role)||Boolean(e?.graphicSource?.pdfSource)||isPageBackgroundPanel(e));
+  const backgroundMode = p => ['image','color'].includes(p?.overrides?.pageBackground?.mode)?p.overrides.pageBackground.mode:'original';
+  function originalBackgroundPage(page){
+    if(backgroundMode(page)==='original')return page;
+    const overrides={...page.overrides};delete overrides.pageBackground;return {...page,overrides};
+  }
+  function productionFrame(project){
+    const size=project?.productType?.pageSize||{},prod=project?.productType?.productionSize||{},w=Number(size.width),h=Number(size.height),bleed=Number(project?.template?.resources?.exportSettings?.bleed??3),W=Number(prod.width??w+2*bleed),H=Number(prod.height??h+2*bleed);
+    if((size.unit&&size.unit!=='mm')||![w,h,W,H].every(Number.isFinite)||w<=0||h<=0||W<w||H<h)throw Error('달력 제작 규격을 확인하세요.');
+    return {x:-(W-w)/2/w*100,y:-(H-h)/2/h*100,width:W/w*100,height:H/h*100,widthMm:W,heightMm:H};
+  }
+  function backgroundDpi(project,asset,fit='cover',zoom=1){
+    const f=productionFrame(project),x=Number(asset?.width)/f.widthMm*25.4,y=Number(asset?.height)/f.heightMm*25.4;
+    return !Number.isFinite(x)||!Number.isFinite(y)||x<=0||y<=0?null:Math.floor((fit==='contain'?Math.max(x,y):Math.min(x,y))/(fit==='fill'?1:Math.max(1,zoom)));
+  }
+  function setPageBackground(project,pages,settings,asset){
+    const mode=settings?.mode,color=settings?.color||'#ffffff',fit=settings?.fit||'cover';
+    if(!Array.isArray(pages)||!pages.length||!['original','image','color'].includes(mode)||!/^#[0-9a-f]{6}$/i.test(color))throw Error('배경 설정을 확인하세요.');
+    if(mode==='image'&&(!asset?.id||!asset.src||!['cover','contain','fill'].includes(fit)))throw Error('배경 이미지를 선택하세요.');
+    const {x,y,width,height}=productionFrame(project),zoom=fit==='fill'?1:Math.max(1,Math.min(2,Number(settings.zoom)||1)),focal={x:Math.max(0,Math.min(1,Number(settings.focalX??.5))),y:Math.max(0,Math.min(1,Number(settings.focalY??.5)))};
+    if(!Number.isFinite(focal.x)||!Number.isFinite(focal.y))throw Error('이미지 위치를 확인하세요.');
+    const layer=(page,suffix,zIndex)=>({id:'page-background.'+page.id+'.'+suffix,role:'graphic-library-background',x,y,width,height,zIndex,locked:true,selectable:false,editable:false,replaceable:false,userReplaceable:false,permissions:{move:false,resize:false,delete:false,replaceImage:false,imageFit:false,editText:false,editStyle:false},metadata:{pageBackgroundReplacement:true},style:{exactFrame:true}});
+    const targets=pages.map(page=>{
+      if(!project.book.pageInstances.includes(page))throw Error('현재 템플릿의 페이지를 선택하세요.');
+      const list=(project.book.elementsByPage?.[page.id]||[]).filter(e=>!replacementBackground(e));
+      if(mode!=='original')list.push({...layer(page,'color',-10000),type:'shape',shapeType:'rect',style:{exactFrame:true,fill:color,strokeWidth:0,borderRadius:0}});
+      if(mode==='image')list.push({...layer(page,'image',-9999),type:'image',src:asset.src,assetId:asset.id,assetRef:{ref:'template',id:asset.id},alt:asset.alt||'페이지 배경',fit,focalPoint:focal,image:{src:asset.src,fit,scale:zoom,offsetX:0,offsetY:0},...(asset.printSource?{printSource:{...asset.printSource,approved:false}}:{})});
+      return {page,list};
+    });
+    project.book.elementsByPage||={};
+    if(mode==='image'){project.template.resources||={};project.template.resources.assets||=[];if(!project.template.resources.assets.some(a=>a.id===asset.id))project.template.resources.assets.push(asset);}
+    for(const {page,list} of targets){page.overrides||={};if(mode==='original')delete page.overrides.pageBackground;else page.overrides.pageBackground={mode,color,...(mode==='image'?{assetId:asset.id,fit,zoom,focalX:focal.x,focalY:focal.y}:{})};project.book.elementsByPage[page.id]=list;}
+    return targets.length;
+  }
   function visibleElements(page, masterElements = [], localElements = []) {
     const shadowed = new Set(localElements.map(element => element.shadowOfMasterElementId).filter(Boolean));
     return [
@@ -95,7 +131,7 @@
     ].map(element=>element._scope==='master'&&page?.overrides?.pageBackgroundEdited===true
       &&/^#[0-9a-f]{6}$/i.test(page.overrides.pageBackgroundColor||'')&&isPageBackgroundPanel(element)
       ?{...element,style:{...element.style,fill:page.overrides.pageBackgroundColor}}:element)
-    .filter(element => element.visible !== false && element.hidden !== true && !(page?.overrides?.pageBackgroundArtworkHidden===true&&isImportedPageBackground(element))).sort((left, right) => (Number(left.zIndex) || 0) - (Number(right.zIndex) || 0));
+    .filter(element => element.visible !== false && element.hidden !== true && (replacementBackground(element)?backgroundMode(page)!=="original":backgroundMode(page)==="original"||!originalBackground(element)) && !(page?.overrides?.pageBackgroundArtworkHidden===true&&isImportedPageBackground(element))).sort((left, right) => (Number(left.zIndex) || 0) - (Number(right.zIndex) || 0));
   }
 
   // Object identity is independent of the month and of the surface number.
@@ -222,7 +258,7 @@
     };
   }
 
-  const api = Object.freeze({ version, contentFrame, pageFrame, contentRelativeFrame, visibleElements, isImportedPageBackground, isPageBackgroundPanel, savePageBackgroundColor, visibleObjectRefs, monthlyObjectKey, monthlyKeyMatches, linkedMemoHeading, applyMonthTextFormat, applyMemoHeadingStyle, propagateMemoHeadingStyle, addMonthlyPageCopies, hasAuthoredBackground, isMonthBackCompositionElement, frameFromPercent, frameToPercent });
+  const api = Object.freeze({ version, contentFrame, pageFrame, contentRelativeFrame, visibleElements, isImportedPageBackground, isPageBackgroundPanel, savePageBackgroundColor, backgroundMode, originalBackgroundPage, productionFrame, backgroundDpi, setPageBackground, replacementBackground, originalBackground, visibleObjectRefs, monthlyObjectKey, monthlyKeyMatches, linkedMemoHeading, applyMonthTextFormat, applyMemoHeadingStyle, propagateMemoHeadingStyle, addMonthlyPageCopies, hasAuthoredBackground, isMonthBackCompositionElement, frameFromPercent, frameToPercent });
   root.ACDLSharedScreenComposition = api;
   // This package is ESM; consumers share the explicit global API.
   // A free module.exports here can overwrite the enclosing Next.js page bundle.
