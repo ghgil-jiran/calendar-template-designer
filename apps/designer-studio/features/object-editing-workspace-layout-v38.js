@@ -192,9 +192,9 @@ function openEditorImageRegistration(){
   const pages=project?.book?.pageInstances||[],index=Math.max(0,pages.findIndex(page=>page.id===selectedPageId));if($('pageDockStatus'))$('pageDockStatus').textContent=pages.length?`${index+1} / ${pages.length}`:'페이지 없음';
   requestAnimationFrame(()=>$('navigator')?.querySelector('.page-btn.active')?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'}));
  };
- const priorRender=render;
- render=function(){
-  const result=priorRender.apply(this,arguments),item=typeof sourceElement==='function'?sourceElement():null,title=$('inspectorPanelTitle');
+ // Page navigation and deselection also render the inspector without a full render.
+ function syncInspectorSelectionPresentation(){
+  const item=typeof sourceElement==='function'?sourceElement():null,title=$('inspectorPanelTitle');
   document.querySelectorAll('.toolbar-align-tools [data-menu-action]').forEach(button=>button.disabled=!item);
   if(title)title.textContent=item?'선택 개체 속성':'페이지 스타일';
   const summary=$('inspectorSelectionSummary');
@@ -206,6 +206,16 @@ function openEditorImageRegistration(){
     summary.innerHTML=`<strong>${item.type==="memo"&&item.memoLayout==="monthly-scheduler"?"월간 스케줄러":item.type==="memo"&&item.memoLayout==="yearly-grid"?"연간 계획표":item.type==="memo"?({"lines":"자유 메모","goal":"월 목표","weekly":"주간 계획","weekly-columns":"주간 계획","checklist":"할 일","striped-checklist":"할 일","daily-plan":"자기주도계획표","month-writing-grid":"날짜별 메모 격자","habit-tracker":"일일 기록표","split-notes":"메모"}[item.memoLayout||"lines"]||"플래너·메모"):item.type==="event-list"&&item.displayMode==="year-by-month"?"연간 일정·메모":item.type==="shape"&&item.shapeType==="line"?"선":names[item.type]||item.type}</strong><div class="selection-chips"><span class="selection-chip ${selectedElementScope==='master'?'master':''}">${scope}</span>${(item.binding||item.image?.binding)&&item.bindingEnabled!==false?'<span class="selection-chip">데이터 연결</span>':''}</div>`;
    }
   }
+ }
+ const priorInspectorRender=renderInspector;
+ renderInspector=function(){
+  const result=priorInspectorRender.apply(this,arguments);
+  syncInspectorSelectionPresentation();
+  return result;
+ };
+ const priorRender=render;
+ render=function(){
+  const result=priorRender.apply(this,arguments);
   if(!panels.images.classList.contains('hidden'))renderRegisteredAssetLibrary();
   return result;
  };
