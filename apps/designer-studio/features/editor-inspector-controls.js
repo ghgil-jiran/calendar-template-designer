@@ -53,7 +53,7 @@
   const custom=document.createElement('details');
   custom.innerHTML='<summary>사용자 지정 색</summary><div class="template-custom-color"><input type="color" aria-label="세부 색상 선택"><input type="text" aria-label="HEX 색상값" maxlength="7"><button type="button">적용</button></div>';
   const [picker,hex,apply]=custom.querySelectorAll('input,button');
-  picker.value=hex.value=input.value;
+  picker.value=colorPattern.test(input.value)?input.value:'#000000';hex.value=input.value;apply.disabled=!colorPattern.test(hex.value);
   picker.oninput=()=>{hex.value=picker.value;apply.disabled=false;};
   hex.oninput=()=>{apply.disabled=!colorPattern.test(hex.value);if(!apply.disabled)picker.value=hex.value;};
   hex.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();choose(hex.value);}};
@@ -74,6 +74,8 @@
   event.preventDefault();showColors(input);
  });
 
+ // The same palette supports optional HEX fields without converting blank/inherited values.
+ window.ACDLInspectorColorPalette={open:showColors};
  const previousInspector=renderInspector;
  renderInspector=function(){
   const result=previousInspector.apply(this,arguments),item=sourceElement();
@@ -167,4 +169,27 @@
    if(node.classList?.contains('inspector-fold-closed'))node.querySelector(':scope > .inspector-fold-toggle')?.click();
   }
  },true);
+})();
+
+/* Retain editable HEX and its empty/inherit state; offer the existing native palette
+   using a button only, so no additional persisted or validated input is created. */
+(()=>{
+ const previous=renderInspector,hex=/^#[0-9a-f]{6}$/i;
+ renderInspector=function(){
+  const result=previous.apply(this,arguments);
+  if(appMode!=='designer')return result;
+  const inspector=document.getElementById('inspector');
+  for(const input of inspector?.querySelectorAll('[data-panel="content"] input:not([type]),[data-panel="design"] input:not([type]),[data-panel="content"] input[type="text"],[data-panel="design"] input[type="text"]')||[]){
+   const label=input.closest('label'),name=label?.textContent||'';
+   if(!label||!/(색상|색|선색)/.test(name)||!(/#RRGGBB|#[a-fA-F0-9]/.test(input.placeholder+' '+input.getAttribute('pattern'))||/color/i.test(input.id)))continue;
+   if(input.parentElement!==label||label.querySelector('.property-hex-row'))continue;
+   const row=document.createElement('div');row.className='property-hex-row';input.before(row);row.append(input);
+   const button=document.createElement('button');button.type='button';button.setAttribute('aria-label',name.trim()+' 선택');button.title='색상 선택';
+   const swatch=document.createElement('span');button.append(swatch);row.append(button);
+   const update=()=>{swatch.style.background=hex.test(input.value)?input.value:'transparent';button.disabled=input.disabled;};
+   input.addEventListener('input',update);input.addEventListener('change',update);update();
+   button.onclick=()=>{if(!input.disabled)window.ACDLInspectorColorPalette.open(input);};
+  }
+  return result;
+ };
 })();

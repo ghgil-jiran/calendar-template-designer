@@ -1,0 +1,23 @@
+/* Presentation-only controls. No canvas, print, geometry or data fields affected. */
+#inspector .inspector-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+#inspector .inspector-tabs:has([data-tab="permission"]){grid-template-columns:repeat(5,minmax(0,1fr))}
+#inspector .inspector-tab{min-width:0;padding:6px 2px;font-size:11px;white-space:nowrap;min-height:34px}
+#inspector .property-source{display:none!important}
+#inspector .property-content-group{min-width:0;margin:0 0 10px;padding:10px;border:1px solid var(--inspector-border);border-radius:8px;background:var(--inspector-surface)}
+#inspector .property-content-group h4{font-size:13px;line-height:1.4;margin:0 0 10px;color:var(--inspector-ink)}
+#inspector .property-content-group label{margin:0 0 8px}
+#inspector .property-content-group .hint{font-size:11px;margin:8px 0;line-height:1.4}
+#inspector .property-content-group .property-apply{width:100%;margin-top:4px}
+#inspector :is([data-panel="content"],[data-panel="design"]) .poster-inspector-section{padding:10px;margin:8px 0;border:1px solid var(--inspector-border);border-radius:8px}
+#inspector :is([data-panel="content"],[data-panel="design"]) .poster-inspector-section>summary{min-height:34px;box-sizing:border-box;padding:8px 9px;border:1px solid var(--inspector-border);border-radius:6px;background:var(--inspector-subtle);font-size:12px;line-height:1.4;color:var(--inspector-ink);font-weight:650}
+#inspector :is([data-panel="content"],[data-panel="design"]) .poster-inspector-section[open]>summary{border-color:var(--inspector-primary)}
+#inspector :is([data-panel="content"],[data-panel="design"]) label:has(> input[type=checkbox]):not(.style-toggle){gap:6px}
+#inspector :is([data-panel="content"],[data-panel="design"]) :is(.wall-check-row,.inline-check){align-items:center}
+#inspector :is([data-panel="content"],[data-panel="design"]) :is(.wall-check-row,.inline-check) input[type=checkbox]{width:16px;height:16px;flex:none;accent-color:var(--inspector-primary)}
+#inspector :is([data-panel="content"],[data-panel="design"]) :is(.schedule-style-options,.desk-schedule-modes){gap:5px}
+#inspector :is([data-panel="content"],[data-panel="design"]) :is(.schedule-style-options,.desk-schedule-modes) button{border-radius:6px;min-height:34px;font-size:11px;padding:5px;white-space:normal}
+#inspector :is([data-panel="content"],[data-panel="design"]) :is(.schedule-style-options,.desk-schedule-modes) button[aria-pressed="true"]{border-color:var(--inspector-primary);outline:1px solid var(--inspector-primary);background:var(--inspector-subtle);color:var(--inspector-primary)}
+#inspector :is([data-panel="content"],[data-panel="design"]) .property-hex-row{display:flex;gap:5px;align-items:center;min-width:0}
+#inspector .property-hex-row input{min-width:0;width:100%;flex:1;box-sizing:border-box;min-height:var(--inspector-control-height);border:1px solid var(--inspector-border);border-radius:6px;padding:6px 8px;font-size:12px}
+#inspector .property-hex-row button{width:34px;min-width:34px;height:34px;padding:4px;border:1px solid var(--inspector-border);border-radius:6px;background:var(--inspector-surface);cursor:pointer}
+#inspector .property-hex-row button span{display:block;width:100%;height:100%;border-radius:3px;border:1px solid var(--inspector-border);box-sizing:border-box}

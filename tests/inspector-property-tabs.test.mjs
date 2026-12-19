@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const read=name=>fs.readFileSync(new URL('../apps/designer-studio/'+name,import.meta.url),'utf8');
+const ctx=vm.createContext({Event:class{constructor(type,options){this.type=type;this.bubbles=options.bubbles;}}});
+vm.runInContext(read('features/inspector-property-tabs.js'),ctx);
+const api=ctx.ACDLInspectorPropertyTabs,desk=read('features/object-editing.js'),poster=read('wall-calendar-editor.js'),planner=read('features/page-widget-styles.js');
+test('selected monthly grid choices point to the existing fields and save actions',()=>{
+ for(const group of api.deskGroups){
+  assert.ok(desk.includes(group.save));
+  for(const field of group.fields||[])assert.ok(desk.includes(field),field);
+ }
+ assert.ok(desk.includes('readCalendarGridAppearance'));
+ assert.ok(desk.includes('setupCalendarGridAppearance'));
+});
+test('poster common and individual month use the same existing separate save handlers and scope',()=>{
+ for(const prefix of ['wall','wallMonth']){
+  const g=api.wallGroups(prefix);
+  assert.equal(g.save,prefix==='wall'?'wallApply':'wallMonthApply');
+  assert.ok(poster.includes(g.save));
+  assert.ok(g.fields.includes(prefix+'gridStyle'));
+  assert.ok(g.fields.includes(prefix+'monthFormat'));
+  assert.ok(g.fields.includes(prefix+'schedulePlacement'));
+ }
+ assert.ok(api.wallGroups('wall').scope.includes('wallAllPages'));
+ assert.ok(api.wallGroups('wall').scope.includes('wallResetMonths'));
+ assert.match(poster,/api.apply\(project,item,value,\{month:selected.month,changedSettings\}\)/);
+});
+test('planner, strip and mini preset keep their existing save handler',()=>{
+ for(const g of api.objectGroups)assert.ok(desk.includes(g.save)||planner.includes(g.save),g.save);
+});
+test('proxy input forwards original values and bubbles native events, without saving',()=>{
+ for(const [type,val] of [['select-one','boxed'],['text','test'],['checkbox',true]]){
+  const events=[],source={type,isConnected:true,dispatchEvent:e=>events.push([e.type,e.bubbles])};
+  api.forwardValue(source,type==='checkbox'?{checked:val}:{value:val});
+  assert.equal(type==='checkbox'?source.checked:source.value,val);
+  assert.deepEqual(events,[['input',true],['change',true]]);
+ }
+});
+test('availability honors restricted poster fields without confusing collapsed tabs with hidden fields',()=>{
+ const design={},node=(parent,hidden=false,display='',cls=[])=>({parentElement:parent,hidden,style:{display},classList:{contains:s=>cls.includes(s)}});
+ const collapsed=node(design,false,'',['inspector-fold-closed']);
+ assert.equal(api.available(node(collapsed),design),true);
+ assert.equal(api.available(node(node(design,true)),design),false);
+ assert.equal(api.available(node(node(design,false,'none')),design),false);
+});
+test('authoring decoration does not overwrite underlying field markup, presets or scope',()=>{
+ const src=read('features/inspector-property-tabs.js');
+ assert.match(src,/label.cloneNode\(true\)/);
+ assert.match(src,/original.click\(\)/);
+ assert.match(src,/source.dispatchEvent\(new Event\('change'/);
+ assert.doesNotMatch(src,/\.innerHTML\s*=|\.remove\(\)|wallCalendarSettings\s*=|wallMonthOverrides\s*=/);
+ assert.match(read('index.html'),/inspector-property-tabs\.js/);
+});
