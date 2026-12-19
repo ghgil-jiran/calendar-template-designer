@@ -110,6 +110,7 @@
   const source=common.closest('.section'),month=design.querySelector('#wallMonthFields');
   if(!source||!source.contains(scope))return false;
   const local=!!(scope.value&&month),host=local?month:common,prefix=local?'wallMonth':'wall';
+  const cellCommon=source.dataset.wallProfile==='G';
   const original=design.querySelector('#'+prefix+'Apply');
   if(!original)return false;
   const refreshers=[],covered=new Set(),areas=[];
@@ -148,6 +149,12 @@
     if(select?.options[0])select.options[0].textContent='전체 월 공통 설정';
     const caption=[...label.childNodes].find(n=>n.nodeType===3);if(caption)caption.textContent='설정 범위';
    }
+   if(local){
+    const shortcut=make('button','action secondary','전체 월 공통 설정 열기');
+    shortcut.type='button';shortcut.onclick=()=>forwardValue(scope,{value:''});
+    top.append(shortcut);
+    if(cellCommon)top.append(make('p','hint','일정 표시 방식, 자동 맞춤, 불릿, 자간 및 부가정보 배치는 전체 월 공통 설정에서 변경합니다.'));
+   }
    const geometry=source.querySelector(':scope > p.hint');
    if(geometry)top.append(make('p','hint',geometry.textContent));
    area.append(top);panel.append(area);areas.push(area);return area;
@@ -163,12 +170,13 @@
    }
    if(title==='날짜 칸 일정·부가정보')note(prefix+'SizeHint',body);
    if(!body.children.length)return;
-   if(details&&title==='공통 글꼴')group.open=true;
+   if(details&&title===(cellCommon&&!local?'날짜 칸 일정·부가정보':'공통 글꼴'))group.open=true;
    area.append(group);
    refreshers.push(()=>{group.hidden=![...body.children].some(el=>!el.hidden);});
   };
   for(const [title,keys,cards] of wallContentGroups)addGroup(c,title,keys,false,!!cards);
-  for(const [title,keys] of wallDesignGroups)addGroup(d,title,keys,true);
+  const groups=cellCommon&&!local?[...wallDesignGroups.filter(([title])=>title==='날짜 칸 일정·부가정보'),...wallDesignGroups.filter(([title])=>title!=='날짜 칸 일정·부가정보')]:wallDesignGroups;
+  for(const [title,keys] of groups)addGroup(d,title,keys,true);
   // Future fields automatically remain reachable rather than silently disappearing.
   const sharing=new Set(['wallAllPages','wallResetMonths']);
   const other=[...host.querySelectorAll('input:not([type="hidden"]),select,textarea')].filter(el=>!covered.has(el)&&!sharing.has(el.id)&&el.id!==prefix+'scheduleDisplayMode');

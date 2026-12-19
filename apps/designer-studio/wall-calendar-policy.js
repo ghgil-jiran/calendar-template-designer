@@ -26,7 +26,23 @@
  if(typeof value.vacationBackgroundColor==='string'&&/^#[a-f0-9]{6}$/i.test(value.vacationBackgroundColor))v.vacationBackgroundColor=value.vacationBackgroundColor;
  return v;}
  const gCommonOnly=new Set(['scheduleDisplayMode','cellAutoFit','scheduleBullet','scheduleRangeEachDay','scheduleJoinText','rangeLabelMode','rangeMode','referenceLayout','scheduleTracking']);
- function sampleType(project){return project?.template?.metadata?.name?.match(/벽보형 샘플 ([EFG])(?:\s|$)/)?.[1];}
+ // Existing E/F/G documents carry stable component IDs even when copied or renamed.
+ // Explicit profile identifiers are supported for new designs; generic posters
+ // retain their unrestricted behavior. Never infer an editing contract from a title.
+ function sampleType(project){
+  if(project?.productType?.category!=='poster')return undefined;
+  const elements=[...Object.values(project.template?.masterElements||{}),...Object.values(project.book?.elementsByPage||{})].flat();
+  const annual=elements.filter(e=>e?.academicPoster);
+  const pages=project.book?.pageInstances?.length;
+  const valid=type=>type==='G'?pages===2&&annual.some(e=>Number(e.monthCount)===6):pages===1&&annual.some(e=>Number(e.monthCount)===12);
+  const explicit={ 'poster-list-bottom':'E','poster-list-right':'F','poster-two-page-cells':'G' }[project.template?.metadata?.wallCalendarProfile];
+  if(explicit&&valid(explicit))return explicit;
+  const family=project.template?.metadata?.posterSample?.match(/^wall-sample-([efg])(?:\.v\d+)?$/i)?.[1]?.toUpperCase();
+  if(family&&valid(family))return family;
+  const markers=new Set(elements.map(e=>e?.id?.match(/^wall-([efg])\./)?.[1]?.toUpperCase()).filter(Boolean));
+  if(markers.size===1){const [type]=markers;if(valid(type))return type;}
+  return undefined;
+ }
  function monthStyle(element,month,project){
   if(!month)return {};
   const stored=element?.wallMonthOverrides?.[String(month)]||{};

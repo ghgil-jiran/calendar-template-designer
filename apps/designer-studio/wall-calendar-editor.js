@@ -67,7 +67,7 @@
    if(!lists)listSection.hidden=!list;
    if(lists)cellSection.hidden=!(event||refs);
    if(sample==='G'&&prefix==='wallMonth'){
-    for(const key of ['cellAutoFit','cellScheduleBullet','scheduleRangeEachDay','scheduleJoinText','rangeLabelMode','referenceLayout'])$(prefix+key).closest('label').hidden=true;
+    for(const key of ['cellAutoFit','cellScheduleBullet','scheduleBullet','scheduleRangeEachDay','scheduleJoinText','rangeLabelMode','referenceLayout'])$(prefix+key).closest('label').hidden=true;
     for(const node of host.querySelectorAll('[data-wall-mode]'))node.parentElement.hidden=true;
     cellSection.querySelector('[data-wall-field="legacy-range"]').hidden=true;
     $(prefix+'scheduleTracking').closest('label').hidden=true;
@@ -138,7 +138,7 @@
   const monthForm=selected?'<div class="inspector-group" id="wallMonthFields"><h4>'+selected.year+'년 '+selected.month+'월 설정</h4>'+
    form(local,'wallMonth',geometry.columns,false,sample)+
    '<button type="button" class="action secondary" id="wallResetMonth">이 월의 개별 설정 초기화</button><button type="button" class="action" id="wallMonthApply">선택 월 설정 적용</button></div>':'';
-  panel.innerHTML='<section class="section"><strong>벽보형 '+type+'</strong>'+
+  panel.innerHTML='<section class="section" data-wall-profile="'+(sample||'')+'"><strong>벽보형 '+type+'</strong>'+
    '<p class="hint">'+geometry.columns+'열 × '+geometry.rows+'행 · 월 영역 '+geometry.monthWidth.toFixed(1)+' × '+geometry.monthHeight.toFixed(1)+'mm · 날짜 칸 폭 '+geometry.dayWidth.toFixed(1)+'mm</p>'+
    '<div class="inspector-group" id="wallCommonFields"><h4>월력 공통 설정</h4>'+
    form(common,'wall',item.columns,project.book.pageInstances.length===1&&Number(item.monthCount)===12,sample,

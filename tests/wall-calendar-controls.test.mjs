@@ -198,3 +198,59 @@ test('month fields survive switching months and reloading, with common values in
  assert.equal(reopened.nodes.get('wallMonthtitleEnglishPt').value,'14');
  assert.equal(reopened.nodes.get('wallMonthtitleEnglishColor').value,'#123456');
 });
+
+// Legacy template IDs mirror the actual E/F/G library documents; the titles
+// intentionally change and are not used by the policy.
+function profileFixture(type){
+ const p=type==='G'?ACDLPosterTwoPageSample.create():ACDLPosterOnePageSample.create();
+ delete p.template.metadata.posterSample;
+ p.template.metadata.name='벽보형 샘플 '+type+' · 원본';
+ for(let i=0;i<p.book.pageInstances.length;i++){
+  const page=p.book.pageInstances[i],item=grid(p,i);
+  p.book.elementsByPage[page.id].push({id:type==='G'?'wall-g.'+(i?'back':'front')+'.calendar-panel':'wall-'+type.toLowerCase()+'.calendar-panel',type:'shape'});
+  item.columns=type==='E'?3:2;
+  item.wallCalendarSettings={schedulePlacement:type==='G'?'cells':'list',referencePlacement:type==='G'?'cells':'list',listPosition:type==='F'?'right':'bottom',scheduleBullet:true,cellAutoFit:true,scheduleDisplayMode:'text',listPt:9,referencePt:7};
+ }
+ return p;
+}
+test('E/F/G profile is unchanged by rename, duplication and serialization',()=>{
+ for(const type of ['E','F','G']){
+  const p=profileFixture(type),before=structuredClone(p);
+  assert.equal(wall.sampleType(p),type);
+  assert.deepEqual(p,before);
+  const copy=JSON.parse(JSON.stringify(p));
+  copy.template.metadata.name='검증용 복제본';
+  assert.equal(wall.sampleType(copy),type);
+  for(let i=0;i<p.book.pageInstances.length;i++){
+   assert.deepEqual(wall.resolve(grid(copy,i),copy,3),wall.resolve(grid(p,i),p,3));
+   const render=(project)=>mini.renderPosterCalendarMarkup(mini.resolveAnnualCalendar(grid(project,i),project.book.pageInstances[i],project.settings),grid(project,i),project);
+   assert.equal(render(copy),render(p));
+  }
+ }
+ const generic=ACDLPosterTwoPageSample.create();
+ generic.template.metadata.name='벽보형 샘플 G · 임의 이름';
+ assert.equal(wall.sampleType(generic),undefined);
+ generic.template.metadata.wallCalendarProfile='poster-two-page-cells';
+ assert.equal(wall.sampleType(generic),'G');
+});
+test('E/F/G common and month settings round-trip; G common-only settings preserve raw overrides',()=>{
+ for(const type of ['E','F','G']){
+  const p=profileFixture(type);p.template.metadata.name='임의 이름';
+  const item=grid(p,0);
+  item.wallMonthOverrides={3:{titleNumberPt:31,scheduleBullet:false,cellAutoFit:false,scheduleDisplayMode:'line'}};
+  const baseline=structuredClone(item.wallMonthOverrides);
+  wall.apply(p,item,{...wall.resolve(item,p),scheduleBullet:true,cellAutoFit:true,scheduleTracking:-.04,listPt:11},{allPages:type==='G',changedSettings:['scheduleBullet','cellAutoFit','scheduleTracking','listPt']});
+  wall.apply(p,item,{...wall.resolve(item,p,3),titleNumberPt:35},{month:3,changedSettings:['titleNumberPt']});
+  const reopened=JSON.parse(JSON.stringify(p)),r=grid(reopened,0);
+  assert.equal(wall.sampleType(reopened),type);
+  assert.equal(wall.resolve(r,reopened).listPt,11);
+  assert.equal(wall.resolve(r,reopened,3).titleNumberPt,35);
+  assert.deepEqual(r.wallMonthOverrides[3],{...baseline[3],titleNumberPt:35});
+  assert.equal(wall.resolve(r,reopened,3).scheduleBullet,type==='G');
+  assert.equal(wall.resolve(r,reopened,3).cellAutoFit,type==='G');
+  if(type==='G'){
+   assert.equal(wall.resolve(grid(reopened,1),reopened).scheduleTracking,-.04);
+   assert.equal(wall.resolve(r,reopened,3).scheduleDisplayMode,'text');
+  }
+ }
+});
