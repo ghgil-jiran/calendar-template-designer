@@ -9,7 +9,7 @@ const pages=[{id:'cover',role:'cover'},{id:'inner',role:'front-insert'},{id:'m1'
 const project={productType:{pageSize:{width:250,height:180,unit:'mm'},productionSize:{width:256,height:186}},template:{resources:{},masterElements:{}},book:{pageInstances:pages,elementsByPage:{}}};
 let active=pages[2],dialog,counts={snap:0,dirty:0,render:0,confirm:0};
 const node=()=>({style:{},options:[],classList:{toggle(){}},getAttribute(){},add(option){this.options.push(option);}});
-const ctx={appMode:'designer',project,selectedPage:()=>active,window:{ACDLSharedScreenComposition:model,ACDLPageObjectModel:global.ACDLPageObjectModel,ACDLProjectAssetResolver:{asset:()=>null}},document:{querySelector:()=>null,body:{append(){}},createElement:()=>{const fields=new Map();dialog={querySelector:s=>{if(!fields.has(s))fields.set(s,node());return fields.get(s)},setAttribute(){},addEventListener(){},showModal(){this.open=true},close(){this.open=false},remove(){}};return dialog}},el:()=>({style:{backgroundColor:'#ffffff'}}),sourceElement:()=>({id:'selected-object'}),calendarEditing:true,monthTitleEditing:true,confirmDiscardInspectorChanges:()=>true,confirm:()=>{counts.confirm++;return true},snapshot:()=>counts.snap++,markDirty:()=>counts.dirty++,render:()=>counts.render++,showEditorToast(){}};
+const ctx={appMode:'designer',project,selectedPage:()=>active,window:{ACDLSharedScreenComposition:model,ACDLPageObjectModel:global.ACDLPageObjectModel,ACDLProjectAssetResolver:{asset:()=>null}},document:{querySelector:()=>null,body:{append(){}},createElement:()=>{const fields=new Map();dialog={querySelector:s=>{if(!fields.has(s))fields.set(s,node());return fields.get(s)},setAttribute(){},addEventListener(){},showModal(){this.open=true},close(){this.open=false},remove(){}};return dialog}},el:()=>({style:{backgroundColor:'#ffffff'}}),sourceElement:()=>({id:'selected-object'}),calendarEditing:true,monthTitleEditing:true,confirmDiscardInspectorChanges:()=>true,confirm:()=>{counts.confirm++;return true},snapshot:()=>counts.snap++,markDirty:()=>counts.dirty++,render:()=>counts.render++,showEditorToast(){},escapeAttr:s=>s};
 vm.createContext(ctx);
 vm.runInContext(source.slice(source.indexOf('function pageSettingsEntryHTML(page)')),ctx);
 assert.match(source,/ins.innerHTML=`\$\{appMode==="designer"\?pageSettingsEntryHTML\(p\):""\}/);
@@ -31,3 +31,14 @@ assert.equal(pages[2].overrides.pageBackground.color,'#111111');assert.equal(pag
 active=pages[0];ctx.openPageBackgroundEditor();assert.doesNotMatch(dialog.innerHTML,/value="all"/);
 active=pages[4];ctx.openPageBackgroundEditor();assert.match(dialog.innerHTML,/전체 월력 뒷면 \(2면\)/);
 console.log('PASS: page setting entry, selected object/calendar, singleton/monthly scopes, keep no-op, single & batch save');
+
+// Actual popup mode handler for explicit assignment on one page only.
+active=pages[0];project.book.elementsByPage.cover=[{id:'cover-art',role:'image',type:'image',name:'Cover art',x:0,y:0,width:100,height:100}];
+ctx.openPageBackgroundEditor();
+assert.match(dialog.innerHTML,/배경 개체 관리/);assert.match(dialog.innerHTML,/Cover art/);
+f('Mode').value='layers';f('Scope').value='all';
+dialog.querySelector('[data-background-layer="0"]').checked=true;
+dialog.querySelector('[data-save]').onclick();
+assert.deepEqual(JSON.parse(JSON.stringify(active.overrides.pageBackgroundLayers)),[{scope:'page',id:'cover-art'}]);
+assert.equal(pages[1].overrides,undefined);
+console.log('PASS: popup designation preserves current-page scope');
