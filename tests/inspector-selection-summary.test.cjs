@@ -40,6 +40,24 @@ const cases=[
  ['unknown',{type:'unknown',role:'custom'},'개체','고정','월별'],
  ['single-page master',{type:'shape'},'도형','고정','개별',{page:{id:'cover',role:'cover-front',masterId:'cover-master'},scope:'master'}],
 ];
+cases.push(
+ ['generic bound year',{type:'text',binding:'calendar.year'},'연도','연결','월별'],
+ ['generic bound month',{type:'text',binding:'calendar.month'},'월 표시','연결','월별'],
+ ['generic bound address',{type:'text',binding:'school.address'},'학교 주소','연결','월별'],
+ ['generic bound contacts',{type:'text',binding:'school.contacts'},'학교 연락처','연결','월별'],
+ ['generic bound website',{type:'text',binding:'school.website'},'학교 홈페이지','연결','월별'],
+ ['active binding overrides stale text role',{type:'text',role:'school-name',binding:'school.englishName'},'영문 학교명','연결','월별'],
+ ['disabled binding preserves role',{type:'text',role:'school-name',binding:'school.englishName',bindingEnabled:false},'학교명','고정','월별'],
+ ['generic frame bound school asset',{type:'image-frame',image:{binding:'school.profile.logo'}},'교표','연결','월별'],
+ ['generic frame fixed',{type:'image-frame',image:{binding:'school.profile.logo',bindingEnabled:false}},'사진 프레임','고정','월별'],
+ ['plan month year binding',{type:'text',format:'plan-month',binding:'calendar.year'},'월 표시','연결','월별'],
+ ['wall annual grid',{type:'year-calendar',academicPoster:true,monthCount:6},'연력','연결','개별',{page:{role:'poster-annual',id:'wall'}}],
+ ['wall events',{type:'event-list',displayMode:'all'},'학사일정','연결','개별',{page:{role:'poster-annual',id:'wall'}}],
+ ['normal memo on poster',{type:'memo',memoLayout:'lines'},'자유 메모','고정','개별',{page:{role:'poster-annual',id:'wall'}}],
+ ['annual scheduler',{type:'memo',memoLayout:'yearly-grid',style:{structuredPlanner:true}},'연간 계획표','연결','개별',{page:{role:'cover-back',id:'annual'}}],
+ ['daily scheduler',{type:'memo',memoLayout:'daily-plan'},'자기주도계획표','연결','월별'],
+ ['habit tracker',{type:'memo',memoLayout:'habit-tracker'},'일일 기록표','연결','월별']
+);
 for(const [label,item,name,data,scope,extra] of cases)test(label,()=>{
  const before=JSON.stringify({item,project,page,extra});
  const result=info(item,extra);
@@ -65,4 +83,29 @@ test('header updates after inspector render, clears previous selection and prese
  assert.equal(context.renderInspector(),42);assert.deepEqual(title.children.map(x=>x.textContent),['연도','연결','월별']);
  selected=null;context.renderInspector();assert.deepEqual(title.children.map(x=>x.textContent),['3월']);assert.equal(button.disabled,true);
  context.calendarEditing=true;context.renderInspector();assert.deepEqual(title.children.map(x=>x.textContent),['월력 격자','연결','공통']);
+});
+
+test('background candidate and assigned layer follow page settings without mutating anything',()=>{
+ const full={id:'full',type:'image',x:0,y:0,width:100,height:100};
+ const logo={id:'logo',type:'image-frame',role:'school-logo',x:50,y:50,width:5,height:5,image:{binding:'school.profile.logo'}};
+ const semantic={id:'building',type:'semantic-object',role:'school-building',x:0,y:0,width:100,height:100,binding:'school.profile.building'};
+ const p={...page},pr={book:{pageInstances:[p],elementsByPage:{[p.id]:[full,logo,semantic]}},template:{masterElements:{}}};
+ const result=e=>info(e,{project:pr,page:p});
+ const before=JSON.stringify(pr);
+ assert.equal(result(full).name,'배경 후보');
+ assert.equal(result(logo).name,'교표');
+ assert.equal(result(semantic).name,'배경 후보');
+ assert.equal(result(semantic).data,'연결');
+ assert.match(result(semantic).detail,/기존 역할: 학교 전경/);
+ assert.equal(JSON.stringify(pr),before);
+ p.overrides={pageBackgroundLayers:[{scope:'page',id:'full'}]};
+ assert.equal(result(full).name,'배경');
+ assert.equal(result(logo).name,'교표');
+});
+test('background candidate uses actual selected scope and respects active mode',()=>{
+ const p={...page},master={id:'same',type:'shape',x:0,y:0,width:100,height:100};
+ const local={id:'same',type:'image',x:10,y:10,width:30,height:30};
+ const pr={book:{pageInstances:[p],elementsByPage:{[p.id]:[local]}},template:{masterElements:{[p.masterId]:[master]}}};
+ assert.equal(info(master,{project:pr,page:p,scope:'master'}).name,'배경 후보');
+ assert.equal(info(local,{project:pr,page:p}).name,'이미지');
 });
