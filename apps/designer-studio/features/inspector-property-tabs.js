@@ -79,18 +79,40 @@
   };
   refreshers.push(sync);sync();return copy;
  }
+ // Keep the shared editor wording unchanged for UE; only TE has the split tabs.
+ function guideText(text){
+  return text.replace('스타일 탭에서 양식과 기록 영역을 수정합니다.','콘텐츠에서 양식을 선택하고 개체 설정에서 기록 영역을 수정합니다.')
+   .replace('각 월 제목과 영역은 스타일 탭에서 편집합니다.','각 월 제목과 영역의 세부 속성은 개체 설정에서 편집합니다.')
+   .replace('제목 글꼴은 스타일 탭에서 수정할 수 있습니다.','제목 글꼴은 개체 설정에서 수정할 수 있습니다.')
+   .replace('콘텐츠·스타일·배치 설정','콘텐츠·개체 설정·배치 설정')
+   .replace('선택한 개체의 디자인 설정이 없습니다.','선택한 개체의 개체 설정이 없습니다.');
+ }
+ // An entire group is redundant only if every editable field moved to Content
+ // and every remaining action is a mirrored save or an accordion toggle.
+ // Do not use visibility/disabled state: layout-dependent properties may appear later.
+ function relocatedOnly(controls,saves){
+  let moved=false;
+  for(const control of controls){
+   if(control.closest('.property-source')){moved=true;continue;}
+   if(control.matches('.inspector-fold-toggle')||saves.has(control))continue;
+   return false;
+  }
+  return moved;
+ }
  function mount(inspector,item,options={}){
   const content=inspector.querySelector('[data-panel="content"]'),design=inspector.querySelector('[data-panel="design"]');
   if(!content||!design)return;
   const tab=inspector.querySelector('[data-tab="design"]');if(tab)tab.textContent='개체 설정';
-  for(const empty of design.querySelectorAll('.inspector-tab-empty'))empty.textContent=empty.textContent.replace(/디자인 설정|스타일 설정/g,'개체 설정');
+  for(const note of inspector.querySelectorAll('.hint,.inspector-tab-empty')){
+   if(!note.childElementCount){const revised=guideText(note.textContent);if(revised!==note.textContent)note.textContent=revised;}
+  }
   if(!item&&!options.grid&&!options.monthTitle)return;
   const groups=options.grid?deskGroups:item?.academicPoster?[wallGroups('wall'),wallGroups('wallMonth')]:objectGroups;
-  const refreshers=[];
+  const refreshers=[],mirroredSaves=new Set();
   for(const group of groups){
    const original=design.querySelector('#'+group.save);if(!original)continue;
    const block=document.createElement('section');block.className='property-content-group';
-   const title=document.createElement('h4');title.textContent=group.title;block.append(title);
+   const title=document.createElement('h4');title.textContent=group.save==='saveStandardPlannerStyles'&&item?.type==='year-calendar'?'연력 전체 스타일':group.title;block.append(title);
    let count=0;
    for(const id of group.fields||[]){
     const field=cloneField(design.querySelector('#'+id),design,refreshers);
@@ -98,6 +120,7 @@
    }
    if(group.cards){const cards=mirrorCards(design.querySelector(group.cards),design,refreshers);if(cards){block.append(cards);count++;}}
    if(!count)continue;
+   mirroredSaves.add(original);
    for(const id of group.scope||[]){const field=cloneField(design.querySelector('#'+id),design,refreshers,{mirror:true});if(field)block.append(field);}
    const hint=document.createElement('p');hint.className='hint';hint.textContent='같은 설정 묶음의 개체 설정 변경값도 함께 적용됩니다.';block.append(hint);
    const save=document.createElement('button');save.type='button';save.className='action property-apply';save.textContent=group.save==='wallMonthApply'?'선택 월 설정 적용':group.save==='wallApply'?'공통 설정 적용':'선택 형식 적용';
@@ -115,6 +138,10 @@
    content.append(block);
   }
   if(!refreshers.length)return;
+  for(const section of design.querySelectorAll('.inspector-group,.text-effect-group,.section,.poster-inspector-section')){
+   const controls=[...section.querySelectorAll('input:not([type=hidden]),select,textarea,button')];
+   if(relocatedOnly(controls,mirroredSaves))section.classList.add('property-source');
+  }
   for(const empty of content.querySelectorAll('.inspector-tab-empty'))empty.hidden=true;
   // The legacy empty-state guide is not a setting and is misleading for the grid.
   if(options.grid)for(const guide of content.querySelectorAll('.template-help-card'))guide.hidden=true;
@@ -127,7 +154,7 @@
   content._propertyObserver=observer;
   sync();
  }
- root.ACDLInspectorPropertyTabs={mount,available,forwardValue,deskGroups,objectGroups,wallGroups};
+ root.ACDLInspectorPropertyTabs={mount,available,forwardValue,guideText,relocatedOnly,deskGroups,objectGroups,wallGroups};
  if(typeof renderInspector!=='function')return;
  const previous=renderInspector;
  let observer;

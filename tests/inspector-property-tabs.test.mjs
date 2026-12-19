@@ -53,3 +53,16 @@ test('authoring decoration does not overwrite underlying field markup, presets o
  assert.doesNotMatch(src,/\.innerHTML\s*=|\.remove\(\)|wallCalendarSettings\s*=|wallMonthOverrides\s*=/);
  assert.match(read('index.html'),/inspector-property-tabs\.js/);
 });
+test('TE guide wording describes the split tabs without modifying shared runtime',()=>{
+ assert.equal(api.guideText('스타일 탭에서 양식과 기록 영역을 수정합니다.'),'콘텐츠에서 양식을 선택하고 개체 설정에서 기록 영역을 수정합니다.');
+ assert.match(api.guideText('콘텐츠·스타일·배치 설정'),/콘텐츠·개체 설정·배치/);
+ assert.doesNotMatch(read('index.html'),/스케줄러의 세부 양식은 개체 선택 후 스타일에서/);
+});
+test('only fully relocated groups are hidden; conditional and independent fields stay reachable',()=>{
+ const ctl=(moved=false,fold=false)=>({closest:()=>moved?{}:null,matches:()=>fold});
+ const save=ctl(),mirror=new Set([save]),moved=ctl(true),toggle=ctl(false,true),conditional=ctl();
+ assert.equal(api.relocatedOnly([moved,save,toggle],mirror),true);
+ assert.equal(api.relocatedOnly([moved,save,toggle,conditional],mirror),false);
+ assert.equal(api.relocatedOnly([save,toggle],mirror),false);
+ assert.equal(api.relocatedOnly([moved,ctl()],mirror),false);
+});
