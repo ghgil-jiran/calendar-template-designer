@@ -3,6 +3,16 @@
  const selection=window.ACDLCanvasSelection.createSelectionStore((id,scope)=>getItem(id,scope));
  const key=selection.key;
  const selectedViews=selection.views;
+ // Canvas gestures already update the selected page/master object in the draft.
+ // TE must not require a second Inspector save; library Save/Publish remains explicit.
+ const autoCommitCanvasGeometry=()=>appMode==='designer'&&project?.mode!=='calendar-workspace';
+ function commitCanvasGeometry(keys){
+  if(autoCommitCanvasGeometry()){
+   pendingCanvasGeometrySaveId=null;
+   inspectorDirty=false;
+  }else pendingCanvasGeometrySaveId=selectedElementId;
+  syncInspectorCanvasGeometry(keys);
+ }
  const syncPrimary=()=>{
   const next=selection.sync(selectedElementId&&selectedElementScope?{id:selectedElementId,scope:selectedElementScope}:null);
   if(!next)setPrimary(null,null)
@@ -51,7 +61,7 @@
   for(const property of ['left','top','width','height','transform'])controls.style[property]=box.style[property];
  }
  startElementPointer=function(e,box=e.currentTarget,controls){let id=box.dataset.elementId,scope=box.dataset.scope,item=getItem(id,scope);if(!item||item.locked)return;
-  e.preventDefault();e.stopPropagation();if((id!==selectedElementId||scope!==selectedElementScope)&&!confirmDiscardInspectorChanges())return;
+  e.preventDefault();e.stopPropagation();if((autoCommitCanvasGeometry()||id!==selectedElementId||scope!==selectedElementScope)&&!confirmDiscardInspectorChanges())return;
   const multi=e.shiftKey||e.ctrlKey||e.metaKey,wasSelected=selection.has(key(id,scope));
   let snapshotTaken=false;
   if(multi)toggleSelection(id,scope);else if(!wasSelected)selectOnly(id,scope);else setPrimary(id,scope);
@@ -64,12 +74,12 @@
  moveElementPointer=function(e){
   if(!gesture)return;if(!gesture.snapshotTaken){const dx=(e.clientX-gesture.startX)/gesture.rect.width*100,dy=(e.clientY-gesture.startY)/gesture.rect.height*100;if(Math.abs(dx)<=.05&&Math.abs(dy)<=.05)return;snapshot();gesture.snapshotTaken=true}const p=window.ACDLCanvasGesture.update(gesture,{clientX:e.clientX,clientY:e.clientY,shiftKey:e.shiftKey}),n=gesture.node;n.style.left=p.x+'%';n.style.top=p.y+'%';n.style.width=p.width+'%';n.style.height=p.height+'%';n.style.transform=`rotate(${p.rotation||0}deg)`;if(gesture.controls)syncControls(n,gesture.controls);
  };
- endElementPointer=function(e){if(!gesture)return;const g=gesture,result=window.ACDLCanvasGesture.finish(g);releasePointer?.(e.pointerId);releasePointer=null;if(result.discardSnapshot&&g.snapshotTaken){history.pop();el('undoBtn').disabled=!history.length}gesture=null;if(result.changed){if(selectedElementId&&selectedElementScope)selectOnly(selectedElementId,selectedElementScope);pendingCanvasGeometrySaveId=selectedElementId;syncInspectorCanvasGeometry(["x","y","width","height"])}markDirty();inspectorNotice={type:'success',message:result.message};if(g.needsFullRender||!result.changed)render();else{renderInspector();renderObjectRecommendations()}};
+ endElementPointer=function(e){if(!gesture)return;const g=gesture,result=window.ACDLCanvasGesture.finish(g);releasePointer?.(e.pointerId);releasePointer=null;if(result.discardSnapshot&&g.snapshotTaken){history.pop();el('undoBtn').disabled=!history.length}gesture=null;if(result.changed){if(selectedElementId&&selectedElementScope)selectOnly(selectedElementId,selectedElementScope);commitCanvasGeometry(["x","y","width","height"])}markDirty();inspectorNotice={type:'success',message:result.message};if(g.needsFullRender||!result.changed)render();else{renderInspector();renderObjectRecommendations()}};
  document.addEventListener('pointerdown',e=>{if(!project||preview)return;const page=e.target.closest('#page');if(page&&!e.target.closest('.free-element')&&!e.target.closest('.s2-element-controls')&&!e.target.closest('.s2-selection-toolbar')&&!e.target.closest('.calendar-region')&&!e.target.closest('.monthly-title-region')){clearSelection();render()}},true);
  document.addEventListener('keydown',e=>{if(!project||preview)return;const views=selectedViews(),command=window.ACDLCanvasInput.keyboardCommand(e,document.activeElement?.tagName,views.length>0,project.productType?.pageSize);if(!command)return;e.preventDefault();
   if(command.type==='select-all'){const last=selection.replace(allVisibleElements().map(v=>({id:v.id,scope:v._scope})));if(last)setPrimary(last.id,last.scope);render();return}
   if(command.type==='delete'){snapshot();views.filter(v=>!v.item.locked).forEach(v=>{const arr=v.scope==='master'?masterElements():pageElements();const i=arr.findIndex(x=>x.id===v.id);if(i>=0)arr.splice(i,1)});clearSelection();markDirty();render();return}
-  if(command.type==='nudge'){snapshot();views.filter(v=>!v.item.locked).forEach(v=>{Object.assign(v.item,window.ACDLCanvasGeometry.nudgeFrame(v.item,command.deltaX,command.deltaY));});if(selectedElementId&&selectedElementScope)selectOnly(selectedElementId,selectedElementScope);pendingCanvasGeometrySaveId=selectedElementId;syncInspectorCanvasGeometry(["x","y"]);markDirty();render()}
+  if(command.type==='nudge'){if(autoCommitCanvasGeometry()&&!confirmDiscardInspectorChanges())return;snapshot();views.filter(v=>!v.item.locked).forEach(v=>{Object.assign(v.item,window.ACDLCanvasGeometry.nudgeFrame(v.item,command.deltaX,command.deltaY));});if(selectedElementId&&selectedElementScope)selectOnly(selectedElementId,selectedElementScope);commitCanvasGeometry(["x","y"]);markDirty();render()}
  },true);
  function cancelInteraction(){if(gesture)releasePointer?.(gesture.pointerId);releasePointer=null;gesture=null;selection.clear();}
  const oldReset=resetEditorViewState;resetEditorViewState=function(){cancelInteraction();oldReset()};
