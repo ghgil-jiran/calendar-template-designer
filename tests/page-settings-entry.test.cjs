@@ -37,16 +37,39 @@ active=pages[0];project.book.elementsByPage.cover=[{id:'cover-art',role:'image',
 ctx.openPageBackgroundEditor();
 assert.match(dialog.innerHTML,/배경 개체 관리/);assert.match(dialog.innerHTML,/Cover art/);
 f('Mode').value='layers';f('Scope').value='all';
-dialog.querySelector('[data-background-layer="0"]').checked=true;
+dialog.querySelector('[data-background-layer="0"]').checked=false;
 dialog.querySelector('[data-save]').onclick();
 assert.deepEqual(JSON.parse(JSON.stringify(active.overrides.pageBackgroundLayers)),[{scope:'page',id:'cover-art'}]);
 assert.equal(pages[1].overrides,undefined);
-console.log('PASS: popup designation preserves current-page scope');
+assert.equal(active.overrides.pageBackgroundHiddenLayers[0].id,'cover-art');
+assert.equal(model.visibleElements(active,[],project.book.elementsByPage.cover).length,0);
+console.log('PASS: popup visibility preserves current-page scope');
 // Semantic school-building artwork is a real page image, not a raw image type.
 active=pages[6];project.book.elementsByPage.back=[{id:'data-building',role:'school-building',type:'semantic-object',layoutPreset:'image-only',showTitle:false,showCaption:false,x:0,y:0,width:100,height:100}];
 ctx.openPageBackgroundEditor();
 assert.match(dialog.innerHTML,/학교 전경 이미지/);
 assert.match(dialog.innerHTML,/데이터 연결 이미지/);
-f('Mode').value='layers';dialog.querySelector('[data-background-layer="0"]').checked=true;dialog.querySelector('[data-save]').onclick();
+f('Mode').value='layers';dialog.querySelector('[data-background-layer="0"]').checked=false;dialog.querySelector('[data-save]').onclick();
 assert.deepEqual(JSON.parse(JSON.stringify(active.overrides.pageBackgroundLayers)),[{scope:'page',id:'data-building'}]);
-console.log('PASS: data-bound school image shown and assignable in page settings');
+assert.equal(active.overrides.pageBackgroundHiddenLayers[0].id,'data-building');
+assert.equal(model.visibleElements(active,[],project.book.elementsByPage.back).length,0);
+console.log('PASS: data-bound school image shown and hideable in page settings');
+// Switching from management to color without closing the popup must still
+// suppress the original photo. A replacement must be the item listed next.
+active=pages[0];model.setPageBackground(project,[active],{mode:'original'});
+ctx.openPageBackgroundEditor();
+f('Mode').value='layers';dialog.querySelector('[data-background-layer="0"]').checked=false;
+f('Mode').value='color';f('Color').value='#ffeedd';f('Scope').value='page';
+dialog.querySelector('[data-save]').onclick();
+assert.equal(active.overrides.pageBackground.mode,'color');
+assert.deepEqual(model.visibleElements(active,[],project.book.elementsByPage.cover).map(e=>e.id),['page-background.cover.color']);
+model.setPageBackground(project,[active],{mode:'image',color:'#ffffff'},{id:'new-art',src:'data:image/png;base64,AA==',alt:'new-art.png'});
+ctx.openPageBackgroundEditor();
+assert.match(dialog.innerHTML,/new-art.png/);
+assert.doesNotMatch(dialog.innerHTML,/Cover art/);
+f('Mode').value='layers';dialog.querySelector('[data-background-layer="0"]').checked=false;dialog.querySelector('[data-save]').onclick();
+assert.deepEqual(model.visibleElements(active,[],project.book.elementsByPage.cover).map(e=>e.id),['page-background.cover.color']);
+ctx.openPageBackgroundEditor();
+f('Mode').value='layers';dialog.querySelector('[data-background-layer="0"]').checked=true;dialog.querySelector('[data-save]').onclick();
+assert.deepEqual(model.visibleElements(active,[],project.book.elementsByPage.cover).map(e=>e.id),['page-background.cover.color','page-background.cover.image']);
+console.log('PASS: one-dialog mode switch, newly registered image in management, hide and re-show');

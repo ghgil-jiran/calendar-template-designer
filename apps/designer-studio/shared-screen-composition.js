@@ -129,6 +129,46 @@
     page.overrides||={};if(next.length)page.overrides.pageBackgroundLayers=next;else delete page.overrides.pageBackgroundLayers;
     return true;
   }
+  // Visibility is independent of background classification. Missing overrides
+  // preserve every pre-existing template's screen and PDF behavior.
+  const hiddenBackgroundLayers = page => Array.isArray(page?.overrides?.pageBackgroundHiddenLayers)?page.overrides.pageBackgroundHiddenLayers:[];
+  const backgroundLayerHidden = (element,page,scope=element?._scope) => hiddenBackgroundLayers(page).some(ref=>ref?.scope===scope&&ref?.id===element?.id);
+  function backgroundLayerManagementChoices(project,page){
+    const mode=backgroundMode(page);
+    const originals=backgroundLayerChoices(project,page).filter(layer=>{
+      // Replaced originals cannot be accidentally resurrected in the active
+      // background list. Restore is the explicit route back to them.
+      if(mode!=='original'&&layer.assigned)return false;
+      return mode==='original'||layer.fullPage||backgroundLayerHidden({id:layer.id},page,layer.scope);
+    }).map(layer=>({...layer,shown:!backgroundLayerHidden({id:layer.id},page,layer.scope),candidate:!layer.assigned}));
+    const replacements=(project.book.elementsByPage?.[page.id]||[]).filter(e=>mode!=='original'&&replacementBackground(e)&&e.type==='image')
+      .map(e=>({id:e.id,scope:'page',type:e.type,role:e.role,name:e.alt||'등록 이미지 배경',assigned:true,declared:true,fullPage:true,replacement:true,shown:!backgroundLayerHidden(e,page,'page')}));
+    return [...replacements,...originals];
+  }
+  function setBackgroundLayerVisibility(project,page,changes){
+    if(!project.book.pageInstances.includes(page)||!Array.isArray(changes))throw Error('현재 페이지의 배경 개체를 확인하세요.');
+    const choices=new Map(backgroundLayerManagementChoices(project,page).map(layer=>[layerKey(layer.scope,layer.id),layer]));
+    const before=hiddenBackgroundLayers(page),hidden=before.slice(),assigned=(page.overrides?.pageBackgroundLayers||[]).slice();
+    for(const change of changes){
+      const key=layerKey(change.scope,change.id),layer=choices.get(key);
+      if(!layer||typeof change.shown!=='boolean')throw Error('배경 개체를 확인하세요.');
+      if(layer.shown===change.shown)continue;
+      const ref={scope:layer.scope,id:layer.id},index=hidden.findIndex(r=>layerKey(r.scope,r.id)===key);
+      if(change.shown&&index>=0)hidden.splice(index,1);
+      if(!change.shown&&index<0)hidden.push(ref);
+      // A manually hidden full-page candidate is explicitly a background.
+      // Never remove a background designation when hiding it.
+      if(backgroundMode(page)==='original'&&!layer.replacement&&!layer.assigned&&!assigned.some(r=>layerKey(r.scope,r.id)===key))assigned.push(ref);
+    }
+    if(JSON.stringify(before)===JSON.stringify(hidden))return false;
+    page.overrides||={};
+    if(hidden.length)page.overrides.pageBackgroundHiddenLayers=hidden;else delete page.overrides.pageBackgroundHiddenLayers;
+    if(assigned.length)page.overrides.pageBackgroundLayers=assigned;
+    return true;
+  }
+  function coverFallbackAllowed(page,elements){
+    return backgroundMode(page)==='original'&&!hiddenBackgroundLayers(page).length&&!hasAuthoredBackground(elements);
+  }
   const backgroundMode = p => ['image','color'].includes(p?.overrides?.pageBackground?.mode)?p.overrides.pageBackground.mode:'original';
   function originalBackgroundPage(page){
     if(backgroundMode(page)==='original')return page;
@@ -155,11 +195,26 @@
       const list=(project.book.elementsByPage?.[page.id]||[]).filter(e=>!replacementBackground(e));
       if(mode!=='original')list.push({...layer(page,'color',-10000),type:'shape',shapeType:'rect',style:{exactFrame:true,fill:color,strokeWidth:0,borderRadius:0}});
       if(mode==='image')list.push({...layer(page,'image',-9999),type:'image',src:asset.src,assetId:asset.id,assetRef:{ref:'template',id:asset.id},alt:asset.alt||'페이지 배경',fit,focalPoint:focal,image:{src:asset.src,fit,scale:zoom,offsetX:0,offsetY:0},...(asset.printSource?{printSource:{...asset.printSource,approved:false}}:{})});
-      return {page,list};
+      const originalLayers=backgroundLayerChoices(project,page),scopeRefs=(page.overrides?.pageBackgroundLayers||[]).slice();
+      if(mode!=='original')for(const choice of originalLayers){
+        // Full-page raster artwork and full-page school-building artwork are
+        // background candidates only when the author explicitly replaces the page background.
+        if(choice.assigned||!(backgroundLayerHidden({id:choice.id},page,choice.scope)||(choice.fullPage&&(choice.type==='image'||['school-building','school-image'].includes(choice.role)))))continue;
+        if(!scopeRefs.some(ref=>ref.scope===choice.scope&&ref.id===choice.id))scopeRefs.push({scope:choice.scope,id:choice.id});
+      }
+      return {page,list,scopeRefs};
     });
     project.book.elementsByPage||={};
     if(mode==='image'){project.template.resources||={};project.template.resources.assets||=[];if(!project.template.resources.assets.some(a=>a.id===asset.id))project.template.resources.assets.push(asset);}
-    for(const {page,list} of targets){page.overrides||={};if(mode==='original')delete page.overrides.pageBackground;else page.overrides.pageBackground={mode,color,...(mode==='image'?{assetId:asset.id,fit,zoom,focalX:focal.x,focalY:focal.y}:{})};project.book.elementsByPage[page.id]=list;}
+    for(const {page,list,scopeRefs} of targets){
+      page.overrides||={};
+      // A new replacement must be visible; restoration restores all original layers.
+      delete page.overrides.pageBackgroundHiddenLayers;
+      if(mode==='original')delete page.overrides.pageBackground;
+      else {page.overrides.pageBackground={mode,color,...(mode==='image'?{assetId:asset.id,fit,zoom,focalX:focal.x,focalY:focal.y}:{})};
+        if(scopeRefs.length)page.overrides.pageBackgroundLayers=scopeRefs;}
+      project.book.elementsByPage[page.id]=list;
+    }
     return targets.length;
   }
   function visibleElements(page, masterElements = [], localElements = []) {
@@ -176,7 +231,7 @@
     ].map(element=>element._scope==='master'&&page?.overrides?.pageBackgroundEdited===true
       &&/^#[0-9a-f]{6}$/i.test(page.overrides.pageBackgroundColor||'')&&isPageBackgroundPanel(element)
       ?{...element,style:{...element.style,fill:page.overrides.pageBackgroundColor}}:element)
-    .filter(element => element.visible !== false && element.hidden !== true && (replacementBackground(element)?backgroundMode(page)!=="original":backgroundMode(page)==="original"||!originalBackground(element,page)) && !(page?.overrides?.pageBackgroundArtworkHidden===true&&isImportedPageBackground(element))).sort((left, right) => (Number(left.zIndex) || 0) - (Number(right.zIndex) || 0));
+    .filter(element => element.visible !== false && element.hidden !== true && !backgroundLayerHidden(element,page) && (replacementBackground(element)?backgroundMode(page)!=="original":backgroundMode(page)==="original"||!originalBackground(element,page)) && !(page?.overrides?.pageBackgroundArtworkHidden===true&&isImportedPageBackground(element))).sort((left, right) => (Number(left.zIndex) || 0) - (Number(right.zIndex) || 0));
   }
 
   // Object identity is independent of the month and of the surface number.
@@ -303,7 +358,7 @@
     };
   }
 
-  const api = Object.freeze({ version, contentFrame, pageFrame, contentRelativeFrame, visibleElements, isImportedPageBackground, isPageBackgroundPanel, savePageBackgroundColor, backgroundMode, originalBackgroundPage, productionFrame, backgroundDpi, setPageBackground, replacementBackground, originalBackground, backgroundLayerChoices, setBackgroundLayers, visibleObjectRefs, monthlyObjectKey, monthlyKeyMatches, linkedMemoHeading, applyMonthTextFormat, applyMemoHeadingStyle, propagateMemoHeadingStyle, addMonthlyPageCopies, hasAuthoredBackground, isMonthBackCompositionElement, frameFromPercent, frameToPercent });
+  const api = Object.freeze({ version, contentFrame, pageFrame, contentRelativeFrame, visibleElements, isImportedPageBackground, isPageBackgroundPanel, savePageBackgroundColor, backgroundMode, originalBackgroundPage, productionFrame, backgroundDpi, setPageBackground, replacementBackground, originalBackground, backgroundLayerChoices, setBackgroundLayers, backgroundLayerManagementChoices, setBackgroundLayerVisibility, backgroundLayerHidden, coverFallbackAllowed, visibleObjectRefs, monthlyObjectKey, monthlyKeyMatches, linkedMemoHeading, applyMonthTextFormat, applyMemoHeadingStyle, propagateMemoHeadingStyle, addMonthlyPageCopies, hasAuthoredBackground, isMonthBackCompositionElement, frameFromPercent, frameToPercent });
   root.ACDLSharedScreenComposition = api;
   // This package is ESM; consumers share the explicit global API.
   // A free module.exports here can overwrite the enclosing Next.js page bundle.

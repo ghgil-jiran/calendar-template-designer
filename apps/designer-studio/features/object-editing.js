@@ -1112,7 +1112,7 @@ function renderPage({deferDeskSchedule=false,preserveArtwork=false}={}){
  }else if(p.role==="monthly-back"){
   if(!pageElements(p).some(item=>item.visible!==false&&!["graphic-package-background","background-decoration"].includes(item.role)))html+=`<div class="editor-guide non-output editor-only">${p.calendarYear}년 ${p.calendarMonth}월의 뒷면</div>`;
  }else if(p.role.includes("cover-front")){
-  if(window.ACDLSharedScreenComposition.backgroundMode(p)==="original"&&!window.ACDLSharedScreenComposition.hasAuthoredBackground(pageElements(p)))html+=`<div class="cover-art cover-base"></div>`;
+  if(window.ACDLSharedScreenComposition.coverFallbackAllowed(p,pageElements(p)))html+=`<div class="cover-art cover-base"></div>`;
  }else if(p.role.includes("intro-front")){
   html+=`<div class="cover-art"><h3>${escapeAttr(p.overrides.title||"우리 학교의 한 해")}</h3><p>${escapeAttr(project.book.school.name)}</p></div>`;
  }else if(isInsertPage(p)){
@@ -1745,8 +1745,8 @@ function openPageBackgroundEditor(){
  const peers=pageBackgroundScopeTargets(initial,page,'all');
  const monthly=['monthly-front','monthly-back'].includes(page.role);
  const originalMode=model.backgroundMode(page);
- const layers=model.backgroundLayerChoices(initial,page);
- const assignedCount=layers.filter(layer=>layer.assigned).length;
+ const layers=model.backgroundLayerManagementChoices(initial,page);
+ const assignedCount=layers.filter(layer=>layer.assigned||layer.fullPage).length;
  const visualName={image:'이미지','image-frame':'사진 프레임',shape:'도형',vector:'벡터',group:'그룹',frame:'사진 프레임','semantic-object':'데이터 연결 이미지','school-object':'데이터 연결 이미지'};
  const assets=(project.template.resources?.assets||[]).filter(a=>a?.src&&a.kind==='image'&&['editor-page-background','editor-monthly-photo'].includes(a.origin));
  const initialAsset=window.ACDLProjectAssetResolver.asset(project,settings.assetId)||null;
@@ -1755,9 +1755,9 @@ function openPageBackgroundEditor(){
  dialog.innerHTML=`<header class="background-dialog-header"><h2>페이지 설정</h2><button type="button" class="secondary background-close" data-close aria-label="닫기">×</button></header>
  <div class="background-dialog-body"><div class="background-dialog-fields">
  <label>페이지 배경<select id="pageBgMode"><option value="keep">기존 설정 유지</option><option value="original">원래 템플릿 배경 복원</option><option value="layers">배경 개체 관리</option><option value="color">단색 배경</option><option value="image">이미지 배경</option></select></label>
- <div data-layers hidden><p class="hint">현재 면의 배경 개체를 지정합니다. 새 배경으로 교체할 때 지정된 개체는 모두 숨겨지며, 원래 배경을 복원하면 다시 표시됩니다.</p>
- <div style="max-height:230px;overflow:auto;border:1px solid #dbe2ea;border-radius:6px;padding:6px">${layers.length?layers.map((layer,index)=>`<label class="inline-check" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 2px"><span>${escapeAttr(String(layer.name))}<small style="display:block;color:#64748b">${visualName[layer.type]||layer.type} · ${layer.scope==='master'?'공통 개체':'현재 면'}${layer.fullPage?' · 페이지 전체':''}${layer.declared?' · 기존 배경':''}</small></span><input type="checkbox" data-background-layer="${index}" ${layer.assigned?'checked':''} ${layer.declared?'disabled':''}></label>`).join(''):'<p class="hint">관리할 배경 또는 시각 개체가 없습니다.</p>'}</div></div>
- <p class="hint">기존 배경 개체 ${assignedCount}개 · 개별 배경 지정은 배경 개체 관리에서 설정</p>
+ <div data-layers hidden><p class="hint">체크된 개체는 표시되고, 체크를 해제하면 숨겨집니다. 배경 후보를 해제하면 배경 개체로 관리됩니다. 원래 템플릿 배경 복원으로 기존 배경을 다시 표시할 수 있습니다.</p>
+ <div style="max-height:230px;overflow:auto;border:1px solid #dbe2ea;border-radius:6px;padding:6px">${layers.length?layers.map((layer,index)=>`<label class="inline-check" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 2px"><span>${escapeAttr(String(layer.name))}<small style="display:block;color:#64748b">${visualName[layer.type]||layer.type} · ${layer.scope==='master'?'공통 개체':'현재 면'}${layer.fullPage?' · 페이지 전체':''}${layer.replacement?' · 등록 배경':layer.candidate?' · 배경 후보':''}</small></span><input type="checkbox" data-background-layer="${index}" ${layer.shown?'checked':''}></label>`).join(''):'<p class="hint">관리할 배경 또는 시각 개체가 없습니다.</p>'}</div></div>
+ <p class="hint">현재 배경 개체 ${assignedCount}개 · 표시 여부는 배경 개체 관리에서 설정</p>
  <div data-legacy hidden><label class="inline-check"><span>기존 테마 그림 다시 표시</span><input type="checkbox" id="pageBgLegacy"></label></div>
  <div data-color><label>배경색<input type="color" id="pageBgColor" value="#ffffff"></label></div>
  <div data-image><label>등록된 이미지<select id="pageBgAsset"><option value="">이미지 선택</option></select></label>
@@ -1786,16 +1786,16 @@ function openPageBackgroundEditor(){
   q('[data-legacy]').hidden=!restore||!scopeTargets.some(target=>target.overrides?.pageBackgroundArtworkHidden===true);
   q('[data-color]').hidden=keep||restore||manage;q('[data-image]').hidden=!image;
   q('[data-layers]').hidden=!manage;field('Scope').disabled=keep||manage;
-  img.hidden=viewMode!=='image'||!viewAsset;
+  img.hidden=viewMode!=='image'||!viewAsset||((keep||manage)&&layers.some((layer,index)=>layer.replacement&&(manage?!q('[data-background-layer="'+index+'"]')?.checked:!layer.shown)));
   q('[data-original]').hidden=viewMode!=='original';
   q('[data-original]').textContent=keep||manage?'현재 배경 유지 (캔버스 참조)':'원래 템플릿 배경 복원';
   previewBox.style.backgroundColor=viewMode==='original'?'#f4f6f9':viewColor;
   if(viewMode==='image'&&viewAsset){const src=viewAsset.previewSrc||viewAsset.src;if(img.getAttribute('src')!==src)img.src=src;img.style.objectFit=viewFit;img.style.objectPosition=(keep||manage?(settings.focalX??.5):Number(x.value))*100+'% '+(keep||manage?(settings.focalY??.5):Number(y.value))*100+'%';img.style.transform='scale('+viewZoom+')';}
   x.disabled=y.disabled=zoom.disabled=fit.value==='fill';
   const dpi=image&&asset?model.backgroundDpi(initial,asset,fit.value,zoomValue()):null;
-  quality.textContent=manage?'현재 면에만 배경 지정이 저장됩니다. 공통 개체의 다른 면에는 영향이 없습니다.':keep?'현재 페이지 및 다른 페이지의 배경·인쇄 연결을 변경하지 않습니다.':restore?'새로 등록한 배경을 제거하고 원래 템플릿 배경으로 복원합니다.':image&&asset?(dpi===null?'원본 해상도 확인 필요':`${asset.width} × ${asset.height}px · 유효 ${dpi}dpi${dpi<300?' · 300dpi 미만 (인쇄 품질 확인)':''}`):image?'이미지를 선택하세요.':'단색 배경이 도련까지 채워집니다.';
+  quality.textContent=manage?'현재 면에만 표시 여부가 반영됩니다. 다른 면에는 영향이 없습니다.':keep?'현재 페이지 및 다른 페이지의 배경·인쇄 연결을 변경하지 않습니다.':restore?'새로 등록한 배경을 제거하고 원래 템플릿 배경으로 복원합니다.':image&&asset?(dpi===null?'원본 해상도 확인 필요':`${asset.width} × ${asset.height}px · 유효 ${dpi}dpi${dpi<300?' · 300dpi 미만 (인쇄 품질 확인)':''}`):image?'이미지를 선택하세요.':'단색 배경이 도련까지 채워집니다.';
   quality.classList.toggle('background-quality-warning',dpi!==null&&dpi<300);save.disabled=busy||image&&!asset;field('Upload').disabled=busy;choice.disabled=busy;
-  save.textContent=keep?'닫기 (변경 없음)':manage?'배경 개체 지정 저장':'페이지 설정 적용';
+  save.textContent=keep?'닫기 (변경 없음)':manage?'배경 개체 표시 적용':'페이지 설정 적용';
  }
 
  const readDimensions=()=>{const current=asset;if(!current||current.width&&current.height)return;const source=new Image();source.onload=()=>{if(asset?.id===current.id){asset={...asset,width:source.naturalWidth,height:source.naturalHeight};refresh();}};source.src=current.src;};
@@ -1816,15 +1816,18 @@ function openPageBackgroundEditor(){
   if(busy||project!==initial||selectedPage()!==page)return;
   if(mode.value==='keep'){dialog.close();return;}
   if(!confirmDiscardInspectorChanges())return;
+  const changes=layers.flatMap((layer,index)=>{
+   const shown=Boolean(q('[data-background-layer="'+index+'"]')?.checked);
+   return shown!==layer.shown?[{scope:layer.scope,id:layer.id,shown}]:[];
+  });
   if(mode.value==='layers'){
-   const refs=layers.flatMap((layer,index)=>!layer.declared&&q('[data-background-layer="'+index+'"]')?.checked?[{scope:layer.scope,id:layer.id}]:[]);
-   try{const current=layers.filter(layer=>!layer.declared&&layer.assigned).map(({scope,id})=>({scope,id}));if(JSON.stringify(refs)===JSON.stringify(current)){dialog.close();return;}
-    snapshot();if(model.setBackgroundLayers(initial,page,refs)){markDirty();dialog.close();render();showEditorToast('현재 면의 배경 개체 지정을 반영했습니다. 템플릿 저장으로 확정하세요.');}else dialog.close();
+   try{if(!changes.length){dialog.close();return;}
+    snapshot();if(model.setBackgroundLayerVisibility(initial,page,changes)){markDirty();dialog.close();render();showEditorToast('현재 면의 배경 개체 표시를 반영했습니다. 템플릿 저장으로 확정하세요.');}else dialog.close();
    }catch(error){status.textContent=error.message;}return;
   }
   const targets=pageBackgroundScopeTargets(initial,page,field('Scope').value);
   if(targets.length>1&&!confirm(`${targets.length}면의 배경을 변경하시겠습니까? 각 월의 기존 배경 표시가 바뀝니다. 다른 개체는 변경하지 않습니다.`))return;
-  try{snapshot();const count=model.setPageBackground(initial,targets,{mode:mode.value,color:color.value,fit:fit.value,zoom:zoomValue(),focalX:Number(x.value),focalY:Number(y.value)},asset);if(mode.value==='original'&&field('Legacy').checked)for(const target of targets){if(target.overrides?.pageBackgroundArtworkHidden===true)target.overrides.pageBackgroundArtworkHidden=false;}markDirty();dialog.close();render();showEditorToast(`${count}면 배경을 반영했습니다. 템플릿 저장으로 확정하세요.`);}
+  try{snapshot();if(changes.length&&mode.value!=='original')model.setBackgroundLayerVisibility(initial,page,changes);const count=model.setPageBackground(initial,targets,{mode:mode.value,color:color.value,fit:fit.value,zoom:zoomValue(),focalX:Number(x.value),focalY:Number(y.value)},asset);if(mode.value==='original'&&field('Legacy').checked)for(const target of targets){if(target.overrides?.pageBackgroundArtworkHidden===true)target.overrides.pageBackgroundArtworkHidden=false;}markDirty();dialog.close();render();showEditorToast(`${count}면 배경을 반영했습니다. 템플릿 저장으로 확정하세요.`);}
   catch(error){status.textContent=error.message;}
  };
  refresh();readDimensions();dialog.showModal();
