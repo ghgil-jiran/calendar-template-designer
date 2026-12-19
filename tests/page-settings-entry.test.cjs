@@ -42,3 +42,11 @@ dialog.querySelector('[data-save]').onclick();
 assert.deepEqual(JSON.parse(JSON.stringify(active.overrides.pageBackgroundLayers)),[{scope:'page',id:'cover-art'}]);
 assert.equal(pages[1].overrides,undefined);
 console.log('PASS: popup designation preserves current-page scope');
+// Semantic school-building artwork is a real page image, not a raw image type.
+active=pages[6];project.book.elementsByPage.back=[{id:'data-building',role:'school-building',type:'semantic-object',layoutPreset:'image-only',showTitle:false,showCaption:false,x:0,y:0,width:100,height:100}];
+ctx.openPageBackgroundEditor();
+assert.match(dialog.innerHTML,/학교 전경 이미지/);
+assert.match(dialog.innerHTML,/데이터 연결 이미지/);
+f('Mode').value='layers';dialog.querySelector('[data-background-layer="0"]').checked=true;dialog.querySelector('[data-save]').onclick();
+assert.deepEqual(JSON.parse(JSON.stringify(active.overrides.pageBackgroundLayers)),[{scope:'page',id:'data-building'}]);
+console.log('PASS: data-bound school image shown and assignable in page settings');

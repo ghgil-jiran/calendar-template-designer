@@ -90,6 +90,15 @@
     const {x,y,width,height}=e||{};
     return [x,y,width,height].every(Number.isFinite)&&Number(e.rotation||0)===0&&x<=5&&y<=5&&x+width>=95&&y+height>=95&&width>=90&&height>=90;
   }
+  // A semantic image still draws artwork even when its source is school data.
+  // Offer it for an explicit page-local designation, never infer that data
+  // binding or a full-page frame alone makes it an authored background.
+  function assignableVisualLayer(e){
+    if(visualLayerTypes.has(e?.type)||e?.type==='frame')return true;
+    if(!['semantic-object','school-object'].includes(e?.type))return false;
+    return (e.layoutPreset==='image-only'&&e.showTitle!==true&&e.showCaption!==true)
+      || (['school-building','school-image'].includes(e.role)&&coversPage(e));
+  }
   function declaredBackground(e){
     if(!e||replacementBackground(e))return false;
     if(backgroundRoles.has(e.role)||e.metadata?.isBackground===true||Boolean(e.backgroundPresetId)||Boolean(e.graphicSource?.pdfSource)||isPageBackgroundPanel(e))return true;
@@ -105,8 +114,8 @@
   function backgroundLayerChoices(project,page){
     const local=project.book.elementsByPage?.[page.id]||[],master=project.template.masterElements?.[page.masterId]||[],shadowed=new Set(local.map(e=>e.shadowOfMasterElementId).filter(Boolean));
     return [...master.filter(e=>!shadowed.has(e.id)).map(e=>({e,scope:'master'})),...local.map(e=>({e,scope:'page'}))]
-      .filter(({e})=>e.id&&!replacementBackground(e)&&(declaredBackground(e)||visualLayerTypes.has(e.type))&&e.visible!==false&&e.hidden!==true)
-      .map(({e,scope})=>({id:e.id,scope,type:e.type,role:e.role||'',name:e.name||e.alt||e.title||e.role||e.type,declared:declaredBackground(e),assigned:originalBackground(e,page,scope),fullPage:coversPage(e)}))
+      .filter(({e,scope})=>e.id&&!replacementBackground(e)&&(declaredBackground(e)||assignableVisualLayer(e)||originalBackground(e,page,scope))&&e.visible!==false&&e.hidden!==true)
+      .map(({e,scope})=>({id:e.id,scope,type:e.type,role:e.role||'',name:e.name||e.alt||e.title||({'school-building':'학교 전경 이미지','school-image':'학교 전경 이미지'}[e.role])||e.role||e.type,declared:declaredBackground(e),assigned:originalBackground(e,page,scope),fullPage:coversPage(e)}))
       .sort((a,b)=>Number(b.assigned)-Number(a.assigned)||Number(b.fullPage)-Number(a.fullPage));
   }
   function setBackgroundLayers(project,page,refs){

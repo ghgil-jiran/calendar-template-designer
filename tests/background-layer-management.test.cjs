@@ -38,3 +38,23 @@ assert.equal(m.backgroundLayerChoices(project,p).find(i=>i.id==='custom-cover').
 assert.equal(JSON.stringify(masters),JSON.stringify([native,full,...tiles,tagged,ambiguous,photo,rule,title]));
 assert.throws(()=>m.setBackgroundLayers(project,p,[{scope:'master',id:'title'}]));
 console.log('PASS: legacy declared layers, composite tiles, explicit page/master assignments, original/replace/restore, PDF, independent pages and ordinary objects');
+// A full-page data-bound school image must be explicitly assignable, not
+// silently hidden on every existing template. Legacy school-object aliases
+// work too, and ordinary semantic text remains outside the background picker.
+const semantic=mk('school-photo','semantic-object','school-building',{layoutPreset:'image-only',showTitle:false,showCaption:false});
+const alias=mk('legacy-school-photo','school-object','school-image',{layoutPreset:'image-top'});
+const textCard=mk('motto','semantic-object','school-motto',{layoutPreset:'image-top',showTitle:true});
+project.book.elementsByPage.p.push(semantic,alias,textCard);
+const visual=m.backgroundLayerChoices(project,p);
+for(const id of ['school-photo','legacy-school-photo'])assert.equal(visual.find(x=>x.id===id).assigned,false,id);
+assert.ok(!visual.some(x=>x.id==='motto'));
+assert.equal(m.setBackgroundLayers(project,p,[{scope:'page',id:'school-photo'},{scope:'page',id:'legacy-school-photo'}]),true);
+assert.ok(visible(p).includes('school-photo'));
+m.setPageBackground(project,[p],{mode:'color',color:'#ffffff'});
+assert.ok(!visible(p).includes('school-photo')&&!visible(p).includes('legacy-school-photo'));
+assert.ok(visible(p).includes('motto'));
+m.setPageBackground(project,[p],{mode:'image',color:'#ffffff'},{id:'art',src:'data:image/png;base64,AA==',width:3000,height:2000});
+assert.ok(!visible(p).includes('school-photo'));
+m.setPageBackground(project,[p],{mode:'original'});
+assert.ok(visible(p).includes('school-photo')&&visible(p).includes('legacy-school-photo'));
+console.log('PASS: data-bound semantic image designation, legacy alias, ordinary school data and restore');

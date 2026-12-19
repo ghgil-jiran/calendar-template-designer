@@ -1747,7 +1747,7 @@ function openPageBackgroundEditor(){
  const originalMode=model.backgroundMode(page);
  const layers=model.backgroundLayerChoices(initial,page);
  const assignedCount=layers.filter(layer=>layer.assigned).length;
- const visualName={image:'이미지','image-frame':'사진 프레임',shape:'도형',vector:'벡터',group:'그룹'};
+ const visualName={image:'이미지','image-frame':'사진 프레임',shape:'도형',vector:'벡터',group:'그룹',frame:'사진 프레임','semantic-object':'데이터 연결 이미지','school-object':'데이터 연결 이미지'};
  const assets=(project.template.resources?.assets||[]).filter(a=>a?.src&&a.kind==='image'&&['editor-page-background','editor-monthly-photo'].includes(a.origin));
  const initialAsset=window.ACDLProjectAssetResolver.asset(project,settings.assetId)||null;
  let asset=initialAsset,busy=false;
