@@ -104,6 +104,11 @@
   ['세로 구분선',['ColumnDividerEnabled','ColumnDividerColor','ColumnDividerMm','ColumnDividerOpacity','ColumnDividerStyle']],
   ['가로 구분선',['RowDividerEnabled','RowDividerColor','RowDividerMm','RowDividerOpacity','RowDividerStyle']],
  ];
+ // Tracking is shared by both render paths. For list-only poster profiles
+ // expose the same canonical input with the other list typography settings.
+ function wallTrackingGroup(profile,placement){
+  return ['E','F'].includes(profile)&&placement==='list'?'월별 일정 목록':'날짜 칸 일정·부가정보';
+ }
  function mountWall(inspector,content,design){
   const scope=design.querySelector('#wallMonthScope'),common=design.querySelector('#wallCommonFields');
   if(!scope||!common)return false;
@@ -159,11 +164,15 @@
    if(geometry)top.append(make('p','hint',geometry.textContent));
    area.append(top);panel.append(area);areas.push(area);return area;
   };
-  const c=setup(content),d=setup(design);
+  const c=setup(content),d=setup(design),designBodies=new Map();
+  let tracking;
   const addGroup=(area,title,keys,details=false,cards=false)=>{
    const group=make(details?'details':'section','wall-property-group'),body=make('div','wall-property-body');
    group.append(make(details?'summary':'h4','wall-property-heading',title),body);
-   for(const key of keys)field(prefix+key,body);
+   for(const key of keys){
+    const copy=field(prefix+key,body);
+    if(area===d&&key==='scheduleTracking')tracking=copy;
+   }
    if(cards){
     const copy=mirrorCards(host.querySelector('.schedule-style-options'),design,refreshers);
     if(copy)body.append(copy);
@@ -172,6 +181,7 @@
    if(!body.children.length)return;
    if(details&&title===(cellCommon&&!local?'날짜 칸 일정·부가정보':'공통 글꼴'))group.open=true;
    area.append(group);
+   if(area===d)designBodies.set(title,body);
    refreshers.push(()=>{group.hidden=![...body.children].some(el=>!el.hidden);});
   };
   for(const [title,keys,cards] of wallContentGroups)addGroup(c,title,keys,false,!!cards);
@@ -212,7 +222,11 @@
   // Fail open if a future nonstandard editor control cannot be mirrored.
   if(!other.some(el=>!covered.has(el)))source.classList.add('wall-authoring-source');
   for(const empty of content.querySelectorAll('.inspector-tab-empty'))empty.hidden=true;
-  const sync=()=>{for(const refresh of refreshers)refresh();};
+  const sync=()=>{
+   const target=designBodies.get(wallTrackingGroup(source.dataset.wallProfile,host.querySelector('#'+prefix+'schedulePlacement')?.value));
+   if(tracking&&target&&tracking.parentElement!==target)target.append(tracking);
+   for(const refresh of refreshers)refresh();
+  };
   let pending=false;
   const queued=()=>{if(pending)return;pending=true;queueMicrotask(()=>{pending=false;if(content.isConnected)sync();});};
   source.addEventListener('input',queued);source.addEventListener('change',queued);source.addEventListener('click',queued);
@@ -296,7 +310,7 @@
   content._propertyObserver=observer;
   sync();
  }
- root.ACDLInspectorPropertyTabs={mount,available,forwardValue,guideText,relocatedOnly,deskGroups,objectGroups,wallGroups,wallContentGroups,wallDesignGroups};
+ root.ACDLInspectorPropertyTabs={mount,available,forwardValue,guideText,relocatedOnly,deskGroups,objectGroups,wallGroups,wallContentGroups,wallDesignGroups,wallTrackingGroup};
  if(typeof renderInspector!=='function')return;
  const previous=renderInspector;
  let observer;

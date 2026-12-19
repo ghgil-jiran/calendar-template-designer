@@ -84,3 +84,14 @@ test('wall scope preserves original per-page, per-month and both-page actions',(
  assert.match(src,/observer.observe\(source,/);
  assert.match(src,/other.some\(el=>!covered.has\(el\)\)/);
 });
+
+test('list-only E and F expose tracking under list typography, preserving G and mixed placement',()=>{
+ for(const profile of ['E','F']){
+  assert.equal(api.wallTrackingGroup(profile,'list'),'월별 일정 목록');
+  for(const placement of ['cells','both'])assert.equal(api.wallTrackingGroup(profile,placement),'날짜 칸 일정·부가정보');
+ }
+ for(const profile of ['G','B',undefined])for(const placement of ['list','cells','both'])assert.equal(api.wallTrackingGroup(profile,placement),'날짜 칸 일정·부가정보');
+ const src=read('features/inspector-property-tabs.js');
+ assert.match(src,/tracking\.parentElement!==target\)target\.append\(tracking\)/);
+ assert.match(src,/host\.querySelector\('#'\+prefix\+'schedulePlacement'\)/);
+});
