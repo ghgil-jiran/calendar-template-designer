@@ -63,19 +63,28 @@
   const [fontPt,height]=peak<=3?[9,13]:peak===4?[8,11]:[7,10];
   return {autoSchedulePt:fontPt,autoScheduleHeight:height};
  }
- function resolve(element,project,month){const flags=Object.fromEntries(['includeSchoolEvents','includeHolidays','includeAnniversaries','includeSolarTerms','includeLunar'].filter(k=>typeof project?.settings?.calendarData?.[k]==='boolean').map(k=>[k,project.settings.calendarData[k]]));const v=normalize({...project?.template?.calendarTypeSnapshot?.definition?.wallCalendarDefaults,...(element?.posterShowList===false?{schedulePlacement:'cells',referencePlacement:'cells'}:{}),...element?.wallCalendarSettings,...monthStyle(element,month,project),...flags});if(flags.includeHolidays===undefined&&v.scheduleHolidays!==undefined)v.includeHolidays=v.scheduleHolidays;
+ function resolve(element,project,month){const flags=Object.fromEntries(['includeSchoolEvents','includeHolidays','includeAnniversaries','includeSolarTerms','includeLunar'].filter(k=>typeof project?.settings?.calendarData?.[k]==='boolean').map(k=>[k,project.settings.calendarData[k]]));const inherited={...project?.template?.calendarTypeSnapshot?.definition?.wallCalendarDefaults,...(element?.posterShowList===false?{schedulePlacement:'cells',referencePlacement:'cells'}:{}),...element?.wallCalendarSettings},local=monthStyle(element,month,project),v=normalize({...inherited,...local,...flags});if(flags.includeHolidays===undefined&&v.scheduleHolidays!==undefined)v.includeHolidays=v.scheduleHolidays;
  if(project?.mode==='calendar-workspace'&&Number(element?.monthCount)===6&&project.book?.pageInstances?.length===2&&v.schedulePlacement==='cells'){
   v.referencePlacement='cells';
   const layout=project.template.masters?.calendar?.calendarLayout?.annotations?.layout;
   if(['basic-1','basic-2','below','beside'].includes(layout))v.referenceLayout=layout;
  }
- return {...v,...cellScheduleDefaults(element,project,v)};}
+ // A sparse legacy month eventPt was an explicit cell-size override. Old full
+ // snapshots also copied the inherited default; do not turn that copied value
+ // into a new manual override. Keep raw storage intact and isolate the cell
+ // value from the customer list's separate schedulePt interpretation.
+ const legacy=typeof local.eventPt==='number'&&Number.isFinite(local.eventPt)&&
+  (local.schemaVersion!==schemaVersion||local.eventPt!==normalize(inherited).eventPt);
+ const manualCellSchedulePt=v.schedulePlacement!=='list'&&legacy&&typeof local.schedulePt!=='number'?v.eventPt:v.schedulePt;
+ return {...v,...cellScheduleDefaults(element,project,v),manualCellSchedulePt};}
+ function cellSchedulePt(v){return v.manualCellSchedulePt??v.schedulePt??v.autoSchedulePt??v.eventPt;}
  function geometry(project,element,value=resolve(element,project)){const width=Number(project.productType.pageSize.width)*Number(element.width)/100,height=Number(project.productType.pageSize.height)*Number(element.height)/100,columns=Math.max(1,Number(element.columns)||3),rows=Math.ceil((Number(element.monthCount)||12)/columns),monthWidth=(width-(columns-1)*(value.columnGapMm??value.gapMm))/columns,monthHeight=(height-(rows-1)*(value.rowGapMm??value.gapMm))/rows;return {width,height,columns,rows,monthWidth,monthHeight,dayWidth:(monthWidth-2*value.paddingMm)*(value.listPosition==='right'&&(value.schedulePlacement!=='cells'||value.referencePlacement==='list')?1-value.listWidthPercent/100:1)/7,gridHeight:(monthHeight-2*value.paddingMm)*(value.listPosition==='right'||value.schedulePlacement==='cells'&&value.referencePlacement!=='list'?1:1-value.listPercent/100)-value.titlePt*25.4/72*1.25-(value.showWeekdays?value.weekdayPt*25.4/72*1.5:0)};}
  function apply(project,item,settings,{month=null,allPages=false,columns=null,startMonth=null,resetMonths=false,changedSettings=null}={}){const value=normalize(settings),targets=allPages?[...Object.values(project.template.masterElements||{}),...Object.values(project.book.elementsByPage||{})].flat().filter(e=>e.academicPoster):[item];for(const target of targets){if(month){const {gapMm,columnGapMm,rowGapMm,columnDividerMm,columnDividerColor,columnDividerOpacity,columnDividerStyle,columnDividerEnabled,rowDividerMm,rowDividerColor,rowDividerOpacity,rowDividerStyle,rowDividerEnabled,...local}=value;target.wallMonthOverrides||={};const key=String(month), overrides=target.wallMonthOverrides;
  if(changedSettings===null)overrides[key]=structuredClone(local);
  else{
   const next={...overrides[key]};
   for(const setting of changedSettings){
+   if(setting==='schedulePt')delete next.eventPt; // explicit edit/clear supersedes the legacy alias for this month
    if(Object.hasOwn(local,setting)&&local[setting]!==undefined)next[setting]=structuredClone(local[setting]);
    else delete next[setting];
   }
@@ -276,12 +285,12 @@ minimal:{listPosition:'bottom',gridStyle:'none',schedulePlacement:'list',referen
  const scheduleHeight=v.scheduleBarHeight??v.autoScheduleHeight;
  const cellLineHeight=displayMode==='text'&&scheduleHeight?cw(scheduleHeight*25.4/96):1.25;
  const bullet=v.scheduleBullet?'• ':'';
- const cellPt=v.schedulePt??v.autoSchedulePt??v.eventPt,listPt=Math.max(5,(project.mode==='calendar-workspace'?v.schedulePt:undefined)??v.listPt);
+ const cellPt=cellSchedulePt(v),listPt=Math.max(5,(project.mode==='calendar-workspace'?v.schedulePt:undefined)??v.listPt);
  const textCells=displayMode==='text'&&v.schedulePlacement!=='list';
  const useBars=(displayMode==='legacy'?!splitWeeks&&v.rangeMode==='bars':displayMode!=='text')&&v.includeSchoolEvents&&v.schedulePlacement!=='list',rangeEvents=month.items.filter(e=>!e.reference&&e.category!=='holiday'&&(displayMode==='bar'||displayMode==='line'||e.endDate>e.startDate)).map((e,i)=>({...e,id:e.id||'wall-range-'+i}));
  let rangeLayout={segments:[],hiddenByDate:{}};
  if(useBars&&rangeEvents.length){if(!root.ACDLCalendarDomain?.buildCalendarScheduleLanes||!root.ACDLSharedSchedule?.monthSchedule)throw Error('공통 기간 일정 모듈을 불러오지 못했습니다.');rangeLayout=root.ACDLSharedSchedule.monthSchedule(root.ACDLCalendarDomain.buildCalendarScheduleLanes(month.year,month.month,rangeEvents,project.settings.weekStart||'sunday',month.rows,v.autoSchedulePt?Infinity:undefined),{labelMode:v.rangeLabelMode},v.autoSchedulePt?Infinity:4);}
- const barMm=v.autoScheduleHeight&&v.schedulePt==null?scheduleHeight*25.4/96:Math.max(cellPt*25.4/72*1.35+.6,(scheduleHeight??0)*25.4/96),barGap=.5;
+ const barMm=v.autoScheduleHeight&&v.manualCellSchedulePt==null?scheduleHeight*25.4/96:Math.max(cellPt*25.4/72*1.35+.6,(scheduleHeight??0)*25.4/96),barGap=.5;
  const rowBottom=(row,col)=>splitWeeks?(row===4&&month.days[35+col]?.month===month.month?90:Math.min(100,(row+1)*20)):(row+1)/month.rows*100;
  const reserved=(row,col)=>Math.max(0,...rangeLayout.segments.filter(seg=>seg.row===row&&(!splitWeeks||col>=seg.startCol&&col<seg.startCol+seg.span)).map(seg=>seg.lane+1))*(barMm+barGap);
  const bars=rangeLayout.segments.map(seg=>{
@@ -376,5 +385,5 @@ minimal:{listPosition:'bottom',gridStyle:'none',schedulePlacement:'list',referen
  }
  function inspect(scope){fit(scope);const hidden=[...(scope?.querySelectorAll?.('[data-wall-hidden-ranges]')||[])].map(n=>({month:n.closest('[data-poster-month]')?.dataset.posterMonth,region:'range',date:null,width:n.clientWidth,height:n.clientHeight,contentWidth:n.scrollWidth,contentHeight:n.scrollHeight}));return hidden.concat([...(scope?.querySelectorAll?.('[data-wall-region]')||[])].filter(n=>{const scrollOverflow=n.scrollHeight>n.clientHeight+2||n.scrollWidth>n.clientWidth+2;const inkFits=n.hasAttribute?.('data-wall-date-only')&&(scrollOverflow||n.hasAttribute('data-wall-split-date'))?dateInkFits(n):null;const overflow=inkFits===null?scrollOverflow:!inkFits;n.dataset.wallOverflow=String(overflow);return overflow;}).map(n=>({month:n.closest('[data-poster-month]')?.dataset.posterMonth,region:n.dataset.wallRegion,date:n.dataset.posterDate||null,width:n.clientWidth,height:n.clientHeight,contentWidth:n.scrollWidth,contentHeight:n.scrollHeight})));}
  function assertFits(scope){const issues=inspect(scope);if(issues.length){const details=issues.slice(0,8).map(i=>(i.date||i.month||'월 미상')+' '+({day:'날짜 칸',list:'일정 목록',month:'월력',range:'기간 일정'}[i.region]||i.region)+' ['+i.width+'×'+i.height+'px / 내용 '+i.contentWidth+'×'+i.contentHeight+'px]').join('; ');throw Error('벽보형 인쇄 공간 부족: '+details+(issues.length>8?' 외 '+(issues.length-8)+'건':'')+'. 전체 월력 개체에서 공간을 조정해 주세요.');}return issues;}
- root.ACDLWallCalendar=Object.freeze({schemaVersion,fontBounds,defaults,sampleType,isGCommonSetting:key=>gCommonOnly.has(key),normalize,resolve,geometry,apply,validateCustomer,customerKeys,render,inspect,assertFits,fit,allocateMonthSpace,onePageStyles,presets,preset,presetName});
+ root.ACDLWallCalendar=Object.freeze({schemaVersion,fontBounds,defaults,sampleType,isGCommonSetting:key=>gCommonOnly.has(key),normalize,resolve,cellSchedulePt,geometry,apply,validateCustomer,customerKeys,render,inspect,assertFits,fit,allocateMonthSpace,onePageStyles,presets,preset,presetName});
 })(globalThis);
