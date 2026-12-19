@@ -9,6 +9,8 @@
   'calendar.year':'연도','calendar.currentMonth':'월 표시','calendar.month':'월 표시',
   'school.name':'학교명','school.englishName':'영문 학교명','school.slogan':'학교 슬로건',
   'school.address':'학교 주소','school.contacts':'학교 연락처','school.website':'학교 홈페이지',
+  'school.contacts.academic.phone':'교무실 연락처','school.contacts.admin.phone':'행정실 연락처',
+  'school.profile.tree.name':'교목명','school.profile.flower.name':'교화명',
   'school.profile.logo':'교표','school.profile.building':'학교 전경','school.profile.flower':'교화',
   'school.profile.tree':'교목','school.profile.song':'교가','school.profile.motto':'교훈',
   'school.profile.flower.description':'교화 설명','school.profile.tree.description':'교목 설명',
