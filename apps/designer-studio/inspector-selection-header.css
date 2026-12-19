@@ -1,0 +1,17 @@
+/* The inspector heading replaces the separate two-line summary. */
+.workspace>.right .inspector-selection-header {
+  display:flex; align-items:center; gap:6px; min-width:0;
+  white-space:nowrap; overflow:hidden; min-height:36px;
+}
+.inspector-selection-header .inspector-selection-name {
+  flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis;
+}
+.inspector-selection-header .inspector-selection-tag {
+  flex:0 0 auto; font-size:11px; font-weight:600; line-height:1.4;
+  padding:2px 6px; border-radius:999px; border:1px solid var(--acds-border);
+  color:var(--acds-text-muted);
+}
+.inspector-selection-header .inspector-selection-tag[data-value="연결"],
+.inspector-selection-header .inspector-selection-tag[data-value="공통"] {
+  color:var(--acds-text-strong); background:var(--acds-surface);
+}

@@ -62,7 +62,8 @@ test('the reorganized workspace completes insertion scope, search and inspector 
   assert.match(html, /const filterObjects=/);
   assert.match(html, /\[\['data','데이터'\],\['permission','권한'\]\]/);
   assert.match(html, /target\.permissions=\{\.\.\.\(target\.permissions\|\|\{\}\)/);
-  assert.match(html, /id="inspectorSelectionSummary"/);
+  assert.match(html, /id="inspectorPanelTitle"/);
+  assert.doesNotMatch(html, /id="inspectorSelectionSummary"/);
 });
 
 test('current-page editing shadows a Master object without mutating other pages', () => {
@@ -74,7 +75,7 @@ test('current-page editing shadows a Master object without mutating other pages'
   assert.match(html, /ensureCurrentPageEditTarget\(item\.id,"master",\{explicit:true\}\)/);
   assert.match(html, /function changeElement\(fn\)\{snapshot\(\);const target=ensureCurrentPageEditTarget\(\)/);
   assert.match(html, /function applyGraphicInspector\(action\)\{snapshot\(\);const target=ensureCurrentPageEditTarget\(\)/);
-  assert.match(html, /같은 Master 전체/);
+  assert.match(html, /같은 Master를 사용하는/);
 });
 
 test('print memo rules are independent opaque fills instead of a repeating gradient', () => {
