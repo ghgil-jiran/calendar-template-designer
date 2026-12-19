@@ -79,6 +79,139 @@
   };
   refreshers.push(sync);sync();return copy;
  }
+ // Poster annual calendars retain their original common/month forms and handlers.
+ // Only one editing scope is presented. The canonical DOM stays in its original
+ // position so policy restrictions, dirty signatures and save validation still run.
+ const wallContentGroups=[
+  ['연력 전체 스타일',['StylePreset']],
+  ['월 제목 형식',['monthFormat','titleStyle']],
+  ['요일 표시',['showWeekdays','weekdayFormat']],
+  ['날짜 격자',['gridStyle']],
+  ['일정·부가정보 구성',['schedulePlacement','referencePlacement','listPosition','referenceLayout']],
+  ['날짜 칸 일정 표시',['rangeMode','rangeLabelMode'],'cards'],
+  ['월별 일정 목록',['listLayout','listGrouping']],
+  ['표시할 정보',['includeSchoolEvents','includeHolidays','includeAnniversaries','includeSolarTerms','includeLunar']],
+ ];
+ const wallDesignGroups=[
+  ['공통 글꼴',['fontFamily']],
+  ['월 제목',['titlePt','titleFontFamily','titleColorMode','titleColor','titleNumberFontFamily','titleNumberPt','titleNumberColorMode','titleNumberColor','titleEnglishFontFamily','titleEnglishPt','titleEnglishColorMode','titleEnglishColor','titleYearFontFamily','titleYearPt','titleYearColorMode','titleYearColor']],
+  ['요일',['weekdayPt','weekdayFontFamily','weekdayColorMode','weekdayColor','weekdayBackgroundColorMode','weekdayBackgroundColor']],
+  ['날짜',['datePt','dateAlign','dateColor','sunday','saturday']],
+  ['격자·여백',['gridColorMode','gridColor','lineMm','paddingMm']],
+  ['날짜 칸 일정·부가정보',['cellAutoFit','eventPt','scheduleBarHeight','cellScheduleBullet','scheduleRangeEachDay','scheduleJoinText','scheduleTracking','referencePt']],
+  ['월별 일정 목록',['listAutoFit','listFontFamily','listPt','listLineHeight','listPaddingTop','listPaddingRight','listPaddingBottom','listPaddingLeft','listPercent','listWidthPercent','listColumnColors','scheduleBullet','listHolidays']],
+  ['월력 배열·간격',['Columns','columnGapMm','rowGapMm']],
+  ['세로 구분선',['ColumnDividerEnabled','ColumnDividerColor','ColumnDividerMm','ColumnDividerOpacity','ColumnDividerStyle']],
+  ['가로 구분선',['RowDividerEnabled','RowDividerColor','RowDividerMm','RowDividerOpacity','RowDividerStyle']],
+ ];
+ function mountWall(inspector,content,design){
+  const scope=design.querySelector('#wallMonthScope'),common=design.querySelector('#wallCommonFields');
+  if(!scope||!common)return false;
+  const source=common.closest('.section'),month=design.querySelector('#wallMonthFields');
+  if(!source||!source.contains(scope))return false;
+  const local=!!(scope.value&&month),host=local?month:common,prefix=local?'wallMonth':'wall';
+  const original=design.querySelector('#'+prefix+'Apply');
+  if(!original)return false;
+  const refreshers=[],covered=new Set(),areas=[];
+  const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt)el.textContent=txt;return el;};
+  const field=(id,container)=>{
+   const from=design.querySelector('#'+id);
+   const copy=cloneField(from,design,refreshers,{mirror:true});
+   if(copy){
+    covered.add(from);copy.classList.add('wall-property-field');container.append(copy);
+    if(id!== 'wallMonthScope'){
+     const a=[...from.closest('label').childNodes].find(n=>n.nodeType===3),b=[...copy.childNodes].find(n=>n.nodeType===3);
+     if(a&&b)refreshers.push(()=>{if(a.textContent!==b.textContent)b.textContent=a.textContent;});
+    }
+   }
+   return copy;
+  };
+  const note=(id,container)=>{
+   const from=design.querySelector('#'+id);
+   if(!from)return;
+   const copy=make('p','hint wall-property-note');copy.setAttribute('role','status');container.append(copy);
+   refreshers.push(()=>{if(copy.textContent!==from.textContent)copy.textContent=from.textContent;copy.hidden=!from.textContent||!available(from,design);});
+  };
+  const action=(id,container)=>{
+   const from=design.querySelector('#'+id);
+   if(!from)return;
+   const copy=make('button',from.className,from.textContent);
+   copy.type='button';container.append(copy);
+   refreshers.push(()=>{copy.disabled=from.disabled;copy.hidden=!available(from,design);});
+   copy.onclick=()=>from.click();return copy;
+  };
+  const setup=(panel)=>{
+   const area=make('div','wall-property-area'),top=make('section','wall-property-scope');
+   const label=field('wallMonthScope',top);
+   if(label){
+    const select=label.querySelector('select');
+    if(select?.options[0])select.options[0].textContent='전체 월 공통 설정';
+    const caption=[...label.childNodes].find(n=>n.nodeType===3);if(caption)caption.textContent='설정 범위';
+   }
+   const geometry=source.querySelector(':scope > p.hint');
+   if(geometry)top.append(make('p','hint',geometry.textContent));
+   area.append(top);panel.append(area);areas.push(area);return area;
+  };
+  const c=setup(content),d=setup(design);
+  const addGroup=(area,title,keys,details=false,cards=false)=>{
+   const group=make(details?'details':'section','wall-property-group'),body=make('div','wall-property-body');
+   group.append(make(details?'summary':'h4','wall-property-heading',title),body);
+   for(const key of keys)field(prefix+key,body);
+   if(cards){
+    const copy=mirrorCards(host.querySelector('.schedule-style-options'),design,refreshers);
+    if(copy)body.append(copy);
+   }
+   if(title==='날짜 칸 일정·부가정보')note(prefix+'SizeHint',body);
+   if(!body.children.length)return;
+   if(details&&title==='공통 글꼴')group.open=true;
+   area.append(group);
+   refreshers.push(()=>{group.hidden=![...body.children].some(el=>!el.hidden);});
+  };
+  for(const [title,keys,cards] of wallContentGroups)addGroup(c,title,keys,false,!!cards);
+  for(const [title,keys] of wallDesignGroups)addGroup(d,title,keys,true);
+  // Future fields automatically remain reachable rather than silently disappearing.
+  const sharing=new Set(['wallAllPages','wallResetMonths']);
+  const other=[...host.querySelectorAll('input:not([type="hidden"]),select,textarea')].filter(el=>!covered.has(el)&&!sharing.has(el.id)&&el.id!==prefix+'scheduleDisplayMode');
+  if(other.length)addGroup(d,'기타 설정',other.filter(el=>el.id.startsWith(prefix)).map(el=>el.id.slice(prefix.length)),true);
+  for(const area of areas){
+   const footer=make('section','wall-property-footer');
+   note(prefix+'SmallTypeHint',footer);
+   if(!local){
+    field('wallAllPages',footer);field('wallResetMonths',footer);
+    note('wallOverrideNotice',footer);
+   }else action('wallResetMonth',footer);
+   action('wallCheck',footer);note('wallStatus',footer);
+   const save=action(prefix+'Apply',footer);
+   if(save){
+    save.classList.add('property-apply');
+    save.onclick=()=>{
+     if(original.disabled)return;
+     original.click();
+     if(!original.isConnected)return;
+     const invalid=host.querySelector('.inspector-field-error');
+     if(!invalid)return;
+     for(const target of areas){
+      const proxy=[...target.querySelectorAll('.property-proxy')].find(el=>el._propertySource===invalid);
+      if(!proxy)continue;
+      inspector.querySelector('[data-tab="'+(target===c?'content':'design')+'"]')?.click();
+      const detail=proxy.closest('details');if(detail)detail.open=true;
+      proxy.focus();break;
+     }
+    };
+   }
+   area.append(footer);
+  }
+  // Fail open if a future nonstandard editor control cannot be mirrored.
+  if(!other.some(el=>!covered.has(el)))source.classList.add('wall-authoring-source');
+  for(const empty of content.querySelectorAll('.inspector-tab-empty'))empty.hidden=true;
+  const sync=()=>{for(const refresh of refreshers)refresh();};
+  let pending=false;
+  const queued=()=>{if(pending)return;pending=true;queueMicrotask(()=>{pending=false;if(content.isConnected)sync();});};
+  source.addEventListener('input',queued);source.addEventListener('change',queued);source.addEventListener('click',queued);
+  const observer=new MutationObserver(queued);
+  observer.observe(source,{subtree:true,attributes:true,childList:true,characterData:true,attributeFilter:['disabled','hidden','aria-pressed','aria-checked','class','style']});
+  content._propertyObserver=observer;sync();return true;
+ }
  // Keep the shared editor wording unchanged for UE; only TE has the split tabs.
  function guideText(text){
   return text.replace('스타일 탭에서 양식과 기록 영역을 수정합니다.','콘텐츠에서 양식을 선택하고 개체 설정에서 기록 영역을 수정합니다.')
@@ -107,6 +240,7 @@
    if(!note.childElementCount){const revised=guideText(note.textContent);if(revised!==note.textContent)note.textContent=revised;}
   }
   if(!item&&!options.grid&&!options.monthTitle)return;
+  if(item?.academicPoster&&mountWall(inspector,content,design))return;
   const groups=options.grid?deskGroups:item?.academicPoster?[wallGroups('wall'),wallGroups('wallMonth')]:objectGroups;
   const refreshers=[],mirroredSaves=new Set();
   for(const group of groups){
@@ -154,7 +288,7 @@
   content._propertyObserver=observer;
   sync();
  }
- root.ACDLInspectorPropertyTabs={mount,available,forwardValue,guideText,relocatedOnly,deskGroups,objectGroups,wallGroups};
+ root.ACDLInspectorPropertyTabs={mount,available,forwardValue,guideText,relocatedOnly,deskGroups,objectGroups,wallGroups,wallContentGroups,wallDesignGroups};
  if(typeof renderInspector!=='function')return;
  const previous=renderInspector;
  let observer;

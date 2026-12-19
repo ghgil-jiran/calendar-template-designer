@@ -66,3 +66,21 @@ test('only fully relocated groups are hidden; conditional and independent fields
  assert.equal(api.relocatedOnly([save,toggle],mirror),false);
  assert.equal(api.relocatedOnly([moved,ctl()],mirror),false);
 });
+
+test('poster presentation splits format choices from every existing property family',()=>{
+ const c=api.wallContentGroups.flatMap(g=>g[1]),d=api.wallDesignGroups.flatMap(g=>g[1]),all=[...c,...d];
+ assert.equal(new Set(all).size,all.length);
+ for(const key of ['StylePreset','monthFormat','titleStyle','showWeekdays','weekdayFormat','gridStyle','schedulePlacement','referencePlacement','listPosition','listLayout','listGrouping','referenceLayout','rangeMode','rangeLabelMode','includeSchoolEvents','includeHolidays','includeAnniversaries','includeSolarTerms','includeLunar'])assert.ok(c.includes(key),key);
+ for(const key of ['fontFamily','datePt','dateAlign','dateColor','sunday','saturday','titlePt','weekdayPt','referencePt','eventPt','scheduleBarHeight','scheduleTracking','cellAutoFit','listAutoFit','listPt','listLineHeight','listPercent','listWidthPercent','Columns','columnGapMm','rowGapMm','gridColorMode','gridColor','lineMm','paddingMm','cellScheduleBullet','scheduleBullet','listHolidays','listColumnColors','scheduleRangeEachDay','scheduleJoinText'])assert.ok(d.includes(key),key);
+ for(const part of ['Number','English','Year'])for(const suffix of ['FontFamily','Pt','ColorMode','Color'])assert.ok(d.includes('title'+part+suffix));
+ for(const axis of ['Column','Row'])for(const suffix of ['Enabled','Color','Mm','Opacity','Style'])assert.ok(d.includes(axis+'Divider'+suffix));
+ for(const side of ['Top','Right','Bottom','Left'])assert.ok(d.includes('listPadding'+side));
+});
+test('wall scope preserves original per-page, per-month and both-page actions',()=>{
+ const src=read('features/inspector-property-tabs.js');
+ assert.match(src,/local=!!\(scope.value&&month\),host=local\?month:common/);
+ assert.match(src,/field\('wallAllPages',footer\);field\('wallResetMonths',footer\)/);
+ for(const id of ['wallCheck','wallResetMonth','wallOverrideNotice','wallMonthScope'])assert.ok(src.includes(id));
+ assert.match(src,/observer.observe\(source,/);
+ assert.match(src,/other.some\(el=>!covered.has\(el\)\)/);
+});
