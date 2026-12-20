@@ -58,7 +58,40 @@
     if(s.dateFitPercent!=null)vars['--calendar-date-fit']=s.dateFitPercent/100;
     return vars;
   }
-  const api = Object.freeze({ version, resolve, normalizeAppearance, appearanceVariables });
+  // Measure the actual face, not the character count. Use a reference size so
+  // the CSS container units continue to respond to drag/resize without JS.
+  function watermarkInkWidth(metrics, referenceSize=100){
+    const advance=metrics.width;
+    const left=Number.isFinite(metrics.actualBoundingBoxLeft)?metrics.actualBoundingBoxLeft:0;
+    const right=Number.isFinite(metrics.actualBoundingBoxRight)?metrics.actualBoundingBoxRight:advance;
+    return Math.max(advance,2*(left+advance/2),2*(right-advance/2))/referenceSize;
+  }
+  function fitEnglishWatermark(surface){
+    const calendar=surface?.querySelector('.grid-number-led-english .calendar[data-month-english]');
+    if(!calendar)return;
+    const doc=calendar.ownerDocument, view=doc.defaultView;
+    const ctx=doc.createElement('canvas').getContext('2d');
+    if(!ctx||!view)return;
+    const label=calendar.dataset.monthEnglish;
+    if(!label)return;
+    function measure(){
+      const style=view.getComputedStyle(calendar,'::before');
+      const font=style.fontWeight+' 100px '+style.fontFamily;
+      ctx.font=font;
+      const width=watermarkInkWidth(ctx.measureText(label));
+      if(Number.isFinite(width)&&width>0)calendar.style.setProperty('--calendar-watermark-ink-width',String(width));
+      return font;
+    }
+    const font=measure();
+    // Rendering may happen before web fonts finish loading or theme styles
+    // are applied. Re-measure without changing any persisted appearance values.
+    view.requestAnimationFrame(()=>{if(calendar.isConnected)measure();});
+    if(doc.fonts){
+      doc.fonts.load(font,label).then(()=>{if(calendar.isConnected)measure();}).catch(()=>{});
+      doc.fonts.ready.then(()=>{if(calendar.isConnected)measure();});
+    }
+  }
+  const api = Object.freeze({ version, resolve, normalizeAppearance, appearanceVariables, watermarkInkWidth, fitEnglishWatermark });
   root.ACDLSharedGridPresentation = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

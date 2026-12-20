@@ -1149,6 +1149,7 @@ function renderPage({deferDeskSchedule=false,preserveArtwork=false}={}){
   }
  }
  renderFreeElements(page,samePage);
+ window.ACDLSharedGridPresentation.fitEnglishWatermark(page);
  if(reuseSurface)return;
  if(!deferDeskSchedule){
   const fitSchedule=deskSchedulePageFitter(p);

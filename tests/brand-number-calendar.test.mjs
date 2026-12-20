@@ -36,3 +36,9 @@ test('new grid is opt-in and persisted visual options round trip without replaci
  const legacy=resolveAnnualCalendar({columns:4},{},defaults);
  assert.equal(legacy.months.length,12);assert.equal(legacy.layout,'individual-month-boxes');assert.doesNotMatch(renderAnnualCalendarMarkup(legacy,{}),/annual-number-led/);
 });
+
+test('watermark width honors ink overhang rather than letter count',()=>{
+ assert.equal(grid.watermarkInkWidth({width:500,actualBoundingBoxLeft:0,actualBoundingBoxRight:500}),5);
+ assert.equal(grid.watermarkInkWidth({width:500,actualBoundingBoxLeft:10,actualBoundingBoxRight:520}),5.4);
+ assert.equal(grid.watermarkInkWidth({width:500}),5);
+});

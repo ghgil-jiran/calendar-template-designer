@@ -212,7 +212,10 @@
 .calendar-region.grid-number-led-english .calendar::before{
  content:attr(data-month-english);position:absolute;inset:0;display:grid;place-items:center;
  font-family:var(--calendar-watermark-font,inherit);font-weight:800;line-height:1;
- font-size:min(var(--calendar-watermark-size,46cqh),calc(146cqw / var(--calendar-month-letters,9)));
+ /* Width is based on measured glyph ink; the conservative fallback also
+    avoids overspill before the first font measurement. */
+ font-size:min(var(--calendar-watermark-size,46cqh),calc(96cqw / var(--calendar-watermark-ink-width,calc(var(--calendar-month-letters,9) * 1.2))),94cqh);
+ white-space:nowrap;letter-spacing:normal;overflow:hidden;
  color:var(--calendar-watermark-color,var(--month-primary,currentColor));opacity:var(--calendar-watermark-opacity,.13);pointer-events:none;z-index:-1;
 }
 .calendar-region.grid-number-led-english .calendar>.cell{
