@@ -19,3 +19,10 @@
 .shared-screen-mini-calendar.mini-reference-photo strong>small{font-weight:600}
 
 .shared-screen-mini-calendar .mini-holiday-date{color:var(--mini-sunday,#ef3340)!important}
+
+/* A number-led annual calendar still uses the standard month/date objects. */
+.annual-number-led .year-month-grid{min-width:0}
+.annual-number-led .annual-day{container-type:size;overflow:hidden;line-height:1}
+.annual-number-led .annual-day>span{font-size:min(var(--annual-authored-date-size,36px),79cqw,93cqh);font-weight:700;white-space:nowrap;line-height:1;font-variant-numeric:lining-nums tabular-nums}
+.annual-number-led .annual-day:has(>span:nth-child(2))>span{font-size:min(var(--annual-authored-date-size,36px),34cqw,84cqh)}
+.annual-number-led .year-month-grid>.mh{background:transparent!important;line-height:1.1}

@@ -204,3 +204,34 @@
 .calendar-region.grid-number-led :is(.day-head-row,.calendar-annotations-day .ann-heading){
   padding-block-start:3cqh;
 }
+
+/* Opt-in typography-first grid. Cell-relative sizing follows 5/6 row geometry.
+   The legacy number-led style and authored grid values remain untouched. */
+.calendar-region.grid-number-led-english{container-type:size}
+.calendar-region.grid-number-led-english .calendar{position:relative;isolation:isolate;background:transparent!important;gap:0!important}
+.calendar-region.grid-number-led-english .calendar::before{
+ content:attr(data-month-english);position:absolute;inset:0;display:grid;place-items:center;
+ font-family:var(--calendar-watermark-font,inherit);font-weight:800;line-height:1;
+ font-size:min(var(--calendar-watermark-size,46cqh),calc(146cqw / var(--calendar-month-letters,9)));
+ color:var(--calendar-watermark-color,var(--month-primary,currentColor));opacity:var(--calendar-watermark-opacity,.13);pointer-events:none;z-index:-1;
+}
+.calendar-region.grid-number-led-english .calendar>.cell{
+ background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;text-align:center;
+}
+.calendar-region.grid-number-led-english .calendar>.cell.head{
+ display:flex;align-items:center;justify-content:center;color:var(--calendar-weekday-color,var(--month-primary,currentColor));
+}
+.calendar-region.grid-number-led-english .calendar>.cell:not(.head):not(.mini-host){container-type:size}
+.calendar-region.grid-number-led-english .calendar :is(.day-head-row,.ann-heading){justify-content:center;gap:0;padding:0!important}
+.calendar-region.grid-number-led-english .calendar :is(.day,.calendar-date-number){
+ font-family:var(--calendar-date-font,inherit)!important;font-weight:800;line-height:1!important;
+ font-size:min(var(--calendar-date-size,200px),calc(76cqw * var(--calendar-date-fit,.94)),calc(94cqh * var(--calendar-date-fit,.94)))!important;
+ font-variant-numeric:lining-nums tabular-nums;white-space:nowrap;
+}
+.calendar-region.grid-number-led-english .calendar :is(.day-head-row,.ann-heading):has(.calendar-reference,.ann-reference){
+ flex-wrap:wrap;
+}
+.calendar-region.grid-number-led-english .calendar .cell.compact-pair :is(.day,.calendar-date-number){
+ font-size:min(var(--calendar-date-size,200px),74cqw,42cqh)!important;
+}
+.calendar-region.grid-number-led-english .calendar .day-stack{min-height:0}

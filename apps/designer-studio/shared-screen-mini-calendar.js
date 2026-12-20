@@ -129,7 +129,9 @@
     let startMonth = Number(element?.startMonth || defaults.startMonth || 1);
     if(element?.academicPoster){const absolute=Number(element.posterStartMonth||defaults.startMonth||element.startMonth||1)-1+Number(element.posterMonthOffset||0);baseYear=Number(defaults.year||page?.calendarYear)+Math.floor(absolute/12);startMonth=((absolute%12)+12)%12+1;}
     if (!Number.isInteger(baseYear) || !Number.isInteger(startMonth) || startMonth < 1 || startMonth > 12) return null;
-    const count = Math.max(1, Math.min(12, Number(element?.monthCount || 12)));
+    const relative=element?.periodMode==="three-month"&&!element?.academicPoster;
+    if(relative){const current=new Date(Date.UTC(baseYear,Number(page?.calendarMonth||defaults.startMonth||1)-2,1));baseYear=current.getUTCFullYear();startMonth=current.getUTCMonth()+1;}else if(!element?.academicPoster)baseYear+=Number(element?.yearOffset||0);
+    const count = relative?3:Math.max(1, Math.min(12, Number(element?.monthCount || 12)));
     const layout = ["open-grid","individual-month-boxes","vertical-three-month-groups","horizontal-four-month-groups"].includes(element?.layoutType) ? element.layoutType : "individual-month-boxes";
     const columns = Math.max(1, Math.min(6, Number(element?.columns || 4)));
     const groupSize = layout === "vertical-three-month-groups" ? 3 : layout === "horizontal-four-month-groups" ? 4 : 0;
@@ -141,14 +143,14 @@
         type: "mini-calendar", weekStart: element?.weekStart ?? defaults.weekStart,
         calendarRows: rowMode === "5" || rowMode === "6" ? Number(rowMode) : defaults.calendarRows,
         calendarRowsMode: rowMode === "6" ? "fixed" : rowMode === "adaptive" ? "adaptive" : defaults.calendarRowsMode,
-        sampleFamily: rowMode === "adaptive" ? "desk-6" : defaults.sampleFamily,
+        sampleFamily: rowMode === "adaptive" || element?.style?.annualPresentation==="number-led" ? "desk-6" : defaults.sampleFamily,
       }, { calendarYear: year, calendarMonth: month }, { year, startMonth: month, ...defaults });
       const transition = element?.showTransitionYear !== false && year !== (element?.academicPoster ? Number(defaults.year || page?.calendarYear) : baseYear);
       const names = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
-      const label = element?.monthLabelStyle === "number-en" ? month + " " + names[month - 1] + (transition ? " · " + year : "") : (transition ? year + " " : "") + month + "월";
-      return { year, month, transition, label, rows: mini?.rows ?? 6, cells: mini?.cells ?? [], headers: (element?.sampleFamily ?? defaults.sampleFamily) === "desk-6" ? (mini?.headers ?? []).map(label => label[0]) : (mini?.headers ?? []) };
+      const label = element?.monthLabelStyle === "english-only" ? names[month-1] + ((relative?year!==Number(page?.calendarYear||defaults.year):transition)?" · "+year:"") : element?.monthLabelStyle === "number-en" ? month + " " + names[month - 1] + (transition ? " · " + year : "") : (transition ? year + " " : "") + month + "월";
+      return { year, month, transition, label, current:relative&&index===1, rows: mini?.rows ?? 6, cells: mini?.cells ?? [], headers: (element?.sampleFamily ?? defaults.sampleFamily) === "desk-6" ? (mini?.headers ?? []).map(label => label[0]) : (mini?.headers ?? []) };
     });
-    return { baseYear, startMonth, columns, layout, groupSize, showWeekdayHeader: element?.showWeekdayHeader !== false, months };
+    return { baseYear, startMonth, columns, layout, groupSize, relative, showWeekdayHeader: element?.showWeekdayHeader !== false, months };
   }
   function posterDefaults(element){
     const two=Number(element.monthCount)===6;
@@ -285,7 +287,7 @@
   function renderAnnualCalendarMarkup(annual, element = {}, context = {}) {
     if(annual&&element.academicPoster===true)return renderPosterCalendarMarkup(annual,element,context.project);
     if (!annual) return "";
-    const style=element.style||{},dateSize=Math.max(3,Math.min(36,Number(style.dateSize)||7)),titleSize=Math.max(5,Math.min(40,Number(style.monthLabelSize??style.titleSize)||10)),gridStyle=style.dayGridStyle||"none",line=hex(style.lineColor,"#d8dbe2"),holidayDates=new Set(element.holidayDates||[]),font=escapeText(String(style.fontFamily||"inherit").replace(/[;{}]/g,""));
+    const style=element.style||{},brand=style.annualPresentation==="number-led",dateSize=Math.max(3,Math.min(36,Number(style.dateSize)||(brand?32:7))),titleSize=Math.max(5,Math.min(40,Number(style.monthLabelSize??style.titleSize)||10)),gridStyle=style.dayGridStyle||"none",line=hex(style.lineColor,"#d8dbe2"),holidayDates=new Set(element.holidayDates||[]),font=escapeText(String(style.fontFamily||"inherit").replace(/[;{}]/g,""));
     const unit=value=>Number(style.fontReferenceWidthPx)>0?(value/Number(style.fontReferenceWidthPx)*100)+"cqw":value+"px";
     const fontOverride=value=>value?'font-family:'+escapeText(String(value).replace(/[;{}]/g,""))+';':'';
     const monthFont=fontOverride(style.monthFontFamily),dayFont=fontOverride(style.dateFontFamily);
@@ -307,13 +309,13 @@
       const offset=Math.max(-5,Math.min(5,Number(rule.offset)||0));
       const divider=hasRule?'<span aria-hidden="true" style="display:block;position:relative;top:'+offset+'mm;height:'+measure(rule.width,.3,3)+'mm;background:'+hex(rule.color,"#7f91b5")+'">'+accent+'</span>':'';
       const border=gridStyle==='boxes'?'1px solid '+line:'none',underline=gridStyle==='underline'?'1px solid '+line:'none';
-      let html='<section class="year-month" data-month-key="'+mm.year+'-'+String(mm.month).padStart(2,'0')+'" style="min-height:0;display:flex;flex-direction:column;'+(open?'border:0;border-radius:0;background:transparent;overflow:visible;':'')+'"><strong style="'+(open?'background:transparent;padding:0 0 6px;':'')+monthFont+'font-size:'+unit(titleSize)+';color:'+hex(style.primary,dateColor)+';text-align:'+align(style.titleAlign||'center')+'">'+label+divider+'</strong><div class="year-month-grid" style="min-height:0;flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:'+(gridStyle==='none'?'0':'2px')+';font-size:'+unit(dateSize)+';grid-template-rows:'+(annual.showWeekdayHeader?'auto ':'')+'repeat('+mm.rows+',1fr)">';
-      if(annual.showWeekdayHeader)mm.headers.forEach((name,index)=>{const weekday=element.weekStart==='monday'?(index+1)%7:index;html+='<span class="mh" style="font-size:'+unit(dateSize)+';color:'+(weekday===0?sunday:weekday===6?saturday:hex(style.weekdayColor,dateColor))+'">'+escapeText(name)+'</span>';});
+      let html='<section class="year-month'+(brand?' annual-number-led-month':'')+(mm.current?' annual-current-month':'')+'" data-month-key="'+mm.year+'-'+String(mm.month).padStart(2,'0')+'" style="min-height:0;display:flex;flex-direction:column;'+(brand&&annual.relative&&style.currentMonthEmphasis==="current"&&!mm.current?"opacity:.65;":"")+(open?'border:0;border-radius:0;background:transparent;overflow:visible;':'')+'"><strong style="'+(open?'background:transparent;padding:0 0 6px;':'')+monthFont+'font-size:'+unit(titleSize)+';color:'+hex(style.primary,dateColor)+';text-align:'+align(style.titleAlign||'center')+'">'+label+divider+'</strong><div class="year-month-grid" style="min-height:0;flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:'+(gridStyle==='none'?'0':'2px')+';font-size:'+unit(dateSize)+';'+(brand?'--annual-authored-date-size:'+dateSize+'px;':'')+'grid-template-rows:'+(annual.showWeekdayHeader?'auto ':'')+'repeat('+mm.rows+',1fr)">';
+      if(annual.showWeekdayHeader)mm.headers.forEach((name,index)=>{const weekday=element.weekStart==='monday'?(index+1)%7:index;html+='<span class="mh" style="font-size:'+unit(brand?Math.max(3,Math.min(36,Number(style.weekdaySize)||8)):dateSize)+';'+(brand?fontOverride(style.weekdayFontFamily):"")+'color:'+(weekday===0?sunday:weekday===6?saturday:hex(style.weekdayColor,dateColor))+'">'+escapeText(name)+'</span>';});
       mm.cells.forEach(cell=>html+='<span class="annual-day" style="display:flex;align-items:center;justify-content:center;min-width:0;border:'+border+';border-bottom:'+underline+'">'+day(cell,mm)+(cell.extra?' · '+day(cell.extra,mm):'')+'</span>');
       return html+'</div></section>';
     };
     const grouped=annual.groupSize,columns=grouped?annual.layout==='vertical-three-month-groups'?Math.ceil(annual.months.length/grouped):1:annual.columns;
-    let inner='<div class="year-calendar-object annual-layout-'+annual.layout+'" style="height:100%;display:grid;min-height:0;'+(open?'padding:0;border:0;border-radius:0;background:transparent;':'')+'column-gap:'+unit(Math.max(0,Math.min(100,Number(style.columnGap??8))))+';row-gap:'+unit(Math.max(0,Math.min(100,Number(style.rowGap??8))))+';font-family:'+font+';grid-template-columns:repeat('+columns+',minmax(0,1fr));grid-template-rows:repeat('+(grouped?annual.layout==='vertical-three-month-groups'?1:Math.ceil(annual.months.length/grouped):Math.ceil(annual.months.length/columns))+',minmax(0,1fr))">';
+    let inner='<div class="year-calendar-object annual-layout-'+annual.layout+(brand?' annual-number-led':'')+'" style="height:100%;display:grid;min-height:0;'+(open?'padding:0;border:0;border-radius:0;background:transparent;':'')+'column-gap:'+unit(Math.max(0,Math.min(100,Number(style.columnGap??8))))+';row-gap:'+unit(Math.max(0,Math.min(100,Number(style.rowGap??8))))+';font-family:'+font+';grid-template-columns:repeat('+columns+',minmax(0,1fr));grid-template-rows:repeat('+(grouped?annual.layout==='vertical-three-month-groups'?1:Math.ceil(annual.months.length/grouped):Math.ceil(annual.months.length/columns))+',minmax(0,1fr))">';
     if(grouped)for(let index=0;index<annual.months.length;index+=grouped)inner+='<div class="year-calendar-group" style="display:grid;min-height:0;gap:6px;'+(annual.layout==='vertical-three-month-groups'?'grid-template-rows':'grid-template-columns')+':repeat('+grouped+',minmax(0,1fr))">'+annual.months.slice(index,index+grouped).map(renderMonth).join('')+'</div>';
     else inner+=annual.months.map(renderMonth).join('');
     return inner+'</div>';
