@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import '../apps/designer-studio/shared-screen-mini-calendar.js';
+import '../apps/designer-studio/shared-screen-memo.js';
+import '../apps/designer-studio/page-composition-runtime.js';
+const shared=globalThis.ACDLSharedMiniCalendar;
+const makeProject=(year=2028,items,includeHolidays=true)=>({settings:{year,calendarData:{includeHolidays}},book:{events:[],pageInstances:[],calendarReference:{years:items?{[year]:{public_holiday:{items}}}:{}}}});
+const dateSet=project=>new Set(shared.projectHolidayDates(project));
+const record=(date,name,isHoliday=true)=>({date,name,isHoliday,kind:'public_holiday'});
+test('2028 statutory fallback: fixed, lunar, substitute and overlapping holidays',()=>{
+ const p=makeProject(),dates=dateSet(p);
+ for(const date of ['2028-01-01','2028-01-26','2028-01-27','2028-01-28','2028-03-01','2028-05-01','2028-05-02','2028-05-05','2028-06-06','2028-07-17','2028-08-15','2028-10-02','2028-10-03','2028-10-04','2028-10-05','2028-10-09','2028-12-25'])assert(dates.has(date),date);
+ for(const date of ['2028-01-03','2028-04-12','2028-10-06'])assert(!dates.has(date),date);
+ assert.deepEqual(shared.calendarHolidayItems('2028-10-03').map(x=>x.name).sort(),['개천절','추석'].sort());
+ assert.equal(shared.calendarHolidayItems('2028-10-02')[0].hideLabel,true);
+ assert.equal(shared.calendarHolidayItems('2028-10-05')[0].kind,'substitute_holiday');
+});
+test('2027 weekend rules: Sunday festival substitute, Saturday holiday wins, no Memorial substitute',()=>{
+ const dates=dateSet(makeProject(2027));
+ for(const date of ['2027-02-06','2027-02-07','2027-02-08','2027-02-09','2027-07-17','2027-07-19','2027-10-09','2027-10-11','2027-12-25','2027-12-27'])assert(dates.has(date),date);
+ assert(!dates.has('2027-06-07'));
+});
+test('official records win; partial data retains statutory dates, temporary holidays never guessed',()=>{
+ const p=makeProject(2028,[record('2028-01-01','양력설'),record('2028-04-12','선거일'),record('2028-10-03','개천절')]);
+ const dates=dateSet(p);assert(dates.has('2028-04-12'));assert(dates.has('2028-10-05'));
+ assert.deepEqual(shared.projectHolidayItems(p,2028).filter(x=>x.date==='2028-10-03').map(x=>x.name).sort(),['개천절','추석'].sort());
+ const official=shared.holidayYearItems(2028).map(({source,...x})=>x).concat(record('2028-11-03','임시공휴일'));
+ assert.deepEqual(shared.projectHolidayItems(makeProject(2028,official),2028),official.slice().sort((a,b)=>a.date.localeCompare(b.date)));
+ assert.equal(shared.holidayYearItems(2025).length,1);
+});
+test('annual/three-month/mini/calendar cell/poster/strip/planner share dates and retain settings',()=>{
+ const p=makeProject(2028),snapshot=JSON.stringify(p),page={calendarYear:2028,calendarMonth:1},defaults={year:2028,startMonth:1,calendarRows:6};
+ const annual=shared.resolveAnnualCalendar({startMonth:1,columns:4},page,defaults),html=shared.renderAnnualCalendarMarkup(annual,{}, {project:p});
+ assert.match(html,/data-date="2028-01-01" style="color:#ef3340"/);
+ assert.match(html,/data-date="2028-10-05" style="color:#ef3340"/);
+ const mini=shared.resolveMiniCalendar({},page,defaults);
+ assert.match(shared.renderMiniCalendarMarkup(mini,{project:p}),/class="sat holiday">1<\/span>/);
+ assert.match(shared.renderCellMiniCalendarMarkup(mini,[],p),/class="sun-mini">1<\/span>/);
+ const poster=shared.resolvePosterMonths(annual,{},p);
+ assert(poster[0].visibleHolidayDates.includes('2028-01-01'));
+ assert(poster[9].visibleHolidayDates.includes('2028-10-05'));
+ const strip=globalThis.ACDLPageCompositionRuntime.resolveMonthDateStrip({},page,{...defaults,project:p});
+ assert.equal(strip.cells[0].isHoliday,true);
+ assert.match(globalThis.ACDLPageCompositionRuntime.renderMonthDateStripMarkup(strip),/month-date-cell sun/);
+ assert.deepEqual(globalThis.ACDLSharedMemo.projectHolidayDates(p),shared.projectHolidayDates(p));
+ const hidden=makeProject(2028,undefined,false);assert.deepEqual(shared.projectHolidayDates(hidden),[]);
+ assert.match(shared.renderAnnualCalendarMarkup(annual,{}, {project:hidden}),/data-date="2028-01-01" style="color:#4777bd"/);
+ assert(!shared.resolvePosterMonths(annual,{},hidden)[0].visibleHolidayDates.includes('2028-01-01'));
+ assert.equal(JSON.stringify(p),snapshot);
+ assert.equal(shared.renderAnnualCalendarMarkup(annual,{}, {project:JSON.parse(snapshot)}),html);
+});
+test('authoring reference resolver uses same dates and honors visibility',()=>{
+ const code=readFileSync(new URL('../apps/designer-studio/features/calendar-rendering.js',import.meta.url),'utf8');
+ const project=makeProject();const sandbox={project,window:{ACDLSharedMiniCalendar:shared,ACDLSharedCalendarAnnotations:{lunarItemsForDate:()=>[]}}};vm.createContext(sandbox);
+ vm.runInContext(code,sandbox);
+ assert.equal(sandbox.calendarReferenceForDate('2028-10-05').holidays[0].name,'대체공휴일');
+ project.settings.calendarData.includeHolidays=false;assert.equal(sandbox.calendarReferenceForDate('2028-10-05').holidays.length,0);
+});

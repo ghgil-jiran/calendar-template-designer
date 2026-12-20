@@ -47,11 +47,7 @@
   }
   // A date-based presentation of the existing daily planner, shared by all surfaces.
   function projectHolidayDates(project, { respectVisibility = true } = {}) {
-    if (respectVisibility && project?.settings?.calendarData?.includeHolidays === false) return [];
-    return [...new Set([
-      ...(project?.book?.events || []).filter(e=>e.category === 'holiday').map(e=>e.startDate),
-      ...Object.values(project?.book?.calendarReference?.years || {}).flatMap(year=>(year.public_holiday?.items || []).filter(item=>item.isHoliday !== false).map(item=>item.date))
-    ])].filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(String(date)));
+    return root.ACDLSharedMiniCalendar.projectHolidayDates(project,{respectVisibility});
   }
   function resolveDailyPlan(element, page = {}, defaults = {}) {
     const value = {...(element?.value || {}), ...(element?.runtimeWidget || {}), ...element};

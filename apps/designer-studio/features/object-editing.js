@@ -162,14 +162,14 @@ function monthlyQuoteForPage(p=selectedPage()){ensureMonthlyQuotes();const key=m
 function renderWidgetContent(view,p){
  if(["mini-calendar","mini-calendar-prev","mini-calendar-next"].includes(view.type)){
   const model=window.ACDLSharedMiniCalendar.resolveMiniCalendar({...view,weekStart:project.settings.weekStart,calendarRows:project.settings.calendarRows,calendarRowsMode:project.settings.calendarRowsMode,sampleFamily:project.template?.metadata?.sampleFamily},p,{year:project.settings.year,startMonth:project.settings.startMonth||1});
-  return window.ACDLSharedMiniCalendar.renderMiniCalendarMarkup(model,{style:view.style,monthLabelStyle:view.monthLabelStyle,sampleFamily:project.template?.metadata?.sampleFamily,includeHolidays:project.productType.category==="desk"||project.settings.calendarData?.includeHolidays!==false,holidayDates:window.ACDLSharedMemo.projectHolidayDates(project,{respectVisibility:project.productType.category!=="desk"})});
+  return window.ACDLSharedMiniCalendar.renderMiniCalendarMarkup(model,{style:view.style,monthLabelStyle:view.monthLabelStyle,sampleFamily:project.template?.metadata?.sampleFamily,project,includeHolidays:project.productType.category==="desk"||project.settings.calendarData?.includeHolidays!==false,holidayDates:window.ACDLSharedMemo.projectHolidayDates(project,{respectVisibility:project.productType.category!=="desk"})});
  }
  if(view.type==="year-calendar"){
   const annual=window.ACDLSharedMiniCalendar.resolveAnnualCalendar({...view,...(view.academicPoster?{startMonth:project.settings.startMonth}:{}),weekStart:project.settings.weekStart},p,{year:project.settings.year,startMonth:project.settings.startMonth||1,calendarRows:project.settings.calendarRows,calendarRowsMode:project.settings.calendarRowsMode,sampleFamily:project.template?.metadata?.sampleFamily,weekStart:project.settings.weekStart});
-  return window.ACDLSharedMiniCalendar.renderAnnualCalendarMarkup(annual,{...view,weekStart:project.settings.weekStart,holidayDates:project.settings.calendarData?.includeHolidays===false?[]:[...(project.book.events||[]).filter(e=>e.category==="holiday").map(e=>e.startDate),...Object.values(project.book.calendarReference?.years||{}).flatMap(year=>(year.public_holiday?.items||[]).filter(item=>item.isHoliday!==false).map(item=>item.date))]},{project});
+  return window.ACDLSharedMiniCalendar.renderAnnualCalendarMarkup(annual,{...view,weekStart:project.settings.weekStart,holidayDates:window.ACDLSharedMiniCalendar.projectHolidayDates(project)},{project});
  }
  if(view.type==="month-date-strip"){
-  const strip=window.ACDLPageCompositionRuntime.resolveMonthDateStrip(view,p,{year:project.settings.year,startMonth:project.settings.startMonth||1,holidayDates:project.settings.calendarData?.includeHolidays===false?[]:[...(project.book.events||[]).filter(e=>e.category==="holiday").map(e=>e.startDate),...Object.values(project.book.calendarReference?.years||{}).flatMap(year=>(year.public_holiday?.items||[]).filter(item=>item.isHoliday!==false).map(item=>item.date))]});
+  const strip=window.ACDLPageCompositionRuntime.resolveMonthDateStrip(view,p,{project,year:project.settings.year,startMonth:project.settings.startMonth||1,holidayDates:window.ACDLSharedMiniCalendar.projectHolidayDates(project)});
   if(!strip)return "";
   window.ACDLPageCompositionRuntime.installMonthDateStripStyle();
   return window.ACDLPageCompositionRuntime.renderMonthDateStripMarkup(strip,view.style?.background===false)

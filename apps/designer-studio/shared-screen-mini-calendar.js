@@ -59,13 +59,87 @@
     const number = parts.find(part => part.type === 'day')?.value;
     return name === '설날' ? month !== '1' || number !== '1' : month !== '8' || number !== '15';
   }
-  function calendarHolidayItems(date, items) {
-    if (!isNewYearDate(date)) return items.map(item => {
+  // Rules are a display-only fallback, never written to the official reference cache.
+  // Current Korean holiday regime (from 2026); historical years retain their supplied records.
+  const estimatedYears = new Map();
+  const dateKey = day => day.toISOString().slice(0,10);
+  const shiftDay = (date, offset) => {const day=new Date(date+'T12:00:00Z');day.setUTCDate(day.getUTCDate()+offset);return dateKey(day);};
+  const weekday = date => new Date(date+'T12:00:00Z').getUTCDay();
+  function estimatedHolidayYear(year) {
+    year=Number(year);
+    if (!Number.isInteger(year)||year<2000||year>2200) return [];
+    if (estimatedYears.has(year)) return estimatedYears.get(year);
+    const records=[],add=(date,name,rule='none',kind='public_holiday')=>records.push({date,name,kind,category:'public_holiday',isHoliday:true,source:'rule_estimate',rule});
+    add(year+'-01-01','신정');
+    if(year>=2026){
+      for(const [md,name,rule] of [['03-01','삼일절','weekend'],['05-01','노동절','weekend'],['05-05','어린이날','weekend'],['06-06','현충일','none'],['07-17','제헌절','weekend'],['08-15','광복절','weekend'],['10-03','개천절','weekend'],['10-09','한글날','weekend'],['12-25','성탄절','weekend']])add(year+'-'+md,name,rule);
+      if(holidayLunarDate.resolvedOptions().calendar==='dangi'){
+        for(let day=new Date(Date.UTC(year,0,1,12));day.getUTCFullYear()===year;day.setUTCDate(day.getUTCDate()+1)){
+          const parts=holidayLunarDate.formatToParts(day),m=parts.find(p=>p.type==='month')?.value,d=parts.find(p=>p.type==='day')?.value,date=dateKey(day);
+          if(m==='4'&&d==='8')add(date,'부처님오신날','weekend');
+          if((m==='1'&&d==='1')||(m==='8'&&d==='15')){
+            const name=m==='1'?'설날':'추석';
+            add(shiftDay(date,-1),name+' 연휴','sunday');add(date,name,'sunday');add(shiftDay(date,1),name+' 연휴','sunday');
+          }
+        }
+      }
+      // Weekend and weekday-overlap triggers are grouped by date. Each substitute
+      // is the next weekday not already a statutory or allocated substitute holiday.
+      const byDate=new Map();
+      for(const record of records){const group=byDate.get(record.date)||[];group.push(record);byDate.set(record.date,group);}
+      for(const [date,group] of [...byDate].sort(([a],[b])=>a.localeCompare(b))){
+        const day=weekday(date),eligible=group.filter(r=>r.rule!=='none'&&(day===0||(day===6&&r.rule==='weekend')||(day!==0&&day!==6&&group.length>1)));
+        if(!eligible.length)continue;
+        let next=shiftDay(date,1);
+        while([0,6].includes(weekday(next))||byDate.has(next))next=shiftDay(next,1);
+        add(next,'대체공휴일','none','substitute_holiday');byDate.set(next,[records.at(-1)]);
+      }
+    }
+    const result=Object.freeze(records.map(({rule,...record})=>Object.freeze(record)).sort((a,b)=>a.date.localeCompare(b.date)));
+    estimatedYears.set(year,result);return result;
+  }
+  function holidayYearItems(year,bucket) {
+    const official=(Array.isArray(bucket?.items)?bucket.items:[]).filter(x=>x?.date&&x.name);
+    const basic=estimatedHolidayYear(year);
+    // A full official year wins, including any exceptional holidays. In partial
+    // years fill missing statutory dates only; don't guess temporary/election days.
+    const covered=new Set(official.filter(x=>x.isHoliday!==false).map(x=>x.date));
+    const key=x=>x.date+'|'+String(holidayDisplayName(x.date,x.name)).replace(/\s+/g,'').replace(/근로자의날/g,'노동절').replace(/3[·ㆍ.]?1절/g,'삼일절').replace(/석가탄신일/g,'부처님오신날');
+    const officialKeys=new Set(official.map(key));
+    const officialSubstitutes=new Set(official.filter(x=>x.isHoliday!==false&&(x.kind==='substitute_holiday'||String(x.name).includes('대체'))).map(x=>x.date));
+    const estimatedSubstitutes=basic.filter(x=>x.kind==='substitute_holiday');
+    const complete=basic.filter(x=>x.kind!=='substitute_holiday').every(x=>covered.has(x.date))&&officialSubstitutes.size>=estimatedSubstitutes.length;
+    if(complete)return official.slice().sort((a,b)=>a.date.localeCompare(b.date));
+    const fallback=basic.filter(x=>!officialKeys.has(key(x))&&
+      !(isNewYearDate(x.date)&&official.some(item=>item.date===x.date&&isNewYearName(item.name)))&&
+      !(x.kind==='substitute_holiday'&&covered.has(x.date))&&
+      // The official festival date/name takes priority; a different holiday on
+      // the same date (e.g. Foundation Day + Chuseok) remains a distinct label.
+      !official.some(item=>item.date===x.date&&item.isHoliday!==false&&
+        /^(설날|추석)/.test(x.name)&&String(item.name).startsWith(x.name.split(' ')[0])));
+    const records=[...official,...fallback];
+    if(basic.length&&!records.some(x=>isNewYearDate(x.date)&&x.isHoliday!==false))records.push(newYearHoliday(String(year)+'-01-01'));
+    return records.sort((a,b)=>a.date.localeCompare(b.date));
+  }
+  function projectHolidayItems(project,year) {
+    return holidayYearItems(year,project?.book?.calendarReference?.years?.[String(year)]?.public_holiday);
+  }
+  function projectHolidayDates(project,{respectVisibility=true,years=[]}={}) {
+    if(respectVisibility&&project?.settings?.calendarData?.includeHolidays===false)return [];
+    const candidates=new Set([...Object.keys(project?.book?.calendarReference?.years||{}),...years]);
+    for(const base of [project?.settings?.year,...(project?.book?.pageInstances||[]).map(p=>p.calendarYear)]){
+      const y=Number(base);if(Number.isInteger(y)&&y>=2000&&y<=2200)for(let offset=-1;offset<=2;offset++)candidates.add(y+offset);
+    }
+    return [...new Set([...(project?.book?.events||[]).filter(e=>e.category==='holiday').map(e=>e.startDate),...[...candidates].flatMap(y=>projectHolidayItems(project,y).filter(x=>x.isHoliday!==false).map(x=>x.date))])].filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(String(date)));
+  }
+  function calendarHolidayItems(date, items=[], bucket) {
+    const records=holidayYearItems(String(date).slice(0,4),bucket??{items}).filter(item=>item.date===date);
+    if(isNewYearDate(date))return [newYearHoliday(date),...records.filter(item=>!isNewYearName(item.name))];
+    return records.map(item => {
       const name = holidayDisplayName(date, item.name);
       if (item.isHoliday !== false && hidesFestivalLabel(date, name, item.kind)) return {...item, name, hideLabel: true};
       return name === item.name ? item : {...item, name};
     });
-    return [newYearHoliday(date), ...items.filter(item => !isNewYearName(item.name))];
   }
   function miniDateLabel(cell, holidays, separator) {
     if (!cell.extra) return String(cell.day);
@@ -85,10 +159,7 @@
       ? `<span style="font-family:${font(s.monthNumberFontFamily||s.fontFamily)}">${model.month}</span> <small style="font-family:${font(s.monthEnglishFontFamily||s.fontFamily)}">${["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"][model.month-1]}</small>`
       : escapeText(model.label);
     const holidays = new Set(Array.isArray(options.holidayDates) ? options.holidayDates : []);
-    if (options.includeHolidays !== false) for (const cell of model.cells) {
-      if (isNewYearDate(cell.date)) holidays.add(cell.date);
-      if (isNewYearDate(cell.extra?.date)) holidays.add(cell.extra.date);
-    }
+    if (options.includeHolidays !== false) for (const date of projectHolidayDates(options.project,{respectVisibility:false,years:[model.year-1,model.year,model.year+1]})) holidays.add(date);
     let inner = `<div class="widget-mini-calendar shared-screen-mini-calendar${reference ? " mini-reference-photo" : ""}${s.bottomRule && Number(s.ruleWidth) !== 0 ? " mini-bottom-rule" : ""}${s.gridLine ? " mini-grid-lines" : ""}" style="${css}"><strong${s.titleStyle === "editorial-photo"?' style="display:flex;align-items:baseline;justify-content:flex-start;border-bottom:1px dotted #9da7a5;padding-bottom:6px"':''}>${label}</strong><div class="mini-grid" style="--mini-calendar-rows:${model.rows};grid-template-rows:${model.showWeekdayHeader && !reference ? "auto " : ""}repeat(${model.rows},1fr)">`;
     if (model.showWeekdayHeader && !reference) model.headers.forEach(name => { inner += `<span class="mh">${escapeText(name)}</span>`; });
     model.cells.forEach(cell => {
@@ -103,13 +174,10 @@
     });
     return inner + "</div></div>";
   }
-  function renderCellMiniCalendarMarkup(model, holidayDates = []) {
+  function renderCellMiniCalendarMarkup(model, holidayDates = [], project) {
     if (!model || !Array.isArray(model.cells) || model.cells.length !== model.rows * 7) return "";
     const holidays = new Set(holidayDates);
-    for (const cell of model.cells) {
-      if (isNewYearDate(cell.date)) holidays.add(cell.date);
-      if (isNewYearDate(cell.extra?.date)) holidays.add(cell.extra.date);
-    }
+    for (const date of projectHolidayDates(project,{respectVisibility:false,years:[model.year-1,model.year,model.year+1]})) holidays.add(date);
     let html = `<div class="cell-mini-calendar"><strong>${model.month}</strong><div class="cell-mini-grid" style="--mini-calendar-rows:${model.rows}">`;
     for (let index = 0; index < model.cells.length; index += 7) {
       html += '<div class="cell-mini-week">';
@@ -243,18 +311,17 @@
   function resolvePosterMonths(annual, element, project) {
     const options=root.ACDLWallCalendar?root.ACDLWallCalendar.resolve(element,project):project?.settings?.calendarData||{},book=project?.book||{},events=(book.events||[]).filter(e=>e.startDate&&e.title),categories=new Map((project?.template?.resources?.eventCategories||[]).map(c=>[c.id,c.color]));
     const references=[];
-    const newYears = new Set(annual.months.filter(month => month.month === 1).map(month => month.year + '-01-01'));
-    for (const date of newYears) references.push({id:'ref.public_holiday.'+date+'.신정',startDate:date,endDate:date,title:newYearHoliday(date).name,category:'holiday',reference:true,referenceKind:'holidays'});
-    for(const year of Object.values(book.calendarReference?.years||{}))for(const key of ['public_holiday','anniversary','solar_term','lunar'])for(const item of year[key]?.items||[])if(item.date&&item.name&&!(key==='public_holiday'&&newYears.has(item.date)&&isNewYearName(item.name)))references.push({id:'ref.'+key+'.'+item.date+'.'+item.name,startDate:item.date,endDate:item.date,holidayKind:key==='public_holiday'?item.kind:undefined,title:key==='public_holiday'&&item.isHoliday!==false?holidayDisplayName(item.date,item.name):item.name,category:key==='public_holiday'&&item.isHoliday!==false?'holiday':'reference',reference:true,referenceKind:key==='public_holiday'?(item.isHoliday===false?'anniversaries':'holidays'):{anniversary:'anniversaries',solar_term:'solarTerms',lunar:'lunars'}[key]});
+    const years=new Set([...annual.months.map(m=>m.year),...Object.keys(book.calendarReference?.years||{})].map(Number));
+    for(const year of years)for(const key of ['public_holiday','anniversary','solar_term','lunar'])for(const item of key==='public_holiday'?projectHolidayItems(project,year):book.calendarReference?.years?.[year]?.[key]?.items||[])if(item.date&&item.name)references.push({id:'ref.'+key+'.'+item.date+'.'+item.name,startDate:item.date,endDate:item.date,holidayKind:key==='public_holiday'?item.kind:undefined,title:key==='public_holiday'&&item.isHoliday!==false?(isNewYearDate(item.date)&&isNewYearName(item.name)?'신정':holidayDisplayName(item.date,item.name)):item.name,category:key==='public_holiday'&&item.isHoliday!==false?'holiday':'reference',reference:true,referenceKind:key==='public_holiday'?(item.isHoliday===false?'anniversaries':'holidays'):{anniversary:'anniversaries',solar_term:'solarTerms',lunar:'lunars'}[key]});
     // Use exactly the existing calendar-reference records, including the basic calendar's lunar selection.
     const referenceKey=e=>e.startDate+'|'+String(holidayDisplayName(e.startDate,e.title)).replace(/\s/g,''),known=new Map(references.map(e=>[referenceKey(e),e])),kindOf=e=>e.referenceKind||(e.category==='holiday'?'holidays':e.reference?'anniversaries':'school'),flag={school:'includeSchoolEvents',holidays:'includeHolidays',anniversaries:'includeAnniversaries',solarTerms:'includeSolarTerms',lunars:'includeLunar'};
-    const otherEvents=events.filter(event=>!(newYears.has(event.startDate)&&(!event.endDate||event.endDate===event.startDate)&&isNewYearName(event.title)));
+    const otherEvents=events.filter(event=>!(isNewYearDate(event.startDate)&&(!event.endDate||event.endDate===event.startDate)&&isNewYearName(event.title)));
     const all=[],seen=new Set();for(const entry of [...otherEvents,...references]){const original=entry.category==='holiday'?{...entry,title:holidayDisplayName(entry.startDate,entry.title)}:entry;const e=original.endDate&&original.endDate!==original.startDate?original:{...original,...known.get(referenceKey(original))};const key=e.startDate+'|'+(e.endDate||e.startDate)+'|'+String(e.title).replace(/\s/g,'');if(seen.has(key))continue;seen.add(key);all.push({...e,endDate:e.endDate||e.startDate,color:hex(e.color||categories.get(e.category),['bar','line'].includes(options.scheduleDisplayMode)?hex(project?.template?.resources?.colorTheme?.accent,'#4777bd'):'#dce9f0')})}
     return annual.months.map(month=>{
       const monthOptions=root.ACDLWallCalendar?.resolve(element,project,month.month)||options;
       const first=`${month.year}-${String(month.month).padStart(2,'0')}-01`,last=`${month.year}-${String(month.month).padStart(2,'0')}-${new Date(Date.UTC(month.year,month.month,0)).getUTCDate()}`,visibleEvents=all.filter(e=>e.startDate<=last&&e.endDate>=first&&monthOptions[flag[kindOf(e)]]!==false),items=visibleEvents.filter(e=>e.category!=='holiday'||!hidesFestivalLabel(e.startDate,e.title,e.holidayKind||e.kind)).sort((a,b)=>a.startDate.localeCompare(b.startDate)||a.title.localeCompare(b.title)),ranges=[];
       for(let row=0;row<month.rows;row++){const week=month.cells.slice(row*7,row*7+7),lanes=[];for(const event of items.filter(e=>e.endDate>e.startDate)){const columns=week.map((cell,index)=>cell.month===month.month&&cell.date>=event.startDate&&cell.date<=event.endDate?index:-1).filter(index=>index>=0);if(!columns.length)continue;const start=columns[0],end=columns.at(-1);let lane=lanes.findIndex(last=>last<start);if(lane<0)lane=lanes.length;lanes[lane]=end;ranges.push({...event,row,start,end,lane})}}
-      const holidayDates=[...new Set([...newYears,...(book.events||[]).filter(e=>e.category==='holiday').map(e=>e.startDate),...Object.values(book.calendarReference?.years||{}).flatMap(y=>(y.public_holiday?.items||[]).filter(e=>e.isHoliday!==false).map(e=>e.date))])];return {...month,items,ranges,holidayDates,visibleHolidayDates:visibleEvents.filter(e=>e.category==='holiday').map(e=>e.startDate),days:month.cells.map(cell=>({...cell,events:cell.month===month.month?items.filter(e=>e.startDate===cell.date&&e.endDate===cell.date):[]}))};
+      const holidayDates=projectHolidayDates(project,{respectVisibility:false,years:[...years]});return {...month,items,ranges,holidayDates,visibleHolidayDates:visibleEvents.filter(e=>e.category==='holiday').map(e=>e.startDate),days:month.cells.map(cell=>({...cell,events:cell.month===month.month?items.filter(e=>e.startDate===cell.date&&e.endDate===cell.date):[]}))};
     });
   }
   function renderPosterCalendarMarkup(annual,element,project){
@@ -287,14 +354,14 @@
   function renderAnnualCalendarMarkup(annual, element = {}, context = {}) {
     if(annual&&element.academicPoster===true)return renderPosterCalendarMarkup(annual,element,context.project);
     if (!annual) return "";
-    const style=element.style||{},brand=style.annualPresentation==="number-led",dateSize=Math.max(3,Math.min(36,Number(style.dateSize)||(brand?32:7))),titleSize=Math.max(5,Math.min(40,Number(style.monthLabelSize??style.titleSize)||10)),gridStyle=style.dayGridStyle||"none",line=hex(style.lineColor,"#d8dbe2"),holidayDates=new Set(element.holidayDates||[]),font=escapeText(String(style.fontFamily||"inherit").replace(/[;{}]/g,""));
+    const style=element.style||{},brand=style.annualPresentation==="number-led",dateSize=Math.max(3,Math.min(36,Number(style.dateSize)||(brand?32:7))),titleSize=Math.max(5,Math.min(40,Number(style.monthLabelSize??style.titleSize)||10)),gridStyle=style.dayGridStyle||"none",line=hex(style.lineColor,"#d8dbe2"),holidayDates=new Set(context.project?.settings?.calendarData?.includeHolidays===false?[]:[...(element.holidayDates||[]),...projectHolidayDates(context.project,{years:annual.months.map(m=>m.year)})]),font=escapeText(String(style.fontFamily||"inherit").replace(/[;{}]/g,""));
     const unit=value=>Number(style.fontReferenceWidthPx)>0?(value/Number(style.fontReferenceWidthPx)*100)+"cqw":value+"px";
     const fontOverride=value=>value?'font-family:'+escapeText(String(value).replace(/[;{}]/g,""))+';':'';
     const monthFont=fontOverride(style.monthFontFamily),dayFont=fontOverride(style.dateFontFamily);
     const dateColor=hex(style.dateColor,"#293878"),sunday=hex(style.sunday,"#ef3340"),saturday=hex(style.saturday,"#4777bd");
     const day=(cell,mm)=>{
       if(element.showAdjacentMonths===false&&cell.month!==mm.month)return '<span></span>';
-      const adjacent=cell.month!==mm.month,holiday=holidayDates.has(cell.date)||(context.project?.settings?.calendarData?.includeHolidays!==false&&isNewYearDate(cell.date)),color=holiday?sunday:adjacent?"#aeb5c2":cell.weekday===0?sunday:cell.weekday===6?saturday:dateColor;
+      const adjacent=cell.month!==mm.month,holiday=holidayDates.has(cell.date),color=holiday?sunday:adjacent?"#aeb5c2":cell.weekday===0?sunday:cell.weekday===6?saturday:dateColor;
       return '<span data-date="'+cell.date+'" style="'+dayFont+'color:'+color+'">'+cell.day+'</span>';
     };
     const open=annual.layout==='open-grid',renderMonth=mm=>{
@@ -323,7 +390,7 @@
     else inner+=annual.months.map(renderMonth).join('');
     return inner+'</div>';
   }
-  root.ACDLSharedMiniCalendar = Object.freeze({version, calendarHolidayItems, holidayDisplayName, isNewYearDate, isNewYearName, resolveMiniCalendar, renderMiniCalendarMarkup, renderCellMiniCalendarMarkup, resolveAnnualCalendar, renderAnnualCalendarMarkup, resolvePosterMonths, renderPosterCalendarMarkup, normalizePosterElement, normalizePosterProject, posterDefaults, posterSchoolSymbolKey, posterPlacementKey, posterCounterparts, posterSharingState, applyPosterAppearance, posterObjectRegion, posterRegionState, applyPosterRegion, applyPosterPlacement});
+  root.ACDLSharedMiniCalendar = Object.freeze({version, calendarHolidayItems, holidayYearItems, projectHolidayItems, projectHolidayDates, holidayDisplayName, isNewYearDate, isNewYearName, resolveMiniCalendar, renderMiniCalendarMarkup, renderCellMiniCalendarMarkup, resolveAnnualCalendar, renderAnnualCalendarMarkup, resolvePosterMonths, renderPosterCalendarMarkup, normalizePosterElement, normalizePosterProject, posterDefaults, posterSchoolSymbolKey, posterPlacementKey, posterCounterparts, posterSharingState, applyPosterAppearance, posterObjectRegion, posterRegionState, applyPosterRegion, applyPosterPlacement});
 })(globalThis);
 
 

@@ -6,7 +6,7 @@ function calendarReferenceItems(date,category){
 }
 function calendarReferenceForDate(date){
  const options=project.settings.calendarData||{};
- const holidays=options.includeHolidays===false?[]:window.ACDLSharedMiniCalendar.calendarHolidayItems(date,calendarReferenceItems(date,"public_holiday"));
+ const holidays=options.includeHolidays===false?[]:window.ACDLSharedMiniCalendar.calendarHolidayItems(date,calendarReferenceItems(date,"public_holiday"),project.book.calendarReference?.years?.[String(date).slice(0,4)]?.public_holiday);
  const anniversaries=options.includeAnniversaries===false?[]:calendarReferenceItems(date,"anniversary");
  const solarTerms=options.includeSolarTerms===false?[]:calendarReferenceItems(date,"solar_term");
  const lunars=options.includeLunar===false?[]:window.ACDLSharedCalendarAnnotations.lunarItemsForDate(date,calendarReferenceItems(date,"lunar"));
@@ -70,7 +70,7 @@ function renderCellMiniCalendar(y,m,holidayDates){
  const shared=window.ACDLSharedMiniCalendar;
  if(shared?.version!=="0.1.0-preview.1"||typeof shared.renderCellMiniCalendarMarkup!=="function")throw new Error("공통 미니월력 화면 모듈 버전이 일치하지 않습니다.");
  const model=shared.resolveMiniCalendar({type:"mini-calendar"},{calendarYear:y,calendarMonth:m},{calendarRows:project.settings.calendarRows,calendarRowsMode:project.settings.calendarRowsMode,sampleFamily:project.template?.metadata?.sampleFamily,weekStart:project.settings.weekStart});
- return shared.renderCellMiniCalendarMarkup(model,holidayDates)
+ return shared.renderCellMiniCalendarMarkup(model,holidayDates,project)
 }
 
 function isoDate(d){

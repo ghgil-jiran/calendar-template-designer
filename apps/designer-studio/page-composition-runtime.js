@@ -17,7 +17,7 @@
     const year = Number(fixed ? (element.year ?? widget.year ?? value.year ?? defaults.year) : (page?.calendarYear ?? value.year ?? defaults.year));
     const month = Number(fixed ? (element.month ?? widget.month ?? value.month ?? defaults.startMonth) : (page?.calendarMonth ?? value.month ?? defaults.startMonth));
     if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) return null;
-    const holidayDates=[...new Set(element.holidayDates??widget.holidayDates??value.holidayDates??defaults.holidayDates??[])].filter(v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v))),holidays=new Set(holidayDates);
+    const holidayDates=[...new Set(defaults.project?root.ACDLSharedMiniCalendar.projectHolidayDates(defaults.project,{years:[year]}):element.holidayDates??widget.holidayDates??value.holidayDates??defaults.holidayDates??[])].filter(v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v))),holidays=new Set(holidayDates);
     const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
     return {
       year, month,
