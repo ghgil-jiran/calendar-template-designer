@@ -42,3 +42,37 @@ test('watermark width honors ink overhang rather than letter count',()=>{
  assert.equal(grid.watermarkInkWidth({width:500,actualBoundingBoxLeft:10,actualBoundingBoxRight:520}),5.4);
  assert.equal(grid.watermarkInkWidth({width:500}),5);
 });
+
+test('current month alone receives the authored background; annual and equal layouts do not',()=>{
+ const e={...brand,periodMode:'three-month',columns:3,style:{...brand.style,currentMonthEmphasis:'current',currentMonthBackground:'#abc123',currentMonthBackgroundOpacity:40}};
+ for(let month=1;month<=12;month++){
+  const page={calendarYear:2027,calendarMonth:month};
+  const html=renderAnnualCalendarMarkup(resolveAnnualCalendar(e,page,defaults),e);
+  assert.equal((html.match(/background-color:rgba\(171,193,35,0\.4\)/g)||[]).length,1);
+  assert.match(html,new RegExp('annual-current-month[^>]+data-month-key="2027-'+String(month).padStart(2,'0')+'[^>]+background-color:rgba'));
+  assert.doesNotMatch(html,/opacity:\.65/);
+  const equal={...e,style:{...e.style,currentMonthEmphasis:'equal'}};
+  assert.doesNotMatch(renderAnnualCalendarMarkup(resolveAnnualCalendar(equal,page,defaults),equal),/background-color:rgba/);
+ }
+ assert.doesNotMatch(renderAnnualCalendarMarkup(resolveAnnualCalendar(brand,{},defaults),brand),/background-color:rgba/);
+});
+
+await import('../apps/designer-studio/shared-screen-composition.js');
+test('page image opacity persists independently from the underlying solid background and other pages',()=>{
+ const p={id:'p',role:'cover'},other={id:'q',role:'cover'};
+ const project={productType:{pageSize:{width:260,height:180,unit:'mm'}},template:{resources:{}},book:{pageInstances:[p,other],elementsByPage:{p:[],q:[]}}};
+ const model=globalThis.ACDLSharedScreenComposition,asset={id:'asset',src:'data:image/png;base64,AA'};
+ for(const opacity of [undefined,0,.35,1,2,-1]){
+  model.setPageBackground(project,[p],{mode:'image',color:'#ffffff',opacity},asset);
+  const expected=opacity==null?1:Math.max(0,Math.min(1,opacity));
+  const copy=JSON.parse(JSON.stringify(project));
+  assert.equal(copy.book.pageInstances[0].overrides.pageBackground.opacity,expected);
+  const layers=copy.book.elementsByPage.p;
+  assert.equal(layers.find(l=>l.type==='image').opacity,expected);
+  assert.equal(layers.find(l=>l.type==='shape').opacity,undefined);
+  assert.deepEqual(copy.book.elementsByPage.q,[]);
+ }
+ model.setPageBackground(project,[p],{mode:'original'},null);
+ assert.equal(p.overrides.pageBackground,undefined);
+ assert.deepEqual(project.book.elementsByPage.p,[]);
+});

@@ -224,17 +224,22 @@
 .calendar-region.grid-number-led-english .calendar>.cell.head{
  display:flex;align-items:center;justify-content:center;color:var(--calendar-weekday-color,var(--month-primary,currentColor));
 }
-.calendar-region.grid-number-led-english .calendar>.cell:not(.head):not(.mini-host){container-type:size}
+.calendar-region.grid-number-led-english .calendar>.cell:not(.head):not(.mini-host){container-type:size;padding:min(var(--calendar-authored-date-padding,0px),8%)!important;box-sizing:border-box}
 .calendar-region.grid-number-led-english .calendar :is(.day-head-row,.ann-heading){justify-content:center;gap:0;padding:0!important}
 .calendar-region.grid-number-led-english .calendar :is(.day,.calendar-date-number){
- font-family:var(--calendar-date-font,inherit)!important;font-weight:800;line-height:1!important;
- font-size:min(var(--calendar-date-size,200px),calc(76cqw * var(--calendar-date-fit,.94)),calc(94cqh * var(--calendar-date-fit,.94)))!important;
+ font-family:var(--calendar-date-font,inherit)!important;font-weight:800;line-height:1.16!important;
+ /* Reserve font ascender/descender space, not just the nominal em box. */
+ font-size:min(var(--calendar-date-size,200px),calc(76cqw * var(--calendar-date-fit,.94)),calc(82cqh * var(--calendar-date-fit,.94)))!important;
  font-variant-numeric:lining-nums tabular-nums;white-space:nowrap;
 }
 .calendar-region.grid-number-led-english .calendar :is(.day-head-row,.ann-heading):has(.calendar-reference,.ann-reference){
  flex-wrap:wrap;
 }
 .calendar-region.grid-number-led-english .calendar .cell.compact-pair :is(.day,.calendar-date-number){
- font-size:min(var(--calendar-date-size,200px),74cqw,42cqh)!important;
+ font-size:min(var(--calendar-date-size,200px),calc(74cqw * var(--calendar-date-fit,.94)),calc(36cqh * var(--calendar-date-fit,.94)))!important;
 }
 .calendar-region.grid-number-led-english .calendar .day-stack{min-height:0}
+/* Center the date-only days; retain the normal flow when annotations exist. */
+.calendar-region.grid-number-led-english .calendar>.cell:not(.head):not(.mini-host):not(.compact-pair):not(:has(.calendar-reference,.ann-reference,.event,.range-event-bar,.calendar-overflow-count)){align-content:center;}
+.calendar-region.grid-number-led-english .calendar .cell.compact-pair .day-stack{gap:0}
+.calendar-region.grid-number-led-english .calendar .cell.compact-pair .day-block.compact-extra{margin-top:0;padding-top:0}

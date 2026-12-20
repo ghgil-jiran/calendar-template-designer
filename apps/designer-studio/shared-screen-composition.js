@@ -187,6 +187,7 @@
     const mode=settings?.mode,color=settings?.color||'#ffffff',fit=settings?.fit||'cover';
     if(!Array.isArray(pages)||!pages.length||!['original','image','color'].includes(mode)||!/^#[0-9a-f]{6}$/i.test(color))throw Error('배경 설정을 확인하세요.');
     if(mode==='image'&&(!asset?.id||!asset.src||!['cover','contain','fill'].includes(fit)))throw Error('배경 이미지를 선택하세요.');
+    const opacity=Number.isFinite(Number(settings.opacity??1))?Math.max(0,Math.min(1,Number(settings.opacity??1))):1;
     const {x,y,width,height}=productionFrame(project),zoom=fit==='fill'?1:Math.max(1,Math.min(2,Number(settings.zoom)||1)),focal={x:Math.max(0,Math.min(1,Number(settings.focalX??.5))),y:Math.max(0,Math.min(1,Number(settings.focalY??.5)))};
     if(!Number.isFinite(focal.x)||!Number.isFinite(focal.y))throw Error('이미지 위치를 확인하세요.');
     const layer=(page,suffix,zIndex)=>({id:'page-background.'+page.id+'.'+suffix,role:'graphic-library-background',x,y,width,height,zIndex,locked:true,selectable:false,editable:false,replaceable:false,userReplaceable:false,permissions:{move:false,resize:false,delete:false,replaceImage:false,imageFit:false,editText:false,editStyle:false},metadata:{pageBackgroundReplacement:true},style:{exactFrame:true}});
@@ -194,7 +195,7 @@
       if(!project.book.pageInstances.includes(page))throw Error('현재 템플릿의 페이지를 선택하세요.');
       const list=(project.book.elementsByPage?.[page.id]||[]).filter(e=>!replacementBackground(e));
       if(mode!=='original')list.push({...layer(page,'color',-10000),type:'shape',shapeType:'rect',style:{exactFrame:true,fill:color,strokeWidth:0,borderRadius:0}});
-      if(mode==='image')list.push({...layer(page,'image',-9999),type:'image',src:asset.src,assetId:asset.id,assetRef:{ref:'template',id:asset.id},alt:asset.alt||'페이지 배경',fit,focalPoint:focal,image:{src:asset.src,fit,scale:zoom,offsetX:0,offsetY:0},...(asset.printSource?{printSource:{...asset.printSource,approved:false}}:{})});
+      if(mode==='image')list.push({...layer(page,'image',-9999),type:'image',src:asset.src,assetId:asset.id,assetRef:{ref:'template',id:asset.id},alt:asset.alt||'페이지 배경',opacity,fit,focalPoint:focal,image:{src:asset.src,fit,scale:zoom,offsetX:0,offsetY:0},...(asset.printSource?{printSource:{...asset.printSource,approved:false}}:{})});
       const originalLayers=backgroundLayerChoices(project,page),scopeRefs=(page.overrides?.pageBackgroundLayers||[]).slice();
       if(mode!=='original')for(const choice of originalLayers){
         // Full-page raster artwork and full-page school-building artwork are
@@ -211,7 +212,7 @@
       // A new replacement must be visible; restoration restores all original layers.
       delete page.overrides.pageBackgroundHiddenLayers;
       if(mode==='original')delete page.overrides.pageBackground;
-      else {page.overrides.pageBackground={mode,color,...(mode==='image'?{assetId:asset.id,fit,zoom,focalX:focal.x,focalY:focal.y}:{})};
+      else {page.overrides.pageBackground={mode,color,...(mode==='image'?{assetId:asset.id,fit,zoom,opacity,focalX:focal.x,focalY:focal.y}:{})};
         if(scopeRefs.length)page.overrides.pageBackgroundLayers=scopeRefs;}
       project.book.elementsByPage[page.id]=list;
     }
