@@ -20,5 +20,49 @@
       "version": "1.1.34",
       "commit": "ada7c4504ebe345c562b35815415f61eda73ea44"
     }
+  },
+  "integration": {
+    "version": "1.0.15",
+    "candidate": 1,
+    "components": {
+      "TE": {
+        "version": "1.1.58",
+        "commit": "7384897bcfef3f9e86db3fcc807f9bb1b4ebda2a",
+        "fingerprint": "2a51b9f30dabda50ae436798d5f73dccf3b9b3893fe99f5c40b973aa598aa077"
+      },
+      "RT": {
+        "version": "1.0.40",
+        "commit": "7384897bcfef3f9e86db3fcc807f9bb1b4ebda2a",
+        "fingerprint": "fd6c3ffe3c9b10caca4bde05d4eb5479e2970d6da3bab9fe112c6c2c28830cab"
+      },
+      "UE": {
+        "fingerprint": "45666678eec153c8cdfc64bfbf702b362a7af653aebec9e25b985f559af79c1b",
+        "version": "0.1.22",
+        "commit": "49942c3a2fabd5596c2f42ca20354d3b4b26f380"
+      },
+      "TC": {
+        "fingerprint": "ec07cd9b64775bf0094ac681d79e0a224fffaff87dd85a755873699fed0825f9",
+        "version": "1.1.34",
+        "commit": "ada7c4504ebe345c562b35815415f61eda73ea44"
+      },
+      "W": {
+        "version": "8",
+        "commit": "90258078034b6ccc0c353d73ef940c4a87b9b33a"
+      }
+    },
+    "requiredCommits": [
+      "df59fe79e4d95d318181ba10e978817423fd6f56",
+      "86c89e4aec7afb86600ca001cf80f7d74b1e8a54",
+      "d72d1802d0f7bc71b22c2b9d176d1f7734a647fd",
+      "b774ab01c97c99a7d7a8e9ec7915f7659f799826",
+      "394905c334508aeed9cfaa88a89c4296924b89e1",
+      "90f37e1342098122a1ba9b16bbfcbc207c68d7b1",
+      "e415479f97667a7ec62bd9f86e534149876d872b",
+      "0405fd5391fbb8d5e7440ea820ed3b5c97023e5f",
+      "53a56b216a30b0853ed822444e0843d6225ca95b",
+      "0ffa640ff730a618da0335bd28e9fad0c09611a7",
+      "efd16e4a70f1ee7acd76d739df0da39a98c4f319",
+      "52c40ccbc019865e56f1d9b9fbe1ef6c5757210a"
+    ]
   }
 }
