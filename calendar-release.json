@@ -1,9 +1,9 @@
 {
   "components": {
     "TE": {
-      "version": "1.1.60",
-      "commit": "5c13961f3fe7416211117dad2a1a5612635dba16",
-      "fingerprint": "d260db10ca96411e9a628e9cbd4f4e7504d30f7cffb539518c11106fe31063c6"
+      "version": "1.1.61",
+      "commit": "eea478bb65d5775383cda442e91815c5189b5cc7",
+      "fingerprint": "b14e67e0ff3e38d3bcd0fb71722239c0b3a50fe88a0e67897c51d655f6f11dd4"
     },
     "RT": {
       "version": "1.0.41",
@@ -11,9 +11,9 @@
       "fingerprint": "4da53a1b5d0e56f8eeb5b75960dcb140c49cb946cf7314d1863eb1356d3596fd"
     },
     "UE": {
-      "version": "0.1.23",
-      "commit": "5c13961f3fe7416211117dad2a1a5612635dba16",
-      "fingerprint": "78c1359de3dca89c628496fcd31dcb79f1a313a9aa46a4324a3ecd5bb3c45cc2"
+      "version": "0.1.24",
+      "commit": "eea478bb65d5775383cda442e91815c5189b5cc7",
+      "fingerprint": "6f33f62017bcc6afa04b4eefebda4f087355b3b6ae2a09ebb378f2e7f036c99d"
     },
     "TC": {
       "fingerprint": "ec07cd9b64775bf0094ac681d79e0a224fffaff87dd85a755873699fed0825f9",
@@ -23,12 +23,12 @@
   },
   "integration": {
     "version": "1.0.16",
-    "candidate": 1,
+    "candidate": 2,
     "components": {
       "TE": {
-        "version": "1.1.60",
-        "commit": "5c13961f3fe7416211117dad2a1a5612635dba16",
-        "fingerprint": "d260db10ca96411e9a628e9cbd4f4e7504d30f7cffb539518c11106fe31063c6"
+        "version": "1.1.61",
+        "commit": "eea478bb65d5775383cda442e91815c5189b5cc7",
+        "fingerprint": "b14e67e0ff3e38d3bcd0fb71722239c0b3a50fe88a0e67897c51d655f6f11dd4"
       },
       "RT": {
         "version": "1.0.41",
@@ -36,9 +36,9 @@
         "fingerprint": "4da53a1b5d0e56f8eeb5b75960dcb140c49cb946cf7314d1863eb1356d3596fd"
       },
       "UE": {
-        "version": "0.1.23",
-        "commit": "5c13961f3fe7416211117dad2a1a5612635dba16",
-        "fingerprint": "78c1359de3dca89c628496fcd31dcb79f1a313a9aa46a4324a3ecd5bb3c45cc2"
+        "version": "0.1.24",
+        "commit": "eea478bb65d5775383cda442e91815c5189b5cc7",
+        "fingerprint": "6f33f62017bcc6afa04b4eefebda4f087355b3b6ae2a09ebb378f2e7f036c99d"
       },
       "TC": {
         "fingerprint": "ec07cd9b64775bf0094ac681d79e0a224fffaff87dd85a755873699fed0825f9",
@@ -65,7 +65,8 @@
       "52c40ccbc019865e56f1d9b9fbe1ef6c5757210a",
       "748fa6c82fd2a6a8079f27b5170a620fd1d67499",
       "32d240efc5e3c17fc5dcf89bc9982a44850f22c2",
-      "5c13961f3fe7416211117dad2a1a5612635dba16"
+      "5c13961f3fe7416211117dad2a1a5612635dba16",
+      "eea478bb65d5775383cda442e91815c5189b5cc7"
     ]
   }
 }
