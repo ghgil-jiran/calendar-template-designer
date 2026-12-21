@@ -1049,7 +1049,7 @@ function deskSchedulePageFitter(p){
   return page=>{
    window.ACDLSharedCalendarAnnotations?.fit(page,{avoidEvents:false});
    const font=shared.physicalFontPx(deskSchedule,page.clientWidth,widthMm)||7;
-   shared.fitDeskCalendar(page,deskSchedule,events,font,fontFamily);
+   shared.fitDeskCalendar(page,deskSchedule,events,font,fontFamily,widthMm);
   };
  }
  return null;

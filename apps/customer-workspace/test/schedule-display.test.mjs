@@ -72,3 +72,27 @@ test('vacation rendering marks each covered day and labels the start and next mo
  s.setDeskScheduleSizing({showVacationBackground:true});
  assert.equal(applyEditor(p,JSON.parse(JSON.stringify(s.getState())),[]).template.masters.calendar.rangeEventStyle.showVacationBackground,true);
 });
+
+// The same fitter runs in TE, UE, review PDF and worker print at their actual page widths.
+test('desk bar fits only the long label, preserving the configured size and bar height',()=>{
+ function fixture(chars,width,pxPerPt,basePt=8.5){
+  const bar={style:{fontSize:basePt*pxPerPt+'px',height:'13px'},ownerDocument:{defaultView:{getComputedStyle:n=>({fontSize:n.style.fontSize})}}};
+  const label={textContent:'일'.repeat(chars),style:{},get clientWidth(){return width;},get scrollWidth(){return Math.ceil(chars*parseFloat(this.style.fontSize||bar.style.fontSize));}};
+  bar.querySelector=()=>label;return {bar,label};
+ }
+ for(const scale of [1,2,3]){
+  const short=fixture(4,100*scale,scale),long=fixture(13,100*scale,scale),extreme=fixture(30,100*scale,scale);
+  for(const {bar} of [short,long,extreme])shared.fitDeskBarLabel(bar,scale);
+  assert.equal(short.label.style.fontSize,'');
+  assert.equal(parseFloat(long.label.style.fontSize),7.5*scale);
+  assert.equal(parseFloat(extreme.label.style.fontSize),7*scale);
+  assert.equal(extreme.label.style.textOverflow,'ellipsis');
+  assert.equal(long.bar.style.fontSize,8.5*scale+'px');
+  assert.equal(long.bar.style.height,'13px');
+  shared.fitDeskBarLabel(long.bar,scale);
+  assert.equal(parseFloat(long.label.style.fontSize),7.5*scale);
+  const small=fixture(30,100*scale,scale,6);
+  shared.fitDeskBarLabel(small.bar,scale);
+  assert.equal(parseFloat(small.label.style.fontSize),6*scale);
+ }
+});

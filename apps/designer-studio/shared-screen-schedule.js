@@ -234,7 +234,28 @@
     return {active: active.length > 0, labels: [...new Set(labels)]};
   }
 
-  function fitDeskCalendar(page,style,events,fontPx,fontFamily){
+  // Fit only an individual desk bar label. Never change the saved master size,
+  // lane geometry, bar background or neighbouring events.
+  function fitDeskBarLabel(bar,pxPerPt){
+    const label=bar.querySelector('span');
+    if(!label||!label.textContent||!(pxPerPt>0))return;
+    const view=bar.ownerDocument.defaultView;
+    // Derive the original size from the bar, not a label shrunk on a previous fit.
+    const base=parseFloat(view.getComputedStyle(bar).fontSize);
+    if(!(base>0))return;
+    const floor=Math.min(base,7*pxPerPt),step=.5*pxPerPt;
+    Object.assign(label.style,{display:'block',minWidth:'0',maxWidth:'100%',overflow:'hidden',whiteSpace:'nowrap',textOverflow:'ellipsis',fontSize:''});
+    if(!label.clientWidth)return;
+    // scrollWidth uses the actual rendered font, including Korean and punctuation.
+    // Re-measure after each small decrement, retaining the largest fitting size.
+    if(label.scrollWidth<=label.clientWidth)return;
+    for(let size=Math.max(floor,base-step);;size=Math.max(floor,size-step)){
+      label.style.fontSize=size+'px';
+      if(label.scrollWidth<=label.clientWidth||size<=floor)break;
+    }
+  }
+
+  function fitDeskCalendar(page,style,events,fontPx,fontFamily,widthMm){
     const layer=page.querySelector('.range-event-layer');
     if(!layer||!layer.offsetHeight)return;
     const bounds=layer.getBoundingClientRect();
@@ -320,6 +341,7 @@
       }
       return;
     }
+    const pxPerPt=physicalFontPx({fontSizePt:1},page.clientWidth,widthMm);
     const hidden=JSON.parse(layer.dataset.hiddenSchedule||'{}');
     const bars=[...layer.querySelectorAll('[data-desk-lane]')];
     for(const [row,areas] of rows){
@@ -346,6 +368,7 @@
         bar.style.height=laneHeight+'px';
         bar.style.boxShadow='none';
         const label=bar.querySelector('span');
+        if((!style.displayMode||style.displayMode==='bar')&&label)fitDeskBarLabel(bar,pxPerPt);
         if(style.displayMode==='line'&&label){
           label.style.fontSize=fontPx+'px';
           label.style.lineHeight=Math.max(0,laneHeight-1)+'px';
@@ -356,6 +379,6 @@
     }
     for(const area of byDate.values())mark(area,hidden[area.date]||0);
   }
-  root.ACDLSharedSchedule = Object.freeze({ version, isVacationRange, vacationOnDate, vacationBackground, vacationColor, deskScheduleDefaults, deskScheduleMetrics, deskTextEventsForDate, fitDeskCalendar, physicalFontPx, fitPhysicalLanes, displayModes, displayStyle, fitDisplayLanes, displaySegment, monthSchedule, resolveScheduleEvents, resolveYearScheduleEvents, renderYearScheduleMarkup, renderScheduleMarkup, fitEventList });
+  root.ACDLSharedSchedule = Object.freeze({ version, isVacationRange, vacationOnDate, vacationBackground, vacationColor, deskScheduleDefaults, deskScheduleMetrics, deskTextEventsForDate, fitDeskBarLabel, fitDeskCalendar, physicalFontPx, fitPhysicalLanes, displayModes, displayStyle, fitDisplayLanes, displaySegment, monthSchedule, resolveScheduleEvents, resolveYearScheduleEvents, renderYearScheduleMarkup, renderScheduleMarkup, fitEventList });
 })(globalThis);
 
