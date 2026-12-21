@@ -1,4 +1,5 @@
 import { assertInternalAccess, sendError } from '../server/template-persistence.js';
+import { forwardWorkspaceSchedule } from '../server/workspace-schedule-proxy.js';
 
 export const config = { api: { bodyParser: false } };
 
@@ -51,14 +52,13 @@ export default async function handler(request, response) {
 
     const workspace = new URL(request.url || '/', 'https://localhost').searchParams.get('format') === 'workspace';
     if (workspace) {
-      try {
-        const { extractScheduleForm } = await import('../apps/customer-workspace/packages/schedule-import/dist/index.js');
-        const data = await new Response(await readBody(request), { headers: { 'Content-Type': contentType } }).formData();
-        response.setHeader('Cache-Control', 'no-store');
-        response.status(200).json(await extractScheduleForm(data));
-      } catch (error) {
-        response.status(error.statusCode || 400).json({ error: error.message || '일정을 읽지 못했습니다.' });
-      }
+      const result = await forwardWorkspaceSchedule({
+        body: await readBody(request),
+        contentType,
+        oidcToken: request.headers['x-vercel-oidc-token']
+      });
+      response.setHeader('Cache-Control', 'no-store');
+      response.status(result.status).json(result.payload);
       return;
     }
     const upstream = await fetch(`${userServiceOrigin()}/api/ai/schedule-extract`, {
