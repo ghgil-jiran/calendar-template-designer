@@ -146,3 +146,23 @@ test('photos in added frames and independent shape paints survive save and reope
  assert.equal(savedLine.style.stroke,'#33557780');
  assert.equal(savedLine.style.lineWidthMm,.35);
 });
+
+
+for(const poster of [false,true])test(`${poster?'poster':'desk'}: page addition is independent of selection and selects only the new object`,()=>{
+ const p=project(poster),before=structuredClone(p),s=createEditorSession({project:p,assets});
+ const kinds=[['text'],['image','new'],['shape','rect'],['frame','rounded'],['illustration',{id:'3e595811-7a28-49cc-9b47-a28d720c999e',name:'그림',revision:1,image:{version:'a'.repeat(64),width:100,height:100,mimeType:'image/png'}}]];
+ for(const [kind,value] of kinds){
+  s.select(null);assert.equal(s.canAddObject(kind),true);
+  s.select(s.targets('a').find(t=>t.elementId==='a-photo'));assert.equal(s.canAddObject(kind),true);
+  const added=s.addObject(kind,value);assert.equal(s.selection().elementId,added.elementId);assert.equal(added.pageId,'a');
+  assert.deepEqual(item(s,'a','a-photo').image,before.book.elementsByPage.a[0].image);
+  const reopened=applyEditor(p,JSON.parse(JSON.stringify(s.getState())),assets);
+  assert.ok(reopened.book.elementsByPage.a.some(e=>e.id===added.elementId));
+  assert.ok(!reopened.book.elementsByPage.b.some(e=>e.id===added.elementId));
+  s.undo();assert.ok(!item(s,'a',added.elementId));s.redo();assert.ok(item(s,'a',added.elementId));
+ }
+ assert.deepEqual(p,before);
+ const restricted=structuredClone(p);restricted.book.pageInstances[0].userEditing={restrictions:{additions:{image:false,shape:false,text:false}}};
+ const blocked=createEditorSession({project:restricted,assets});blocked.select(blocked.targets('a').find(t=>t.elementId==='a-photo'));
+ for(const [kind,value] of kinds){assert.equal(blocked.canAddObject(kind),false);assert.throws(()=>blocked.addObject(kind,value),/추가할 수 없어요/);}
+});

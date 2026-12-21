@@ -216,7 +216,12 @@ el("openObjectDrawerBtn").addEventListener("click",()=>{el("objectDrawer").class
 el("closeObjectDrawerBtn").addEventListener("click",()=>el("objectDrawer").classList.add("hidden"));
 function schoolTextSample(binding){const labels={"school.name":"학교명","school.englishName":"영문 학교명","school.slogan":"학교 슬로건","school.address":"학교 주소","school.website":"학교 홈페이지","school.contacts":"교무실 02-0000-0000\n행정실 02-0000-0001 · 팩스 02-0000-0002","school.profile.motto.description":"바르게 배우고 함께 성장하자","school.profile.song.description":"우리 학교 교가 · 작사·작곡 정보"};return schoolBindingValue(binding)||labels[binding]||"학교 정보"}
 function estimateSchoolTextBox(binding,text,fontSize){const value=String(text||"");const longForm=["school.address","school.contacts","school.profile.song.description"].includes(binding);const lines=value.split(/\n/);if(longForm){const width=binding==="school.contacts"?54:62;const charsPerLine=Math.max(12,Math.floor(width*1.45));const wrapped=lines.reduce((n,line)=>n+Math.max(1,Math.ceil(line.length/charsPerLine)),0);return {width,height:Math.max(8,Math.min(28,4+wrapped*(fontSize>=18?4.2:3.2))),autoSize:"height"}}const longest=Math.max(1,...lines.map(x=>x.length));return {width:Math.max(14,Math.min(82,6+longest*(fontSize>=18?1.85:1.18))),height:fontSize>=18?9:7,autoSize:"width"}}
-function createSchoolTextObject(binding){const scope=el("elementScope").value,arr=scope==="master"?masterElements():pageElements(),content=schoolTextSample(binding),fontSize=binding==="school.name"?22:12,auto=estimateSchoolTextBox(binding,content,fontSize);const base={x:12,y:72,width:auto.width,height:auto.height};const placed=findSemanticPlacement(base,arr);const item={id:`text.school.${Date.now()}`,type:"text",role:"school-info",binding,content,x:placed.x,y:placed.y,width:placed.width,height:placed.height,autoSize:auto.autoSize,zIndex:maxZ(scope)+1,style:{fontSize,textAlign:"left",background:false,color:"#17202e"}};snapshot();arr.push(item);selectedElementId=item.id;selectedElementScope=scope;el("objectDrawer").classList.add("hidden");render();showEditorToast("학교 정보 텍스트 개체를 추가했습니다.")}
+function selectInsertedObject(id,scope){
+ resetInspectorEditState();selectedDate=null;calendarEditing=false;monthTitleEditing=false;
+ selectedElementId=id;selectedElementScope=scope;inspectorActiveTab='content';
+ el("objectDrawer")?.classList.add("hidden");
+}
+function createSchoolTextObject(binding){if(!confirmDiscardInspectorChanges())return;const scope=el("elementScope").value,arr=scope==="master"?masterElements():pageElements(),content=schoolTextSample(binding),fontSize=binding==="school.name"?22:12,auto=estimateSchoolTextBox(binding,content,fontSize);const base={x:12,y:72,width:auto.width,height:auto.height};const placed=findSemanticPlacement(base,arr);const item={id:`text.school.${Date.now()}`,type:"text",role:"school-info",binding,content,x:placed.x,y:placed.y,width:placed.width,height:placed.height,autoSize:auto.autoSize,zIndex:maxZ(scope)+1,style:{fontSize,textAlign:"left",background:false,color:"#17202e"}};snapshot();arr.push(item);selectInsertedObject(item.id,scope);el("objectDrawer").classList.add("hidden");render();showEditorToast("학교 정보 텍스트 개체를 추가했습니다.")}
 document.querySelectorAll("[data-school-text-add]").forEach(b=>b.addEventListener("click",()=>createSchoolTextObject(b.dataset.schoolTextAdd)));
 document.querySelectorAll("[data-semantic-add]").forEach(b=>b.addEventListener("click",()=>createSemanticObject(b.dataset.semanticAdd,{asset:preferredAssetForRole(b.dataset.semanticAdd)})));
 document.querySelectorAll("[data-basic-add]").forEach(b=>b.addEventListener("click",()=>{el("objectDrawer").classList.add("hidden");addElement(b.dataset.basicAdd)}));
@@ -952,7 +957,7 @@ fillContactEditor(el("userContactEditor"),[{label:"교무실"},{label:"행정실
   function addBackgroundObject(asset,scope){
     const arr=scope==='master'?masterElements():pageElements();
     const item={id:`template.background.${Date.now()}.${Math.random().toString(36).slice(2)}`,type:'image',role:'template-background',backgroundAssetId:asset.id,src:asset.image,alt:asset.name,x:0,y:0,width:100,height:100,zIndex:0,fit:'cover',opacity:1};
-    snapshot();arr.push(item);selectedElementId=item.id;selectedElementScope=scope;markDirty();render();showEditorToast(`${asset.name}을 ${scope==='master'?'Master':'현재 페이지'} 배경 개체로 추가했습니다. 크기 조절점과 Inspector를 사용할 수 있습니다.`)
+    snapshot();arr.push(item);selectInsertedObject(item.id,scope);markDirty();render();showEditorToast(`${asset.name}을 ${scope==='master'?'Master':'현재 페이지'} 배경 개체로 추가했습니다. 크기 조절점과 Inspector를 사용할 수 있습니다.`)
   }
   function renderBackgroundManager(){
     const grid=el('backgroundAssetManagerGrid');if(!grid||!project)return;const assets=ensureBackgroundResources();
@@ -1119,12 +1124,13 @@ function vectorSVG(asset,colors={primary:"#4777bd",secondary:"#f4b740"}){
 }
 function ensureGraphicsResources(){ensureTemplateResources();const r=project.template.resources;r.graphicsLibrary ||= {version:1,vectorAssetIds:VECTOR_LIBRARY.map(x=>x.id),customVectors:[]}}
 function createGraphicElement(kind,id){
+ if(!confirmDiscardInspectorChanges())return false;
  const scope=el("elementScope").value,arr=scope==="master"?masterElements():pageElements(),placed=findSemanticPlacement({x:18,y:20,width:kind==="vector"?18:24,height:kind==="shape"&&id==="line"? .2/project.productType.pageSize.height*100 :kind==="vector"?18:24},arr);
  let item={id:`element.${kind}.${Date.now()}`,type:kind,x:placed.x,y:placed.y,width:placed.width,height:placed.height,zIndex:maxZ(scope)+1,rotation:0,opacity:1,permissions:{move:true,resize:true,rotate:true,color:true,replaceImage:true,delete:true}};
  if(kind==="shape")Object.assign(item,{shapeType:id,style:{...(id==="rounded"?{cornerRadiusMm:3}:{}),fill:"#4777bd",stroke:"#172033",strokeWidth:1.5,...(id==="line"?{lineWidthMm:.2}:{})}});
  if(kind==="vector")Object.assign(item,{assetId:id,colors:{primary:"#4777bd",secondary:"#f4b740"},flipX:false,flipY:false});
  if(kind==="image-frame")Object.assign(item,{frameType:id,image:{src:"",fit:"cover",scale:1,offsetX:0,offsetY:0,flipX:false,flipY:false,binding:""},style:{stroke:"#ffffff",strokeWidth:3,background:"#eef2f7"}});
- snapshot();arr.push(item);selectedElementId=item.id;selectedElementScope=scope;el("objectDrawer").classList.add("hidden");render();showEditorToast(`${kind==="shape"?"도형":kind==="vector"?"벡터":"사진 프레임"}을 추가했습니다.`)
+ snapshot();arr.push(item);selectInsertedObject(item.id,scope);el("objectDrawer").classList.add("hidden");render();showEditorToast(`${kind==="shape"?"도형":kind==="vector"?"벡터":"사진 프레임"}을 추가했습니다.`)
 }
 function renderGraphicsLibraries(){
  const sg=el("shapeLibraryGrid"),fg=el("frameLibraryGrid"),vg=el("vectorLibraryGrid"),cr=el("vectorCategoryRow");if(!sg)return;
@@ -1367,5 +1373,6 @@ const v33OldRender=typeof window.render==='function'?window.render:render; if(ty
   window.addEventListener('error',()=>{if(previewType==='template')hardResetPreviewState()});
   window.addEventListener('unhandledrejection',()=>{if(previewType==='template')hardResetPreviewState()});
 })();
+
 
 

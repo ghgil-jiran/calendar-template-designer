@@ -98,6 +98,7 @@ function applyCalendarRegionPreset(preset){
 }
 
 function addBackWidget(type){
+ if(!confirmDiscardInspectorChanges())return;
  if(type==="monthly-quote"&&selectedPage()?.role!=="monthly-back"){showEditorToast("월력용 명언 문구는 월력 뒷면에서 추가할 수 있습니다.");return}
  const plannerPresets={
   "planner-daily":{memoLayout:"daily-plan",role:"daily-planner",title:"일일 자기주도 계획",dateBased:true,x:35,y:7,width:60,height:86},
@@ -130,7 +131,7 @@ function addBackWidget(type){
  if(type==="month-date-strip")Object.assign(elem,{monthSource:"page",year:project.settings.year,month:project.settings.startMonth||1,showWeekday:true,showDate:true,equalCells:true,style:{weekdayColor:"#6b7280",dateColor:"#17202e",sundayColor:"#d04444",saturdayColor:"#3569b8",background:true}});
  if(type==="monthly-quote")Object.assign(elem,{title:"이 달의 명언",style:{titleSize:13,quoteKoSize:18,quoteEnSize:10,sourceSize:9,textAlign:"center",color:"#17202e",accentColor:"#315e9e",secondaryColor:"#667085",itemGap:7}});
  if(selectedPage()?.role==="monthly-back"&&scope==="page")elem.monthlyObjectKey="added:"+elem.id;
- snapshot();arr.push(elem);selectedElementId=elem.id;selectedElementScope=scope;render()
+ snapshot();arr.push(elem);selectInsertedObject(elem.id,scope);render()
 }
 
 function currentMonthEvents(p=selectedPage()){
@@ -449,6 +450,7 @@ function renderResourceAssetManager(){
 }
 function createSemanticObjectFromAsset(assetId){const asset=allSampleAssets().find(a=>a.id===assetId);if(!asset)return;createSemanticObject(asset.role,{asset})}
 function createSemanticObject(role,{asset=null}={}){
+ if(!confirmDiscardInspectorChanges())return;
  const scope=el("elementScope").value,arr=scope==="master"?masterElements():pageElements();
  const presets={
   "school-logo":{x:66,y:10,width:22,height:28,layout:"image-only"},
@@ -462,7 +464,7 @@ function createSemanticObject(role,{asset=null}={}){
  const p=presets[role],placed=findSemanticPlacement(p,arr);
  const sample=asset?{...defaultSampleForRole(role),name:asset.name,image:asset.image}:defaultSampleForRole(role);
  const item={id:`semantic.${role}.${Date.now()}`,type:"semantic-object",role,binding:asset?.binding||defaultBindingForRole(role),bindingEnabled:true,fallbackToSample:true,sampleAssetId:asset?.id||null,sampleContent:sample,x:placed.x,y:placed.y,width:placed.width,height:placed.height,zIndex:maxZ(scope)+1,layoutPreset:p.layout,style:{titleSize:18,descriptionSize:11,textAlign:"center",background:true,border:true}};
- snapshot();arr.push(item);selectedElementId=item.id;selectedElementScope=scope;
+ snapshot();arr.push(item);selectInsertedObject(item.id,scope);
  semanticImageDraft=null;semanticImageDraftElementId=null;
  el("objectDrawer").classList.add("hidden");render();
  showEditorToast(editMode==="content"
@@ -674,11 +676,12 @@ function ensureCurrentPageEditTarget(id=selectedElementId,scope=selectedElementS
 }
 function maxZ(scope){const arr=scope==="master"?masterElements():pageElements();return arr.reduce((m,e)=>Math.max(m,e.zIndex||0),0)}
 function addElement(type){
+ if(!confirmDiscardInspectorChanges())return;
  const scope=el("elementScope").value;const arr=scope==="master"?masterElements():pageElements();
  const elem={id:`element.${type}.${Date.now()}`,type,x:15,y:18,width:type==="text"?32:38,height:type==="text"?13:28,zIndex:maxZ(scope)+1};
  if(type==="text")Object.assign(elem,{content:"새 텍스트",style:{fontSize:18,textAlign:"left",background:false,color:"#17202e"}});
  else Object.assign(elem,{src:"",alt:"추가 이미지",fit:"cover"});
- snapshot();arr.push(elem);selectedElementId=elem.id;selectedElementScope=scope;pendingImageElementId=type==="image"?elem.id:null;pendingImageElementScope=type==="image"?scope:null;render();
+ snapshot();arr.push(elem);selectInsertedObject(elem.id,scope);pendingImageElementId=type==="image"?elem.id:null;pendingImageElementScope=type==="image"?scope:null;render();
  if(type==="image")el("elementImageInput").click()
 }
 function resolveElementImageSource(view){
@@ -1839,3 +1842,4 @@ function openPageBackgroundEditor(){
  };
  refresh();readDimensions();dialog.showModal();
 }
+

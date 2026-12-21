@@ -87,6 +87,7 @@ export function PhotoEditor({audience,onOrder,calendarDefaults,onTemplateChange,
  function addText(){
   act(()=>{
    select(session.addObject('text'));
+   closeAddTools();
    requestAnimationFrame(()=>{
     const field=properties.current?.querySelector<HTMLTextAreaElement>('textarea');
     field?.focus({preventScroll:true});
@@ -223,7 +224,7 @@ export function PhotoEditor({audience,onOrder,calendarDefaults,onTemplateChange,
    onPhotos(result.photos);
    const photo=result.photos.find(p=>!photos.some(existing=>existing.id===p.id));
    setMessage(`${result.created.length}장의 사진을 이미지 라이브러리에 추가했어요.`);
-   if(photo&&destination==='object')act(()=>select(session.addObject('image',photo.id)));
+   if(photo&&destination==='object')act(()=>{select(session.addObject('image',photo.id));closeAddTools();});
    else if(photo&&destination&&destination!=='object'&&session.getState().pageId===destination.pageId){
     const target=session.targets(destination.pageId).find(item=>same(item,destination)&&item.rights.replaceImage);
     if(target)assign(target,photo);
@@ -274,8 +275,7 @@ export function PhotoEditor({audience,onOrder,calendarDefaults,onTemplateChange,
   <Button className="editor-add-tools-close" aria-label="개체 추가 닫기" onClick={closeAddTools}>×</Button>
  </div>
  {objectPicker&&<PageObjectPicker key={objectPicker} id={pickerId} kind={objectPicker} onClose={closeObjectPicker} onPick={value=>{
-  act(()=>select(session.addObject(objectPicker,value)));
-  closeObjectPicker();
+  act(()=>{select(session.addObject(objectPicker,value));closeAddTools();});
  }}/>}
  </div>}
  <div className="editor-stage-scroll" ref={stage}><div className="editor-page-wrap" ref={wrap}><div className="editor-canvas" ref={surface} onClick={e=>{if(!(e.target as HTMLElement).closest('.editor-target,.editor-resize-controls')){session.select(null);setSelection(null);}}}><NativePreview compact guides project={document} pageId={state.pageId} onWallScheduleOverflow={setWallScheduleOverflow}/><ProductionGuides project={document} pageId={state.pageId}/><div className="editor-targets">{editableTargets.map((target,i)=><button key={`${target.scope}:${target.elementId}`} type="button" aria-label={`${target.type==='calendar-grid'?'날짜 격자':target.type==='text'?'글자':'사진'} 영역 ${i+1} 선택: ${target.label}`} aria-pressed={same(selection,target)} className={`editor-target ${target.rights.replaceImage?'can-drop':''} ${target.type==='text'?'text-target':''} ${target.type!=='text'&&target.type!=='calendar-grid'&&target.rights.move?'movable-image':''} ${hover===target.elementId?'drop-active':''}`} ref={node=>placeTarget(node,target)} onClick={()=>select(target)} onPointerDown={e=>{if(target.type!=='text')drag(e,target);}} onKeyDown={e=>{if(!showAddTools&&!templatePickerOpen&&preview===null)nudge(e,target);}} onDragOver={e=>{if(target.rights.replaceImage&&e.dataTransfer.types.includes('application/x-calendar-photo')){e.preventDefault();e.dataTransfer.dropEffect='copy';setHover(target.elementId);}}} onDragLeave={()=>setHover('')} onDrop={e=>{e.preventDefault();setDraggingPhoto(false);setHover('');const photo=photos.find(p=>p.id===e.dataTransfer.getData('application/x-calendar-photo'));if(photo&&target.rights.replaceImage)assign(target,photo);}}><span className="sr-only">{target.label}</span>{target.type==='text'&&target.rights.move&&textEdges.map(edge=><span key={edge} className={`editor-text-edge ${edge}`} onPointerDown={e=>drag(e,target)} aria-hidden="true"/>)}{same(selection,target)&&<><span className="editor-object-tag">{target.label}</span></>}{hover===target.elementId&&<span className="editor-drop-label">여기에 사진 놓기</span>}</button>)}{resizeTarget&&<div className="editor-resize-controls" ref={node=>placeTarget(node,resizeTarget)} aria-hidden="true">
@@ -360,4 +360,5 @@ function PageObjectPicker({id,kind,onPick,onClose}:{id:string;kind:'illustration
    <div className="editor-object-options">{objectPresets[kind].map(([preset,label])=><Button key={preset} onClick={()=>onPick(preset)}><span aria-hidden="true" className={`editor-object-sample ${kind} ${preset}`}/>{label}</Button>)}</div>}
  </section>;
 }
+
 

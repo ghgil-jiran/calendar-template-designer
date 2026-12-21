@@ -22,7 +22,7 @@ if(isPrintReleasePreview()){
 if(['preview','production'].includes(process.env.VERCEL_ENV)){
   // A Preview branch without its own UE target must not build successfully.
   scheduleTarget(process.env);
-  execFileSync(process.execPath, ['--test','tests/workspace-schedule-proxy.test.mjs','tests/print-api-compatibility.test.mjs'], {cwd:root,stdio:'inherit'});
+  execFileSync(process.execPath, ['--test','tests/workspace-schedule-proxy.test.mjs','tests/print-api-compatibility.test.mjs','tests/object-add-selection.test.mjs'], {cwd:root,stdio:'inherit'});
   console.log('WORKSPACE_SCHEDULE_CONNECTION_CONFIG_OK '+process.env.VERCEL_ENV);
   await verifyPrintApiCompatibility(root);
 }
@@ -121,3 +121,4 @@ console.log('VERCEL_STATIC_OUTPUT_OK');
 
 const {buildTemplateSchedule}=await import('./build-template-schedule.mjs');
 await buildTemplateSchedule(studioOutput);
+

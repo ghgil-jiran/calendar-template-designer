@@ -181,7 +181,18 @@ function openEditorImageRegistration(){
    selectInsertPanel(tab==='basic'?'calendar':tab);
    return;
   }
+  const kinds=['shapes','frames','vectors'];
+  if(tab!=='graphics'&&!kinds.includes(tab))return;
+  showAddPopover(false);
+  drawer.classList.add('te-graphic-picker');
   legacySwitch('graphics');
+  body.querySelectorAll('.object-section').forEach(section=>{
+   const kind=section.dataset.graphicKind;
+   section.classList.toggle('library-filter-hidden',!kind||(tab!=='graphics'&&kind!==tab));
+  });
+  const input=$('objectLibrarySearch');
+  if(input){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));}
+  drawer.querySelector('.drawer-head h2').textContent=({shapes:'도형 추가',frames:'프레임 추가',vectors:'일러스트 추가'})[tab]||'개체 추가';
   host.querySelectorAll('.library-filter-hidden').forEach(section=>section.classList.remove('library-filter-hidden'));
  };
  window.switchObjectLibrary=switchObjectLibrary;
@@ -226,7 +237,7 @@ function openEditorImageRegistration(){
  const filterObjects=()=>{
   const query=(search?.value||'').trim().toLowerCase(),category=body.querySelector('[data-library-tab].active')?.dataset.libraryTab||'school';let visible=0;
   body.querySelectorAll('[data-library-section]').forEach(section=>{
-   if(section.dataset.librarySection!==category)return;
+   if(section.dataset.librarySection!==category||section.classList.contains('library-filter-hidden'))return;
    section.querySelectorAll('.object-card').forEach(card=>{const match=!query||(card.dataset.search||card.textContent).toLowerCase().includes(query);card.style.display=match?'':'none';if(match)visible++});
   });
   empty.classList.toggle('hidden',visible>0||!query);
@@ -363,5 +374,6 @@ function openEditorImageRegistration(){
  window.ACDLEditorPageFit=Object.freeze({fit:fitEditorPageToViewport,schedule:scheduleFit,setFit:setFitMode,setScale:setManualScale,state:()=>({mode,scale:Number(viewport()?.dataset.canvasScale)||manualScale}),designSize:()=>{const node=viewport();return node?{width:Number(node.dataset.designWidth),height:Number(node.dataset.designHeight),scale:Number(node.dataset.canvasScale)}:null}});
  scheduleFit();
 })();
+
 
 

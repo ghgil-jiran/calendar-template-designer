@@ -10,6 +10,7 @@ class Element{
  get name(){return this.attrs.name;}get id(){return this.attrs.id;}set id(v){this.attrs.id=v;}get innerHTML(){return '';}all(){return this.children.flatMap(e=>[e,...e.all()]);}appendChild(e){e.parent=this;this.children.push(e);return e;}
  matches(selector){if(selector.startsWith('.'))return (this.attrs.class||'').split(' ').includes(selector.slice(1));if(selector.startsWith('#'))return this.attrs.id===selector.slice(1);const m=selector.match(/^\[([^=\]]+)(?:="([^"]*)")?\]$/);if(m)return m[1]in this.attrs&&(m[2]===undefined||this.attrs[m[1]]===m[2]);return this.tag===selector;}
  querySelectorAll(selector){return this.all().filter(e=>selector.split(',').some(s=>e.matches(s.trim())));}querySelector(selector){return this.querySelectorAll(selector)[0]||null;}
+ before(...nodes){const at=this.parent.children.indexOf(this);for(const node of nodes)node.parent=this.parent;this.parent.children.splice(at,0,...nodes);}
  get elements(){const entries=this.all().filter(e=>e.attrs.name);const result={namedItem:name=>entries.find(e=>e.attrs.name===name)};entries.forEach(e=>result[e.attrs.name]=e);return result;}
  get options(){return this.children.filter(e=>e.tag==='option');}get dataset(){return Object.fromEntries(Object.entries(this.attrs).filter(([k])=>k.startsWith('data-')).map(([k,v])=>[k.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase()),v]));}
  addEventListener(type,fn){(this.listeners[type]??=[]).push(fn);}async fire(type,target=this){const event={target,preventDefault(){}};for(const fn of this.listeners[type]||[])await fn(event);if(this['on'+type])await this['on'+type](event);if(type==='submit'&&this.id==='graphicGenerateForm'&&this.elements.composition.value==='ai'){const root=this.closest('dialog');const file=root.querySelector('#graphicReferenceFile');if(root.querySelector('#graphicReferencePreview').hidden){file.files=[{name:'reference.png',type:'image/png',size:8}];await file.fire('change')}root.querySelector('#graphicReferencePrompt').value=this.elements.instruction.value||'참고 이미지의 선을 살린 새 배경';await root.querySelector('#graphicReferenceForm').fire('submit');}}
@@ -83,7 +84,7 @@ test('new calendar theme form defaults to stationery with only theme/count requi
 
 test('picker adds a pinned native vector, leaves images intact and skips raster DPI hydration',async()=>{
  const env=setup(),{context,window,$,records}=env,list=[{id:'existing',type:'image'}],toasts=[];
- Object.assign(context,{project:{productType:{pageSize:{width:260,height:180}}},confirmDiscardInspectorChanges:()=>true,snapshot(){},pageElements:()=>list,maxZ:()=>1,markDirty(){},render(){},showEditorToast:message=>toasts.push(message)});
+ Object.assign(context,{project:{productType:{pageSize:{width:260,height:180}}},confirmDiscardInspectorChanges:()=>true,snapshot(){},pageElements:()=>list,maxZ:()=>1,selectInsertedObject(id,scope){context.selectedElementId=id;context.selectedElementScope=scope;},markDirty(){},render(){},showEditorToast:message=>toasts.push(message)});
  const recipe=window.ACDLGraphicIllustrationModel.normalize({category:'school',item:'pencil'});
  records.push({id:'pencil',name:'연필',status:'active',category:'illustration',mimeType:'image/svg+xml',byteSize:1000,thumbnailDataUrl:'data:image/webp;base64,test',illustrationCategory:'school',themeName:'학용품',vectorObject:window.ACDLGraphicIllustrationModel.definition(recipe),originalAssetId:'original',createdAt:'v1',tags:''});
  await window.ACDLGraphicLibrary.open('pick');
@@ -201,3 +202,17 @@ test('PDF packages open sample/background registration without requiring a gener
 });
 
 test('package usage badges, template names and archive/restore filters use actual catalog usage without deleting assets',async()=>{const e=setup(),{$}=e;e.packages.push({id:randomUUID(),name:'사용중 PDF',size:'poster-a2',mode:'pdf',status:'active',revision:1,pages:{},usage:{verified:true,count:1,historyCount:0,templates:[{id:'t',name:'벽보형 샘플 A'}]}},{id:randomUUID(),name:'미연결',size:'desk-standard',mode:'pdf',status:'active',revision:1,pages:{},usage:{verified:true,count:0,historyCount:0,templates:[]}});await e.window.ACDLGraphicLibrary.open();const dialog=$('graphicLibraryDialog');await dialog.querySelector('[data-gl-tab="packages"]').fire('click');const list=$('graphicPackageBrowseList');assert.equal(list.querySelectorAll('.gl-package-card').length,2);assert.ok(list.querySelector('.gl-usage-badge'));assert.ok(list.querySelector('li'));const used=list.querySelectorAll('[data-gl-package-action="delete"]')[0];assert.ok(Object.hasOwn(used.attrs,'disabled'));$('graphicPackageUsage').value='used';await $('graphicPackageUsage').fire('change');assert.equal(list.querySelectorAll('.gl-package-card').length,1);let archive=list.querySelector('[data-gl-package-action="archive"]');await dialog.fire('click',archive);assert.equal(e.packages[0].status,'archived');assert.equal(list.querySelectorAll('.gl-package-card').length,0);$('graphicPackageState').value='archived';await $('graphicPackageState').fire('change');assert.equal(list.querySelectorAll('.gl-package-card').length,1);await dialog.fire('click',list.querySelector('[data-gl-package-action="restore"]'));assert.equal(e.packages[0].status,'active');assert.equal(e.packages.length,2);assert.equal(e.records.length,0);});
+
+
+test('explicit image addition never fills the selected empty frame; explicit replacement still does',async()=>{
+ const env=setup(),{context,window,$,records}=env,frame={id:'empty',type:'image-frame',emptyBehavior:'placeholder',x:10,y:10,width:40,height:40,image:{src:'',fit:'cover'}},list=[frame],before=structuredClone(frame);
+ Object.assign(context,{project:{productType:{pageSize:{width:260,height:180}}},confirmDiscardInspectorChanges:()=>true,snapshot(){},pageElements:()=>list,maxZ:()=>1,sourceElement:()=>frame,selectInsertedObject(id,scope){context.selectedElementId=id;context.selectedElementScope=scope;},markDirty(){},render(){},showEditorToast(){}});
+ window.ACDLTemplateRemotePersistence.hydrateProjectData=async()=>({src:'data:image/png;base64,AAA'});
+ records.push({id:'img',name:'학교 그림',status:'active',category:'illustration',mimeType:'image/png',byteSize:1000,width:800,height:600,thumbnailDataUrl:'data:image/webp;base64,test',originalAssetId:'original',createdAt:'v1',tags:''});
+ await window.ACDLGraphicLibrary.open('pick');
+ await $('graphicLibraryDialog').fire('click',$('graphicLibraryGrid').querySelector('[data-gl-action="image"]'));
+ assert.equal(list.length,2);assert.deepEqual(frame,before);assert.equal(context.selectedElementId,list[1].id);assert.equal(list[1].type,'image');
+ await window.ACDLGraphicLibrary.open('pick');
+ await $('graphicLibraryDialog').fire('click',$('graphicLibraryGrid').querySelector('[data-gl-action="replace"]'));
+ assert.equal(list.length,2);assert.equal(frame.image.src,'data:image/png;base64,AAA');assert.equal(context.selectedElementId,frame.id);
+});
