@@ -66,6 +66,6 @@ test('same configured API as publisher, including explicit overrides', async()=>
 });
 test('both Preview and Production invoke compatibility guard before emitting build files',async()=>{
   const source=await readFile(resolve(root,'scripts/build-vercel-static.mjs'),'utf8');
-  assert.match(source,/if\(\['preview','production'\]\.includes\(process\.env\.VERCEL_ENV\)\)await verifyPrintApiCompatibility\(root\)/);
+  assert.match(source,/if\(\['preview','production'\]\.includes\(process\.env\.VERCEL_ENV\)\)\{[\s\S]*?scheduleTarget\(process\.env\);[\s\S]*?await verifyPrintApiCompatibility\(root\);/);
   assert.ok(source.indexOf('await verifyPrintApiCompatibility(root)')<source.indexOf('await rm(output'));
 });

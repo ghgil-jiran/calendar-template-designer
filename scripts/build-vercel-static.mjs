@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 import {calendarBuildVersions} from './calendar-build-versions.mjs';
 import {verifyThemeIntegration} from './verify-theme-integration.mjs';
+import { execFileSync } from 'node:child_process';
+import { scheduleTarget } from '../server/workspace-schedule-proxy.js';
 import {verifyPrintApiCompatibility} from './verify-print-api-compatibility.mjs';
 import {verifyProductionPrintRelease} from './verify-production-print-release.mjs';
 import {isPrintReleasePreview,releaseTitle,release} from '../server/print-preview-release.js';
@@ -17,7 +19,13 @@ if(isPrintReleasePreview()){
   const expected=versions?.integration ? versions.label+' — '+release.scope+' '+release.summary : releaseTitle;
   if(title&&title!==expected)throw new Error('배포 제목이 배포 기록과 다릅니다. 기대 제목: '+expected);
 }
-if(['preview','production'].includes(process.env.VERCEL_ENV))await verifyPrintApiCompatibility(root);
+if(['preview','production'].includes(process.env.VERCEL_ENV)){
+  // A Preview branch without its own UE target must not build successfully.
+  scheduleTarget(process.env);
+  execFileSync(process.execPath, ['--test','tests/workspace-schedule-proxy.test.mjs','tests/print-api-compatibility.test.mjs'], {cwd:root,stdio:'inherit'});
+  console.log('WORKSPACE_SCHEDULE_CONNECTION_CONFIG_OK '+process.env.VERCEL_ENV);
+  await verifyPrintApiCompatibility(root);
+}
 if(process.env.VERCEL_ENV==='production'){
   if(process.env.VERCEL_GIT_COMMIT_REF!==release.branch)throw new Error('TE 운영 빌드는 '+release.branch+' 브랜치에서 실행해야 합니다.');
   await verifyProductionPrintRelease(root);
