@@ -251,8 +251,12 @@
     if(label.scrollWidth<=label.clientWidth)return;
     for(let size=Math.max(floor,base-step);;size=Math.max(floor,size-step)){
       label.style.fontSize=size+'px';
-      if(label.scrollWidth<=label.clientWidth||size<=floor)break;
+      if(label.scrollWidth<=label.clientWidth)return;
+      if(size<=floor)break;
     }
+    // One final smaller size only if the original 7pt limit still overflows.
+    const finalFloor=Math.min(base,6.7*pxPerPt);
+    if(finalFloor<floor)label.style.fontSize=finalFloor+'px';
   }
 
   function fitDeskCalendar(page,style,events,fontPx,fontFamily,widthMm){
