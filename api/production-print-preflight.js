@@ -29,9 +29,11 @@ export default async function handler(request,response){try{
  const jobs=(await productionJobs(identity)).filter(job=>Object.keys(identity).every(key=>job.payload?.production?.[key]===identity[key]));
  if(action==='status')return sendJson(response,200,{identity,jobs:jobs.map(publicProductionJob)});
  const job=jobs.find(item=>item.id===jobId);
- if(!job||job.status!=='done'||!job.file_path)return sendJson(response,409,{message:'이 교정 버전의 완료된 PDF가 없습니다.'});
+ if(!job||job.status!=='done')return sendJson(response,409,{message:'이 교정 버전의 완료된 PDF가 없습니다.'});
+ if(!job.file_path)return sendJson(response,410,{code:'print_preflight_pdf_unavailable',message:'PDF 보관 기간이 만료되었거나 파일이 없습니다. 기존 검사 이력은 유지됩니다. 최종 인쇄 PDF를 다시 생성해 주세요.'});
  const signed=await (await storage(`object/sign/print-pdfs/${job.file_path.split('/').map(encodeURIComponent).join('/')}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:300})})).json();
  const signedPath=signed.signedURL||signed.signedUrl;if(!signedPath)throw Error('PDF 다운로드 주소를 만들지 못했습니다.');
  const base=process.env.SUPABASE_URL.replace(/\/$/,'');
  return sendJson(response,200,{identity,jobId:job.id,downloadUrl:signedPath.startsWith('http')?signedPath:`${base}${signedPath.startsWith('/storage/v1/')?'':'/storage/v1'}${signedPath}`});
  }catch(error){return sendError(response,error);}}
+

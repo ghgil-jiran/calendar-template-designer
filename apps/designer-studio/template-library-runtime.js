@@ -481,7 +481,7 @@
  }
 
  function renderPreflightArtifact(identity,artifact){
-  const host=el('templatePreflightArtifact'),button=el('downloadTemplatePrintPdfBtn');preflightArtifact=artifact||null;updateWebPrintButton();if(button)button.disabled=!artifact||artifact.status!=='done';if(!host)return;
+  const host=el('templatePreflightArtifact'),button=el('downloadTemplatePrintPdfBtn');preflightArtifact=artifact||null;updateWebPrintButton();if(button)button.disabled=!artifact||artifact.status!=='done'||artifact.artifactAvailable===false;if(!host)return;
   if(!artifact){host.innerHTML='<h3>최종 PDF 자동검사</h3><p>아직 생성된 CMYK PDF가 없습니다. 선행 단계 통과 후 최종 PDF 생성·검사를 실행하세요.</p>';return}
   const groups=[
    {scope:'core',label:'핵심 자동검사',checks:[['PDF 태그 구조','tagStructure'],['PDF 레이어 참조 구조','optionalContent'],['재단 표시·인쇄 용지','printMarks'],['PDF/X-4','pdfx4'],['ICC·OutputIntent','outputIntent'],['CMYK','cmyk'],['K100','k100'],['TrimBox','trimBox'],['BleedBox','bleedBox'],['서체 아웃라인','fontOutline'],['벡터·래스터 구조','vectorContentPreserved']]},
@@ -541,7 +541,7 @@
  function renderPreflightHistory(history,identity,artifact){
   const host=el('templatePreflightHistory');if(!host)return;const items=Array.isArray(history)?history:Array.isArray(history?.jobs)?history.jobs:Array.isArray(history?.history)?history.history:artifact?[artifact]:[],currentId=String(artifact?.id||artifact?.jobId||'');
   const actions=item=>item.status==='queued'?`<button type="button" data-preflight-cancel="${escape(item.id)}">대기 취소</button>`:['done','error'].includes(item.status)?`<button type="button" data-preflight-delete="${escape(item.id)}">기록 삭제</button>`:'';
-  host.innerHTML=`<h3>최근 산출물과 검사 이력</h3>${items.length?`<div class="template-preflight-history-list">${items.slice(0,8).map(item=>{const current=String(item.id||item.jobId||'')===currentId;return `<article><strong>${escape(artifactFilename(identity,item,preflightRecord?.name))}${current?' · 현재':''}</strong><span>${escape(item?.report?.superseded?'완료본 재사용으로 종료':item.status||'-')}</span><span>${formatArtifactBytes(artifactValue(item,'fileSize','fileSizeBytes','byteLength','size'))}</span><small>${formatArtifactTime(artifactValue(item,'completedAt','finishedAt','updatedAt','createdAt'))}</small>${actions(item)}</article>`}).join('')}</div>`:'<p>저장된 검사 이력이 없습니다.</p>'}`;
+  host.innerHTML=`<h3>최근 산출물과 검사 이력</h3>${items.length?`<div class="template-preflight-history-list">${items.slice(0,8).map(item=>{const current=String(item.id||item.jobId||'')===currentId;return `<article><strong>${escape(artifactFilename(identity,item,preflightRecord?.name))}${current?' · 현재':''}</strong><span>${escape(item.status==='done'&&item.artifactAvailable===false?'검사 이력 보존 · PDF 없음':item?.report?.superseded?'완료본 재사용으로 종료':item.status||'-')}</span><span>${formatArtifactBytes(artifactValue(item,'fileSize','fileSizeBytes','byteLength','size'))}</span><small>${formatArtifactTime(artifactValue(item,'completedAt','finishedAt','updatedAt','createdAt'))}</small>${actions(item)}</article>`}).join('')}</div>`:'<p>저장된 검사 이력이 없습니다.</p>'}`;
   host.querySelectorAll('[data-preflight-cancel]').forEach(button=>button.addEventListener('click',()=>cancelQueuedPreflight(button.dataset.preflightCancel)));
   host.querySelectorAll('[data-preflight-delete]').forEach(button=>button.addEventListener('click',()=>deleteFinishedPreflight(button.dataset.preflightDelete)));
  }
@@ -555,7 +555,7 @@
  }
  function selectedPrintArtifact(){return preflightActiveGate===4&&outputSelection==='enlarged'?outputVariant:preflightArtifact}
  async function fetchPrintPdf(artifact){
-  let url=artifactDownloadUrl(artifact);
+  let url=artifact.artifactAvailable===undefined?artifactDownloadUrl(artifact):null;
   if(!url){
    const result=await window.ACDLTemplatePublishing.printPreflightDownload(artifact.id||artifact.jobId);
    url=artifactDownloadUrl(result);
@@ -574,22 +574,22 @@
  }
  async function downloadPrintPdf(){
   const artifact=selectedPrintArtifact();
-  if(artifact?.status!=='done')return;
+  if(artifact?.status!=='done'||artifact.artifactAvailable===false)return;
   const name=artifactFilename(preflightReport?.identity,artifact,preflightRecord?.name);
   const button=el('downloadTemplatePrintPdfBtn'),oldText=button?.textContent;
   if(button){button.disabled=true;button.textContent='PDF 준비 중'}
   try{savePrintBlob(await (await fetchPrintPdf(artifact)).blob(),name)}
-  catch(error){showEditorToast(error?.message||'PDF를 다운로드하지 못했습니다.')}
-  finally{if(button){button.disabled=selectedPrintArtifact()?.status!=='done';button.textContent=oldText}}
+  catch(error){showEditorToast(error?.message||'PDF를 다운로드하지 못했습니다.');if(error?.status===410||error?.code==='print_preflight_pdf_unavailable'){await loadPreflightHistory().catch(()=>{});renderCurrentPreflight();}}
+  finally{if(button){button.disabled=selectedPrintArtifact()?.status!=='done'||selectedPrintArtifact()?.artifactAvailable===false;button.textContent=oldText}}
  }
  let webPrintBusy=false;
  function updateWebPrintButton(){
   const button=el('downloadTemplateWebPdfBtn');
-  if(button)button.disabled=webPrintBusy||selectedPrintArtifact()?.status!=='done';
+  if(button)button.disabled=webPrintBusy||selectedPrintArtifact()?.status!=='done'||selectedPrintArtifact()?.artifactAvailable===false;
  }
  async function downloadWebPrintPdf(){
   const artifact=selectedPrintArtifact();
-  if(webPrintBusy||artifact?.status!=='done')return;
+  if(webPrintBusy||artifact?.status!=='done'||artifact.artifactAvailable===false)return;
   const name=artifactFilename(preflightReport?.identity,artifact,preflightRecord?.name).replace('-CMYK-draft-','-Web-');
   const desk=preflightProject?.productType?.category==='desk';
   const button=el('downloadTemplateWebPdfBtn');
@@ -650,10 +650,12 @@
  function outputVariantSourceProblem(){
   if(!preflightArtifact?.id)return '기본형 CMYK PDF 작업이 없습니다. 먼저 3단계에서 기본형 PDF를 생성·검사해 주세요.';
   if(preflightArtifact.status!=='done')return `기본형 PDF가 완료되지 않았습니다. 현재 상태: ${preflightArtifact.status||'확인 필요'}. 3단계 결과를 확인해 주세요.`;
+  if(preflightArtifact.artifactAvailable===false)return '기본형 PDF 파일의 보관 기간이 만료되었거나 파일이 없습니다. 3단계에서 다시 생성·검사해 주세요. 기존 검사 이력은 유지됩니다.';
   if(preflightArtifact.verified!==true){const checks=preflightArtifact.checks||{},pending=Object.entries(checks).filter(([,value])=>value&&typeof value==='object'&&value.status!=='passed'&&value.passed!==true).map(([key,value])=>value.message||key);return `기본형 PDF 작업은 완료됐지만 서버의 최종 검증 승인(verified)이 없어 확대 작업을 등록할 수 없습니다.${pending.length?' 확인 항목: '+pending.join(' / '):' 3단계 검사 결과와 Worker 보고서를 확인해 주세요.'} 원본 검사 상태를 다시 확인할 수 있습니다.`;}
   return '';
  }
  function outputVariantState(){
+  if(outputSelection!=='enlarged'&&preflightArtifact?.status==='done'&&preflightArtifact.artifactAvailable===false)return {status:'review',message:'기존 검사 이력은 유지됩니다. PDF 파일은 보관 기간 만료 또는 삭제로 다시 생성해야 합니다.'};
   if(outputSelection!=='enlarged')return preflightArtifact?.status==='done'?{status:'passed',message:'기본형 CMYK PDF가 준비되었습니다. 아래 다운로드 버튼으로 받을 수 있습니다.'}:{status:'pending',message:'기본형 CMYK PDF 생성·검사가 필요합니다.'};
   if(outputRequestError)return {status:'blocked',message:outputRequestError};
   if(outputRequestBusy)return {status:'pending',message:'확대 PDF 작업을 요청하고 있습니다.'};
@@ -661,6 +663,7 @@
   if(variant?.status==='error')return {status:'blocked',message:`확대 PDF 생성 실패: ${variant.error||'Worker 검사 결과를 확인해 주세요.'}`};
   if(variant?.status==='queued')return {status:'pending',message:'확대 작업이 등록됐습니다. 아래 새 작업 ID의 PowerShell 명령을 실행해 주세요. --once로 종료된 Worker는 다시 실행해야 합니다.'};
   if(variant?.status==='processing')return {status:'pending',message:'Worker에서 확대 PDF를 생성·검사하고 있습니다.'};
+  if(variant?.status==='done'&&variant.artifactAvailable===false)return {status:'review',message:'확대 PDF 파일이 없습니다. 기본형 PDF를 확인한 후 확대 PDF를 다시 생성해 주세요.'};
   if(variant?.status==='done'){const failed=Object.values(variant.checks||{}).some(check=>check?.status==='failed'||check?.passed===false);return variant.verified===true&&!failed?{status:'passed',message:'확대 PDF 생성·검사가 완료되었습니다. 아래 다운로드 버튼으로 받을 수 있습니다.'}:{status:'review',message:'확대 PDF는 생성됐지만 검사 항목에 확인이 필요합니다. 아래 결과를 확인해 주세요.'};}
   const problem=outputVariantSourceProblem();return {status:problem?'blocked':'pending',message:problem||'확대 PDF가 아직 생성되지 않았습니다. 생성·검사를 누르면 새 작업과 Worker 실행 명령이 표시됩니다.'};
  }
@@ -680,14 +683,15 @@
  function renderOutputVariant(){
   updateWebPrintButton();
   let host=el('templateOutputVariant');if(!host){host=document.createElement('section');host.id='templateOutputVariant';host.className='template-preflight-inventory';el('templatePreflightArtifact')?.before(host);}
-  host.classList.toggle('hidden',preflightActiveGate!==4);if(preflightActiveGate!==4){const button=el('downloadTemplatePrintPdfBtn');if(button){button.textContent='CMYK PDF 다운로드';button.disabled=preflightArtifact?.status!=='done';}return;}
+  host.classList.toggle('hidden',preflightActiveGate!==4);if(preflightActiveGate!==4){const button=el('downloadTemplatePrintPdfBtn');if(button){button.textContent='CMYK PDF 다운로드';button.disabled=preflightArtifact?.status!=='done'||preflightArtifact?.artifactAvailable===false;}return;}
   const size=preflightProject?.productType?.pageSize||{},supported=preflightProject?.productType?.category==='desk'&&Math.abs(Number(size.width)-260)<.01&&Math.abs(Number(size.height)-180)<.01;
   const variant=outputVariant,ready=variant?.status==='done',active=['queued','processing'].includes(variant?.status),checks=variant?.checks||{},state=outputVariantState(),problem=outputVariantSourceProblem();
-  host.innerHTML=`<h3>출력 규격·최종 확인</h3><p>편집 원본은 유지하고 선택한 규격의 CMYK PDF를 다운로드합니다.</p><label>출력 규격 <select id="templateOutputSize"><option value="standard" ${outputSelection==='standard'?'selected':''}>기본형 · ${escape(size.width)}×${escape(size.height)}mm</option>${supported?`<option value="enlarged" ${outputSelection==='enlarged'?'selected':''}>확대형 · 297×205.615mm</option>`:''}</select></label>${supported?'<p>확대형은 114.230769% 균등 확대합니다. 사방 3mm 도련과 재단선을 다시 생성하고 이미지 해상도를 재검사합니다.</p>':''}<p role="${state.status==='blocked'?'alert':'status'}">${escape(state.message)}</p>${outputSelection==='enlarged'?`<div class="template-preflight-actions"><button id="createTemplateOutputVariant" type="button" ${active||outputRequestBusy||problem?'disabled':''}>${outputRequestBusy?'요청 중…':active?'확대 PDF 처리 대기·진행 중':ready?'확대 PDF 다시 생성·검사':outputRequestError?'확대 PDF 요청 다시 시도':'확대 PDF 생성·검사'}</button>${problem?`<button id="refreshOutputVariantSource" type="button" ${outputRequestBusy?'disabled':''}>원본 검사 상태 다시 확인</button>`:''}</div>${preflightArtifact?.id?`<p>기본형 작업 ID: <code>${escape(preflightArtifact.id)}</code></p>`:''}${outputPollError?`<p role="alert">${escape(outputPollError)}</p>`:''}${variant?`<p>확대 작업 ID: <code>${escape(variant.id)}</code></p>${progressMarkup(variant)}${workerCommandMarkup(variant).replace('id="copyTemplateWorkerCommandBtn"','id="copyOutputVariantWorkerCommandBtn"')}${ready?`<div class="template-preflight-artifact-grid">${Object.entries(checks).map(([key,value])=>`<div class="${value.status==='passed'?'passed':'pending'}"><strong>${escape(value.message||key)}</strong></div>`).join('')}</div>`:''}`:''}`:''}`;
-  const download=el('downloadTemplatePrintPdfBtn');if(download){download.disabled=outputSelection==='enlarged'?!ready:preflightArtifact?.status!=='done';download.textContent=outputSelection==='enlarged'?'확대형 CMYK PDF 다운로드':'CMYK PDF 다운로드';}
+  host.innerHTML=`<h3>출력 규격·최종 확인</h3><p>편집 원본은 유지하고 선택한 규격의 CMYK PDF를 다운로드합니다.</p><label>출력 규격 <select id="templateOutputSize"><option value="standard" ${outputSelection==='standard'?'selected':''}>기본형 · ${escape(size.width)}×${escape(size.height)}mm</option>${supported?`<option value="enlarged" ${outputSelection==='enlarged'?'selected':''}>확대형 · 297×205.615mm</option>`:''}</select></label>${supported?'<p>확대형은 114.230769% 균등 확대합니다. 사방 3mm 도련과 재단선을 다시 생성하고 이미지 해상도를 재검사합니다.</p>':''}<p role="${state.status==='blocked'?'alert':'status'}">${escape(state.message)}</p>${preflightArtifact?.status==='done'&&preflightArtifact.artifactAvailable===false?'<div class="template-preflight-actions"><button id="regenerateExpiredPrintPdf" type="button">기본형 PDF 다시 생성·검사</button></div>':''}${outputSelection==='enlarged'?`<div class="template-preflight-actions"><button id="createTemplateOutputVariant" type="button" ${active||outputRequestBusy||problem?'disabled':''}>${outputRequestBusy?'요청 중…':active?'확대 PDF 처리 대기·진행 중':ready?'확대 PDF 다시 생성·검사':outputRequestError?'확대 PDF 요청 다시 시도':'확대 PDF 생성·검사'}</button>${problem?`<button id="refreshOutputVariantSource" type="button" ${outputRequestBusy?'disabled':''}>원본 검사 상태 다시 확인</button>`:''}</div>${preflightArtifact?.id?`<p>기본형 작업 ID: <code>${escape(preflightArtifact.id)}</code></p>`:''}${outputPollError?`<p role="alert">${escape(outputPollError)}</p>`:''}${variant?`<p>확대 작업 ID: <code>${escape(variant.id)}</code></p>${progressMarkup(variant)}${workerCommandMarkup(variant).replace('id="copyTemplateWorkerCommandBtn"','id="copyOutputVariantWorkerCommandBtn"')}${ready?`<div class="template-preflight-artifact-grid">${Object.entries(checks).map(([key,value])=>`<div class="${value.status==='passed'?'passed':'pending'}"><strong>${escape(value.message||key)}</strong></div>`).join('')}</div>`:''}`:''}`:''}`;
+  const download=el('downloadTemplatePrintPdfBtn');if(download){download.disabled=outputSelection==='enlarged'?(!ready||variant?.artifactAvailable===false):(preflightArtifact?.status!=='done'||preflightArtifact?.artifactAvailable===false);download.textContent=outputSelection==='enlarged'?'확대형 CMYK PDF 다운로드':'CMYK PDF 다운로드';}
   el('copyOutputVariantWorkerCommandBtn')?.addEventListener('click',()=>copyWorkerPowerShellCommand(variant));
   el('templateOutputSize')?.addEventListener('change',event=>{outputSelection=event.target.value;renderOutputVariant()});
   el('createTemplateOutputVariant')?.addEventListener('click',requestOutputVariant);
+  el('regenerateExpiredPrintPdf')?.addEventListener('click',()=>runFinalPreflight());
   el('refreshOutputVariantSource')?.addEventListener('click',async()=>{if(outputRequestBusy||!preflightArtifact?.id)return;const id=preflightArtifact.id;outputRequestBusy=true;outputRequestError='';renderOutputVariant();try{const result=await window.ACDLTemplatePublishing.printPreflightStatus(id);if(preflightArtifact?.id===id)preflightArtifact=normalizedArtifact(result);}catch(error){if(preflightArtifact?.id===id)outputRequestError=outputVariantErrorMessage(error);}finally{outputRequestBusy=false;renderOutputVariant();}});
   const status=el('templatePreflightStatus');if(status){status.className=`template-preflight-status ${state.status}`;status.innerHTML=`<strong>출력 규격·최종 확인</strong><span>${escape(state.message)}</span>`;}
   const badge=el('templatePreflightCurrentBadge');if(badge){badge.className=state.status;badge.textContent={passed:'완료',review:'확인 필요',blocked:'확인 필요',pending:active?'대기·진행 중':'미진행'}[state.status];}
@@ -698,7 +702,7 @@
   const id=outputVariant.id;outputPollTimer=setTimeout(async()=>{try{const value=await window.ACDLTemplatePublishing.printPreflightStatus(id);if(outputVariant?.id!==id)return;outputVariant=normalizedArtifact(value);outputPollError='';renderOutputVariant();}catch(error){if(outputVariant?.id===id){outputPollError=`확대 작업 상태를 확인하지 못했습니다: ${error.message||'통신 오류'}. 기존 작업 ID로 자동 재확인합니다.`;renderOutputVariant();}}finally{syncOutputPolling()}},4000);
  }
  function historyItems(history){return Array.isArray(history)?history:Array.isArray(history?.jobs)?history.jobs:Array.isArray(history?.history)?history.history:[]}
- function normalizedArtifact(job){return job?.report?{...job.report,id:job.id||job.report.id,status:job.status,filePath:job.filePath,error:job.error,outputProfile:job.outputProfile||job.report.outputProfile,sourceJobId:job.sourceJobId||job.report.sourceJobId,editorPrintOrigin:job.editorPrintOrigin||job.report.editorPrintOrigin,downloadUrl:job.downloadUrl||job.report.downloadUrl}:job||null}
+ function normalizedArtifact(job){return job?.report?{...job.report,id:job.id||job.report.id,status:job.status,filePath:job.filePath,artifactAvailable:job.artifactAvailable,error:job.error,outputProfile:job.outputProfile||job.report.outputProfile,sourceJobId:job.sourceJobId||job.report.sourceJobId,editorPrintOrigin:job.editorPrintOrigin||job.report.editorPrintOrigin,downloadUrl:job.downloadUrl||job.report.downloadUrl}:job||null}
  function latestPreflightArtifact(history){const items=historyItems(history).map(normalizedArtifact).filter(item=>!item.outputProfile).sort((a,b)=>String(artifactValue(b,'completedAt','finishedAt','updatedAt','createdAt')||'').localeCompare(String(artifactValue(a,'completedAt','finishedAt','updatedAt','createdAt')||'')));return items.find(item=>item?.superseded!==true&&item?.cancelled!==true)||items[0]||null}
  function setPreflightButtonLabel(buttonId,text){const button=el(buttonId);if(!button)return;button.dataset.idleText=text;button.textContent=text}
  function setPreflightBusy(buttonId,busy,text){const button=el(buttonId);if(!button)return;if(!button.dataset.idleText)button.dataset.idleText=button.textContent;button.disabled=busy;button.classList.toggle('is-busy',busy);button.textContent=busy?(text||'처리 중…'):button.dataset.idleText}
@@ -914,7 +918,7 @@ async function refreshPreflightResult(){
  el('libraryEditionFilter')?.addEventListener('change',()=>renderLibrary(activeLibraryState));
  document.querySelectorAll('#designerHomeLibrary,#libraryBtn').forEach(button=>button.addEventListener('click',()=>setTimeout(()=>renderLibrary('all'),0)));
  configureStateOptions('custom','draft');
- ['closeTemplatePreflightBtn','closeTemplatePreflightFooterBtn'].forEach(id=>el(id)?.addEventListener('click',()=>{stopPreflightPolling();clearTimeout(outputPollTimer);el('templatePreflightDialog')?.classList.add('hidden')}));el('runTemplateQuickPreflightBtn')?.addEventListener('click',runQuickPreflight);el('runTemplateRenderCheckBtn')?.addEventListener('click',runRenderPreflight);el('runTemplateFinalPreflightBtn')?.addEventListener('click',runFinalPreflight);el('rerunTemplatePreflightBtn')?.addEventListener('click',refreshPreflightResult);
+ ['closeTemplatePreflightBtn','closeTemplatePreflightFooterBtn'].forEach(id=>el(id)?.addEventListener('click',()=>{stopPreflightPolling();clearTimeout(outputPollTimer);el('templatePreflightDialog')?.classList.add('hidden')}));el('runTemplateQuickPreflightBtn')?.addEventListener('click',runQuickPreflight);el('runTemplateRenderCheckBtn')?.addEventListener('click',runRenderPreflight);el('runTemplateFinalPreflightBtn')?.addEventListener('click',()=>runFinalPreflight());el('rerunTemplatePreflightBtn')?.addEventListener('click',refreshPreflightResult);
  el('templatePreflightStages')?.addEventListener('click',event=>{const button=event.target.closest('[data-preflight-gate]');if(!button||!preflightReport)return;const next=Number(button.dataset.preflightGate),gate=preflightReport.gates?.[next];if(gate?.access==='locked'){showEditorToast(`${gate.blockedBy}단계를 완료한 뒤 진행할 수 있습니다.`);return}preflightActiveGate=next;preflightStatusMessage='';renderCurrentPreflight()});
  el('downloadTemplatePrintPdfBtn')?.addEventListener('click',downloadPrintPdf);el('downloadTemplatePreflightBtn')?.addEventListener('click',downloadPreflightReport);el('downloadTemplateWebPdfBtn')?.addEventListener('click',downloadWebPrintPdf);el('templatePreflightFilters')?.addEventListener('click',event=>{const button=event.target.closest('[data-preflight-filter]');if(!button)return;preflightFilter=button.dataset.preflightFilter;el('templatePreflightFilters').querySelectorAll('button').forEach(item=>item.classList.toggle('active',item===button));renderPreflightIssues()});
  document.querySelector('#closeTemplateLibraryBtn')?.addEventListener('click',()=>setTimeout(()=>{renderTypeChoices();renderUserChoices()},0));

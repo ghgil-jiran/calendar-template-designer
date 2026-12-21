@@ -23,7 +23,7 @@ export function checkRenderAccess(job,token){
 }
 export function publicProductionJob(job){
  if(!job)return null;
- return {id:job.id,status:job.status,report:job.report||null,error:job.error||null,createdAt:job.created_at,completedAt:job.completed_at,identity:job.payload?.production||null};
+ return {id:job.id,status:job.status,report:job.report||null,artifactAvailable:job.status==='done'&&Boolean(job.file_path),error:job.error||null,createdAt:job.created_at,completedAt:job.completed_at,identity:job.payload?.production||null};
 }
 async function existingPackage(identity){
  const rows=await supabaseRequest(`template_packages?template_id=eq.${packageId(identity)}&version=eq.1.0.0&select=*&limit=1`);
@@ -96,4 +96,5 @@ export async function requestProductionJob(receipt,revision,adminId,origin,{forc
  const job={id,template_id:pkg.template_id,template_version:pkg.version,package_sha256:pkg.package_sha256,package_storage_path:pkg.package_storage_path,requested_by:adminId,payload:{pipelineVersion:EXPECTED_PIPELINE_VERSION,kind:'template-print-preflight',editorPrintOrigin:origin,rendererId:'template-editor-review-dom.v1',packageSha256:pkg.package_sha256,production:identity,quickInspection,renderAccessToken:randomBytes(32).toString('hex')}};
  try{const rows=await supabaseRequest('template_print_preflight_jobs',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(job)});return rows[0];}catch(error){const rows=await productionJobs(identity),existing=rows.find(item=>item.id===id);if(existing)return existing;throw error;}
 }
+
 
