@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm ci --prefix apps/customer-workspace && node scripts/build-vercel-static.mjs",
+  "buildCommand": "node scripts/build-vercel-static.mjs",
   "outputDirectory": "public",
   "headers": [
     {
@@ -81,7 +81,8 @@
       "maxDuration": 300
     },
     "api/schedule-extract.js": {
-      "maxDuration": 150
+      "maxDuration": 150,
+      "includeFiles": "apps/customer-workspace/{packages/schedule-import/dist/**,node_modules/pdfjs-dist/{legacy/build/pdf.worker.mjs,cmaps/**,standard_fonts/**,wasm/**}}"
     },
     "api/calendar-reference.js": {
       "maxDuration": 60
@@ -122,5 +123,6 @@
     "api/package-link-test.js": {
       "maxDuration": 300
     }
-  }
+  },
+  "installCommand": "npm ci && npm ci --prefix apps/customer-workspace && node scripts/prepare-schedule-runtime.mjs && SCHEDULE_IMPORT_COMPILED=1 node --experimental-strip-types --test apps/customer-workspace/test/schedule-review.test.mjs"
 }

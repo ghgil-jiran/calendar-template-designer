@@ -52,7 +52,7 @@ export default async function handler(request, response) {
     const workspace = new URL(request.url || '/', 'https://localhost').searchParams.get('format') === 'workspace';
     if (workspace) {
       try {
-        const { extractScheduleForm } = await import('../apps/customer-workspace/src/server/shared-schedule-extraction.ts');
+        const { extractScheduleForm } = await import('../apps/customer-workspace/packages/schedule-import/dist/index.js');
         const data = await new Response(await readBody(request), { headers: { 'Content-Type': contentType } }).formData();
         response.setHeader('Cache-Control', 'no-store');
         response.status(200).json(await extractScheduleForm(data));

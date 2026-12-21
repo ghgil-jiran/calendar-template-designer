@@ -6,9 +6,9 @@ import {PDF_WITHOUT_SCHEDULE_TEXT,readPdfDateList} from './pdf-text.ts';
 import manifest from './package.json' with {type: 'json'};
 export const SCHEDULE_IMPORT_VERSION = manifest.version;
 import {applyVacationDuration,extractMonthlyHwpx,extractSchedule,parseScheduleText,readVacationTitleRange} from './schedule-extraction.ts';
-function reviewVacationDates<T extends Pick<ScheduleExtraction, 'events' | 'warnings'>>(result:T,year:number,startMonth:number):T{
+function reviewVacationDates<T extends Pick<ScheduleExtraction, 'events' | 'warnings'>>(result:T,year:number,startMonth:number,monthCount=12):T{
  const first=`${year}-${String(startMonth).padStart(2,'0')}-01`;
- const after=`${year+1}-${String(startMonth).padStart(2,'0')}-01`;
+ const after=new Date(Date.UTC(year,startMonth-1+monthCount,1)).toISOString().slice(0,10);
  const seen=new Set<string>();
  const events:ScheduleEvent[]=[];
  let outside=false;
@@ -56,12 +56,12 @@ export function normalizeSharedSchedules(data:unknown,year:number,startMonth:num
  events.sort((a,b)=>a.startDate.localeCompare(b.startDate)||a.title.localeCompare(b.title,'ko'));
  return {events,warnings,totalLines:source.schedules.length,sourceName:'공통 일정 분석',method:'shared-ai'};
 }
-export async function extractWithSharedService(file:File,year:number,startMonth=3,options:{fetcher?:typeof fetch;apiKey?:string}={}):Promise<ScheduleExtraction>{
+export async function extractWithSharedService(file:File,year:number,startMonth=3,options:ScheduleImportOptions={}):Promise<ScheduleExtraction>{
  if(!file.size||file.size>3*1024*1024)throw Error('일정 파일은 3MB 이하로 선택해 주세요.');
  const ext=file.name.split('.').pop()?.toLowerCase();if(!['docx','xlsx','xls','hwpx','pdf','csv','txt'].includes(ext||''))throw Error('DOCX·XLSX·XLS·HWPX·PDF·CSV·TXT 파일을 선택해 주세요. 구형 HWP·DOC는 HWPX·DOCX 또는 PDF로 저장해 주세요.');
  if(ext==='hwpx'){
   const result=await extractMonthlyHwpx(file,year,startMonth).catch(()=>null);
-  if(result)return {...reviewVacationDates(withoutDefaultHolidays(result),year,startMonth),engineVersion:SCHEDULE_IMPORT_VERSION};
+  if(result)return {...reviewVacationDates(withoutDefaultHolidays(result),year,startMonth,options.monthCount),engineVersion:SCHEDULE_IMPORT_VERSION};
  }
  if(ext==='pdf'){
   const result=await readPdfDateList(file,year,startMonth).catch(error=>{
@@ -71,17 +71,17 @@ export async function extractWithSharedService(file:File,year:number,startMonth=
   if(result===PDF_WITHOUT_SCHEDULE_TEXT){
    throw Error('이 PDF에서 일정명과 날짜를 원문 텍스트로 확인할 수 없어요. HWPX 원본이나 글자를 선택할 수 있는 PDF로 올려 주세요. 기존 일정은 유지됩니다.');
   }
-  if(result)return {...reviewVacationDates(withoutDefaultHolidays(result),year,startMonth),engineVersion:SCHEDULE_IMPORT_VERSION};
+  if(result)return {...reviewVacationDates(withoutDefaultHolidays(result),year,startMonth,options.monthCount),engineVersion:SCHEDULE_IMPORT_VERSION};
  }
  try{
-  const response=await analyzeWithModel(file,year,startMonth,options.apiKey,options.fetcher);
+  const response=await analyzeWithModel(file,year,startMonth,options.apiKey,options.fetcher,options.monthCount);
   if(response.status===504)throw new DOMException('공통 일정 분석 시간이 초과됐어요.','TimeoutError');
   if(!response.ok){
    const payload=await response.json();
    throw Error(payload.error?.message||'일정 분석에 실패했어요.');
   }
   const result=normalizeSharedSchedules(await response.json(),year,startMonth);
-  return {...reviewVacationDates(result,year,startMonth),sourceName:file.name,engineVersion:SCHEDULE_IMPORT_VERSION};
+  return {...reviewVacationDates(result,year,startMonth,options.monthCount),sourceName:file.name,engineVersion:SCHEDULE_IMPORT_VERSION};
  }catch(error){
   const reason=error instanceof Error&&error.name==='TimeoutError'
    ?'공통 일정 분석 시간이 초과됐어요.'
@@ -99,14 +99,28 @@ export async function extractWithSharedService(file:File,year:number,startMonth=
   if(!result.events.length){
    throw Error(reason+' 기본 읽기에서도 일정을 찾지 못했어요. 원본의 날짜와 일정명을 확인해 주세요. 기존 일정은 유지됩니다.');
   }
-  result=reviewVacationDates(withoutDefaultHolidays(result),year,startMonth);
+  result=reviewVacationDates(withoutDefaultHolidays(result),year,startMonth,options.monthCount);
   return {...result,method:'basic',engineVersion:SCHEDULE_IMPORT_VERSION,warnings:[reason+' 기본 읽기로 가져왔어요. 복잡한 표와 여러 일정이 적힌 칸은 원본과 비교해 주세요.',...result.warnings]};
  }
 }
-export async function extractPastedSchedule(text:string,year:number,startMonth=3){
+export async function extractPastedSchedule(text:string,year:number,startMonth=3,options:ScheduleImportOptions={}){
  if(!text.trim())throw Error('읽어올 일정 내용을 입력해 주세요.');
  const simple=parseScheduleText(text,year,startMonth);
- if(simple.events.length&&simple.warnings.length===0)return {...reviewVacationDates(withoutDefaultHolidays(simple),year,startMonth),sourceName:'직접 입력',method:'basic' as const,engineVersion:SCHEDULE_IMPORT_VERSION};
- return extractWithSharedService(new File([text],'붙여넣은-일정.txt',{type:'text/plain'}),year,startMonth);
+ if(simple.events.length&&simple.warnings.length===0)return {...reviewVacationDates(withoutDefaultHolidays(simple),year,startMonth,options.monthCount),sourceName:'직접 입력',method:'basic' as const,engineVersion:SCHEDULE_IMPORT_VERSION};
+ return extractWithSharedService(new File([text],'붙여넣은-일정.txt',{type:'text/plain'}),year,startMonth,options);
 }
 
+
+/** A single request contract for both TE and UE. Explicit years stay untouched;
+ * the callers continue to partition events into the selected period and review list. */
+export type ScheduleImportOptions = {fetcher?:typeof fetch;apiKey?:string;monthCount?:number};
+export async function extractScheduleForm(data:FormData,options:ScheduleImportOptions={}):Promise<ScheduleExtraction>{
+ const year=Number(data.get('year')),startMonth=Number(data.get('startMonth')||3),monthCount=Number(data.get('monthCount')||12);
+ if(!Number.isInteger(year)||year<1900||year>2200||!Number.isInteger(startMonth)||startMonth<1||startMonth>12||!Number.isInteger(monthCount)||monthCount<1||monthCount>24)
+  throw Error('학사연도와 시작 월, 달력 기간을 확인해 주세요.');
+ const file=data.get('file'),text=String(data.get('text')||'');
+ if(text.length>200000)throw Error('일정 내용이 너무 깁니다.');
+ return file instanceof File
+  ?extractWithSharedService(file,year,startMonth,{...options,monthCount})
+  :extractPastedSchedule(text,year,startMonth,{...options,monthCount});
+}

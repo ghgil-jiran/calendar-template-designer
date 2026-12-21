@@ -56,7 +56,7 @@ test('PDF transcription keeps original row boundaries and flags conflicting cand
  }});
  assert.equal(calls,2);
  assert.equal(r.method,'shared-ai');
- assert.equal(r.engineVersion,'0.1.7');
+ assert.equal(r.engineVersion,'0.1.8');
  assert.deepEqual(r.events.map(item=>[item.startDate,item.endDate,item.title]).sort(),
   rows.map(row=>[row.date,row.endDate??row.date,row.label]).sort());
  assert.ok(r.warnings.some(w=>w.includes('판독 불일치')&&w.includes('우시기준')));
@@ -111,4 +111,27 @@ test('import separates outside dates in both calendar periods while preserving a
  const events=[event('2027-01-05'),event('2027-02-28','2027-03-02'),event('2028-03-01')];
  assert.deepEqual(partitionImportedSchedules(events,2027,3),{inPeriod:[events[1]],outside:[events[0],events[2]]});
  assert.deepEqual(partitionImportedSchedules(events,2027,1),{inPeriod:events.slice(0,2),outside:events.slice(2)});
+});
+
+test('shared multipart file contract preserves the 12/14-month split and explicit years',async()=>{
+ const {extractScheduleForm}=await import(process.env.SCHEDULE_IMPORT_COMPILED==='1'?'../packages/schedule-import/dist/index.js':'../packages/schedule-import/index.ts');
+ const file=new File(['2027-03-02 : 입학식\n2028-02-29 : 졸업식\n2028-03-02 : 개학식\n2028-04-20 : 학교행사\n2028-05-01 : 체육대회\n2027-05-05 : 어린이날'],'schedule.txt',{type:'text/plain'});
+ function form(monthCount){const data=new FormData();data.set('year','2027');data.set('startMonth','3');data.set('monthCount',String(monthCount));data.set('file',file);return data;}
+ const received=await new Request('https://localhost',{method:'POST',body:form(14)}).formData();
+ const result=await extractScheduleForm(received,{apiKey:''});
+ assert.equal(result.engineVersion,'0.1.8');
+ assert.deepEqual(result.events.map(e=>e.startDate),['2027-03-02','2028-02-29','2028-03-02','2028-04-20','2028-05-01']);
+ assert.equal(partitionImportedSchedules(result.events,2027,3,12).inPeriod.length,2);
+ assert.equal(partitionImportedSchedules(result.events,2027,3,14).inPeriod.length,4);
+ assert.equal(partitionImportedSchedules(result.events,2027,3,14).outside[0].startDate,'2028-05-01');
+ assert.deepEqual((await extractScheduleForm(form(12),{apiKey:''})).events.map(e=>e.startDate),result.events.map(e=>e.startDate));
+ await assert.rejects(()=>extractScheduleForm(form(25),{apiKey:''}),/달력 기간/);
+});
+test('shared multipart upload reads a real PDF and retains its explicit date',async()=>{
+ const {extractScheduleForm}=await import(process.env.SCHEDULE_IMPORT_COMPILED==='1'?'../packages/schedule-import/dist/index.js':'../packages/schedule-import/index.ts');
+ const file=pdfFixture('BT /F1 12 Tf 72 700 Td (2028-04-20 : School event) Tj ET');
+ const data=new FormData();data.set('year','2027');data.set('startMonth','3');data.set('monthCount','14');data.set('file',file);
+ const result=await extractScheduleForm(await new Request('https://localhost',{method:'POST',body:data}).formData(),{apiKey:''});
+ assert.equal(result.events[0].startDate,'2028-04-20');assert.equal(result.events[0].title,'School event');
+ assert.equal(partitionImportedSchedules(result.events,2027,3,14).inPeriod.length,1);
 });

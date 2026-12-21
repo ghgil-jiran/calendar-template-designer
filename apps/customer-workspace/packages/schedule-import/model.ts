@@ -79,20 +79,21 @@ const SYSTEM_PROMPT = [
 ].join("\n");
 
 // C2 — 일정 수정(revise) 모드: 현재 일정 전체 + 수정 요청 → 수정 반영된 "전체" 목록 재제출
-function extractionSystemPrompt(academicYear: number, startMonth: number, prompt = SYSTEM_PROMPT): string {
+function extractionSystemPrompt(academicYear: number, startMonth: number, prompt = SYSTEM_PROMPT, monthCount = 12): string {
   const year = Number.isInteger(academicYear) && academicYear >= 2000 && academicYear <= 2200 ? academicYear : 2027;
   const month = Number.isInteger(startMonth) && startMonth >= 1 && startMonth <= 12 ? startMonth : 3;
-  const endYear = month === 1 ? year : year + 1;
-  const endMonth = month === 1 ? 12 : month - 1;
-  const endDay = new Date(Date.UTC(endYear, endMonth, 0)).getUTCDate();
+  const end = new Date(Date.UTC(year, month - 1 + monthCount, 0));
+  const endYear = end.getUTCFullYear();
+  const endMonth = end.getUTCMonth() + 1;
+  const endDay = end.getUTCDate();
   const startDate = `${year}-${String(month).padStart(2, "0")}-01`;
   const endDate = `${endYear}-${String(endMonth).padStart(2, "0")}-${String(endDay).padStart(2, "0")}`;
   const mapping = month === 1
     ? `1~12월은 ${year}년`
-    : `${month}~12월은 ${year}년, 1~${endMonth}월은 ${endYear}년`;
+    : `${month}~12월은 ${year}년, 1~${month-1}월은 ${year+1}년`;
   return prompt.replace(
     "학사연도 2027-03-01 ~ 2028-02-29 틀로 추출합니다. 파일에 적힌 연도와 무관하게 3~12월은 2027년, 1~2월은 2028년으로 매핑하세요(월·일은 문서 그대로).",
-    `달력의 기본 기간은 ${startDate} ~ ${endDate}입니다. 원본에 명시된 연도가 있으면 기간 밖이라도 그대로 추출하세요. 연도가 없는 날짜에만 ${mapping} 규칙을 적용하세요(월·일은 문서 그대로).`,
+    `달력의 기본 기간은 ${startDate} ~ ${endDate}입니다. 원본에 명시된 연도가 있으면 기간 밖이라도 그대로 추출하세요. 연도가 없는 날짜에만 ${mapping} 규칙을 적용하세요(월·일은 문서 그대로). ${monthCount>12?'같은 월이 기간에 두 번 나타나면 연도가 명확하게 지정된 원문 날짜는 그대로 유지하고, 연도가 불명확하면 기본 매핑을 적용하세요.':''}`,
   );
 }
 
@@ -455,7 +456,7 @@ function parseToolSchedules(
   return schedules;
 }
 
-export async function analyzeWithModel(file: File, requestedAcademicYear: number, requestedStartMonth: number, apiKey = process.env.ANTHROPIC_API_KEY, fetcher?: typeof fetch) {
+export async function analyzeWithModel(file: File, requestedAcademicYear: number, requestedStartMonth: number, apiKey = process.env.ANTHROPIC_API_KEY, fetcher?: typeof fetch, monthCount = 12) {
   if (!apiKey) return errorResponse(503, "ai_unavailable", "AI 분석을 사용할 수 없는 환경입니다.");
   const ext = fileExtension(file.name);
   // 파일 → 콘텐츠 블록: PDF=document(base64), 나머지(csv·txt·xlsx·docx·hwpx)=추출 텍스트
@@ -506,7 +507,7 @@ export async function analyzeWithModel(file: File, requestedAcademicYear: number
 
   const preserveSource = ext === "pdf" || ext === "hwpx";
   const extractionPrompt = extractionSystemPrompt(
-    requestedAcademicYear, requestedStartMonth, preserveSource ? SOURCE_TRANSCRIPTION_PROMPT : SYSTEM_PROMPT,
+    requestedAcademicYear, requestedStartMonth, preserveSource ? SOURCE_TRANSCRIPTION_PROMPT : SYSTEM_PROMPT, monthCount,
   );
 
   const extractContent: Anthropic.ContentBlockParam[] = [
