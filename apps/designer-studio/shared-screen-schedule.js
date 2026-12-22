@@ -259,6 +259,34 @@
     if(finalFloor<floor)label.style.fontSize=finalFloor+'px';
   }
 
+  // When the existing individual one-line fit still truncates, try exactly
+  // two lines at the largest readable size, within that day's free space.
+  // Never change another bar's size, move an adjacent lane, or cover the date.
+  function fitDeskTwoLineLabel(bar,pxPerPt,maxHeight){
+    const label=bar.querySelector('span');
+    if(!label||!label.textContent||!(pxPerPt>0)||!(maxHeight>0)||label.scrollWidth<=label.clientWidth)return false;
+    const base=parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize);
+    if(!(base>0))return false;
+    const original=label.style.cssText;
+    const floor=Math.min(base,6.7*pxPerPt),step=.5*pxPerPt;
+    Object.assign(label.style,{display:'block',width:'100%',minWidth:'0',maxWidth:'100%',height:'auto',maxHeight:'none',overflow:'visible',whiteSpace:'normal',wordBreak:'normal',overflowWrap:'anywhere',textOverflow:'clip',webkitLineClamp:'unset'});
+    for(let size=base;;size=Math.max(floor,size-step)){
+      const lineHeight=Math.ceil(size*1.14);
+      label.style.fontSize=size+'px';label.style.lineHeight=lineHeight+'px';
+      const height=parseFloat(bar.style.height)||bar.offsetHeight;
+      const textHeight=label.scrollHeight,required=Math.max(height,2*lineHeight+4);
+      if(label.clientWidth>0&&textHeight<=2*lineHeight+1&&label.scrollWidth<=label.clientWidth&&required<=maxHeight){
+        const bottom=parseFloat(bar.style.top)+height;
+        bar.style.height=required+'px';bar.style.top=(bottom-required)+'px';
+        bar.dataset.deskLabelLines='2';label.style.overflow='hidden';
+        return true;
+      }
+      if(size<=floor)break;
+    }
+    label.style.cssText=original;
+    return false;
+  }
+
   function fitDeskCalendar(page,style,events,fontPx,fontFamily,widthMm){
     const layer=page.querySelector('.range-event-layer');
     if(!layer||!layer.offsetHeight)return;
@@ -372,7 +400,13 @@
         bar.style.height=laneHeight+'px';
         bar.style.boxShadow='none';
         const label=bar.querySelector('span');
-        if((!style.displayMode||style.displayMode==='bar')&&label)fitDeskBarLabel(bar,pxPerPt);
+        if((!style.displayMode||style.displayMode==='bar')&&label){
+          if(bar.dataset.deskLabelLines==='2'){
+            delete bar.dataset.deskLabelLines;
+            for(const prop of ['width','height','max-height','word-break','overflow-wrap','line-height','-webkit-line-clamp'])label.style.removeProperty(prop);
+          }
+          fitDeskBarLabel(bar,pxPerPt);
+        }
         if(style.displayMode==='line'&&label){
           label.style.fontSize=fontPx+'px';
           label.style.lineHeight=Math.max(0,laneHeight-1)+'px';
@@ -380,9 +414,28 @@
           bar.querySelector('i')?.style.setProperty('top',laneHeight-1+'px');
         }
       }
+      if(!style.displayMode||style.displayMode==='bar'){
+        const visible=rowBars.filter(bar=>bar.parentNode===layer);
+        for(const bar of visible){
+          if(bar.dataset.deskSingleDay!=='true'||bar.dataset.deskStart!==bar.dataset.deskEnd)continue;
+          const lane=Number(bar.dataset.deskLane),column=Number(bar.dataset.deskStart);
+          const area=areas.find(a=>a.column===column);
+          if(!area)continue;
+          // Split date cells share a column; their safe upper limit is the
+          // lower of the usable areas. Do not expand across either date.
+          if(areas.filter(a=>a.column===column).length!==1)continue;
+          const bottomEdge=parseFloat(bar.style.top)+(parseFloat(bar.style.height)||bar.offsetHeight);
+          let upper=area.top;
+          for(const other of visible){
+            if(other===bar||Number(other.dataset.deskLane)<=lane||Number(other.dataset.deskStart)>column||Number(other.dataset.deskEnd)<column)continue;
+            upper=Math.max(upper,parseFloat(other.style.top)+(parseFloat(other.style.height)||other.offsetHeight)+gap);
+          }
+          fitDeskTwoLineLabel(bar,pxPerPt,Math.max(0,bottomEdge-upper));
+        }
+      }
     }
     for(const area of byDate.values())mark(area,hidden[area.date]||0);
   }
-  root.ACDLSharedSchedule = Object.freeze({ version, isVacationRange, vacationOnDate, vacationBackground, vacationColor, deskScheduleDefaults, deskScheduleMetrics, deskTextEventsForDate, fitDeskBarLabel, fitDeskCalendar, physicalFontPx, fitPhysicalLanes, displayModes, displayStyle, fitDisplayLanes, displaySegment, monthSchedule, resolveScheduleEvents, resolveYearScheduleEvents, renderYearScheduleMarkup, renderScheduleMarkup, fitEventList });
+  root.ACDLSharedSchedule = Object.freeze({ version, isVacationRange, vacationOnDate, vacationBackground, vacationColor, deskScheduleDefaults, deskScheduleMetrics, deskTextEventsForDate, fitDeskBarLabel, fitDeskTwoLineLabel, fitDeskCalendar, physicalFontPx, fitPhysicalLanes, displayModes, displayStyle, fitDisplayLanes, displaySegment, monthSchedule, resolveScheduleEvents, resolveYearScheduleEvents, renderYearScheduleMarkup, renderScheduleMarkup, fitEventList });
 })(globalThis);
 

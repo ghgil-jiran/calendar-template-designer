@@ -811,3 +811,17 @@ body:has(.page.poster[data-wall-sample="a"]) #inspector label:has(>input[type="c
 .background-dialog-footer>button.action{background:var(--inspector-primary);color:#fff;border:1px solid var(--inspector-primary)}
 .background-dialog-footer>button.action:disabled{opacity:.45}
 @media(max-width:620px){.background-dialog-body{grid-template-columns:1fr}.background-dialog-header,.background-dialog-footer,.background-dialog-body{padding:12px}}
+
+
+/* Compact schedule settings: reuse the existing section typography and controls. */
+.schedule-holiday-policy{margin:0 0 16px;padding:0 0 14px;border-bottom:1px solid #edf0f4}
+.resource-page .schedule-holiday-policy h4{font-size:14px;margin:0 0 9px;color:#344054}
+.resource-page .schedule-holiday-policy label.schedule-holiday-option{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;margin:0;padding:0;width:auto;text-align:left;font-size:12px;font-weight:600;color:#344054;line-height:1.5;cursor:pointer}
+.resource-page .schedule-holiday-policy label.schedule-holiday-option input[type=checkbox]{appearance:auto;display:inline-block;flex:0 0 16px;width:16px;height:16px;min-width:16px;max-width:16px;margin:0;padding:0;accent-color:#2563eb}
+.resource-page .schedule-holiday-policy small{display:block;margin:5px 0 0 24px;font-size:11px;color:#667085;line-height:1.5}
+.category-row:has(.holiday-category-grid){grid-template-columns:minmax(0,1fr)}
+.holiday-category-grid{width:100%;grid-template-columns:minmax(110px,1.2fr) minmax(60px,.45fr) minmax(76px,.55fr) minmax(115px,.9fr) auto;gap:10px;align-items:end}
+.holiday-category-grid label{min-width:0}
+.holiday-category-grid input,.holiday-category-grid select,.holiday-category-grid button{box-sizing:border-box;height:36px;min-width:0}
+.holiday-category-grid input[type=color]:disabled{opacity:.42;cursor:not-allowed}
+@media(max-width:700px){.holiday-category-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}.holiday-category-grid button{justify-self:start}}

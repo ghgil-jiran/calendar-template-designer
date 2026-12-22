@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import '../apps/designer-studio/shared-screen-schedule.js';
+const {fitDeskBarLabel,fitDeskTwoLineLabel}=globalThis.ACDLSharedSchedule;
+const read=path=>readFileSync(new URL('../apps/designer-studio/'+path,import.meta.url),'utf8');
+// A deterministic measurement fixture. Browser fitting uses real scrollWidth
+// and scrollHeight, not character counts; here widths simulate measured glyphs.
+function fixture({length=30,width=100,base=13.6,height=18.5}={}){
+ const style={fontSize:'',whiteSpace:'nowrap',lineHeight:'',overflow:'hidden'};
+ Object.defineProperty(style,'cssText',{get(){return JSON.stringify(Object.fromEntries(Object.entries(this).filter(([k])=>k!=='cssText')))},set(s){for(const k of Object.keys(this))if(k!=='cssText')delete this[k];Object.assign(this,JSON.parse(s))}});
+ const font=()=>parseFloat(style.fontSize)||base,raw=()=>length*font()*.57;
+ const label={textContent:'가'.repeat(length),style,clientWidth:width,
+  get scrollWidth(){return style.whiteSpace==='normal'?Math.min(width,Math.ceil(raw())):Math.ceil(raw())},
+  get scrollHeight(){return Math.ceil(Math.max(1,Math.ceil(raw()/width))*(parseFloat(style.lineHeight)||font()))}};
+ const bar={style:{top:'70px',height:height+'px'},dataset:{},querySelector:()=>label,ownerDocument:{defaultView:{getComputedStyle:()=>({fontSize:base+'px'})}},get offsetHeight(){return Math.round(parseFloat(this.style.height))}};
+ return {bar,label};
+}
+test('fits a short label without altering base or bar geometry',()=>{const {bar,label}=fixture({length:5});fitDeskBarLabel(bar,1.6);assert.equal(fitDeskTwoLineLabel(bar,1.6,60),false);assert.equal(label.style.fontSize,'');assert.equal(bar.style.height,'18.5px');});
+test('a label fitting at the existing 6.7pt minimum remains one line',()=>{const {bar,label}=fixture({length:16,width:100});fitDeskBarLabel(bar,1.6);assert.ok(label.scrollWidth<=label.clientWidth);assert.equal(fitDeskTwoLineLabel(bar,1.6,60),false);assert.equal(bar.style.height,'18.5px');});
+test('overflow after minimum font wraps only the affected bar at largest two-line fit',()=>{const {bar,label}=fixture({length:24,width:100});fitDeskBarLabel(bar,1.6);assert.ok(label.scrollWidth>label.clientWidth);assert.equal(fitDeskTwoLineLabel(bar,1.6,60),true);assert.equal(bar.dataset.deskLabelLines,'2');assert.equal(label.style.fontSize,'13.6px');assert.ok(label.scrollHeight<=2*parseFloat(label.style.lineHeight));assert.equal(parseFloat(bar.style.top)+parseFloat(bar.style.height),88.5);});
+test('insufficient space preserves existing font and ellipsis, no date or neighbour overlap',()=>{const {bar,label}=fixture({length:24});fitDeskBarLabel(bar,1.6);const prior=label.style.cssText;assert.equal(fitDeskTwoLineLabel(bar,1.6,18.5),false);assert.equal(label.style.cssText,prior);assert.equal(bar.style.height,'18.5px');assert.equal(bar.style.top,'70px');});
+test('too much text for two lines retains one-line fallback rather than clipping three rows',()=>{const {bar,label}=fixture({length:80,width:70});fitDeskBarLabel(bar,1.6);const prior=label.style.cssText;assert.equal(fitDeskTwoLineLabel(bar,1.6,80),false);assert.equal(label.style.cssText,prior);});
+test('only a truly single-day event is eligible; split-date and overlapping lanes stay protected',()=>{const core=read('features/studio-runtime-core.js'),s=read('shared-screen-schedule.js');assert.match(core,/data-desk-single-day="\$\{seg.event.startDate===\(seg.event.endDate\|\|seg.event.startDate\)/);assert.match(s,/deskSingleDay!=='true'/);assert.match(s,/areas.filter\(a=>a.column===column\).length!==1/);assert.match(s,/other.dataset.deskLane\)<=lane/);assert.match(s,/bottomEdge-upper/);});
+test('holiday choice uses one schedule save and compact left-aligned control; color input disabled for holiday',()=>{const refresh=read('features/template-settings-refresh-runtime.js'),css=read('designer-studio-overrides.css'),cats=read('features/template-settings-library.js');assert.match(refresh,/class="schedule-holiday-option"><input[^>]+><span>/);assert.doesNotMatch(refresh,/saveHolidayDisplayPolicy/);assert.match(refresh,/async save\(next,extraction\)[\s\S]*?calendarData.koreanHolidayLabelsOnly=true[\s\S]*?persistCurrentTemplateSettings\('일정 등록'\)/);assert.match(css,/label.schedule-holiday-option\{display:flex;flex-direction:row;align-items:center;justify-content:flex-start/);assert.match(cats,/input.disabled=select.value==="holiday"/);});
