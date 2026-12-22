@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {omitUnusedMonthlyPhotos} from './published-image-selection.ts';
 import {assertNativeProject,fieldsForProject,photoSlotsForProject,type NativeProject} from '../lib/materials/native-project.ts';
 import {majorPageNumbers,calendarKind} from '../lib/materials/template-preview.ts';
 import type {CatalogResponse,TemplateCard} from '../lib/api/contracts';
@@ -130,7 +131,7 @@ async function publishedSource(id:string,version:number){
   ?value.replace(/^(?:\.\/|\/)?assets\/sample-school\/(jiran-(?:(?:building|flower|logo|song|tree)\.webp|logo-composite\.svg))$/,'/generated/page-runtime/assets/sample-school/$1')
   :value));
  if(project.template?.savedPagePreviews?.fingerprintSchema==='te-page-preview.v1')delete project.template.savedPagePreviews; // editor cache is not part of customer editing/backup
- return {templateId:id,version,project:await hydrate(project)};
+ return {templateId:id,version,project:await hydrate(omitUnusedMonthlyPhotos(project))};
 }
 
 async function receiptSource(id:string,version:number){
