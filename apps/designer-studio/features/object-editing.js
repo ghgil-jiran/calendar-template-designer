@@ -1153,7 +1153,20 @@ function renderPage({deferDeskSchedule=false,preserveArtwork=false}={}){
  if(reuseSurface)return;
  if(!deferDeskSchedule){
   const fitSchedule=deskSchedulePageFitter(p);
-  if(fitSchedule)fitSchedule(page);
+  if(fitSchedule){
+   // The first render can precede the final canvas layout and web-font load.
+   // Refit from untouched markup after layout/fonts settle; do not reuse a
+   // layer whose hidden lanes or two-line geometries were already modified.
+   let fittedLayer=page.querySelector('.range-event-layer');
+   const source=fittedLayer?.cloneNode(true);
+   fitSchedule(page);
+   const refit=()=>{
+    if(!source||!fittedLayer?.isConnected||page.querySelector('.range-event-layer')!==fittedLayer)return;
+    const fresh=source.cloneNode(true);fittedLayer.replaceWith(fresh);fittedLayer=fresh;
+    fitSchedule(page);
+   };
+   requestAnimationFrame(()=>{refit();if(document.fonts?.ready)document.fonts.ready.then(()=>requestAnimationFrame(refit));});
+  }
   else requestAnimationFrame(()=>window.ACDLSharedCalendarAnnotations?.fit(page));
  }
  const selectMonthlyCalendar=e=>{e?.stopPropagation();return selectMonthlyPart("grid")};

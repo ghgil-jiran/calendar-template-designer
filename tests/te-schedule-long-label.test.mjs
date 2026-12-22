@@ -23,3 +23,32 @@ test('insufficient space preserves existing font and ellipsis, no date or neighb
 test('too much text for two lines retains one-line fallback rather than clipping three rows',()=>{const {bar,label}=fixture({length:80,width:70});fitDeskBarLabel(bar,1.6);const prior=label.style.cssText;assert.equal(fitDeskTwoLineLabel(bar,1.6,80),false);assert.equal(label.style.cssText,prior);});
 test('only a truly single-day event is eligible; split-date and overlapping lanes stay protected',()=>{const core=read('features/studio-runtime-core.js'),s=read('shared-screen-schedule.js');assert.match(core,/data-desk-single-day="\$\{seg.event.startDate===\(seg.event.endDate\|\|seg.event.startDate\)/);assert.match(s,/deskSingleDay!=='true'/);assert.match(s,/areas.filter\(a=>a.column===column\).length!==1/);assert.match(s,/other.dataset.deskLane\)<=lane/);assert.match(s,/bottomEdge-upper/);});
 test('holiday choice uses one schedule save and compact left-aligned control; color input disabled for holiday',()=>{const refresh=read('features/template-settings-refresh-runtime.js'),css=read('designer-studio-overrides.css'),cats=read('features/template-settings-library.js');assert.match(refresh,/class="schedule-holiday-option"><input[^>]+><span>/);assert.doesNotMatch(refresh,/saveHolidayDisplayPolicy/);assert.match(refresh,/async save\(next,extraction\)[\s\S]*?calendarData.koreanHolidayLabelsOnly=true[\s\S]*?persistCurrentTemplateSettings\('일정 등록'\)/);assert.match(css,/label.schedule-holiday-option\{display:flex;flex-direction:row;align-items:center;justify-content:flex-start/);assert.match(cats,/input.disabled=select.value==="holiday"/);});
+test('Nov 20 example: 7pt is too wide, 6.9pt fits, stops before 6.8 and leaves master unchanged',()=>{
+ const {bar,label}=fixture({base:13.6});
+ label.textContent='모코스 페스티벌(4교시,미급식)';
+ Object.defineProperty(label,'scrollWidth',{get(){return Math.ceil((parseFloat(label.style.fontSize)||13.6)*100/(6.95*1.6));}});
+ assert.equal(fitDeskBarLabel(bar,1.6,13.6),true);
+ assert.ok(Math.abs(parseFloat(label.style.fontSize)/1.6-6.9)<1e-8);
+ assert.equal(label.style.textOverflow,'clip');
+ assert.equal(fitDeskTwoLineLabel(bar,1.6,60,13.6),false);
+ assert.equal(bar.style.height,'18.5px');
+});
+test('fractional glyph overflow is not missed when rounded widths are equal',()=>{
+ const {bar,label}=fixture({base:11.2});
+ Object.defineProperty(label,'scrollWidth',{get(){return 100;}});
+ label.getBoundingClientRect=()=>({width:100.1});
+ label.ownerDocument={createRange:()=>({selectNodeContents(){},getBoundingClientRect:()=>({width:(parseFloat(label.style.fontSize)||11.2)>11.1?100.2:99.8})})};
+ assert.equal(fitDeskBarLabel(bar,1.6,11.2),true);
+ assert.ok(Math.abs(parseFloat(label.style.fontSize)/1.6-6.9)<1e-8);
+});
+test('physical print target uses its own point scale rather than cloned editor font',()=>{
+ const {bar,label}=fixture({base:20,length:5});
+ assert.equal(fitDeskBarLabel(bar,1.3,11.05),true);
+ assert.equal(parseFloat(label.style.fontSize),11.05);
+});
+test('screen refits on layout and font readiness from pristine schedule layer',()=>{
+ const editor=read('features/object-editing.js');
+ assert.match(editor,/source=fittedLayer\?\.cloneNode\(true\)/);
+ assert.match(editor,/fittedLayer\.replaceWith\(fresh\)/);
+ assert.match(editor,/document\.fonts\.ready\.then\(\(\)=>requestAnimationFrame\(refit\)\)/);
+});

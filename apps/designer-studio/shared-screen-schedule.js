@@ -234,43 +234,57 @@
     return {active: active.length > 0, labels: [...new Set(labels)]};
   }
 
-  // Fit only an individual desk bar label. Never change the saved master size,
-  // lane geometry, bar background or neighbouring events.
-  function fitDeskBarLabel(bar,pxPerPt){
+  // Round to the physical point grid, not screen px. Keep the saved size
+  // unchanged; only an individual label is reduced, never neighbouring bars.
+  function deskLabelCandidates(base,pxPerPt){
+    const sizes=[base],point=base/pxPerPt;
+    for(let pt=Math.ceil(point*2)/2-.5;pt>7;pt-=.5)sizes.push(pt*pxPerPt);
+    for(const pt of [7,6.9,6.8,6.7])if(pt<point-1e-6)sizes.push(pt*pxPerPt);
+    return sizes;
+  }
+
+  function deskLabelFitsWidth(label){
+    if(!label.clientWidth||label.scrollWidth>label.clientWidth)return false;
+    // scrollWidth/clientWidth are integer-rounded. The DOM Range provides the
+    // fractional rendered glyph width, including Korean and punctuation.
+    const doc=label.ownerDocument;
+    if(!doc?.createRange||!label.getBoundingClientRect)return true;
+    const range=doc.createRange();range.selectNodeContents(label);
+    const text=range.getBoundingClientRect(),box=label.getBoundingClientRect();
+    return text.width<=box.width+.001;
+  }
+
+  function fitDeskBarLabel(bar,pxPerPt,baseFontPx){
     const label=bar.querySelector('span');
     if(!label||!label.textContent||!(pxPerPt>0))return;
-    const view=bar.ownerDocument.defaultView;
-    // Derive the original size from the bar, not a label shrunk on a previous fit.
-    const base=parseFloat(view.getComputedStyle(bar).fontSize);
+    const base=baseFontPx>0?baseFontPx:parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize);
     if(!(base>0))return;
-    const floor=Math.min(base,7*pxPerPt),step=.5*pxPerPt;
-    Object.assign(label.style,{display:'block',minWidth:'0',maxWidth:'100%',overflow:'hidden',whiteSpace:'nowrap',textOverflow:'ellipsis',fontSize:''});
+    // Set the actual usable width on the flex item. Do not let the parent
+    // clip an intrinsically sized label while its own scrollWidth appears to fit.
+    Object.assign(label.style,{display:'block',flex:'1 1 100%',width:'100%',boxSizing:'border-box',padding:'0',minWidth:'0',maxWidth:'100%',overflow:'hidden',whiteSpace:'nowrap',textOverflow:'ellipsis',fontSize:''});
     if(!label.clientWidth)return;
-    // scrollWidth uses the actual rendered font, including Korean and punctuation.
-    // Re-measure after each small decrement, retaining the largest fitting size.
-    if(label.scrollWidth<=label.clientWidth)return;
-    for(let size=Math.max(floor,base-step);;size=Math.max(floor,size-step)){
-      label.style.fontSize=size+'px';
-      if(label.scrollWidth<=label.clientWidth)return;
-      if(size<=floor)break;
+    const candidates=deskLabelCandidates(base,pxPerPt);
+    for(const size of candidates){
+      label.style.fontSize=size===base&&!baseFontPx?'':size+'px';
+      if(deskLabelFitsWidth(label)){
+        label.style.textOverflow='clip';
+        return true;
+      }
     }
-    // One final smaller size only if the original 7pt limit still overflows.
-    const finalFloor=Math.min(base,6.7*pxPerPt);
-    if(finalFloor<floor)label.style.fontSize=finalFloor+'px';
+    return false;
   }
 
   // When the existing individual one-line fit still truncates, try exactly
   // two lines at the largest readable size, within that day's free space.
   // Never change another bar's size, move an adjacent lane, or cover the date.
-  function fitDeskTwoLineLabel(bar,pxPerPt,maxHeight){
+  function fitDeskTwoLineLabel(bar,pxPerPt,maxHeight,baseFontPx){
     const label=bar.querySelector('span');
-    if(!label||!label.textContent||!(pxPerPt>0)||!(maxHeight>0)||label.scrollWidth<=label.clientWidth)return false;
-    const base=parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize);
+    if(!label||!label.textContent||!(pxPerPt>0)||!(maxHeight>0)||deskLabelFitsWidth(label))return false;
+    const base=baseFontPx>0?baseFontPx:parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize);
     if(!(base>0))return false;
     const original=label.style.cssText;
-    const floor=Math.min(base,6.7*pxPerPt),step=.5*pxPerPt;
     Object.assign(label.style,{display:'block',width:'100%',minWidth:'0',maxWidth:'100%',height:'auto',maxHeight:'none',overflow:'visible',whiteSpace:'normal',wordBreak:'normal',overflowWrap:'anywhere',textOverflow:'clip',webkitLineClamp:'unset'});
-    for(let size=base;;size=Math.max(floor,size-step)){
+    for(const size of deskLabelCandidates(base,pxPerPt)){
       const lineHeight=Math.ceil(size*1.14);
       label.style.fontSize=size+'px';label.style.lineHeight=lineHeight+'px';
       const height=parseFloat(bar.style.height)||bar.offsetHeight;
@@ -281,7 +295,6 @@
         bar.dataset.deskLabelLines='2';label.style.overflow='hidden';
         return true;
       }
-      if(size<=floor)break;
     }
     label.style.cssText=original;
     return false;
@@ -405,7 +418,10 @@
             delete bar.dataset.deskLabelLines;
             for(const prop of ['width','height','max-height','word-break','overflow-wrap','line-height','-webkit-line-clamp'])label.style.removeProperty(prop);
           }
-          fitDeskBarLabel(bar,pxPerPt);
+          // Bar markup may have been cloned from a differently sized editor
+          // canvas; use the target surface's physical font size.
+          if(Number(style.fontSizePt)>0)bar.style.fontSize=fontPx+'px';
+          fitDeskBarLabel(bar,pxPerPt,Number(style.fontSizePt)>0?fontPx:undefined);
         }
         if(style.displayMode==='line'&&label){
           label.style.fontSize=fontPx+'px';
@@ -430,7 +446,7 @@
             if(other===bar||Number(other.dataset.deskLane)<=lane||Number(other.dataset.deskStart)>column||Number(other.dataset.deskEnd)<column)continue;
             upper=Math.max(upper,parseFloat(other.style.top)+(parseFloat(other.style.height)||other.offsetHeight)+gap);
           }
-          fitDeskTwoLineLabel(bar,pxPerPt,Math.max(0,bottomEdge-upper));
+          fitDeskTwoLineLabel(bar,pxPerPt,Math.max(0,bottomEdge-upper),Number(style.fontSizePt)>0?fontPx:undefined);
         }
       }
     }
