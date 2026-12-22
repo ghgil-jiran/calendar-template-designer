@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm ci --prefix apps/customer-workspace && node --test tests/workspace-schedule-proxy.test.mjs && node scripts/build-vercel-static.mjs",
+  "buildCommand": "npm ci --prefix apps/customer-workspace && npm run build && node --test tests/workspace-schedule-proxy.test.mjs && node scripts/build-vercel-static.mjs",
   "outputDirectory": "public",
   "headers": [
     {
