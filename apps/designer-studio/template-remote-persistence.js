@@ -51,13 +51,14 @@
   if(typeof value!=='string'||!value.includes('/storage/v1/object/sign/template-assets/'))return null;
   try{const path=new URL(value).pathname,prefix='/storage/v1/object/sign/template-assets/';if(!path.startsWith(prefix))return null;return path.slice(prefix.length).split('/').map(decodeURIComponent).join('/')}catch(_){return null}
  }
+ function hasLegacyAIDesign(projectData){const store=projectData?.template?.resources||{},status=String(projectData?.template?.aiDesignDraft?.status||'');return Boolean(store.aiDesignAssets?.length||store.assets?.some(item=>item?.origin==='ai-generated')||status.includes('applied')||status.includes('complete')||[...Object.values(projectData?.book?.elementsByPage||{}),...Object.values(projectData?.template?.masterElements||{})].some(items=>items?.some(item=>item?.role==='ai-design-background')))}
  function materializeAIDesignBackgrounds(projectData){
-  root.ACDLProjectAssetResolver?.normalize?.(projectData);const store=projectData?.template?.resources||{},resources=[...(store.assets||[]),...(store.aiDesignAssets||[])],byId=new Map(resources.map(item=>[item.id,item.src]));
-  Object.values(projectData?.book?.elementsByPage||{}).flat().filter(item=>item?.role==='ai-design-background').forEach(item=>{const resourceId=item.assetId||item.aiDesign?.resourceId;if(!item.src&&resourceId&&byId.get(resourceId))item.src=byId.get(resourceId)});
+  if(!hasLegacyAIDesign(projectData))return projectData;const store=projectData?.template?.resources||{},resources=[...(store.assets||[]),...(store.aiDesignAssets||[])],byId=new Map(resources.map(item=>[item.id,item.src]));
+  [...Object.values(projectData?.book?.elementsByPage||{}),...Object.values(projectData?.template?.masterElements||{})].flat().filter(item=>item?.role==='ai-design-background').forEach(item=>{const resourceId=item.assetId||item.aiDesign?.resourceId;if(!item.src&&resourceId&&byId.get(resourceId))item.src=byId.get(resourceId)});
   return projectData
  }
  function aiDesignIntegrity(projectData){
-  root.ACDLProjectAssetResolver?.normalize?.(projectData);const store=projectData?.template?.resources||{},resources=[...(store.assets||[]),...(store.aiDesignAssets||[])],backgrounds=Object.values(projectData?.book?.elementsByPage||{}).flat().filter(item=>item?.role==='ai-design-background'),byId=new Map(resources.map(item=>[item.id,item]));
+  if(!hasLegacyAIDesign(projectData))return {expectsBackgrounds:false,resourceCount:0,backgroundCount:0,resolvedBackgroundCount:0,unresolvedBackgroundIds:[]};const store=projectData?.template?.resources||{},resources=[...(store.assets||[]),...(store.aiDesignAssets||[])],backgrounds=[...Object.values(projectData?.book?.elementsByPage||{}),...Object.values(projectData?.template?.masterElements||{})].flat().filter(item=>item?.role==='ai-design-background'),byId=new Map(resources.map(item=>[item.id,item]));
   const unresolved=backgrounds.filter(item=>{const resourceId=item.assetId||item.aiDesign?.resourceId;return !item.src&&!(resourceId&&byId.get(resourceId)?.src)});
   const draftStatus=String(projectData?.template?.aiDesignDraft?.status||''),expectsBackgrounds=Boolean((store.aiDesignAssets||[]).length||resources.some(item=>item.origin==='ai-generated')||backgrounds.length||draftStatus.includes('applied')||draftStatus.includes('complete'));
   return {expectsBackgrounds,resourceCount:resources.length,backgroundCount:backgrounds.length,resolvedBackgroundCount:backgrounds.length-unresolved.length,unresolvedBackgroundIds:unresolved.map(item=>item.id||'(unknown)')}
@@ -103,14 +104,14 @@
  async function prepareProjectData(projectData,{onProgress,concurrency=4,onPreparedSources}={}){
   root.ACDLSharedMiniCalendar?.normalizePosterProject(projectData);
   const performanceApi=root.ACDLTemplateSavePerformance,before=projectData.template?.savedPagePreviews?.fingerprintSchema&&performanceApi?await performanceApi.fingerprints(projectData):null;
-  const copy=assertAIDesignIntegrity(materializeAIDesignBackgrounds(await prepareImageOriginals(projectData))),images=new Set();visit(copy,value=>{if(value.startsWith('data:image/'))images.add(value)});const replacements=new Map(signedToMarker),uploaded=new Map();
+  const copy=await prepareImageOriginals(projectData);root.ACDLProjectAssetResolver?.normalize?.(copy);assertAIDesignIntegrity(materializeAIDesignBackgrounds(copy));const images=new Set();visit(copy,value=>{if(value.startsWith('data:image/'))images.add(value)});const replacements=new Map(signedToMarker),uploaded=new Map();
   const pending=[...images],total=pending.length;let completed=0,next=0;onProgress?.({phase:'assets',completed,total});
   const worker=async()=>{while(next<total){const index=next++,dataUrl=pending[index],result=await uploadImage(dataUrl);replacements.set(dataUrl,`acdl-asset://${result.asset.id}`);uploaded.set(result.asset.id,dataUrl);completed+=1;onProgress?.({phase:'assets',completed,total})}};
   await Promise.all(Array.from({length:Math.min(Math.max(1,Number(concurrency)||1),total||1)},worker));
   const originalIds=new Map();visitOriginals(copy);function visitOriginals(value){if(!value||typeof value!=='object')return;if(value.originalPreserved&&value.assetId&&replacements.has(value.src)){const id=/^acdl-asset:\/\/([0-9a-f-]{36})$/i.exec(replacements.get(value.src))?.[1];if(id)originalIds.set(value.assetId,id)}for(const child of Object.values(value))if(child&&typeof child==='object')visitOriginals(child)}
   const prepared=replace(copy,replacements);
   function portable(value){if(!value||typeof value!=='object')return;if(originalIds.has(value.assetId))value.assetId=originalIds.get(value.assetId);if(value.originalPreserved&&typeof value.src==='string'){const id=/^acdl-asset:\/\/([0-9a-f-]{36})$/i.exec(value.src)?.[1];if(id)value.assetId=id;}for(const child of Object.values(value))if(child&&typeof child==='object')portable(child)}
-  portable(prepared);await performanceApi?.rebase?.(projectData,prepared,before);onPreparedSources?.(uploaded);return assertAIDesignIntegrity(prepared);
+  portable(prepared);if(originalIds.size)root.ACDLProjectAssetResolver?.normalize?.(prepared);materializeAIDesignBackgrounds(prepared);await performanceApi?.rebase?.(projectData,prepared,before);onPreparedSources?.(uploaded);return assertAIDesignIntegrity(prepared);
  }
  async function hydrateProjectData(projectData,{onProgress,reuseProject,uploadedSources}={}){
   const started=clock();
@@ -126,11 +127,12 @@
    if(!url){if(!assetCache.has(id))downloaded++;else reuseCount++;url=await assetObjectUrl(id)}
    replacements.set(marker,url);return url;
   };
-  const pending=[...ids];let next=0;
+  // Resolve cached/reused assets before network misses can evict them from the bounded LRU.
+  const pending=[];for(const id of ids){if(reused.has(`acdl-asset://${id}`)||assetCache.has(id)||uploadedSources?.has(id)){try{await resolve(id);completed++;progress();continue}catch(_){}}pending.push(id)}let next=0;
   await Promise.all(Array.from({length:Math.min(6,pending.length)},async()=>{while(next<pending.length){const id=pending[next++];try{await resolve(id)}catch(error){console.warn('Template image asset unavailable',id,error)}completed++;progress()}}));
   if(legacyUrls.size){const paths=[...new Set(legacyUrls.values())],legacy=await request(`/api/template-assets?paths=${paths.map(encodeURIComponent).join(',')}`),byPath=new Map((legacy.assets||[]).map(asset=>[asset.storagePath,asset]));for(const [oldUrl,path] of legacyUrls){const asset=byPath.get(path);if(asset)replacements.set(oldUrl,await resolve(asset.id));completed++;progress()}}
   const missing=[...ids].filter(id=>!replacements.has(`acdl-asset://${id}`)),missingLegacy=[...legacyUrls].filter(([url])=>!replacements.has(url));if(missing.length||missingLegacy.length)throw Object.assign(new Error(`저장된 이미지 자산 ${missing.length+missingLegacy.length}개를 불러오지 못했습니다.`),{code:'TEMPLATE_ASSETS_MISSING',missingAssetIds:missing,missingStoragePaths:missingLegacy.map(([,path])=>path)});
-  const hydrated=materializeAIDesignBackgrounds(replace(copy,replacements));console.info('[template-performance] assets',{total,downloaded,reused:reuseCount,durationMs:Math.round(clock()-started)});return assertAIDesignIntegrity(hydrated);
+  const hydrated=replace(copy,replacements);root.ACDLProjectAssetResolver?.normalize?.(hydrated);materializeAIDesignBackgrounds(hydrated);console.info('[template-performance] assets',{total,downloaded,reused:reuseCount,durationMs:Math.round(clock()-started)});return assertAIDesignIntegrity(hydrated);
  }
  async function list(){const body=await request('/api/templates');deletedCatalogKeys=Array.isArray(body.deletedCatalogKeys)?body.deletedCatalogKeys:[];return (body.templates||[]).map(record)}
  async function metadata(id){return request(`/api/templates?id=${encodeURIComponent(id)}&metadata=1`)}

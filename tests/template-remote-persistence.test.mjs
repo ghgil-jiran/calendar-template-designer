@@ -7,10 +7,10 @@ const source = await readFile(new URL('../apps/designer-studio/template-remote-p
 
 const assetResolverSource=await readFile(new URL('../apps/designer-studio/project-asset-resolver.js',import.meta.url),'utf8');
 
-function runtime({ hostname = 'templates.example.com', fetch, accessToken = 'admin-jwt', localApiProxy = false, assetResolver = false, assetStore } = {}) {
+function runtime({ hostname = 'templates.example.com', fetch, accessToken = 'admin-jwt', localApiProxy = false, assetResolver = false, assetStore, contentMissing=false } = {}) {
   const values = new Map();
   let blobSequence=0;class BrowserURL extends URL{}BrowserURL.createObjectURL=()=>`blob:template-asset-${++blobSequence}`;BrowserURL.revokeObjectURL=()=>{};
-  const browserFetch=async(path,options)=>String(path).startsWith('/api/template-assets?content=')?{ok:true,status:200,blob:async()=>new Blob(['image'])}:fetch(path,options);
+  const browserFetch=async(path,options)=>String(path).startsWith('/api/template-assets?content=')?{ok:!contentMissing,status:contentMissing?404:200,blob:async()=>new Blob(['image'])}:fetch(path,options);
   const window = { location: { hostname }, ACDL_LOCAL_API_PROXY:localApiProxy, URL:BrowserURL, Image:class{naturalWidth=850;naturalHeight=588;decode(){return Promise.resolve()}}, sessionStorage: { getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) }, ACDLAdminAuth: { accessToken: () => accessToken, signOut() {} }, fetch:browserFetch };
   window.ACDLAssetStore=assetStore;window.crypto={randomUUID:()=> '99999999-9999-4999-8999-999999999999'};
   if(assetResolver)vm.runInNewContext(assetResolverSource,{window});
@@ -121,9 +121,9 @@ test('remote save sends project data through the protected Vercel API', async ()
 
 test('manual save verifies that the latest library version loads the image just uploaded',async()=>{
  const assetId='11111111-1111-4111-8111-111111111111',marker=`acdl-asset://${assetId}`,calls=[];
- const api=runtime({fetch:async(path,options)=>{calls.push(path);if(path==='/api/template-assets')return {ok:true,status:201,json:async()=>({asset:{id:assetId}})};if(path==='/api/templates'&&options?.method==='POST')return {ok:true,status:201,json:async()=>({template:{id:'t1'},version:{id:'v2',projectData:{template:{thumbnail:{kind:'upload',dataUrl:marker,pageId:'cover'}}}}})};if(path==='/api/templates')return {ok:true,status:200,json:async()=>({templates:[{id:'t1',latestVersionId:'v2',thumbnail:{kind:'upload',dataUrl:marker}}]})};throw Error(`unexpected ${path}`)}});
+ const api=runtime({fetch:async(path,options)=>{calls.push(path);if(path==='/api/template-assets')return {ok:true,status:201,json:async()=>({asset:{id:assetId}})};if(path==='/api/templates'&&options?.method==='POST')return {ok:true,status:201,json:async()=>({template:{id:'t1'},version:{id:'v2',projectData:{template:{thumbnail:{kind:'upload',dataUrl:marker,pageId:'cover'}}}}})};if(path==='/api/templates?id=t1&metadata=1')return {ok:true,status:200,json:async()=>({template:{id:'t1',latestVersionId:'v2',thumbnail:{kind:'upload',dataUrl:marker}}})};throw Error(`unexpected ${path}`)}});
  await api.save({projectData:{template:{thumbnail:{kind:'upload',dataUrl:'data:image/png;base64,YWJj',pageId:'cover'}}}},{verifyThumbnail:true});
- assert.deepEqual(calls,['/api/template-assets','/api/templates','/api/templates']);
+ assert.deepEqual(calls,['/api/template-assets','/api/templates','/api/templates?id=t1&metadata=1']);
 });
 
 test('manual save rejects a library entry still pointing to an older representative asset',async()=>{
@@ -190,7 +190,7 @@ test('an already-saved resource-only AI background is repaired while reopening',
 
 test('an applied AI draft cannot silently reopen without its background resources',async()=>{const api=runtime({fetch:async()=>{throw new Error('must not fetch')}}),stored={template:{aiDesignDraft:{status:'sample-applied'},resources:{}},book:{elementsByPage:{cover:[]}}};await assert.rejects(()=>api.hydrateProjectData(stored),error=>error.code==='AI_DESIGN_INCOMPLETE')});
 
-test('missing private assets fail instead of rendering a partially blank template',async()=>{const api=runtime({fetch:async()=>({ok:true,status:200,json:async()=>({assets:[]})})}),stored={template:{resources:{aiDesignAssets:[{id:'ai-cover',src:'acdl-asset://11111111-1111-4111-8111-111111111111'}]}},book:{elementsByPage:{cover:[{id:'background',role:'ai-design-background',assetId:'ai-cover'}]}}};await assert.rejects(()=>api.hydrateProjectData(stored),error=>error.code==='TEMPLATE_ASSETS_MISSING')});
+test('missing private assets fail instead of rendering a partially blank template',async()=>{const api=runtime({contentMissing:true,fetch:async()=>({ok:true,status:200,json:async()=>({assets:[]})})}),stored={template:{resources:{aiDesignAssets:[{id:'ai-cover',src:'acdl-asset://11111111-1111-4111-8111-111111111111'}]}},book:{elementsByPage:{cover:[{id:'background',role:'ai-design-background',assetId:'ai-cover'}]}}};await assert.rejects(()=>api.hydrateProjectData(stored),error=>error.code==='TEMPLATE_ASSETS_MISSING')});
 
 test('image uploads use bounded concurrency and report save progress',async()=>{let active=0,maxActive=0,sequence=0;const progress=[],api=runtime({fetch:async path=>{if(path==='/api/template-assets'){active++;maxActive=Math.max(maxActive,active);await new Promise(resolve=>setTimeout(resolve,5));active--;return {ok:true,status:201,json:async()=>({asset:{id:`11111111-1111-4111-8111-${String(++sequence).padStart(12,'0')}`}})}}return {ok:true,status:201,json:async()=>({template:{id:'t1'},version:{versionNumber:1}})}}}),images=Array.from({length:8},(_,index)=>`data:image/png;base64,${Buffer.from(String(index)).toString('base64')}`);await api.save({projectData:{images}},{concurrency:4,onProgress:value=>progress.push(value)});assert.equal(maxActive,4);assert.equal(progress.findLast(item=>item.phase==='assets').completed,8);assert.equal(progress.at(-1).phase,'complete')});
 
@@ -278,4 +278,25 @@ test('large original uploads use bounded chunks and reconstruct identical bytes'
  const raw=Buffer.alloc(3*1048576+13,137),data='data:image/png;base64,'+raw.toString('base64'),chunks=[];let completion;
  const api=runtime({fetch:async(path,options)=>{assert.ok(Buffer.byteLength(options.body)<1500000);const b=JSON.parse(options.body);if(b.operation==='original-chunk'){chunks[b.index]=Buffer.from(b.data,'base64');return {ok:true,status:200,json:async()=>({index:b.index})}}completion=b;return {ok:true,status:201,json:async()=>({asset:{id:'11111111-1111-4111-8111-111111111111'}})}}});
  const saved=await api.prepareProjectData({template:{},book:{image:data}});assert.deepEqual(Buffer.concat(chunks),raw);assert.equal(completion.byteSize,raw.length);assert.equal(completion.operation,'original-complete');assert.match(saved.book.image,/^acdl-asset:\/\//);
+});
+
+test('large template reopens using all cached assets before downloading misses',async()=>{
+ const ids=Array.from({length:106},(_,i)=>`00000000-0000-4000-8000-${String(i+1).padStart(12,'0')}`);
+ const stored={template:{resources:{assets:ids.map(id=>({id,src:'acdl-asset://'+id}))}},book:{elementsByPage:{cover:[]}}};
+ let fetched=0,normalized=0,seq=0;
+ const window={location:{hostname:'templates.example.com'},ACDLAdminAuth:{accessToken:()=> 'admin'},ACDLProjectAssetResolver:{normalize(){normalized++}},URL:{createObjectURL:()=>`blob:asset-${++seq}`},fetch:async()=>{fetched++;return {ok:true,blob:async()=>({size:Math.floor(159.95*1024*1024/106)})}}};
+ vm.runInNewContext(source,{window,URL,console,structuredClone});
+ const api=window.ACDLTemplateRemotePersistence;
+ const first=await api.hydrateProjectData(stored);
+ assert.equal(fetched,106);assert.equal(normalized,1);
+ const second=await api.hydrateProjectData(stored);
+ assert.equal(fetched,106+22);assert.equal(normalized,2);
+ const third=await api.hydrateProjectData(stored,{reuseProject:second});
+ assert.equal(fetched,128);assert.equal(normalized,3);
+ assert.equal(third.template.resources.assets.length,106);
+ assert.ok(third.template.resources.assets.every(a=>a.src.startsWith('blob:')));
+ assert.equal(stored.template.resources.assets[0].src,'acdl-asset://'+ids[0]);
+ const prepared=await api.prepareProjectData(third);
+ assert.deepEqual(Array.from(prepared.template.resources.assets,a=>a.src),ids.map(id=>'acdl-asset://'+id));
+ assert.equal(fetched,128);
 });
