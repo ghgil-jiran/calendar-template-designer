@@ -27,7 +27,8 @@
     "test:wizard": "node --test tests/wizard-flow.test.mjs",
     "build:user-service-runtime": "npm run test:integration && node tools/build-user-service-runtime-package.mjs",
     "print:reference:resolve": "npm run test:runtime && node tools/build-native-print-reference.mjs",
-    "postinstall": "node scripts/prepare-pdfjs.mjs"
+    "postinstall": "node scripts/prepare-pdfjs.mjs",
+    "test:asset-care": "node --test tests/te-school-image-maintenance.test.mjs tests/school-contact-layout.test.mjs tests/tc-te-image-library.test.mjs tests/template-library-stale-remote.test.mjs"
   },
   "devDependencies": {
     "typescript": "^5.9.2"
