@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import '../apps/designer-studio/te-image-library.js';
+const lib=globalThis.ACDLTEImageLibrary;
+const read=path=>readFileSync(new URL('../apps/designer-studio/'+path,import.meta.url),'utf8');
+const sample=id=>({id,assetId:'original-'+id,origin:'editor-monthly-photo',src:'asset://'+id,previewSrc:'preview://'+id});
+const make=()=>({template:{resources:{assets:[...['visible','hidden','master','source','print','unused','unused2'].map(sample),{id:'bg',origin:'ai-design-background',src:'asset://bg'}],sampleAssets:[{id:'school',image:'school://logo'}]},masterElements:{unusedMaster:[{type:'image',visible:false,src:'asset://master'}]}},book:{pageInstances:[{id:'p'}],elementsByPage:{p:[{type:'image',assetRef:{id:'visible'}},{type:'image-frame',hidden:true,image:{assetId:'original-hidden'}},{type:'image',src:'preview://source'},{type:'image',printSource:{assetId:'original-print'}}]},school:{profile:{logo:{assetId:'school',image:'school://logo'}}}}});
+test('registered photo deletion protects hidden elements, inactive masters, source/preview and print references',()=>{
+ const p=make(),before=structuredClone(p);
+ assert.deepEqual([...lib.protectedSampleImageIds(p)].sort(),['hidden','master','print','source','visible']);
+ assert.deepEqual(lib.removeUnusedSampleImages(p,['visible','unused','bg']),{removed:['unused'],blocked:['visible']});
+ assert.deepEqual(p.book,before.book);assert.deepEqual(p.template.masterElements,before.template.masterElements);
+ assert.ok(p.template.resources.assets.some(a=>a.id==='bg'));
+ assert.ok(lib.find(JSON.parse(JSON.stringify(p)),'unused2'));assert.equal(lib.find(p,'unused'),null);
+});
+test('clone prunes only unused sample records; source, school assets, background and print remain unchanged',()=>{
+ const source=make(),before=structuredClone(source),copy=structuredClone(source);
+ assert.deepEqual(lib.pruneUnusedSampleImages(copy).removed,['unused','unused2']);
+ assert.deepEqual(source,before);assert.deepEqual(copy.book,source.book);
+ assert.deepEqual(copy.template.resources.sampleAssets,source.template.resources.sampleAssets);
+ assert.ok(copy.template.resources.assets.some(a=>a.id==='bg'));
+ assert.match(read('template-library-runtime.js'),/structuredClone\(source\)[\s\S]*?pruneUnusedSampleImages\(copy\)/);
+});
+test('a newly referenced asset cannot be removed after selection',()=>{
+ const p=make();p.book.elementsByPage.p.push({type:'image-frame',image:{src:'asset://unused'}});
+ assert.deepEqual(lib.removeUnusedSampleImages(p,['unused']),{removed:[],blocked:['unused']});
+});
+const core=read('features/studio-runtime-core.js');
+test('contact editor hydration survives removed schedule controls and never saves a blank unhydrated form',()=>{
+ const wrapper=core.slice(core.indexOf('const oldPopulateSchoolResourceForm='),core.indexOf('const v23OldRenderUserSummary='));
+ const contact=core.slice(core.indexOf('let resourceContactsProject='),core.indexOf('const v24OldApplyUser='));
+ const rows=[{label:'국제전화',phone:'+7-123',fax:''},{label:'전자우편',phone:'school@example.test',fax:''}];
+ const p={book:{school:{contacts:rows,phone:'+7-123',fax:'',profile:{}}}};
+ const container={querySelectorAll:()=>container.values?.length?[{}]:[]};
+ const ctx={project:p,el:id=>id==='resourceContactEditor'?container:null,populateSchoolResourceForm:()=>{},ensureSchoolProfile:()=>{},fillContactEditor:(c,r)=>{c.values=structuredClone(r)},readContacts:c=>c.values,showEditorToast:()=>{}};
+ vm.createContext(ctx);vm.runInContext(wrapper+contact,ctx);
+ assert.equal(ctx.resourceContactsForSave(),null);
+ ctx.populateSchoolResourceForm();assert.deepEqual(container.values,rows);assert.equal(ctx.resourceContactsForSave().changed,false);
+ container.values[0].phone='new';assert.equal(ctx.resourceContactsForSave().changed,true);assert.equal(rows[0].phone,'+7-123');
+ ctx.project=structuredClone(p);assert.equal(ctx.resourceContactsForSave(),null);
+ ctx.populateSchoolResourceForm();assert.equal(ctx.resourceContactsForSave().changed,false);
+});
+test('school replacement uses explicit new metadata, not an inherited title or description',()=>{
+ const start=core.indexOf('function registerEditorSchoolImage('),end=core.indexOf('el("resourceAssetInput").addEventListener',start);
+ const project={template:{resources:{sampleAssets:[{id:'old',role:'school-tree',name:'old school'}]}},book:{school:{profile:{tree:{name:'old name',description:'old description'}}}}};
+ const ctx={project,ensureAssetResources(){},ensureSchoolProfile(){},defaultBindingForRole:r=>r,semanticRoleLabel:r=>r,projectSampleAssets:()=>project.template.resources.sampleAssets,semanticProfileKey:r=>r.slice(7),window:{ACDLPageObjectModel:{updateSchoolSymbolMetadata:(p,r,m)=>Object.assign(p.book.school.profile[r.slice(7)],m),updateBoundSchoolImage(){}}}};
+ vm.createContext(ctx);vm.runInContext(core.slice(start,end),ctx);
+ const asset=ctx.registerEditorSchoolImage({role:'school-tree',name:'new.jpg',enteredName:'',image:'data:new',fileName:'new.jpg'});
+ assert.equal(asset.name,'new.jpg');assert.equal(asset.description,'');assert.equal(project.book.school.profile.tree.name,'new.jpg');assert.equal(project.book.school.profile.tree.description,'');
+ const explicit=ctx.registerEditorSchoolImage({role:'school-tree',name:'new2.jpg',enteredName:'자작나무',description:'새 설명',image:'data:new2',fileName:'new2.jpg'});
+ assert.equal(explicit.name,'자작나무');assert.equal(explicit.description,'새 설명');
+});

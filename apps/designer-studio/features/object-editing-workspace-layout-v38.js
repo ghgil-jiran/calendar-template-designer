@@ -1,21 +1,36 @@
 function openEditorImageRegistration(){
  if(!project||!confirmDiscardInspectorChanges())return;
- const initialProject=project,staged=[];let busy=false;
+ const initialProject=project,staged=[],selected=new Set(),pendingRemoval=new Set();let busy=false;
  const dialog=document.createElement("dialog");dialog.setAttribute("aria-label","이미지 추가");dialog.style.cssText="width:min(1000px,94vw);max-height:90vh;padding:24px;border:1px solid #dbe1e8;border-radius:16px;color:#17202e;overflow:auto";
  const roles=[["school-logo","교표"],["school-building","학교 전경"],["school-song","교가"],["school-tree","교목"],["school-flower","교화"],["school-custom-image","기타 학교 이미지"]];
  dialog.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><h2>이미지 추가</h2><button type="button" data-close>닫기 ×</button></div><h3>이미지를 라이브러리에 등록하기</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px"><section style="border:1px solid #dbe1e8;border-radius:12px;padding:16px"><strong>학교 공통 이미지</strong><p>교표·학교 전경·교가·교목·교화 등의 용도를 지정하세요.</p><input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-files="school"><button type="button" data-upload="school">학교 공통 이미지 올리기</button><div data-list="school"></div></section><section style="border:1px solid #dbe1e8;border-radius:12px;padding:16px"><strong>샘플 이미지</strong><p>사진을 여러 장 등록하고 편집기에서 나중에 배정하세요.</p><input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-files="month"><button type="button" data-upload="month">샘플 이미지 올리기</button><div data-list="month"></div></section></div><p>JPG·PNG·WebP · 한 장 25MB · 이번 등록 최대 50장, 합계 250MB</p><p>학교 공통 이미지는 연결된 개체에 반영됩니다. 샘플 이미지는 왼쪽 목록에서 사진 영역으로 끌어다 놓으세요. 템플릿 저장 시 최종 저장됩니다.</p><p role="status" data-status></p><div style="display:flex;justify-content:flex-end"><button type="button" class="primary" data-save>저장하기</button></div>`;
  document.body.append(dialog);const $q=s=>dialog.querySelector(s),status=$q("[data-status]"),save=$q("[data-save]");
- const close=()=>{if(busy)return;if(staged.length&&!confirm("등록하지 않은 이미지를 취소할까요?"))return;dialog.close()};dialog.addEventListener("close",()=>dialog.remove());dialog.addEventListener("cancel",e=>{e.preventDefault();close()});$q("[data-close]").onclick=close;
+ const close=()=>{if(busy)return;if((staged.length||pendingRemoval.size)&&!confirm("저장하지 않은 이미지 추가·삭제를 취소할까요?"))return;dialog.close()};dialog.addEventListener("close",()=>dialog.remove());dialog.addEventListener("cancel",e=>{e.preventDefault();close()});$q("[data-close]").onclick=close;
  function refresh(){
+  const library=window.ACDLTEImageLibrary,protectedIds=library.protectedSampleImageIds(project);
   for(const type of ["school","month"]){const list=$q(`[data-list="${type}"]`);const count=window.ACDLTEImageLibrary.entries(project,type==="school"?"school":"sample").length;
    list.replaceChildren();const caption=document.createElement("p");caption.textContent=`등록 ${count}장 · 추가 예정 ${staged.filter(a=>a.type===type).length}장`;list.append(caption);
+   if(type==="month"){
+    const controls=document.createElement("div");controls.style.cssText="display:flex;gap:6px;flex-wrap:wrap;align-items:center";
+    const available=library.entries(project,"sample").filter(a=>!protectedIds.has(a.id)&&!pendingRemoval.has(a.id));
+    const button=(label,action,disabled)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.disabled=busy||disabled;b.onclick=action;controls.append(b);};
+    button("미사용 전체 선택",()=>{available.forEach(a=>selected.add(a.id));refresh();},!available.length);
+    button("선택 해제",()=>{selected.clear();refresh();},!selected.size);
+    button(`선택 삭제 (${selected.size})`,()=>{for(const id of selected)if(!protectedIds.has(id))pendingRemoval.add(id);selected.clear();refresh();},!selected.size);
+    if(pendingRemoval.size)button(`삭제 예정 ${pendingRemoval.size}장 취소`,()=>{pendingRemoval.clear();refresh();},false);
+    list.append(controls);const help=document.createElement("small");help.textContent="사용 중인 이미지와 Master 등에서 참조하는 이미지는 삭제할 수 없습니다.";list.append(help);
+   }
    const registered=window.ACDLTEImageLibrary.entries(project,type==="school"?"school":"sample");
-   if(registered.length){const tray=document.createElement("div");tray.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0";for(const asset of registered){const thumb=document.createElement("img");thumb.src=asset.thumbnail;thumb.alt=asset.name||asset.alt||"등록 이미지";thumb.title=thumb.alt;thumb.style.cssText="width:48px;height:40px;object-fit:cover;border-radius:4px";tray.append(thumb);}list.append(tray);}
+   if(registered.length){const tray=document.createElement("div");tray.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0";for(const asset of registered){const thumb=document.createElement("img");thumb.src=asset.thumbnail;thumb.alt=asset.name||asset.alt||"등록 이미지";thumb.title=thumb.alt;thumb.style.cssText="width:48px;height:40px;object-fit:cover;border-radius:4px";if(type==="month"){
+     const card=document.createElement("label");card.style.cssText="display:flex;align-items:center;gap:3px;position:relative;padding:3px;border:1px solid #dbe1e8;border-radius:5px";
+     if(pendingRemoval.has(asset.id)){card.style.opacity=".4";card.title="삭제 예정";}else if(protectedIds.has(asset.id)){card.title="사용 중 또는 참조 중";const mark=document.createElement("small");mark.textContent="사용";card.append(mark);}else{const check=document.createElement("input");check.type="checkbox";check.checked=selected.has(asset.id);check.disabled=busy;check.setAttribute("aria-label",asset.name+" 삭제 선택");check.onchange=()=>{if(check.checked)selected.add(asset.id);else selected.delete(asset.id);refresh();};card.append(check);}
+     card.append(thumb);tray.append(card);
+    }else tray.append(thumb);}list.append(tray);}
    staged.filter(a=>a.type===type).forEach(a=>{const row=document.createElement("div");row.style.cssText="display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap";const img=document.createElement("img");img.src=a.preview||a.image;img.style.cssText="width:46px;height:38px;object-fit:cover";const name=document.createElement("span");name.textContent=a.file.name;name.style.overflowWrap="anywhere";row.append(img,name);
     if(type==="school"){const select=document.createElement("select");for(const [value,label] of roles)select.add(new Option(label,value));select.value=a.role;select.onchange=()=>{a.role=select.value};row.append(select);}
     const remove=document.createElement("button");remove.type="button";remove.textContent="삭제";remove.disabled=busy;remove.onclick=()=>{staged.splice(staged.indexOf(a),1);refresh()};row.append(remove);list.append(row);});
   }
-  save.disabled=busy||!staged.length;dialog.querySelectorAll("[data-upload]").forEach(b=>b.disabled=busy);
+  save.disabled=busy||(!staged.length&&!pendingRemoval.size);dialog.querySelectorAll("[data-upload]").forEach(b=>b.disabled=busy);
  }
  dialog.querySelectorAll("[data-upload]").forEach(b=>b.onclick=()=>$q(`[data-files="${b.dataset.upload}"]`).click());
  dialog.querySelectorAll("[data-files]").forEach(input=>input.onchange=async()=>{const files=[...input.files];input.value="";busy=true;refresh();const errors=[];
@@ -23,14 +38,17 @@ function openEditorImageRegistration(){
    try{if(input.dataset.files==="school")staged.push({type:"school",file,role:"school-custom-image",image:await compressImageFile(file)});else{const stored=await window.ACDLAssetStore.storeImage(file,{previewMax:900,previewQuality:.78});const inspection=initialProject.template?.nativePrintAuthoring?.enabled===true?await window.ACDLNativePrintAuthoring.inspectPrintImageFile(file,initialProject.template.nativePrintAuthoring.contract?.outputIntent):null;staged.push({type:"month",file,stored,preview:stored.preview,inspection});}}catch(err){errors.push(file.name);}
   }busy=false;status.textContent=errors.length?"등록할 수 없는 파일: "+errors.join(", "):"";refresh();
  });
- save.onclick=()=>{if(busy||!staged.length||project!==initialProject)return;const school=staged.filter(a=>a.type==="school"),specific=school.filter(a=>a.role!=="school-custom-image");if(new Set(specific.map(a=>a.role)).size!==specific.length){status.textContent="학교 공통 이미지 용도가 중복되었습니다. 용도별 한 장을 선택하세요.";return;}
+ save.onclick=()=>{if(busy||(!staged.length&&!pendingRemoval.size)||project!==initialProject)return;const school=staged.filter(a=>a.type==="school"),specific=school.filter(a=>a.role!=="school-custom-image");if(new Set(specific.map(a=>a.role)).size!==specific.length){status.textContent="학교 공통 이미지 용도가 중복되었습니다. 용도별 한 장을 선택하세요.";return;}
   if(specific.some(a=>projectSampleAssets().some(b=>a.role===b.role))&&!confirm("이미 등록된 학교 공통 이미지의 연결을 새 이미지로 교체할까요?"))return;
+  const library=window.ACDLTEImageLibrary,protectedIds=library.protectedSampleImageIds(project);
+  if([...pendingRemoval].some(id=>protectedIds.has(id))){status.textContent="사용 중인 이미지가 포함되어 삭제하지 않았습니다. 다시 선택해 주세요.";pendingRemoval.clear();refresh();return;}
   snapshot();ensureAssetResources();project.template.resources.assets||=[];
+  const removed=library.removeUnusedSampleImages(project,pendingRemoval).removed;
   for(const a of staged){if(a.type==="school"){registerEditorSchoolImage({role:a.role,name:a.file.name,image:a.image,fileName:a.file.name,mimeType:a.file.type,enteredName:""});continue;}
    const asset={id:"editor-photo."+a.stored.assetId,assetId:a.stored.assetId,kind:"image",origin:"editor-monthly-photo",src:a.stored.original,previewSrc:a.stored.preview,alt:a.file.name,originalBytes:a.file.size,...(a.inspection?{printSource:{assetId:a.stored.assetId,...a.inspection}}:{})};
    const index=project.template.resources.assets.findIndex(b=>b.id===asset.id);if(index<0)project.template.resources.assets.push(asset);else project.template.resources.assets[index]=asset;
   }if(staged.every(a=>a.type==="month"))editorImageLibraryTab="sample";else if(staged.every(a=>a.type==="school"))editorImageLibraryTab="school";
-   editorImageLibrarySelectedId=null;markDirty();dialog.close();render();showEditorToast("이미지를 등록했습니다. 템플릿을 저장하면 최종 반영됩니다.");
+   editorImageLibrarySelectedId=null;markDirty();dialog.close();render();showEditorToast(`이미지 ${staged.length}장 등록 · ${removed.length}장 삭제. 템플릿을 저장하면 최종 반영됩니다.`);
  };
  refresh();dialog.showModal();
 }
