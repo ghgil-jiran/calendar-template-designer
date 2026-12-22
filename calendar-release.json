@@ -23,7 +23,7 @@
   },
   "integration": {
     "version": "1.0.17",
-    "candidate": 2,
+    "candidate": 3,
     "components": {
       "TE": {
         "version": "1.1.68",
@@ -79,7 +79,8 @@
       "b48642f6b175d1759874b3286a34aefbf7fdb16c",
       "2645e7068234c61c154f55528660bd7a99b5e6bb",
       "a14939977f340dfa2c17bd33b65cbc731f9dfe06",
-      "52973947394ecacd69293c75d2f8637fd4bbcb49"
+      "52973947394ecacd69293c75d2f8637fd4bbcb49",
+      "eded7d705da595a72cfd1d970cde13cc1c9e3af1"
     ]
   }
 }

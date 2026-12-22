@@ -52,3 +52,17 @@ test('school replacement uses explicit new metadata, not an inherited title or d
  const explicit=ctx.registerEditorSchoolImage({role:'school-tree',name:'new2.jpg',enteredName:'자작나무',description:'새 설명',image:'data:new2',fileName:'new2.jpg'});
  assert.equal(explicit.name,'자작나무');assert.equal(explicit.description,'새 설명');
 });
+
+test('actual clone entry point preserves page, master and every print-referenced image',()=>{
+ const source=make(),before=structuredClone(source),code=read('template-library-runtime.js');
+ const a=code.indexOf(' function clonedProject('),b=code.indexOf(' function installCloneDialog(',a);
+ assert.ok(a>=0&&b>a);
+ const ctx={structuredClone,window:{ACDLTemplateYearSynchronizer:{synchronize(){}},ACDLTEImageLibrary:lib}};
+ vm.createContext(ctx);vm.runInContext(code.slice(a,b)+';globalThis.clone=clonedProject;',ctx);
+ const copy=ctx.clone(source,{id:'source',version:3},{name:'clone',description:'',edition:2027,startMonth:3});
+ assert.deepEqual(source,before);
+ assert.deepEqual(copy.book,before.book);
+ assert.deepEqual(copy.template.masterElements,before.template.masterElements);
+ assert.deepEqual(copy.template.resources.sampleAssets,before.template.resources.sampleAssets);
+ assert.deepEqual(copy.template.resources.assets,before.template.resources.assets.filter(a=>!['unused','unused2'].includes(a.id)));
+});

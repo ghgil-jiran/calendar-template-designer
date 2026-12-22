@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { release } from '../server/print-preview-release.js';
 
+// R1.0.17: clone-only change verified by te-school-image-maintenance.test.mjs; print/export and publishing hashes unchanged.
 const verifiedFiles = [
   {
     "path": "apps/designer-studio/features/preview-pdf-review-export.js",
@@ -10,7 +11,7 @@ const verifiedFiles = [
   },
   {
     "path": "apps/designer-studio/template-library-runtime.js",
-    "sha": "d92f04fef71a9a6501fb7a3753801cc2f6bb94d8"
+    "sha": "597f99347ea10d83caf698f040251a000937a9f7"
   },
   {
     "path": "apps/designer-studio/template-publishing-runtime.js",
