@@ -46,7 +46,7 @@
  }
  function entries(refs={}){
   const seen=new Set(),result=[];
-  for(const kind of ['holidays','anniversaries','solarTerms','lunars'])for(const item of refs[kind]||[]){const name=String(typeof item==='string'?item:item?.name||'').trim(),key=name.normalize('NFKC').replace(/\s+/g,'');if(!name||item?.hideLabel||seen.has(key))continue;seen.add(key);result.push({name,kind:kind==='holidays'&&item?.isHoliday===false?'anniversaries':kind});}
+  for(const kind of ['holidays','anniversaries','solarTerms','lunars'])for(const item of refs[kind]||[]){const name=String(typeof item==='string'?item:item?.name||'').trim(),key=name.normalize('NFKC').replace(/\s+/g,'');if(!name||item?.hideLabel||seen.has(key))continue;seen.add(key);result.push({name,kind:kind==='holidays'&&item?.isHoliday===false&&!item?.koreanLabelOnly?'anniversaries':kind,koreanLabelOnly:item?.koreanLabelOnly===true});}
   return result;
  }
  function items(refs={}){const result={holidays:[],anniversaries:[],solarTerms:[],lunars:[]};for(const item of entries(refs))result[item.kind].push(item.name);return result;}
@@ -54,9 +54,9 @@
   const config=normalize(style),palette=!referenceColors&&config?.colorMode==='custom'?config:{color:color(colors.color,'var(--calendar-date-color,#344054)'),saturdayColor:color(colors.saturdayColor,'var(--calendar-saturday-color,#2463a6)'),holidayColor:color(colors.holidayColor,'var(--calendar-holiday-color,#d92d20)')};
   const tone=isHoliday||weekday===0?palette.holidayColor:weekday===6?palette.saturdayColor:palette.color;
   const policy=normalizeColors(referenceColors);
-  return {tone,colorFor:kind=>kind==='holidays'?palette.holidayColor:policy[kind]?.mode==='custom'?policy[kind].color:tone};
+  return {tone,referenceInk:palette.color,colorFor:kind=>kind==='holidays'?palette.holidayColor:policy[kind]?.mode==='custom'?policy[kind].color:tone};
  }
- function renderEntries(list,ctx,separator=' · '){return list.map(item=>'<span data-reference-kind="'+item.kind+'" style="color:'+ctx.colorFor(item.kind)+'">'+escape(item.name)+'</span>').join(separator);}
+ function renderEntries(list,ctx,separator=' · '){return list.map(item=>'<span data-reference-kind="'+item.kind+'" style="color:'+(item.koreanLabelOnly?ctx.referenceInk:ctx.colorFor(item.kind))+'">'+escape(item.name)+'</span>').join(separator);}
  function renderLegacy(refs,options={},kinds=['holidays','anniversaries']){const all=entries(refs),list=kinds.flatMap(kind=>all.filter(item=>item.kind===kind));return renderEntries(list,context(options),kinds.includes('lunars')?' / ':' · ');}
  function render({day,weekday=0,isHoliday=false,refs={},style,colors={},referenceColors}){
   const config=normalize(style);if(!config)return '';

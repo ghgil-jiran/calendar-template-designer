@@ -6,7 +6,7 @@ function calendarReferenceItems(date,category){
 }
 function calendarReferenceForDate(date){
  const options=project.settings.calendarData||{};
- const holidays=options.includeHolidays===false?[]:window.ACDLSharedMiniCalendar.calendarHolidayItems(date,calendarReferenceItems(date,"public_holiday"),project.book.calendarReference?.years?.[String(date).slice(0,4)]?.public_holiday);
+ const holidays=options.includeHolidays===false?[]:window.ACDLSharedMiniCalendar.projectCalendarHolidayItems(project,date);
  const anniversaries=options.includeAnniversaries===false?[]:calendarReferenceItems(date,"anniversary");
  const solarTerms=options.includeSolarTerms===false?[]:calendarReferenceItems(date,"solar_term");
  const lunars=options.includeLunar===false?[]:window.ACDLSharedCalendarAnnotations.lunarItemsForDate(date,calendarReferenceItems(date,"lunar"));
@@ -16,9 +16,11 @@ function normalizeReferenceTitle(value){
  return String(value||"").replace(/\s+/g,"").replace(/노동절/g,"근로자의날").replace(/[()·ㆍ.,-]/g,"").toLowerCase()
 }
 function isPublicReferenceEvent(event){
+ if(window.ACDLSharedMiniCalendar.isPromotedHolidayEvent(project,event))return true;
  const start=event?.startDate,end=event?.endDate||start;
  if(!start||start!==end)return false;
  const refs=calendarReferenceForDate(start),title=normalizeReferenceTitle(window.ACDLSharedMiniCalendar.holidayDisplayName(start,event.title));
+ if(window.ACDLSharedMiniCalendar.koreanHolidayLabelsOnly(project)&&window.ACDLSharedMiniCalendar.projectCalendarHolidayItems(project,start).some(item=>item.koreanLabelOnly&&window.ACDLSharedMiniCalendar.sameHolidayLabel(start,item.name,event.title)))return true;
  if(refs.holidays.some(item=>item.name==="신정")&&window.ACDLSharedMiniCalendar.isNewYearDate(start)&&window.ACDLSharedMiniCalendar.isNewYearName(event.title))return true;
  return [...refs.holidays,...refs.anniversaries,...refs.solarTerms].some(item=>normalizeReferenceTitle(item.name)===title)
 }
@@ -81,12 +83,13 @@ function isRangeEvent(ev){return (ev.endDate||ev.startDate)!==ev.startDate}
 function rangeEventsForGrid(grid){
  const first=grid[0]?.date,last=grid[grid.length-1]?.date;
  return project.book.events
+  .filter(ev=>!window.ACDLSharedMiniCalendar.isPromotedHolidayEvent(project,ev))
   .filter(isRangeEvent)
   .filter(ev=>(ev.endDate||ev.startDate)>=first&&ev.startDate<=last)
   .sort((a,b)=>eventPriority(b)-eventPriority(a)||a.startDate.localeCompare(b.startDate)||a.title.localeCompare(b.title))
 }
 function buildRangeSegments(grid){
- return window.ACDLCalendarDomain.buildRangeSegments(project.book.events,grid,eventPriority)
+ return window.ACDLCalendarDomain.buildRangeSegments(project.book.events.filter(ev=>!window.ACDLSharedMiniCalendar.isPromotedHolidayEvent(project,ev)),grid,eventPriority)
 }
 function assignRangeLanes(grid){
  const style=project.template.masters.calendar.rangeEventStyle,segments=buildRangeSegments(grid);

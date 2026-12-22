@@ -136,7 +136,7 @@ function addBackWidget(type){
 function currentMonthEvents(p=selectedPage()){
  if(!p.calendarYear||!p.calendarMonth)return[];
  const prefix=`${p.calendarYear}-${String(p.calendarMonth).padStart(2,"0")}`;
- return project.book.events.filter(ev=>(ev.startDate||"").startsWith(prefix)||(ev.endDate||"").startsWith(prefix)).sort((a,b)=>a.startDate.localeCompare(b.startDate))
+ return project.book.events.filter(ev=>!window.ACDLSharedMiniCalendar.isPromotedHolidayEvent(project,ev)).filter(ev=>(ev.startDate||"").startsWith(prefix)||(ev.endDate||"").startsWith(prefix)).sort((a,b)=>a.startDate.localeCompare(b.startDate))
 }
 const MONTHLY_QUOTE_SEED=[
  {quoteKo:"작은 배움이 쌓여 큰 성장을 만듭니다.",quoteEn:"Small lessons add up to meaningful growth."},
@@ -175,7 +175,7 @@ function renderWidgetContent(view,p){
   return window.ACDLPageCompositionRuntime.renderMonthDateStripMarkup(strip,view.style?.background===false)
  }
  if(view.type==="memo"){
-  if(view.memoLayout==="monthly-scheduler")return window.ACDLSharedMemo.renderMonthlyScheduler(view,p,{year:project.settings.year,weekStart:project.settings.weekStart,holidayDates:window.ACDLSharedMemo.projectHolidayDates(project),events:project.book.events||[]});
+  if(view.memoLayout==="monthly-scheduler")return window.ACDLSharedMemo.renderMonthlyScheduler(view,p,{year:project.settings.year,weekStart:project.settings.weekStart,holidayDates:window.ACDLSharedMemo.projectHolidayDates(project),events:(project.book.events||[]).filter(ev=>!window.ACDLSharedMiniCalendar.isPromotedHolidayEvent(project,ev))});
   if(view.memoLayout==="yearly-grid"&&view.style?.structuredPlanner)return window.ACDLSharedMemo.renderStructuredYearlyPlan(view,{year:project.settings.year,startMonth:project.settings.startMonth});
   if(view.themeMemo&&window.ACDLDeskAcademicShadowRenderer)return window.ACDLDeskAcademicShadowRenderer.renderObject(view);
   if(["month-writing-grid","habit-tracker"].includes(view.memoLayout))return window.ACDLSharedMemo.renderMonthlyWriting(view,p,{year:project.settings.year,weekStart:project.settings.weekStart,holidayDates:window.ACDLSharedMemo.projectHolidayDates(project)});
@@ -201,8 +201,8 @@ function renderWidgetContent(view,p){
   return `<div class="widget-monthly-quote" style="${css}"><div class="quote-title">${v21Escape(q.title||view.title||"이 달의 명언")}</div><div class="quote-ko">${v21Escape(q.quoteKo||"")}</div>${q.quoteEn?`<div class="quote-en">${v21Escape(q.quoteEn)}</div>`:""}${q.source?`<div class="quote-source">— ${v21Escape(q.source)}</div>`:""}</div>`
  }
  if(["monthly-schedule","event-list"].includes(view.type)){
-  if(view.displayMode==="year-by-month")return window.ACDLSharedSchedule.renderYearScheduleMarkup(window.ACDLSharedSchedule.resolveYearScheduleEvents(project.book.events||[],view,project.settings.year),view,project.settings.year);
-  const schedule=window.ACDLSharedSchedule.resolveScheduleEvents(project.book.events||[],view,p,{year:project.settings.year,startMonth:project.settings.startMonth||1});
+  if(view.displayMode==="year-by-month")return window.ACDLSharedSchedule.renderYearScheduleMarkup(window.ACDLSharedSchedule.resolveYearScheduleEvents((project.book.events||[]).filter(ev=>!window.ACDLSharedMiniCalendar.isPromotedHolidayEvent(project,ev)),view,project.settings.year),view,project.settings.year);
+  const schedule=window.ACDLSharedSchedule.resolveScheduleEvents((project.book.events||[]).filter(ev=>!window.ACDLSharedMiniCalendar.isPromotedHolidayEvent(project,ev)),view,p,{year:project.settings.year,startMonth:project.settings.startMonth||1});
   return window.ACDLSharedSchedule.renderScheduleMarkup(schedule,view,p);
  }
  return ""
@@ -1076,7 +1076,7 @@ function renderPage({deferDeskSchedule=false,preserveArtwork=false}={}){
   const vacationRules=window.ACDLSharedSchedule;
   const vacationStyle=project.template.masters.calendar.rangeEventStyle;
   const vacationColor=vacationRules.vacationColor(vacationStyle?.vacationBackgroundColor);
-  const vacations=vacationStyle?.showVacationBackground===true?(project.book.events||[]).filter(vacationRules.isVacationRange):[];
+  const vacations=vacationStyle?.showVacationBackground===true?(project.book.events||[]).filter(ev=>!window.ACDLSharedMiniCalendar.isPromotedHolidayEvent(project,ev)).filter(vacationRules.isVacationRange):[];
   const vacationForDay=day=>day.month===p.calendarMonth?vacationRules.vacationOnDate(vacations,day.date):{active:false,labels:[]};
   const hiddenScheduleByDate=(project.productType?.category==='desk'||project.template.masters.calendar.rangeEventStyle?.deskDateSchedule)?{}:assignRangeLanes(grid).hiddenByDate||{};
   grid.forEach((c,cellIndex)=>{
