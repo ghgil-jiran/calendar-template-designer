@@ -165,34 +165,6 @@ function openEditorImageRegistration(){
  document.addEventListener('dragend',endImageDrag,true);
  document.addEventListener('dragleave',event=>{if(!$('page')?.contains(event.relatedTarget))clearImageDrop();});
 
- const popover=$('teAddPopover'),addButton=$('openObjectDrawerBtn');
- // Keep the flyout outside the scrollable toolbar and its stacking context.
- document.body.append(popover);
- function positionAddPopover(){
-  if(popover.classList.contains('hidden'))return;
-  const bounds=addButton.getBoundingClientRect(),height=popover.offsetHeight;
-  popover.style.top=`${Math.max(8,Math.min(bounds.bottom+5,window.innerHeight-height-8))}px`;
-  popover.style.left=`${Math.max(8,Math.min(bounds.left,window.innerWidth-popover.offsetWidth-8))}px`;
- }
- function showAddPopover(open){popover.classList.toggle('hidden',!open);addButton.setAttribute('aria-expanded',String(open));if(open)positionAddPopover();}
- addButton.addEventListener('click',event=>{
-  event.stopImmediatePropagation();
-  drawer.classList.add('hidden');
-  showAddPopover(popover.classList.contains('hidden'));
- },true);
- popover.addEventListener('click',event=>{if(event.target.closest('button'))showAddPopover(false)},true);
- document.addEventListener('click',event=>{
-  if(!popover.contains(event.target)&&!addButton.contains(event.target))showAddPopover(false);
- });
- window.addEventListener('resize',positionAddPopover);
- document.addEventListener('scroll',positionAddPopover,true);
- document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&!popover.classList.contains('hidden')){
-   showAddPopover(false);
-   addButton.focus();
-  }
- });
- $('teOpenGraphics').addEventListener('click',()=>$('openCommonGraphicsBtn').click());
  const legacySwitch= switchObjectLibrary;
  switchObjectLibrary=function(tab){
   if(tab==='school'||tab==='calendar'||tab==='basic'){
