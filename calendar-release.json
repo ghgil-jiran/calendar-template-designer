@@ -1,14 +1,14 @@
 {
   "components": {
     "TE": {
-      "version": "1.1.77",
-      "commit": "69ba938a641aa2de4ad54f16f1c9bf469642d216",
-      "fingerprint": "ce65ba85da5bb703c250c6033baa0f311e34a7a8725c4d190f2b062a1e83869c"
+      "version": "1.1.78",
+      "commit": "a004b2f12d7a036f8755ed47bd11a645bbd77d58",
+      "fingerprint": "41981f1c96663e7d9c6a18e49054f564b5eff2c943d0d96d1f020eb7f6c1ac74"
     },
     "RT": {
-      "version": "1.0.55",
-      "commit": "69ba938a641aa2de4ad54f16f1c9bf469642d216",
-      "fingerprint": "7fb36010ae4d420ae44bcdb4a0e4ab82aff99d46827d9b32f44c303a80e43a4a"
+      "version": "1.0.56",
+      "commit": "a004b2f12d7a036f8755ed47bd11a645bbd77d58",
+      "fingerprint": "3b7243fecd981b4dd87d59e006ff300e7f48c818a1777ad0745d89fd28c08586"
     },
     "UE": {
       "version": "0.1.29",
@@ -23,17 +23,17 @@
   },
   "integration": {
     "version": "1.0.19",
-    "candidate": 5,
+    "candidate": 6,
     "components": {
       "TE": {
-        "version": "1.1.77",
-        "commit": "69ba938a641aa2de4ad54f16f1c9bf469642d216",
-        "fingerprint": "ce65ba85da5bb703c250c6033baa0f311e34a7a8725c4d190f2b062a1e83869c"
+        "version": "1.1.78",
+        "commit": "a004b2f12d7a036f8755ed47bd11a645bbd77d58",
+        "fingerprint": "41981f1c96663e7d9c6a18e49054f564b5eff2c943d0d96d1f020eb7f6c1ac74"
       },
       "RT": {
-        "version": "1.0.55",
-        "commit": "69ba938a641aa2de4ad54f16f1c9bf469642d216",
-        "fingerprint": "7fb36010ae4d420ae44bcdb4a0e4ab82aff99d46827d9b32f44c303a80e43a4a"
+        "version": "1.0.56",
+        "commit": "a004b2f12d7a036f8755ed47bd11a645bbd77d58",
+        "fingerprint": "3b7243fecd981b4dd87d59e006ff300e7f48c818a1777ad0745d89fd28c08586"
       },
       "UE": {
         "version": "0.1.29",
@@ -87,7 +87,8 @@
       "ddbeadcfc05ae48668f610882335b68fa7043370",
       "9ebae64ef744a615f631d1806db169a80009bb64",
       "acda6baa1bfa67b77a0b0a08e82e3a0418492b1f",
-      "69ba938a641aa2de4ad54f16f1c9bf469642d216"
+      "69ba938a641aa2de4ad54f16f1c9bf469642d216",
+      "a004b2f12d7a036f8755ed47bd11a645bbd77d58"
     ]
   }
 }
