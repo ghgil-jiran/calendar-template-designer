@@ -1,14 +1,14 @@
 {
   "components": {
     "TE": {
-      "version": "1.1.71",
-      "commit": "1b7ce753edef3813f57679bc0f2474d58baa1e71",
-      "fingerprint": "ee2bbe302659cf3b2b124732bcd06fdaefc71b7d49dabccd92d443f4e3554985"
+      "version": "1.1.72",
+      "commit": "ab56fd4d0f1558bc4b4ad205c28cc90b3ebbb540",
+      "fingerprint": "66cd65ae2bffcb16b98b707110878cc062b1c9c26496f31460e19037853418fb"
     },
     "RT": {
-      "version": "1.0.50",
-      "commit": "1b7ce753edef3813f57679bc0f2474d58baa1e71",
-      "fingerprint": "83130a2b7b7a3c491b69d27eaa20893a8598b4f3994aab9180072e8ec108470c"
+      "version": "1.0.51",
+      "commit": "ab56fd4d0f1558bc4b4ad205c28cc90b3ebbb540",
+      "fingerprint": "118a14364f5039bfbf714fab0f9396d05487682f550a1cf48f6175becc934b0a"
     },
     "UE": {
       "version": "0.1.27",
