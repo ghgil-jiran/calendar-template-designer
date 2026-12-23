@@ -270,6 +270,8 @@
   buttons.forEach(button=>{button.disabled=true});
   $('templateMenuDropdown')?.classList.add('hidden');
   showEditorToast(`${pages.length}면 검토용 PDF를 준비하고 있습니다.`);
+  const editingProject=project,remote=window.ACDLTemplateRemotePersistence;
+  try{if(remote?.hasDeferredSources?.(editingProject)){const full=await remote.hydrateProjectData(editingProject,{reuseProject:editingProject,mode:'full'});if(project!==editingProject)throw Error('작업본이 변경되었습니다. 다시 실행해 주세요.');project=full;}}catch(error){finish();showEditorToast(error.message||'인쇄 이미지 원본을 읽지 못했습니다.');return}
   const saved=window.ACDLPreviewState.capture({pageId:selectedPageId,elementId:selectedElementId,scope:selectedElementScope,calendarEditing,preview,previewType});
   const root=document.createElement('main');root.className='review-pdf-root';root.setAttribute('aria-hidden','true');
   const layouts=[];
@@ -288,6 +290,7 @@
     layouts.push({clone,fitSchedule,scheduleLayer,unfittedSchedule:scheduleLayer?.cloneNode(true)});
    }
   }catch(error){failed=error;console.error('review PDF render failed',error)}
+  project=editingProject;
   const restored=window.ACDLPreviewState.restore(project,saved);selectedPageId=restored.pageId;selectedElementId=restored.elementId;selectedElementScope=restored.scope;calendarEditing=restored.calendarEditing;preview=restored.preview;previewType=restored.previewType;
   try{render()}catch(error){console.error('editor restore failed',error)}
   if(failed){finish();showEditorToast(`검토용 PDF를 만들지 못했습니다: ${failed.message||failed}`);return}

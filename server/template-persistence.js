@@ -396,9 +396,10 @@ export async function saveDraft(input) {
   return rows[0];
 }
 
-export async function listVersions(templateId) {
+export async function listVersions(templateId,{metadataOnly=false}={}) {
   const id = encodeURIComponent(requiredText(templateId, 'templateId', 80));
-  const rows = await supabaseRequest(`template_versions?select=*&template_id=eq.${id}&order=version_number.desc`);
+  const columns=metadataOnly?'id,template_id,version_number,save_kind,state,save_note,source_version_id,schema_version,created_at':'*';
+  const rows = await supabaseRequest(`template_versions?select=${columns}&template_id=eq.${id}&order=version_number.desc`);
   return rows.map(rowToVersion);
 }
 

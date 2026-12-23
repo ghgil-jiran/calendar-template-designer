@@ -103,6 +103,8 @@
    reportSaveProgress(stage,detail,completed,total);
    onProgress?.(event);
   }
+  const remote=root.ACDLTemplateRemotePersistence;
+  if(remote?.hasDeferredSources?.(projectData))Object.assign(projectData,await remote.hydrateProjectData(projectData,{reuseProject:projectData,mode:'full'}));
   if(root.ACDLTemplateRemotePersistence?.prepareImageOriginals)Object.assign(projectData,await root.ACDLTemplateRemotePersistence.prepareImageOriginals(projectData));
   root.ACDLPageObjectModel?.normalizeProject(projectData);
   root.ACDLSharedMiniCalendar?.normalizePosterProject(projectData);

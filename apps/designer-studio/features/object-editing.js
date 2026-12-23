@@ -414,7 +414,7 @@ function renderRegisteredAssetLibrary(){
  if(!assets.length){const empty=document.createElement("p");empty.className="resource-description te-image-empty";empty.textContent="등록된 이미지가 없습니다. ‘이미지 추가’로 등록하세요.";grid.append(empty);return;}
  for(const asset of assets){
   const card=document.createElement("button");card.type="button";card.className="registered-asset-card te-image-card";card.dataset.libraryImageId=asset.id;card.draggable=true;card.setAttribute("aria-pressed",String(asset.id===editorImageLibrarySelectedId));card.title=asset.name+(used.has(asset.id)?" · 사용 중":"");
-  const image=document.createElement("img");image.src=asset.thumbnail;image.alt=asset.name;image.draggable=false;image.loading="lazy";
+  const image=document.createElement("img");window.ACDLTemplateRemotePersistence?.bindDeferredImage?window.ACDLTemplateRemotePersistence.bindDeferredImage(image,asset.thumbnail):image.src=asset.thumbnail;image.alt=asset.name;image.draggable=false;image.loading="lazy";
   const label=document.createElement("strong");label.textContent=asset.name;
   const thumb=document.createElement("span");thumb.className="te-image-thumb";thumb.append(image);
   if(used.has(asset.id)){const badge=document.createElement("small");badge.className="te-image-used";badge.textContent="사용";badge.setAttribute("aria-label","템플릿에서 사용 중");thumb.append(badge);}
@@ -425,12 +425,15 @@ function renderRegisteredAssetLibrary(){
   grid.append(card);
  }
 }
-function applyEditorLibraryImage(asset,id=selectedElementId,scope=selectedElementScope){
+async function applyEditorLibraryImage(asset,id=selectedElementId,scope=selectedElementScope){
  const library=window.ACDLTEImageLibrary;
  if(!project||preview||appMode!=="designer"||project.productionCorrection||!id||!['page','master'].includes(scope))return false;
  const original=(scope==="master"?masterElements():pageElements()).find(item=>item.id===id);
  if(!library.eligible(original,asset)){showEditorToast("이 이미지 영역에 적용할 수 없는 사진입니다.");return false;}
  if(!confirmDiscardInspectorChanges())return false;
+ const owner=project,page=selectedPageId,remote=window.ACDLTemplateRemotePersistence;
+ try{if(remote?.hasDeferredSources?.(asset))asset=await remote.hydrateProjectData(asset,{mode:'full',reuseProject:project});}catch(error){showEditorToast(error.message||"이미지 원본을 불러오지 못했습니다.");return false;}
+ if(owner!==project||page!==selectedPageId||(scope==="master"?masterElements():pageElements()).find(item=>item.id===id)!==original)return false;
  snapshot();
  const target=library.schoolKey(original)?{id,scope,item:original}:ensureCurrentPageEditTarget(id,scope,{explicit:true});
  if(!target.item||!library.apply(project,target.item,asset))return false;
