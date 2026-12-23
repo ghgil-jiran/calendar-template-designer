@@ -379,7 +379,7 @@
   const pageNode=$('page');if(pageNode)pageNode.dataset.productType=type||'';
  }
  const prevRender=typeof window.render==='function'?window.render:render; if(typeof prevRender==='function')render=function(){const r=prevRender.apply(this,arguments);requestAnimationFrame(refreshTypeEditing);return r};
- $('openObjectDrawerBtn')?.addEventListener('click',()=>{refreshTypeEditing();$('objectDrawer')?.classList.remove('hidden');renderObjectRecommendations?.();renderRegisteredAssetLibrary?.()},true);
+ $('openObjectDrawerBtn')?.addEventListener('click',()=>{if($('teAddPopover')?.parentElement===document.body)return;refreshTypeEditing();$('objectDrawer')?.classList.remove('hidden');renderObjectRecommendations?.();renderRegisteredAssetLibrary?.()},true);
  // Existing projects loaded from JSON also receive the full postcard model.
  const oldNormalize=normalizeElementData;normalizeElementData=function(){const r=oldNormalize.apply(this,arguments);ensurePostcardModel();return r};
  setTimeout(()=>{window.renderUserCustomAssets?.();refreshTypeEditing()},200);

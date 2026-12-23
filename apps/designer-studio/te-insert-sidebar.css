@@ -4,11 +4,11 @@
 .insert-sidebar-menu button[aria-expanded="true"],.insert-panel-tabs button[aria-pressed="true"]{background:#2563eb;border-color:#2563eb;color:#fff}
 .insert-sidebar-host>.insert-panel{flex:1;min-height:0;padding:8px;overflow:auto}
 .insert-panel-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:8px}
-.te-add-popover{position:fixed;z-index:75;display:flex;gap:4px;width:max-content;max-width:calc(100vw - 32px);flex-wrap:wrap;padding:5px;background:#fff;border:1px solid #d4dfed;border-radius:8px;box-shadow:0 6px 18px #1e293b26}
+.te-add-popover{position:fixed;z-index:1200;display:flex;gap:4px;width:max-content;max-width:calc(100vw - 32px);flex-wrap:wrap;padding:5px;background:#fff;border:1px solid #d4dfed;border-radius:8px;box-shadow:0 6px 18px #1e293b26}
 .te-add-popover.hidden,.insert-panel.hidden,.insert-panel .object-section.hidden{display:none}
 #objectDrawer .object-library-tabs{display:none}
-.icon-toolbar .te-add-popover .tool-label,.icon-toolbar #openObjectDrawerBtn .tool-label{display:block}
-.icon-toolbar .te-add-popover .icon-tool,.icon-toolbar #openObjectDrawerBtn{width:auto;min-width:48px}
+.te-add-popover .tool-label,.icon-toolbar #openObjectDrawerBtn .tool-label{display:block}
+.te-add-popover .icon-tool,.icon-toolbar #openObjectDrawerBtn{width:auto;min-width:48px}
 .production-correction-mode .insert-sidebar-menu,.production-correction-mode .insert-sidebar-host>.insert-panel{display:none}
 
 .workspace:has(>#insertSidebar){grid-template-columns:224px minmax(570px,1fr) 320px}
@@ -36,3 +36,7 @@
 /* Match the UE library's small usage tag without disabling drag reuse. */
 #insertImagesPanel .te-image-card .te-image-thumb{position:relative;display:block}
 #insertImagesPanel .te-image-card .te-image-used{position:absolute;bottom:3px;right:3px;padding:1px 4px;border-radius:3px;background:#2563eb;color:#fff;font-size:9px;line-height:1.5;font-weight:700;pointer-events:none}
+
+.te-add-popover .icon-tool{height:44px;padding:3px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid transparent;border-radius:7px;background:#fff;color:#334155}.te-add-popover .icon-tool:hover,.te-add-popover .icon-tool:focus-visible{background:#eff6ff;border-color:#bfdbfe}.te-add-popover .tool-label{font-size:10px;white-space:nowrap}.te-add-popover .tool-icon{font-size:17px;line-height:19px}
+
+.period-display-options{display:flex;flex-wrap:wrap;gap:6px 12px;border:1px solid #d9e2ef;border-radius:6px;padding:8px;margin:6px 0}.period-display-options label{display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap}.period-display-options input[type=checkbox]{width:15px;height:15px;margin:0}.period-display-options legend{font-size:12px;font-weight:600}

@@ -206,23 +206,28 @@
     });
   }
 
-  function buildCalendarScheduleLanes(year, month, input, weekStart = 'sunday', rows = 5, maxLanes = SCHEDULE_MAX_LANES) {
+  function buildCalendarScheduleLanes(year, month, input, weekStart = 'sunday', rows = 5, maxLanes = SCHEDULE_MAX_LANES, options = {}) {
     const grid = buildCalendarGrid(year, month, weekStart, rows);
     const monthFirst = `${year}-${String(month).padStart(2, '0')}-01`;
     const monthLastDay = new Date(year, month, 0).getDate();
     const monthLast = `${year}-${String(month).padStart(2, '0')}-${String(monthLastDay).padStart(2, '0')}`;
     const dayOf = value => Number(String(value).slice(-2));
     const dateLength = event => dayOf(event.endDate) - dayOf(event.startDate);
-    const overlaps = (left, right) => left.startDate <= right.endDate && right.startDate <= left.endDate;
+    const isHoliday = typeof options.isHoliday === 'function' ? options.isHoliday : () => false;
+    const visibleDates = event => { const dates = new Set(); for(let day=dateFromISO(event.startDate);day<=dateFromISO(event.endDate);day.setDate(day.getDate()+1)){const date=isoDate(day),weekday=day.getDay();if(event.periodDisplay && ((weekday===6&&event.periodDisplay.excludeSaturday===true)||(weekday===0&&event.periodDisplay.excludeSunday===true)||(event.periodDisplay.excludeHolidays===true&&isHoliday(date))))continue;dates.add(date);}return dates;};
+    const overlaps = (left, right) => [...left.visibleDates].some(date => right.visibleDates.has(date));
     const events = (Array.isArray(input) ? input : [])
       .filter(event => event?.id && event?.startDate && (event.endDate || event.startDate) >= event.startDate)
       .filter(event => event.startDate <= monthLast && (event.endDate || event.startDate) >= monthFirst)
       .map(event => ({
         ...event,
+        periodDisplay: (event.endDate||event.startDate)!==event.startDate ? event.periodDisplay : undefined,
         title: String(event.title || ''),
         startDate: event.startDate < monthFirst ? monthFirst : event.startDate,
         endDate: (event.endDate || event.startDate) > monthLast ? monthLast : (event.endDate || event.startDate)
       }))
+      .map(event=>({...event,visibleDates:visibleDates(event)}))
+      .filter(event=>event.visibleDates.size)
       .sort((left, right) => dateLength(right) - dateLength(left)
         || left.startDate.localeCompare(right.startDate)
         || left.title.localeCompare(right.title));
@@ -254,7 +259,7 @@
       if (lane >= maxLanes) {
         while (cursor <= end) {
           const date = isoDate(cursor);
-          hiddenByDate[date] = (hiddenByDate[date] || 0) + 1;
+          if(event.visibleDates.has(date))hiddenByDate[date] = (hiddenByDate[date] || 0) + 1;
           cursor.setDate(cursor.getDate() + 1);
         }
         return;
@@ -262,7 +267,7 @@
       while (cursor <= end) {
         const date = isoDate(cursor);
         const start = primaryByDate.get(date);
-        if (!start) {
+        if (!start || !event.visibleDates.has(date)) {
           cursor.setDate(cursor.getDate() + 1);
           continue;
         }
@@ -273,7 +278,7 @@
           while (span < 7 - start.startCol && probe < end) {
             probe.setDate(probe.getDate() + 1);
             const next = primaryByDate.get(isoDate(probe));
-            if (!next || next.compactExtra || next.row !== start.row || next.startCol !== start.startCol + span) break;
+            if (!event.visibleDates.has(isoDate(probe)) || !next || next.compactExtra || next.row !== start.row || next.startCol !== start.startCol + span) break;
             span += 1;
           }
         }
@@ -285,7 +290,8 @@
           span,
           lane,
           startDate: event.startDate,
-          endDate: event.endDate
+          endDate: event.endDate,
+          ...(event.periodDisplay ? {periodDisplay:event.periodDisplay,visibleDates:Array.from({length:span},(_,i)=>{const day=new Date(cursor);day.setDate(day.getDate()+i);return isoDate(day);})} : {})
         });
         cursor.setDate(cursor.getDate() + span);
       }

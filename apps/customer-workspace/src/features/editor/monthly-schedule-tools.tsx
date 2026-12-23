@@ -88,6 +88,7 @@ export function MonthlyScheduleTools({month, events, saving, onSave}: MonthlySch
     }}/></label>
     <label>종료일<input type="date" required min={current.startDate} disabled={locked} value={current.endDate} onChange={event => setDraft({...current, endDate:event.target.value})}/></label>
    </div>
+   {current.startDate!==current.endDate&&<fieldset className="period-display-options"><legend>구간 일정 표시</legend>{([['excludeSaturday','토요일 제외'],['excludeSunday','일요일 제외'],['excludeHolidays','공휴일 제외']] as const).map(([key,label])=><label key={key}><input type="checkbox" checked={current.periodDisplay?.[key]===true} onChange={e=>setDraft({...current,periodDisplay:{...current.periodDisplay,[key]:e.target.checked}})}/>{label}</label>)}<label>일정명 정렬<select value={current.periodDisplay?.labelAlign||''} onChange={e=>setDraft({...current,periodDisplay:{...current.periodDisplay,labelAlign:(e.target.value||undefined) as 'left'|'center'|'right'|undefined}})}><option value="">기존 정렬</option><option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></label></fieldset>}
    <div className="monthly-schedule-form-actions">
     <Button disabled={locked} onClick={() => edit(null)}>취소</Button>
     <Button type="submit" variant="primary" disabled={locked}>{busy ? '저장 중…' : '저장'}</Button>

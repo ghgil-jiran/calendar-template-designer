@@ -166,27 +166,27 @@ function openEditorImageRegistration(){
  document.addEventListener('dragleave',event=>{if(!$('page')?.contains(event.relatedTarget))clearImageDrop();});
 
  const popover=$('teAddPopover'),addButton=$('openObjectDrawerBtn');
- function showAddPopover(open){
-  popover.classList.toggle('hidden',!open);
-  addButton.setAttribute('aria-expanded',String(open));
-  if(open){
-   const bounds=addButton.getBoundingClientRect();
-   popover.style.top=`${bounds.bottom+5}px`;
-   popover.style.left=`${Math.max(8,Math.min(bounds.left,window.innerWidth-popover.offsetWidth-8))}px`;
-  }
+ // Keep the flyout outside the scrollable toolbar and its stacking context.
+ document.body.append(popover);
+ function positionAddPopover(){
+  if(popover.classList.contains('hidden'))return;
+  const bounds=addButton.getBoundingClientRect(),height=popover.offsetHeight;
+  popover.style.top=`${Math.max(8,Math.min(bounds.bottom+5,window.innerHeight-height-8))}px`;
+  popover.style.left=`${Math.max(8,Math.min(bounds.left,window.innerWidth-popover.offsetWidth-8))}px`;
  }
+ function showAddPopover(open){popover.classList.toggle('hidden',!open);addButton.setAttribute('aria-expanded',String(open));if(open)positionAddPopover();}
  addButton.addEventListener('click',event=>{
   event.stopImmediatePropagation();
   drawer.classList.add('hidden');
   showAddPopover(popover.classList.contains('hidden'));
  },true);
- popover.addEventListener('click',event=>{if(event.target.closest('button'))showAddPopover(false)});
+ popover.addEventListener('click',event=>{if(event.target.closest('button'))showAddPopover(false)},true);
  document.addEventListener('click',event=>{
   if(!popover.contains(event.target)&&!addButton.contains(event.target))showAddPopover(false);
  });
- window.addEventListener('resize',()=>showAddPopover(false));
- addButton.closest('.icon-toolbar').addEventListener('scroll',()=>showAddPopover(false));
- popover.parentElement.addEventListener('keydown',event=>{
+ window.addEventListener('resize',positionAddPopover);
+ document.addEventListener('scroll',positionAddPopover,true);
+ document.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&!popover.classList.contains('hidden')){
    showAddPopover(false);
    addButton.focus();

@@ -162,10 +162,10 @@
 
   function monthSchedule(layout, style = {}, singleLimit = 4) {
     if (style.enabled === false) return {segments: [], hiddenByDate: {}};
-    const firstRows = new Map(), singles = new Map();
+    const firstRows = new Map(), firstSegments=new Map(), singles = new Map();
     const hiddenByDate = {...layout.hiddenByDate};
     const limit = singleLimit === Infinity ? Infinity : Math.max(1, Math.min(4, Number(singleLimit) || 4));
-    for (const seg of layout.segments || []) firstRows.set(seg.eventId, Math.min(firstRows.get(seg.eventId) ?? Infinity, seg.row));
+    for (const seg of layout.segments || []) {firstRows.set(seg.eventId, Math.min(firstRows.get(seg.eventId) ?? Infinity, seg.row));const prev=firstSegments.get(seg.eventId);if(!prev||seg.row<prev.row||seg.row===prev.row&&seg.startCol<prev.startCol)firstSegments.set(seg.eventId,seg);}
     const segments = (layout.segments || []).filter(seg => {
       if (seg.startDate !== seg.endDate) return true;
       const count = (singles.get(seg.startDate) || 0) + 1;
@@ -174,7 +174,7 @@
       hiddenByDate[seg.startDate] = (hiddenByDate[seg.startDate] || 0) + 1;
       return false;
     }).map(seg => {
-      const first = seg.row === firstRows.get(seg.eventId);
+      const first = seg.periodDisplay ? seg===firstSegments.get(seg.eventId) : seg.row === firstRows.get(seg.eventId);
       const label = style.labelMode === 'none' || style.labelMode === 'first' && !first ? ''
         : style.labelMode === 'continued' && !first ? seg.title + ' · 계속' : seg.title;
       return {...seg, label};
@@ -403,7 +403,7 @@
       for(const bar of rowBars){
         const lane=Number(bar.dataset.deskLane);
         if(lane>=limit){
-          for(const area of areas)if(area.column>=Number(bar.dataset.deskStart)&&area.column<=Number(bar.dataset.deskEnd))
+          for(const area of areas)if(bar.dataset.deskVisibleDates?bar.dataset.deskVisibleDates.split(',').includes(area.date):area.column>=Number(bar.dataset.deskStart)&&area.column<=Number(bar.dataset.deskEnd))
             hidden[area.date]=(hidden[area.date]||0)+1;
           bar.remove();
           continue;

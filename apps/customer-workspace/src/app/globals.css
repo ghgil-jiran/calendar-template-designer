@@ -1254,3 +1254,5 @@ html:has(.site-header) {scrollbar-gutter: stable;}
 .editor-order .editor-order-fields textarea{margin:0;}
 .editor-order .editor-order-fields select:disabled{opacity:1;background:hsl(var(--muted-foreground)/.07);color:hsl(var(--foreground));cursor:default;}
 @media(min-width:721px) and (max-width:1000px){.editor-workspace:has(.editor-properties>.editor-order){grid-template-columns:190px minmax(0,1fr) 256px;}}
+
+.period-display-options{display:flex;flex-wrap:wrap;gap:6px 12px;border:1px solid #d9e2ef;border-radius:6px;padding:8px;margin:6px 0}.period-display-options label{display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap}.period-display-options input[type=checkbox]{width:15px;height:15px;margin:0}.period-display-options legend{font-size:12px;font-weight:600}
