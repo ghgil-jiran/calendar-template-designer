@@ -44,3 +44,7 @@
 /* Native top layer is not clipped by editor or toolbar overflow. */
 .te-add-popover[popover]{inset:auto;margin:0;overflow:auto;max-height:calc(100vh - 16px);display:none;}
 .te-add-popover[popover]:popover-open{display:flex;}
+
+/* Library previews are thumbnails, not absolute-positioned canvas frames. */
+#frameLibraryGrid .library-thumb-card .frame-shell{position:relative!important;inset:auto!important;width:46px!important;height:46px!important;pointer-events:none}
+#frameLibraryGrid .library-thumb-card .frame-shell *{pointer-events:none}

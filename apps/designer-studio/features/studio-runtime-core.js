@@ -1134,13 +1134,28 @@ function vectorSVG(asset,colors={primary:"#4777bd",secondary:"#f4b740"}){
  const glyph=asset.icon||"✦";return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="${asset.name}"><circle cx="50" cy="50" r="44" fill="${colors.secondary}" opacity=".22"/><path d="M50 5 L58 35 L90 35 L64 54 L74 86 L50 67 L26 86 L36 54 L10 35 L42 35 Z" fill="${colors.primary}" opacity=".12"/><text x="50" y="61" text-anchor="middle" font-size="44" font-family="Arial, sans-serif" fill="${colors.primary}">${glyph}</text></svg>`
 }
 function ensureGraphicsResources(){ensureTemplateResources();const r=project.template.resources;r.graphicsLibrary ||= {version:1,vectorAssetIds:VECTOR_LIBRARY.map(x=>x.id),customVectors:[]}}
-function createGraphicElement(kind,id){
- const scope=el("elementScope").value,arr=scope==="master"?masterElements():pageElements(),placed=findSemanticPlacement({x:18,y:20,width:kind==="vector"?18:24,height:kind==="shape"&&id==="line"? .2/project.productType.pageSize.height*100 :kind==="vector"?18:24},arr);
- let item={id:`element.${kind}.${Date.now()}`,type:kind,x:placed.x,y:placed.y,width:placed.width,height:placed.height,zIndex:maxZ(scope)+1,rotation:0,opacity:1,permissions:{move:true,resize:true,rotate:true,color:true,replaceImage:true,delete:true}};
+function createGraphicElement(kind,id,options={}){
+ if(!project||preview||!selectedPage()||!confirmDiscardInspectorChanges())return null;
+ if(!["shape","vector","image-frame"].includes(kind)||typeof id!=="string"||!id)throw new Error("지원하지 않는 개체 유형입니다.");
+ const scope=options.scope==="page"?"page":el("elementScope").value==="master"?"master":"page";
+ const elements=()=>scope==="master"?masterElements():pageElements();
+ const zIndex=maxZ(scope)+1,placed=findSemanticPlacement({x:18,y:20,width:kind==="vector"?18:24,height:kind==="shape"&&id==="line"? .2/project.productType.pageSize.height*100 :kind==="vector"?18:24},elements());
+ const uid=globalThis.crypto?.randomUUID?.()||Date.now()+"."+Math.random().toString(36).slice(2);
+ const item={id:`element.${kind}.${uid}`,type:kind,x:placed.x,y:placed.y,width:placed.width,height:placed.height,zIndex,rotation:0,opacity:1,required:false,permissions:{move:true,resize:true,rotate:true,color:true,replaceImage:true,delete:true,duplicate:true,layer:true,content:true}};
  if(kind==="shape")Object.assign(item,{shapeType:id,style:{...(id==="rounded"?{cornerRadiusMm:3}:{}),fill:"#4777bd",stroke:"#172033",strokeWidth:1.5,...(id==="line"?{lineWidthMm:.2}:{})}});
  if(kind==="vector")Object.assign(item,{assetId:id,colors:{primary:"#4777bd",secondary:"#f4b740"},flipX:false,flipY:false});
  if(kind==="image-frame")Object.assign(item,{frameType:id,image:{src:"",fit:"cover",scale:1,offsetX:0,offsetY:0,flipX:false,flipY:false,binding:""},style:{stroke:"#ffffff",strokeWidth:3,background:"#eef2f7"}});
- snapshot();arr.push(item);selectedElementId=item.id;selectedElementScope=scope;el("objectDrawer").classList.add("hidden");render();showEditorToast(`${kind==="shape"?"도형":kind==="vector"?"벡터":"사진 프레임"}을 추가했습니다.`)
+ snapshot();
+ // Resolve the current collection after normalization and snapshot, rather than
+ // retaining a potentially replaced array across maxZ() or other model helpers.
+ elements().push(item);
+ resetInspectorEditState();calendarEditing=false;monthTitleEditing=false;
+ selectedElementId=item.id;selectedElementScope=scope;
+ render();
+ if(!elements().some(element=>element.id===item.id))throw new Error("개체가 현재 페이지에 저장되지 않았습니다.");
+ el("objectDrawer").classList.add("hidden");
+ showEditorToast(`${kind==="shape"?"도형":kind==="vector"?"벡터":"사진 프레임"}을 추가했습니다.`);
+ return item;
 }
 function renderGraphicsLibraries(){
  const sg=el("shapeLibraryGrid"),fg=el("frameLibraryGrid"),vg=el("vectorLibraryGrid"),cr=el("vectorCategoryRow");if(!sg)return;

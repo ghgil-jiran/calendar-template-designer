@@ -124,7 +124,7 @@
 
  // Optional protection model: all permissions remain open unless the designer explicitly disables them.
  const oldCreateGraphic=createGraphicElement;
- createGraphicElement=function(kind,id){oldCreateGraphic(kind,id);const item=sourceElement();if(item){item.required=false;item.permissions={move:true,resize:true,rotate:true,color:true,replaceImage:true,delete:true,duplicate:true,layer:true,content:true}}};
+ createGraphicElement=function(...args){return oldCreateGraphic(...args)};
 
  // Designer permission panel: add optional required-object switch and extra freedom controls.
  const oldPermissionHTML=permissionHTML;

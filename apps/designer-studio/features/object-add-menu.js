@@ -43,7 +43,21 @@
   }
   if(menu.contains(event.target)){
    const button=event.target.closest('button');
-   if(button&&!button.disabled)queueMicrotask(close);
+   if(button&&!button.disabled)setTimeout(close,0);
+   return;
+  }
+  const card=event.target.closest?.('#objectDrawer [data-frame-add],#objectDrawer [data-shape-add],#objectDrawer [data-vector-add]');
+  if(card&&!card.disabled){
+   event.preventDefault();event.stopImmediatePropagation();
+   const [kind,id]=card.dataset.frameAdd?['image-frame',card.dataset.frameAdd]:card.dataset.shapeAdd?['shape',card.dataset.shapeAdd]:['vector',card.dataset.vectorAdd];
+   try{
+    if(typeof window.createGraphicElement!=='function')throw new Error('개체 생성 기능이 준비되지 않았습니다.');
+    window.createGraphicElement(kind,id,{scope:'page'});
+   }catch(error){
+    console.error('[object-add] graphic insertion failed',error);
+    if(typeof window.showEditorToast==='function')window.showEditorToast('개체 추가 실패: '+error.message);
+    else window.alert('개체 추가 실패: '+error.message);
+   }
    return;
   }
   if(opened)close();
