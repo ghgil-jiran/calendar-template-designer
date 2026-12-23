@@ -66,3 +66,35 @@ test('actual clone entry point preserves page, master and every print-referenced
  assert.deepEqual(copy.template.resources.sampleAssets,before.template.resources.sampleAssets);
  assert.deepEqual(copy.template.resources.assets,before.template.resources.assets.filter(a=>!['unused','unused2'].includes(a.id)));
 });
+
+test('school asset cards use the current uploaded filename, not inherited school or symbol titles',()=>{
+ const p={template:{resources:{sampleAssets:[
+  {id:'logo',role:'school-logo',name:'정석항공과학고 교표',fileName:'모스크바 교표.png',image:'new-logo'},
+  {id:'flower',role:'school-flower',name:'협약형 특성화고등학교',fileName:'민들레.jpg',image:'new-flower'},
+  {id:'tree',role:'school-tree',name:'WINGS 공식 홍보브랜드',fileName:'자작나무.jpg',image:'new-tree'},
+  {id:'song',role:'school-song',name:'정석항공과학고 교가',image:'new-song'},
+  {id:'custom',role:'school-custom-image',name:'직접 지정한 이름',image:'custom'}
+ ]},masterElements:{}},book:{school:{name:'모스크바한국국제학교',profile:{building:{name:'이전 학교 전경',image:'new-building'}}},pageInstances:[],elementsByPage:{}}};
+ const before=structuredClone(p);
+ const expected=['모스크바 교표.png','민들레.jpg','자작나무.jpg','교가 이미지','직접 지정한 이름','학교 전경 이미지'];
+ for(const copy of [p,JSON.parse(JSON.stringify(p))]){
+  const entries=lib.entries(copy,'school');
+  assert.deepEqual(entries.map(a=>a.fileLabel),expected);
+  assert.equal(lib.find(copy,'logo').name,'정석항공과학고 교표');
+  assert.equal(lib.find(copy,'logo').src,'new-logo');
+  assert.equal(lib.find(copy,'tree').name,'WINGS 공식 홍보브랜드');
+  assert.equal(lib.find(copy,'school.profile.building').src,'new-building');
+  assert.equal(lib.schoolFileLabel(copy.template.resources.sampleAssets[0]),'모스크바 교표.png');
+  assert.deepEqual(copy,before);
+ }
+ assert.deepEqual(p,before);
+ const sampleProject=make();assert.equal(lib.entries(sampleProject,'sample')[0].fileLabel,undefined);
+});
+test('both school asset listings share the file-only display rule, separate from authored metadata',()=>{
+ const ui=read('features/object-editing.js'),settings=read('features/template-settings-refresh-runtime.js');
+ assert.match(ui,/const displayName=asset\.fileLabel\|\|asset\.name/);
+ assert.match(ui,/label\.textContent=displayName/);
+ assert.match(ui,/card\.title=displayName/);
+ assert.match(settings,/schoolFileLabel\(item\)/);
+ assert.match(settings,/settingsAssetName'\)\.value=item\?\.name/);
+});

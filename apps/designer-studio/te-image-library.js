@@ -5,14 +5,22 @@
  const backgrounds=new Set(['graphic-package-background','graphic-library-background','ai-design-background','background-decoration']);
  const MIME='application/x-acdl-template-photo';
  const keyOf=role=>schoolRoles[role]||null;
+ // A file label is not the authored school/symbol name. Old clones may retain
+ // that name after replacing the image. Never copy it into a fixed-role file label.
+ function schoolFileLabel(asset){
+  const file=typeof asset?.fileName==='string'?asset.fileName.trim():'';
+  if(file)return file;
+  const roleName=schoolNames[keyOf(asset?.role)];
+  return roleName?roleName+' 이미지':(asset?.name||'학교 이미지');
+ }
  function entries(project,tab){
   const resources=project?.template?.resources||{};
   if(tab==='sample')return (resources.assets||[]).filter(a=>a?.origin==='editor-monthly-photo'&&a.id&&a.src).map(a=>({...a,category:'sample',name:a.alt||a.name||'샘플 이미지',thumbnail:a.previewSrc||a.src}));
-  const assets=(resources.sampleAssets||[]).filter(a=>a?.id&&(a.image||a.src)).map(a=>({...a,category:'school',name:a.name||schoolNames[keyOf(a.role)]||'학교 이미지',src:a.image||a.src,thumbnail:a.previewSrc||a.image||a.src}));
+  const assets=(resources.sampleAssets||[]).filter(a=>a?.id&&(a.image||a.src)).map(a=>({...a,category:'school',name:a.name||schoolNames[keyOf(a.role)]||'학교 이미지',fileLabel:schoolFileLabel(a),src:a.image||a.src,thumbnail:a.previewSrc||a.image||a.src}));
   const profile=project?.book?.school?.profile||{};
   for(const [role,key] of Object.entries(schoolRoles)){
    const value=profile[key];if(!value?.image||assets.some(a=>a.role===role))continue;
-   assets.push({id:value.assetId||'school.profile.'+key,role,category:'school',name:value.name||schoolNames[key],src:value.image,thumbnail:value.image});
+   assets.push({id:value.assetId||'school.profile.'+key,role,category:'school',name:value.name||schoolNames[key],fileName:value.fileName,fileLabel:schoolFileLabel({...value,role}),src:value.image,thumbnail:value.image});
   }
   return assets;
  }
@@ -147,5 +155,5 @@
   }
   return true;
  }
- root.ACDLTEImageLibrary=Object.freeze({MIME,entries,find,schoolKey,usedImageIds,protectedSampleImageIds,removeUnusedSampleImages,pruneUnusedSampleImages,eligible,apply});
+ root.ACDLTEImageLibrary=Object.freeze({MIME,schoolFileLabel,entries,find,schoolKey,usedImageIds,protectedSampleImageIds,removeUnusedSampleImages,pruneUnusedSampleImages,eligible,apply});
 })(typeof window!=='undefined'?window:globalThis);

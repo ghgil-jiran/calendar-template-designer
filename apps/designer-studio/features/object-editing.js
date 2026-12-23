@@ -413,9 +413,10 @@ function renderRegisteredAssetLibrary(){
  grid.replaceChildren();
  if(!assets.length){const empty=document.createElement("p");empty.className="resource-description te-image-empty";empty.textContent="등록된 이미지가 없습니다. ‘이미지 추가’로 등록하세요.";grid.append(empty);return;}
  for(const asset of assets){
-  const card=document.createElement("button");card.type="button";card.className="registered-asset-card te-image-card";card.dataset.libraryImageId=asset.id;card.draggable=true;card.setAttribute("aria-pressed",String(asset.id===editorImageLibrarySelectedId));card.title=asset.name+(used.has(asset.id)?" · 사용 중":"");
-  const image=document.createElement("img");window.ACDLTemplateRemotePersistence?.bindDeferredImage?window.ACDLTemplateRemotePersistence.bindDeferredImage(image,asset.thumbnail):image.src=asset.thumbnail;image.alt=asset.name;image.draggable=false;image.loading="lazy";
-  const label=document.createElement("strong");label.textContent=asset.name;
+  const displayName=asset.fileLabel||asset.name;
+  const card=document.createElement("button");card.type="button";card.className="registered-asset-card te-image-card";card.dataset.libraryImageId=asset.id;card.draggable=true;card.setAttribute("aria-pressed",String(asset.id===editorImageLibrarySelectedId));card.title=displayName+(used.has(asset.id)?" · 사용 중":"");
+  const image=document.createElement("img");window.ACDLTemplateRemotePersistence?.bindDeferredImage?window.ACDLTemplateRemotePersistence.bindDeferredImage(image,asset.thumbnail):image.src=asset.thumbnail;image.alt=displayName;image.draggable=false;image.loading="lazy";
+  const label=document.createElement("strong");label.textContent=displayName;
   const thumb=document.createElement("span");thumb.className="te-image-thumb";thumb.append(image);
   if(used.has(asset.id)){const badge=document.createElement("small");badge.className="te-image-used";badge.textContent="사용";badge.setAttribute("aria-label","템플릿에서 사용 중");thumb.append(badge);}
   card.append(thumb,label);
