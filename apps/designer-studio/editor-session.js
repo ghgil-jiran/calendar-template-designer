@@ -6,7 +6,47 @@
  const layerDirections=['forward','backward','front','back'];
  const pageById=(project,pageId)=>project.book.pageInstances.find(p=>p.id===pageId);
  const supportsPageObjects=project=>['desk','poster'].includes(project.productType?.category);
- const additionPresets={shape:['rect','rounded','circle','ellipse','triangle','diamond','pentagon','hexagon','octagon','star','heart','cross','speech','ribbon','cloud','arch','line','line-dashed','line-dotted','line-bold'],frame:['rect','rounded','circle','ellipse']};
+ const shapeOptions=[['rect','사각형'],['rounded','둥근 사각형'],['circle','원'],['ellipse','타원'],['triangle','삼각형'],['diamond','마름모'],['pentagon','오각형'],['hexagon','육각형'],['octagon','팔각형'],['star','별'],['heart','하트'],['cross','십자'],['speech','말풍선'],['ribbon','리본'],['cloud','구름'],['arch','아치'],['line','실선'],['line-dashed','파선'],['line-dotted','점선'],['line-bold','굵은 실선']];
+ const frameOptions=[['rect','사각 프레임'],['rounded','둥근 프레임'],['circle','원형 프레임'],['ellipse','타원 프레임']];
+ const additionPresets={shape:shapeOptions.map(([id])=>id),frame:frameOptions.map(([id])=>id)};
+ function objectOptions(kind,{author=false}={}){
+  const options=kind==='shape'?shapeOptions:kind==='frame'?frameOptions:[];
+  const extended=author&&kind==='frame'?(root.ACDLPhotoFrameModel?.catalog||[]).filter(item=>!additionPresets.frame.includes(item.id)).map(item=>[item.id,item.name]):[];
+  return [...options,...extended].map(([id,label])=>{
+   const path=kind==='frame'?root.ACDLPhotoFrameModel?.catalog?.find(item=>item.id===id)?.path:null;
+   const src=path?'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="'+path+'" fill="#e3edff" stroke="#4777bd" stroke-width="3"/></svg>'):undefined;
+   return {id,label,...src&&{src}};
+  });
+ }
+ function createPresetElement(type,preset,pageSize,{author=false}={}){
+  if(['shape','frame'].includes(type)&&!objectOptions(type,{author}).some(item=>item.id===preset))throw Error('개체 모양을 확인해 주세요.');
+  const line=type==='shape'&&preset.startsWith('line');
+  const element={type:type==='shape'?'shape':type==='text'?'text':'image-frame',
+   role:type==='shape'?'user-shape':type==='text'?'user-text':'user-image',
+   label:type==='text'?'추가 텍스트':line?'선':type==='shape'?'도형':type==='frame'?'사진 프레임':'추가 이미지',
+   x:30,y:30,width:['frame','shape'].includes(type)&&preset==='circle'?25*pageSize.height/pageSize.width:35,height:type==='text'?8:line?3:25};
+  if(type==='shape')Object.assign(element,{shapeType:line?'line':preset,style:{fill:'#4777bd',stroke:'#4777bd',strokeWidth:line?(preset==='line-bold'?5:2):0,...(line?{dash:preset==='line-dashed'?'dashed':preset==='line-dotted'?'dotted':'solid'}:{}),...(preset==='rounded'?{cornerRadiusMm:3}:preset==='rect'?{borderRadius:0}:{})}});
+  else if(type==='text')Object.assign(element,{content:'새 텍스트',style:{fontSize:22,color:'#17202e'}});
+  else Object.assign(element,{frameType:preset||'rect',image:{fit:type==='frame'?'cover':'contain',scale:1,offsetX:0,offsetY:0}});
+  return element;
+ }
+ const pickerTitles={illustration:'일러스트',shape:'도형과 선',frame:'사진 프레임'};
+ // One compact picker DOM contract for both host applications. Only data and
+ // insertion adapters differ; this component does not edit or persist projects.
+ function mountObjectPicker(host,{kind,options,onPick,onClose,status=''}){
+  const doc=host.ownerDocument,section=doc.createElement('section');section.className='editor-object-picker';section.setAttribute('aria-label',pickerTitles[kind]);
+  const header=doc.createElement('header'),title=doc.createElement('h2'),close=doc.createElement('button');title.textContent=pickerTitles[kind];close.type='button';close.className='button';close.textContent='×';close.setAttribute('aria-label',pickerTitles[kind]+' 목록 닫기');close.addEventListener('click',onClose);header.append(title,close);section.append(header);
+  if(status){const message=doc.createElement('p');message.setAttribute('role','status');message.textContent=status;section.append(message);}
+  else{
+   const grid=doc.createElement('div');grid.className='editor-object-options';
+   for(const option of options){const button=doc.createElement('button');button.type='button';button.className='button';button.disabled=!!option.disabled;
+    if(option.src){const image=doc.createElement('img');image.src=option.src;image.alt='';image.loading='lazy';button.append(image);}
+    else{const sample=doc.createElement('span');sample.className='editor-object-sample '+kind+' '+option.id;sample.setAttribute('aria-hidden','true');if(option.glyph){sample.textContent=option.glyph;sample.classList.add('graphic-glyph');}button.append(sample);}
+    button.append(doc.createTextNode(option.label));button.addEventListener('click',()=>onPick(option.value??option.id));grid.append(button);}
+   section.append(grid);
+  }
+  host.replaceChildren(section);return ()=>{if(section.parentNode===host)section.remove();};
+ }
  const additionKinds=['text','image','shape','frame','illustration'];
  function canAddPageObject(project,page,type){
   const permission=['frame','illustration'].includes(type)?'image':type==='shape'?'shape':type;
@@ -195,15 +235,7 @@
       src:`/api/workspace/illustrations?id=${graphic.id}&version=${version}`,x:50-w/2,y:50-h/2,width:w,height:h};
     }else element={...root.ACDLGraphicVectorObject.placement({...graphic,status:'active'},document.productType.pageSize),label:graphic.name};
    }else{
-    if(additionPresets[type]&&!additionPresets[type].includes(addition.preset))throw Error('개체 모양을 확인해 주세요.');
-    const line=type==='shape'&&addition.preset.startsWith('line');
-    element={type:type==='shape'?'shape':type==='text'?'text':'image-frame',
-     role:type==='shape'?'user-shape':type==='text'?'user-text':'user-image',
-     label:type==='text'?'추가 텍스트':line?'선':type==='shape'?'도형':type==='frame'?'사진 프레임':'추가 이미지',
-     x:30,y:30,width:['frame','shape'].includes(type)&&addition.preset==='circle'?25*document.productType.pageSize.height/document.productType.pageSize.width:35,height:type==='text'?8:line?3:25};
-    if(type==='shape')Object.assign(element,{shapeType:line?'line':addition.preset,style:{fill:'#4777bd',stroke:'#4777bd',strokeWidth:line?(addition.preset==='line-bold'?5:2):0,...(line?{dash:addition.preset.slice(5)||'solid'}:{}),...(addition.preset==='rounded'?{cornerRadiusMm:3}:addition.preset==='rect'?{borderRadius:0}:{})}});
-    else if(type==='text')Object.assign(element,{content:'새 텍스트',style:{fontSize:22,color:'#17202e'}});
-    else Object.assign(element,{frameType:addition.preset||'rect',image:{fit:type==='frame'?'cover':'contain',scale:1,offsetX:0,offsetY:0}});
+    element=createPresetElement(type,addition.preset,document.productType.pageSize);
    }
    local.push({...element,id,zIndex});
   }
@@ -369,5 +401,6 @@
    undo(){if(!past.length)return false;future.push(clone(current));current=past.pop();selection=null;return true;},redo(){if(!future.length)return false;past.push(clone(current));current=future.pop();selection=null;return true;}
   });
  }
- root.ACDLEditorSession=Object.freeze({version:1,targets,validateState,apply,create,customerRights});
+ root.ACDLEditorSession=Object.freeze({version:1,targets,validateState,apply,create,customerRights,objectOptions,createPresetElement,mountObjectPicker,pickerTitles});
 })(globalThis);
+

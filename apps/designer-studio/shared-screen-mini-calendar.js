@@ -133,6 +133,21 @@
   function referenceTitleKey(name) {
     return String(name||'').normalize('NFKC').replace(/\s+/g,'').replace(/노동절/g,'근로자의날').replace(/3[·ㆍ.]?1절/g,'삼일절').replace(/석가탄신일/g,'부처님오신날').replace(/[()·ㆍ.,-]/g,'').toLowerCase();
   }
+  // Match qualified substitute holidays independent of label ordering and spacing.
+  // An unqualified substitute holiday is ambiguous and must not hide a distinct holiday.
+  function qualifiedSubstituteKey(date,name) {
+    const key=referenceTitleKey(holidayDisplayName(date,name));
+    const marker=/대체(?:공)?휴일/;
+    if(!marker.test(key))return null;
+    const subject=key.replace(marker,'');
+    return subject ? subject : null;
+  }
+  function sameQualifiedHoliday(date,a,b) {
+    const x=referenceTitleKey(holidayDisplayName(date,a)),y=referenceTitleKey(holidayDisplayName(date,b));
+    if(x&&x===y)return true;
+    const left=qualifiedSubstituteKey(date,a),right=qualifiedSubstituteKey(date,b);
+    return !!left&&left===right;
+  }
   function sameHolidayLabel(date,a,b) {
     const x=referenceTitleKey(holidayDisplayName(date,a)),y=referenceTitleKey(holidayDisplayName(date,b));
     return x===y || (isNewYearDate(date)&&isNewYearName(a)&&isNewYearName(b)) ||
@@ -161,10 +176,16 @@
     // Prefer the official/fallback label when a registered Korean holiday
     // duplicates it; a custom holiday of the same name still determines tone.
     for(const item of extra){
-      if(korean.some(other=>other.koreanLabelOnly&&item.koreanLabelOnly&&sameHolidayLabel(date,other.name,item.name)))continue;
-      if(!korean.some(other=>other.isHoliday===item.isHoliday&&sameHolidayLabel(date,other.name,item.name)))korean.push(item);
+      const same=(other)=>labelsOnly?sameQualifiedHoliday(date,other.name,item.name):sameHolidayLabel(date,other.name,item.name);
+      if(korean.some(other=>other.koreanLabelOnly&&item.koreanLabelOnly&&same(other)))continue;
+      if(!korean.some(other=>other.isHoliday===item.isHoliday&&same(other)))korean.push(item);
     }
-    return korean.sort((a,b)=>Number(b.isHoliday!==false)-Number(a.isHoliday!==false));
+    // In local-holiday mode the Korean cache is label-only. Prefer the active
+    // local holiday when the two labels describe the same named observance.
+    // This is display-only: preserve all stored events and the reference cache.
+    const activeLocal=extra.filter(item=>item.source==='custom_category'&&item.isHoliday!==false);
+    return korean.filter(item=>!item.koreanLabelOnly||!activeLocal.some(local=>sameQualifiedHoliday(date,local.name,item.name)))
+      .sort((a,b)=>Number(b.isHoliday!==false)-Number(a.isHoliday!==false));
   }
   function projectDisplayHolidayYear(project,year) {
     if(!koreanHolidayLabelsOnly(project)&&!(project?.template?.resources?.eventCategories||[]).some(c=>c.id!=='holiday'&&c.calendarDisplay==='holiday'))return projectHolidayItems(project,year);
@@ -451,5 +472,6 @@
   }
   root.ACDLSharedMiniCalendar = Object.freeze({version, calendarHolidayItems, holidayYearItems, projectHolidayItems, projectHolidayDates, projectCalendarHolidayItems, projectDisplayHolidayYear, koreanHolidayLabelsOnly, isCustomHolidayEvent, isPromotedHolidayEvent, sameHolidayLabel, holidayDisplayName, isNewYearDate, isNewYearName, resolveMiniCalendar, renderMiniCalendarMarkup, renderCellMiniCalendarMarkup, resolveAnnualCalendar, renderAnnualCalendarMarkup, resolvePosterMonths, renderPosterCalendarMarkup, normalizePosterElement, normalizePosterProject, posterDefaults, posterSchoolSymbolKey, posterPlacementKey, posterCounterparts, posterSharingState, applyPosterAppearance, posterObjectRegion, posterRegionState, applyPosterRegion, applyPosterPlacement});
 })(globalThis);
+
 
 

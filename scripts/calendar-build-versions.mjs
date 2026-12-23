@@ -11,7 +11,7 @@ const theme = [
 ];
 const shared = [
   'shared-', 'calendar-', 'runtime-', 'page-composition-', 'project-',
-  'persistence-', 'graphic-', 'desk-academic-', 'photo-frame-', 'dataset-',
+  'persistence-', 'editor-session.js', 'graphic-', 'desk-academic-', 'photo-frame-', 'dataset-',
   'wall-calendar-', 'template-year-', 'image-quality-', 'native-print-',
   'monthly-front-', 'ai-design/divider-composition-runtime.js',
   'features/calendar-rendering.js', 'features/object-editing.js',

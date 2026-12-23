@@ -48,3 +48,9 @@
 /* Library previews are thumbnails, not absolute-positioned canvas frames. */
 #frameLibraryGrid .library-thumb-card .frame-shell{position:relative!important;inset:auto!important;width:46px!important;height:46px!important;pointer-events:none}
 #frameLibraryGrid .library-thumb-card .frame-shell *{pointer-events:none}
+
+
+/* Shared picker is contained in the toolbar popover, not in a second drawer. */
+.te-object-picker-host{flex:0 0 100%;width:min(360px,calc(100vw - 48px));min-width:0}.te-object-picker-host[hidden]{display:none!important}
+.te-object-picker-host .editor-object-options .button{background:#fff;color:#172033;border:1px solid #d4dfed;border-radius:4px}
+.te-object-picker-host .editor-object-options .button:hover{background:#eff6ff}

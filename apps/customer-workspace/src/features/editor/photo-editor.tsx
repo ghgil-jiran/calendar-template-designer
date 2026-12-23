@@ -328,11 +328,11 @@ function EditorPreview({project,index,onIndex,onClose,single}:{single:boolean;pr
 function ImageLibraryDialog({children,onClose,busy,error}:{children:React.ReactNode;onClose:()=>void;busy:boolean;error:string}){const dialog=useRef<HTMLDialogElement>(null);useEffect(()=>{dialog.current?.showModal();},[]);return <dialog ref={dialog} className="editor-materials-dialog editor-image-library-dialog" aria-label="이미지를 라이브러리에 등록하기" onCancel={e=>{e.preventDefault();if(!busy)onClose();}}><header><h2>이미지 추가</h2><Button disabled={busy} onClick={onClose}>닫기 ×</Button></header><div className="editor-materials-body" inert={busy}>{children}</div>{busy&&<p role="status">저장 중…</p>}{error&&<p className="field-error" role="alert">{error}</p>}</dialog>;}
 
 
-const objectPresets={
- shape:[['rect','사각형'],['rounded','둥근 사각형'],['circle','원'],['ellipse','타원'],['triangle','삼각형'],['diamond','마름모'],['pentagon','오각형'],['hexagon','육각형'],['octagon','팔각형'],['star','별'],['heart','하트'],['cross','십자'],['speech','말풍선'],['ribbon','리본'],['cloud','구름'],['arch','아치'],['line','실선'],['line-dashed','파선'],['line-dotted','점선'],['line-bold','굵은 실선']],
- frame:[['rect','사각 프레임'],['rounded','둥근 프레임'],['circle','원형 프레임'],['ellipse','타원 프레임']],
-};
+type PickerOption={id:string;label:string;src?:string;disabled?:boolean;value?:PublishedIllustration};
+type SharedPicker={objectOptions:(kind:string)=>PickerOption[];mountObjectPicker:(host:HTMLElement,options:{kind:string;options:PickerOption[];status?:string;onPick:(value:string|PublishedIllustration)=>void;onClose:()=>void})=>()=>void};
+const pickerModel=()=> (globalThis as unknown as {ACDLEditorSession:SharedPicker}).ACDLEditorSession;
 function PageObjectPicker({id,kind,onPick,onClose}:{id:string;kind:'illustration'|'shape'|'frame';onPick:(value:string|PublishedIllustration)=>void;onClose:()=>void}){
+ const host=useRef<HTMLDivElement>(null);
  const [items,setItems]=useState<PublishedIllustration[]|null>(null),[error,setError]=useState('');
  useEffect(()=>{
   if(kind!=='illustration')return;
@@ -344,7 +344,6 @@ function PageObjectPicker({id,kind,onPick,onClose}:{id:string;kind:'illustration
   }).catch(()=>{if(!controller.signal.aborted)setError('일러스트 게시 목록에 연결하지 못했습니다. 잠시 후 다시 열어 주세요.');});
   return()=>controller.abort();
  },[kind]);
- const title={illustration:'일러스트',shape:'도형과 선',frame:'사진 프레임'}[kind];
  const svg=(item:PublishedIllustration)=>{
   if(item.image)return `/api/workspace/illustrations?id=${encodeURIComponent(item.id)}&version=${encodeURIComponent(item.image.version)}`;
   try{
@@ -352,12 +351,11 @@ function PageObjectPicker({id,kind,onPick,onClose}:{id:string;kind:'illustration
    return renderer?`data:image/svg+xml,${encodeURIComponent(renderer.svg(item.vectorObject))}`:null;
   }catch{return null;}
  };
- return <section id={id} className="editor-object-picker" aria-label={title}>
-  <header><h2>{title}</h2><Button aria-label={title+' 목록 닫기'} onClick={onClose}>×</Button></header>
-  {error?<p role="alert">{error}</p>:kind==='illustration'?
-   items===null?<p role="status">일러스트를 불러오는 중입니다.</p>:items.length===0?<p>아직 게시된 일러스트가 없습니다.</p>:
-   <div className="editor-object-options">{items.map(item=>{const src=svg(item);return <Button key={item.id} disabled={!src} onClick={()=>onPick(item)}>{src&&<img src={src} alt="" loading="lazy"/>}{item.name}</Button>;})}</div>:
-   <div className="editor-object-options">{objectPresets[kind].map(([preset,label])=><Button key={preset} onClick={()=>onPick(preset)}><span aria-hidden="true" className={`editor-object-sample ${kind} ${preset}`}/>{label}</Button>)}</div>}
- </section>;
+ useEffect(()=>{
+  if(!host.current)return;
+  const model=pickerModel();
+  const options=kind==='illustration'?(items||[]).map(item=>{const src=svg(item);return {id:item.id,label:item.name,src:src||undefined,disabled:!src,value:item};}):model.objectOptions(kind);
+  return model.mountObjectPicker(host.current,{kind,options,onPick,onClose,status:kind==='illustration'?(error||(items===null?'일러스트를 불러오는 중입니다.':items.length===0?'아직 게시된 일러스트가 없습니다.':'')):''});
+ },[kind,items,error,onPick,onClose]);
+ return <div ref={host} id={id}/>;
 }
-

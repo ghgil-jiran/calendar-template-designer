@@ -48,10 +48,12 @@ test('graphic creation inserts into the latest page array after normalization, s
  const core=read('apps/designer-studio/features/studio-runtime-core.js');
  const source=core.slice(core.indexOf('function createGraphicElement('),core.indexOf('function renderGraphicsLibraries('));
  let page=[],master=[],history=[],renderCount=0,closed=0;
- const context={project:{productType:{pageSize:{height:180}}},preview:false,selectedPage:()=>({id:'p'}),confirmDiscardInspectorChanges:()=>true,
+ const context={project:{productType:{pageSize:{height:180,width:260}}},preview:false,selectedPage:()=>({id:'p'}),confirmDiscardInspectorChanges:()=>true,
   el:id=>id==='elementScope'?{value:'master'}:{classList:{add:()=>closed++}},masterElements:()=>master,pageElements:()=>{page=[...page];return page;},
   maxZ:()=>{page=[...page];return 5;},findSemanticPlacement:base=>base,snapshot:()=>{history.push(JSON.stringify(page));page=[...page];},
   resetInspectorEditState(){},calendarEditing:true,monthTitleEditing:true,selectedElementId:null,selectedElementScope:null,render:()=>{renderCount++;},showEditorToast(){}};
+ context.window=context;
+ runInNewContext(read("apps/designer-studio/editor-session.js"),context);
  runInNewContext(source,context);
  for(const [kind,id] of [['image-frame','circle'],['shape','rect'],['vector','leaf']]){
   const item=context.createGraphicElement(kind,id,{scope:'page'});
@@ -72,4 +74,27 @@ test('graphics drawer is hidden only when closed, and every menu type has its ow
   assert.ok(html.includes('data-open-library="'+kind+'"'));assert.ok(html.includes('data-graphics-kind="'+kind+'"'));
  }
  assert.match(layout,/section\.dataset\.graphicsKind!==kind/);
+});
+
+
+
+test('TE and UE share the compact picker render contract and preset creation',()=>{
+ const context={};runInNewContext(read('apps/designer-studio/photo-frame-model.js'),context);
+ runInNewContext(read('apps/designer-studio/editor-session.js'),context);
+ const model=context.ACDLEditorSession,shape=model.objectOptions('shape'),frames=model.objectOptions('frame',{author:true});
+ assert.equal(shape.length,20);assert.equal(frames.length,22);assert.equal(model.objectOptions('frame').length,4);
+ const pageSize={width:260,height:180};
+ const frame=model.createPresetElement('frame','circle',pageSize,{author:true});
+ assert.equal(frame.type,'image-frame');assert.ok(Math.abs(frame.width*260-frame.height*180)<1e-8);assert.equal(frame.frameType,'circle');
+ for(const [id,dash] of [['line','solid'],['line-dashed','dashed'],['line-dotted','dotted'],['line-bold','solid']]){
+  const elem=model.createPresetElement('shape',id,pageSize);assert.equal(elem.shapeType,'line');assert.equal(elem.style.dash,dash);
+ }
+ assert.throws(()=>model.createPresetElement('frame','heart',pageSize));
+ assert.equal(model.createPresetElement('frame','heart',pageSize,{author:true}).frameType,'heart');
+ const doc={createElement(tag){return {tag,children:[],classList:{add(){}},setAttribute(){},append(...nodes){for(const n of nodes){this.children.push(n);if(typeof n==='object')n.parentNode=this;}},replaceChildren(...nodes){this.children=[];this.append(...nodes);},addEventListener(k,v){this[k]=v;},remove(){this.parentNode.children=this.parentNode.children.filter(n=>n!==this);}}},createTextNode(s){return s;}};
+ const host=doc.createElement('div');host.ownerDocument=doc;let picks=[],closes=0;
+ let dispose=model.mountObjectPicker(host,{kind:'shape',options:shape,onPick:id=>picks.push(id),onClose:()=>closes++});
+ const section=host.children[0],grid=section.children[1];assert.equal(section.className,'editor-object-picker');assert.equal(grid.children.length,20);grid.children[0].click();assert.deepEqual(picks,['rect']);section.children[0].children[1].click();assert.equal(closes,1);dispose();assert.equal(host.children.length,0);
+ const ue=read('apps/customer-workspace/src/features/editor/photo-editor.tsx'),te=read('apps/designer-studio/features/object-add-menu.js'),css=read('apps/customer-workspace/src/app/globals.css');
+ assert.match(ue,/model\.mountObjectPicker/);assert.match(te,/ACDLEditorSession\.mountObjectPicker/);assert.match(css,/shared-object-picker\.css/);
 });
