@@ -63,3 +63,13 @@ test('graphic creation inserts into the latest page array after normalization, s
  assert.equal(new Set(page.map(p=>p.id)).size,3);
  context.confirmDiscardInspectorChanges=()=>false;assert.equal(context.createGraphicElement('image-frame','rect'),null);assert.equal(page.length,3);assert.equal(history.length,3);
 });
+
+test('graphics drawer is hidden only when closed, and every menu type has its own graphics section',()=>{
+ const css=read('apps/designer-studio/designer-studio-overrides.css'),html=read('apps/designer-studio/index.html'),layout=read('apps/designer-studio/features/object-editing-workspace-layout-v38.js');
+ assert.doesNotMatch(css,/#objectDrawer\s*\{[^}]*display\s*:\s*none\s*!important/);
+ assert.match(css,/#objectDrawer\.hidden\s*\{[^}]*display\s*:\s*none\s*!important/);
+ for(const kind of ['shapes','frames','vectors']){
+  assert.ok(html.includes('data-open-library="'+kind+'"'));assert.ok(html.includes('data-graphics-kind="'+kind+'"'));
+ }
+ assert.match(layout,/section\.dataset\.graphicsKind!==kind/);
+});

@@ -173,6 +173,10 @@ function openEditorImageRegistration(){
   }
   legacySwitch('graphics');
   host.querySelectorAll('.library-filter-hidden').forEach(section=>section.classList.remove('library-filter-hidden'));
+  const kind=['shapes','frames','vectors'].includes(tab)?tab:null;
+  body.querySelectorAll('[data-graphics-kind]').forEach(section=>section.classList.toggle('library-filter-hidden',!!kind&&section.dataset.graphicsKind!==kind));
+  const search=$('objectLibrarySearch');if(search&&search.value){search.value='';search.dispatchEvent(new Event('input'));}
+  body.scrollTop=0;
  };
  window.switchObjectLibrary=switchObjectLibrary;
  body.querySelectorAll('[data-library-tab],.recommend-strip').forEach(node=>node.classList.add('hidden'));
