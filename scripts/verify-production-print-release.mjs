@@ -3,19 +3,19 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { release } from '../server/print-preview-release.js';
 
-// R1.0.17: clone-only change verified by te-school-image-maintenance.test.mjs; print/export and publishing hashes unchanged.
+// R1.0.18: TE1.1.72 Preview regression tests and v7 preflight stages 1–2 verified; final local CMYK inspection remains operator-owned.
 const verifiedFiles = [
   {
     "path": "apps/designer-studio/features/preview-pdf-review-export.js",
-    "sha": "04e3831b717849972d67f7341a75263657825100"
+    "sha": "90539b2278201bbb9216118fd621623b9b746460"
   },
   {
     "path": "apps/designer-studio/template-library-runtime.js",
-    "sha": "597f99347ea10d83caf698f040251a000937a9f7"
+    "sha": "3ada13131dad974bd5fe0faad401976857ecbc52"
   },
   {
     "path": "apps/designer-studio/template-publishing-runtime.js",
-    "sha": "4ce47fe01bd6d4443c17c936a96607af64ffc4c5"
+    "sha": "1df5f54175554cff15f43272e44119fd94c08161"
   }
 ];
 const productionReviewApi = 'https://school-calendar-editor-service.vercel.app/api/template-packages/review';
