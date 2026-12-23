@@ -48,7 +48,8 @@ test('internal API accepts only an active Master Admin session', async () => {
 test('library endpoint maps every current row including archived templates', async () => {
   globalThis.fetch = async (url, options) => {
     assert.equal(options.headers.Authorization, 'Bearer server-secret');
-    if(url.includes('/template_versions?')){assert.match(url,/calendar_type_size:project_data->template->calendarTypeSnapshot->definition->finishedSize/);return response([{id:'v3',thumbnail:{kind:'upload',dataUrl:'acdl-asset://11111111-1111-4111-8111-111111111111'},project_standard:true,calendar_type_size:{width:297,height:148,unit:'mm'}}])}
+    if(url.includes('/template_paper_links?'))return response([]);
+    if(url.includes('/template_versions?')){assert.match(url,/calendar_type_size:project_data->productType->pageSize/);return response([{id:'v3',thumbnail:{kind:'upload',dataUrl:'acdl-asset://11111111-1111-4111-8111-111111111111'},project_standard:true,calendar_type_size:{width:297,height:148,unit:'mm'}}])}
     assert.match(url, /template_projects\?select=\*&order=updated_at\.desc/);
     assert.doesNotMatch(url, /archived_at=is\.null/);
     return response([{ id: 't1', stable_key: 'wall-01', name: '벽걸이형 표준 01', description: '', edition: 2028, state: 'draft', is_standard: true, product_type: 'wall', template_key: 'wall-standard', latest_version_id: 'v3', latest_version_number: 3, updated_at: '2026-08-24T00:00:00Z' }]);
@@ -74,7 +75,8 @@ test('manual save calls the atomic version function then returns the latest libr
   assert.equal(saved.template.latestVersionId, 'v4');
   assert.equal(calls.length, 2);
   assert.equal(JSON.parse(calls[0].options.body).p_save_kind, 'manual');
-  assert.equal(JSON.parse(calls[1].options.body).is_standard, true);
+  assert.equal(JSON.parse(calls[0].options.body).p_project_data.template.metadata.isStandard, true);
+  assert.equal(calls[1].options.method,undefined);
   assert.equal(saved.template.isStandard, true);
 });
 
@@ -164,11 +166,25 @@ for (const state of ['ready','archived']) test(`state change to ${state} preserv
   if(url.includes('/template_versions?'))return response([{id:'v19',schema_version:'2.0',project_data:document}]);
   if(url.endsWith('/rpc/save_template_version')){saved=JSON.parse(options.body);return response({id:'v20',template_id:'t1',version_number:20,schema_version:'2.0',state,project_data:saved.p_project_data})}
   if(url.includes('/template_version_assets?'))return response([]);
-  if(url.includes('/template_projects?'))return response([{...row,...(options.method==='PATCH'?{state,latest_version_number:20,latest_version_id:'v20'}:{})}]);
+  if(url.includes('/template_projects?'))return response([{...row,...(saved?{state,latest_version_number:20,latest_version_id:'v20'}:{})}]);
   throw Error('Unexpected request '+url);
  };
  const result=await changeTemplateState({templateId:'t1',state,expectedVersion:19});
  assert.deepEqual(saved.p_project_data.assets,document.assets);assert.deepEqual(saved.p_project_data.book,document.book);assert.deepEqual(saved.p_project_data.template.thumbnail,document.template.thumbnail);
  assert.equal(saved.p_state,state);assert.equal(result.version.projectData,undefined);assert.equal(result.template.latestVersionNumber,20);
  await assert.rejects(()=>changeTemplateState({templateId:'t1',state,expectedVersion:18}),e=>e.code==='VERSION_CONFLICT');
+});
+
+test('legacy schema saves standard flag in immutable version, without a failing PATCH',async()=>{
+ const calls=[];const doc={template:{metadata:{isStandard:false}},assets:{original:'untouched'}};
+ const row={id:'t1',stable_key:'test',name:'test',edition:2027,state:'draft',product_type:'desk',template_key:'desk',latest_version_id:'v2',latest_version_number:2};
+ globalThis.fetch=async(url,options={})=>{calls.push({url,method:options.method||'GET'});if(url.endsWith('/rpc/save_template_version')){const body=JSON.parse(options.body);assert.equal(body.p_project_data.template.metadata.isStandard,true);assert.deepEqual(body.p_project_data.assets,doc.assets);return response({id:'v2',template_id:'t1',version_number:2,project_data:body.p_project_data})}assert.equal(options.method,undefined);return response([row])};
+ const saved=await saveVersion({stableKey:'test',name:'test',edition:2027,state:'draft',isStandard:true,productType:'desk',templateKey:'desk',saveKind:'manual',schemaVersion:'2.0',projectData:doc});
+ assert.equal(saved.template.isStandard,true);assert.equal(calls.length,2);assert.equal(saved.version.projectData.assets.original,'untouched');
+});
+test('current schema updates standard column only when necessary',async()=>{
+ const methods=[];const row={id:'t1',stable_key:'test',name:'test',edition:2027,state:'draft',is_standard:true,product_type:'desk',template_key:'desk',latest_version_id:'v2',latest_version_number:2};
+ globalThis.fetch=async(url,options={})=>{methods.push(options.method||'GET');if(url.endsWith('/rpc/save_template_version'))return response({id:'v2',template_id:'t1',version_number:2,project_data:JSON.parse(options.body).p_project_data});if(options.method==='PATCH'){assert.deepEqual(JSON.parse(options.body),{is_standard:false});return response([{...row,is_standard:false}])}return response([row])};
+ const saved=await saveVersion({stableKey:'test',name:'test',edition:2027,state:'draft',isStandard:false,productType:'desk',templateKey:'desk',saveKind:'manual',schemaVersion:'2.0',projectData:{template:{metadata:{isStandard:true}}}});
+ assert.equal(saved.template.isStandard,false);assert.deepEqual(methods,['POST','GET','PATCH']);
 });

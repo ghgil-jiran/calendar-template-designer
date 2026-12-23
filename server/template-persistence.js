@@ -346,6 +346,9 @@ export async function changeTemplateState(input) {
 
 export async function saveVersion(input) {
   const data = validateVersionSave(input);
+  // The version document is the canonical standard flag on both legacy and current databases.
+  data.projectData.template ||= {};
+  data.projectData.template.metadata = {...data.projectData.template.metadata, isStandard:data.isStandard};
   const versionRow = firstRow(await supabaseRequest('rpc/save_template_version', {
     method: 'POST',
     body: JSON.stringify({
@@ -366,19 +369,15 @@ export async function saveVersion(input) {
   }));
   const assetIds=[...collectAssetIds(data.projectData)];
   if(assetIds.length)await supabaseRequest('template_version_assets?on_conflict=version_id,asset_id',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates'},body:JSON.stringify(assetIds.map(assetId=>({version_id:versionRow.id,asset_id:assetId})))});
-  let projectRow;
-  try {
-    projectRow = firstRow(await supabaseRequest(`template_projects?id=eq.${encodeURIComponent(versionRow.template_id)}&select=*`, {
-      method: 'PATCH',
-      headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({ is_standard: data.isStandard })
-    }));
-  } catch (error) {
-    if (error?.code !== 'SUPABASE_REQUEST_FAILED') throw error;
-    projectRow = firstRow(await supabaseRequest(`template_projects?select=*&id=eq.${encodeURIComponent(versionRow.template_id)}&limit=1`));
-    if (projectRow) projectRow = { ...projectRow, is_standard: data.isStandard };
+  // Read once after the RPC: legacy installations have no is_standard column.
+  // Do not issue a known-invalid PATCH, and never swallow an unrelated write failure.
+  const rowPath=`template_projects?id=eq.${encodeURIComponent(versionRow.template_id)}`;
+  let projectRow=firstRow(await supabaseRequest(`${rowPath}&select=*&limit=1`));
+  if(!projectRow)throw Object.assign(new Error('Saved template not found'),{statusCode:409,code:'VERSION_MISSING'});
+  if(Object.hasOwn(projectRow,'is_standard')&&projectRow.is_standard!==data.isStandard){
+    projectRow=firstRow(await supabaseRequest(`${rowPath}&select=*`,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({is_standard:data.isStandard})}));
   }
-  return { template: rowToLibraryItem(projectRow), version: rowToVersion(versionRow) };
+  return { template: rowToLibraryItem(projectRow,data.isStandard), version: rowToVersion(versionRow) };
 }
 
 export async function saveDraft(input) {

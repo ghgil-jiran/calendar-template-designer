@@ -446,8 +446,9 @@ async function refreshSavedPagePreviews(sourceProject,options={}){
 }
 let remoteSaveBaseline=null;
 async function rememberRemoteSaveBaseline(source){
- const id=source?.template?.remoteId,version=Number(source?.template?.remoteVersionNumber);
- remoteSaveBaseline=id&&version>0?{id,version,signature:await window.ACDLTemplateSavePerformance.signature(source)}:null;
+ const id=source?.template?.remoteId,version=Number(source?.template?.remoteVersionNumber),transitionId=projectTransitionId;
+ const baseline=id&&version>0?{id,version,signature:await window.ACDLTemplateSavePerformance.signature(source)}:null;
+ if(project===source&&isCurrentProjectTransition(transitionId))remoteSaveBaseline=baseline;
 }
 async function unchangedRemoteSave(source){
  const baseline=remoteSaveBaseline,remote=window.ACDLTemplateRemotePersistence;

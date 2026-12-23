@@ -56,7 +56,7 @@ const templateProjectDatabase=window.ACDLPersistenceIndexedDB.createDatabase(ind
 function openTemplateDb(){return templateProjectDatabase.open()}
 async function saveTemplateProjectData(id,data,{remoteVersionId=null}={}){await templateProjectDatabase.put(ACDL_STORE,{id,data,remoteVersionId,updatedAt:new Date().toISOString()});return true}
 async function deleteTemplateProjectData(id){return templateProjectDatabase.remove(ACDL_STORE,id)}
-async function loadTemplateProjectData(id,{onProgress,reuseProject,assetMode='full'}={}){
+async function loadTemplateProjectData(id,{onProgress,reuseProject,assetMode='full',strictRemote=false}={}){
  if(id===undefined||id===null||id==='')return null;
  onProgress?.({phase:'local',completed:0,total:1});
  const start=performance.now(),cached=await templateProjectDatabase.get(ACDL_STORE,id),local=cached?.data,remote=window.ACDLTemplateRemotePersistence,isRemoteId=/^[0-9a-f-]{36}$/i.test(String(id));onProgress?.({phase:'local',completed:1,total:1});
@@ -65,7 +65,7 @@ async function loadTemplateProjectData(id,{onProgress,reuseProject,assetMode='fu
  if(!remote?.isRemote?.()||!isRemoteId)return local?prepare(local):null;
  try{let result=null,data=null,cacheHit=false;
  if(cached?.remoteVersionId&&local){const meta=await remote.metadata(id);if(meta.template?.latestVersionId===cached.remoteVersionId){data=local;cacheHit=true}}
- if(!data){result=await remote.load(id,{onProgress,deferAssets:true});data=result?.version?.storedProjectData||result?.version?.projectData;}if(!data)throw new Error("원격 템플릿에 저장된 문서가 없습니다.");onProgress?.({phase:'validate',completed:0,total:1});const prepared=await loader.prepare(data,{hydrate,migrate:window.ACDLProjectDocument?.migrateProject,assertIntegrity:remote.assertAIDesignIntegrity,reuseProject,onProgress,allowAssetFallback:true});if(!cacheHit&&result?.version?.id&&prepared.template?.assetRecovery?.status!=='pending'){try{await saveTemplateProjectData(id,data,{remoteVersionId:result.version.id})}catch(error){console.warn('복구 사본 저장 실패',error)}}onProgress?.({phase:'validate',completed:1,total:1});console.info('[template-performance] open',{cacheHit,durationMs:Math.round(performance.now()-start)});return prepared}catch(error){console.warn("원격 템플릿 불러오기 실패",error);if(local){try{onProgress?.({phase:'recovery',completed:0,total:1});const recovered=await loader.prepare(local,{hydrate:remote?.isRemote?.()?hydrate:null,migrate:window.ACDLProjectDocument?.migrateProject,assertIntegrity:remote?.assertAIDesignIntegrity,reuseProject,onProgress,allowAssetFallback:true});onProgress?.({phase:'recovery',completed:1,total:1});showEditorToast?.("원격 저장본을 불러오지 못해 이 브라우저의 최근 복구본을 열었습니다.");return recovered}catch(localError){console.warn("로컬 템플릿 복구본도 불완전합니다.",localError)}}throw error}
+ if(!data){result=await remote.load(id,{onProgress,deferAssets:true});data=result?.version?.storedProjectData||result?.version?.projectData;}if(!data)throw new Error("원격 템플릿에 저장된 문서가 없습니다.");onProgress?.({phase:'validate',completed:0,total:1});const prepared=await loader.prepare(data,{hydrate,migrate:window.ACDLProjectDocument?.migrateProject,assertIntegrity:remote.assertAIDesignIntegrity,reuseProject,onProgress,allowAssetFallback:!strictRemote});if(!cacheHit&&result?.version?.id&&prepared.template?.assetRecovery?.status!=='pending'){try{await saveTemplateProjectData(id,data,{remoteVersionId:result.version.id})}catch(error){console.warn('복구 사본 저장 실패',error)}}onProgress?.({phase:'validate',completed:1,total:1});console.info('[template-performance] open',{cacheHit,durationMs:Math.round(performance.now()-start)});return prepared}catch(error){console.warn("원격 템플릿 불러오기 실패",error);if(local&&!strictRemote){try{onProgress?.({phase:'recovery',completed:0,total:1});const recovered=await loader.prepare(local,{hydrate:remote?.isRemote?.()?hydrate:null,migrate:window.ACDLProjectDocument?.migrateProject,assertIntegrity:remote?.assertAIDesignIntegrity,reuseProject,onProgress,allowAssetFallback:true});onProgress?.({phase:'recovery',completed:1,total:1});showEditorToast?.("원격 저장본을 불러오지 못해 이 브라우저의 최근 복구본을 열었습니다.");return recovered}catch(localError){console.warn("로컬 템플릿 복구본도 불완전합니다.",localError)}}throw error}
 }
 async function refreshRemoteTemplateLibrary(){
  const remote=window.ACDLTemplateRemotePersistence;if(!remote?.isRemote?.())return false;
@@ -112,14 +112,13 @@ async function openDesignerProjectFromRecord(t){
  project.template.metadata={name:t.name,description:t.description||"",edition:Number(t.edition)||2027,state:t.state||"draft",...(project.template.metadata||{})};
  selectedPageId=project.book.pageInstances[0]?.id||null;selectedElementId=null;selectedElementScope=null;history=[];future=[];
  el("appBrand").childNodes[0].nodeValue="우리학교인쇄 CALENDAR EDITOR ";el("newBtn").textContent="새 템플릿";el("saveBtn").textContent="템플릿 저장";el("templateMode").textContent="템플릿 설계";el("modeHelp").textContent="샘플 콘텐츠, 데이터 연결, 위치와 스타일을 한 화면에서 설계합니다.";
- el("templateLibraryModal").classList.add("hidden");
  openProgress?.update?.({phase:'render',completed:0,total:1});setEditorContext("템플릿 라이브러리");render();updateRoleIndicator();stable();
  if(project.template?.assetRecovery?.status==='pending')showEditorToast('페이지는 복원했습니다. 이미지 자산을 다시 불러오는 중입니다.');
  const openedProject=project;
  if(!sizeReconciled&&project.template?.assetRecovery?.status!=='pending')await rememberRemoteSaveBaseline(project);else remoteSaveBaseline=null;
  if(!isCurrentProjectTransition(transitionId)||project!==openedProject)return;
  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(isCurrentProjectTransition(transitionId)&&project===openedProject)window.ACDLEditorPageFit?.schedule?.()}));
- openProgress?.complete?.();showEditorToast(`${t.name} ${t.edition} Edition 편집을 시작했습니다.`);
+ el("templateLibraryModal").classList.add("hidden");openProgress?.complete?.();showEditorToast(`${t.name} ${t.edition} Edition 편집을 시작했습니다.`);
  if(sizeReconciled)showEditorToast('저장된 페이지 규격을 달력 유형에 맞췄습니다. 개체 배치를 확인한 뒤 새 버전으로 저장해 주세요.');
 }
 function closeTemplateLibrary(){
