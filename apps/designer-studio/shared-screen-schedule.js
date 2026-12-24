@@ -300,6 +300,38 @@
     return false;
   }
 
+  // Reflow only one date column. A visible one-cell fragment (including a
+  // period ending/starting at a week boundary) has the same width as a
+  // one-day event. Adjacent columns and multi-column bars are fixed barriers.
+  function fitDeskSingleColumnLabels(visible,areas,gap,pxPerPt,baseFontPx){
+    const lane=bar=>Number(bar.dataset.deskLane);
+    const start=bar=>Number(bar.dataset.deskStart),end=bar=>Number(bar.dataset.deskEnd);
+    const top=bar=>parseFloat(bar.style.top),height=bar=>parseFloat(bar.style.height)||bar.offsetHeight;
+    for(const bar of [...visible].sort((a,b)=>lane(a)-lane(b))){
+      if(start(bar)!==end(bar))continue;
+      const column=start(bar),matches=areas.filter(a=>a.column===column);
+      // A shared/split date cell must not be reflowed into another date.
+      if(matches.length!==1)continue;
+      const area=matches[0],bottomEdge=top(bar)+height(bar);
+      const above=visible.filter(other=>other!==bar&&lane(other)>lane(bar)&&start(other)<=column&&end(other)>=column).sort((a,b)=>lane(a)-lane(b));
+      const movable=[];
+      let upper=area.top;
+      for(const other of above){
+        if(start(other)!==end(other)){upper=Math.max(upper,top(other)+height(other)+gap);break;}
+        movable.push(other);
+      }
+      // Reserve every already visible upper bar and its gap. If there is
+      // not enough room for two lines, keep all current geometry unchanged.
+      const reserved=movable.reduce((sum,other)=>sum+height(other)+gap,0);
+      if(!fitDeskTwoLineLabel(bar,pxPerPt,Math.max(0,bottomEdge-upper-reserved),baseFontPx))continue;
+      let cursor=top(bar);
+      for(const other of movable){
+        const next=Math.min(top(other),cursor-gap-height(other));
+        other.style.top=next+'px';cursor=next;
+      }
+    }
+  }
+
   function fitDeskCalendar(page,style,events,fontPx,fontFamily,widthMm){
     const layer=page.querySelector('.range-event-layer');
     if(!layer||!layer.offsetHeight)return;
@@ -432,26 +464,11 @@
       }
       if(!style.displayMode||style.displayMode==='bar'){
         const visible=rowBars.filter(bar=>bar.parentNode===layer);
-        for(const bar of visible){
-          if(bar.dataset.deskSingleDay!=='true'||bar.dataset.deskStart!==bar.dataset.deskEnd)continue;
-          const lane=Number(bar.dataset.deskLane),column=Number(bar.dataset.deskStart);
-          const area=areas.find(a=>a.column===column);
-          if(!area)continue;
-          // Split date cells share a column; their safe upper limit is the
-          // lower of the usable areas. Do not expand across either date.
-          if(areas.filter(a=>a.column===column).length!==1)continue;
-          const bottomEdge=parseFloat(bar.style.top)+(parseFloat(bar.style.height)||bar.offsetHeight);
-          let upper=area.top;
-          for(const other of visible){
-            if(other===bar||Number(other.dataset.deskLane)<=lane||Number(other.dataset.deskStart)>column||Number(other.dataset.deskEnd)<column)continue;
-            upper=Math.max(upper,parseFloat(other.style.top)+(parseFloat(other.style.height)||other.offsetHeight)+gap);
-          }
-          fitDeskTwoLineLabel(bar,pxPerPt,Math.max(0,bottomEdge-upper),Number(style.fontSizePt)>0?fontPx:undefined);
-        }
+        fitDeskSingleColumnLabels(visible,areas,gap,pxPerPt,Number(style.fontSizePt)>0?fontPx:undefined);
       }
     }
     for(const area of byDate.values())mark(area,hidden[area.date]||0);
   }
-  root.ACDLSharedSchedule = Object.freeze({ version, isVacationRange, vacationOnDate, vacationBackground, vacationColor, deskScheduleDefaults, deskScheduleMetrics, deskTextEventsForDate, fitDeskBarLabel, fitDeskTwoLineLabel, fitDeskCalendar, physicalFontPx, fitPhysicalLanes, displayModes, displayStyle, fitDisplayLanes, displaySegment, monthSchedule, resolveScheduleEvents, resolveYearScheduleEvents, renderYearScheduleMarkup, renderScheduleMarkup, fitEventList });
+  root.ACDLSharedSchedule = Object.freeze({ version, isVacationRange, vacationOnDate, vacationBackground, vacationColor, deskScheduleDefaults, deskScheduleMetrics, deskTextEventsForDate, fitDeskBarLabel, fitDeskTwoLineLabel, fitDeskSingleColumnLabels, fitDeskCalendar, physicalFontPx, fitPhysicalLanes, displayModes, displayStyle, fitDisplayLanes, displaySegment, monthSchedule, resolveScheduleEvents, resolveYearScheduleEvents, renderYearScheduleMarkup, renderScheduleMarkup, fitEventList });
 })(globalThis);
 

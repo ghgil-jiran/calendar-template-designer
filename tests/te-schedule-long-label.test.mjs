@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import '../apps/designer-studio/shared-screen-schedule.js';
-const {fitDeskBarLabel,fitDeskTwoLineLabel}=globalThis.ACDLSharedSchedule;
+const {fitDeskBarLabel,fitDeskTwoLineLabel,fitDeskSingleColumnLabels}=globalThis.ACDLSharedSchedule;
 const read=path=>readFileSync(new URL('../apps/designer-studio/'+path,import.meta.url),'utf8');
 // A deterministic measurement fixture. Browser fitting uses real scrollWidth
 // and scrollHeight, not character counts; here widths simulate measured glyphs.
@@ -21,7 +21,34 @@ test('a label fitting at the existing 6.7pt minimum remains one line',()=>{const
 test('overflow after minimum font wraps only the affected bar at largest two-line fit',()=>{const {bar,label}=fixture({length:24,width:100});fitDeskBarLabel(bar,1.6);assert.ok(label.scrollWidth>label.clientWidth);assert.equal(fitDeskTwoLineLabel(bar,1.6,60),true);assert.equal(bar.dataset.deskLabelLines,'2');assert.equal(label.style.fontSize,'13.6px');assert.ok(label.scrollHeight<=2*parseFloat(label.style.lineHeight));assert.equal(parseFloat(bar.style.top)+parseFloat(bar.style.height),88.5);});
 test('insufficient space preserves existing font and ellipsis, no date or neighbour overlap',()=>{const {bar,label}=fixture({length:24});fitDeskBarLabel(bar,1.6);const prior=label.style.cssText;assert.equal(fitDeskTwoLineLabel(bar,1.6,18.5),false);assert.equal(label.style.cssText,prior);assert.equal(bar.style.height,'18.5px');assert.equal(bar.style.top,'70px');});
 test('too much text for two lines retains one-line fallback rather than clipping three rows',()=>{const {bar,label}=fixture({length:80,width:70});fitDeskBarLabel(bar,1.6);const prior=label.style.cssText;assert.equal(fitDeskTwoLineLabel(bar,1.6,80),false);assert.equal(label.style.cssText,prior);});
-test('only a truly single-day event is eligible; split-date and overlapping lanes stay protected',()=>{const core=read('features/studio-runtime-core.js'),s=read('shared-screen-schedule.js');assert.match(core,/data-desk-single-day="\$\{seg.event.startDate===\(seg.event.endDate\|\|seg.event.startDate\)/);assert.match(s,/deskSingleDay!=='true'/);assert.match(s,/areas.filter\(a=>a.column===column\).length!==1/);assert.match(s,/other.dataset.deskLane\)<=lane/);assert.match(s,/bottomEdge-upper/);});
+test('single-cell fragments can wrap and split-date/multi-column geometry stays protected',()=>{const core=read('features/studio-runtime-core.js'),s=read('shared-screen-schedule.js');assert.match(core,/data-desk-single-day=/);assert.match(s,/matches.length!==1/);assert.match(s,/start\(bar\)!==end\(bar\)/);assert.match(s,/bottomEdge-upper-reserved/);});
+function rowBar({lane=0,start=3,end=start,length=24,top=70,height=18.5}={}){
+ const item=fixture({length,width:100,height});
+ Object.assign(item.bar.style,{top:top+'px'});
+ Object.assign(item.bar.dataset,{deskLane:String(lane),deskStart:String(start),deskEnd:String(end),deskSingleDay:'false'});
+ fitDeskBarLabel(item.bar,1.6,13.6);return item;
+}
+test('November two bars: bottom long bar wraps, upper same-date bar moves, other dates stay fixed',()=>{
+ const long=rowBar(),short=rowBar({lane:1,length:5,top:50}),neighbor=rowBar({lane:1,start:4,length:5,top:50});
+ fitDeskSingleColumnLabels([short.bar,neighbor.bar,long.bar],[{column:3,top:10},{column:4,top:10}],1.5,1.6,13.6);
+ assert.equal(long.bar.dataset.deskLabelLines,'2');
+ assert.equal(parseFloat(long.bar.style.top)+parseFloat(long.bar.style.height),88.5);
+ assert.ok(parseFloat(short.bar.style.top)+parseFloat(short.bar.style.height)+1.5<=parseFloat(long.bar.style.top));
+ assert.equal(short.bar.style.height,'18.5px');
+ assert.equal(neighbor.bar.style.top,'50px');
+});
+test('range above is a fixed barrier; limited space does not change any positions',()=>{
+ const long=rowBar(),fixed=rowBar({lane:1,start:2,end:4,length:5,top:50});
+ fitDeskSingleColumnLabels([fixed.bar,long.bar],[{column:3,top:5}],1.5,1.6,13.6);
+ assert.equal(long.bar.dataset.deskLabelLines,undefined);
+ assert.equal(long.bar.style.top,'70px');assert.equal(fixed.bar.style.top,'50px');
+});
+test('split cells and a multi-column target remain unchanged',()=>{
+ const single=rowBar(),range=rowBar({start:4,end:5});
+ fitDeskSingleColumnLabels([single.bar,range.bar],[{column:3,top:5},{column:3,top:40},{column:4,top:5}],1.5,1.6,13.6);
+ assert.equal(single.bar.dataset.deskLabelLines,undefined);assert.equal(range.bar.dataset.deskLabelLines,undefined);
+});
+
 test('holiday choice uses one schedule save and compact left-aligned control; color input disabled for holiday',()=>{const refresh=read('features/template-settings-refresh-runtime.js'),css=read('designer-studio-overrides.css'),cats=read('features/template-settings-library.js');assert.match(refresh,/class="schedule-holiday-option"><input[^>]+><span>/);assert.doesNotMatch(refresh,/saveHolidayDisplayPolicy/);assert.match(refresh,/async save\(next,extraction\)[\s\S]*?calendarData.koreanHolidayLabelsOnly=true[\s\S]*?persistCurrentTemplateSettings\('일정 등록'\)/);assert.match(css,/label.schedule-holiday-option\{display:flex;flex-direction:row;align-items:center;justify-content:flex-start/);assert.match(cats,/input.disabled=select.value==="holiday"/);});
 test('Nov 20 example: 7pt is too wide, 6.9pt fits, stops before 6.8 and leaves master unchanged',()=>{
  const {bar,label}=fixture({base:13.6});
