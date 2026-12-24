@@ -59,6 +59,8 @@ function openFullPreview(){
    source.querySelectorAll('.editor-only,.non-output,.resize-handle,.elem-handle,.elem-label,.semantic-role-badge,.binding-status-badge,.workspace-binding-badge').forEach(n=>n.remove());
    source.querySelectorAll('.selected,.element-selected,.workspace-locked,.binding-missing').forEach(n=>n.classList.remove('selected','element-selected','workspace-locked','binding-missing'));
    const issues=pageQualityIssues(pageInfo);
+   const truncated=window.ACDLSharedSchedule?.deskLabelOverflows(source)||[];
+   if(truncated.length)issues.unshift(`일정 문구 잘림 ${truncated.length}건`);
    const card=document.createElement('section');card.className='full-preview-card';
    const title=document.createElement('div');title.className='full-preview-card-title';
    title.innerHTML=`<span>${roleLabel(pageInfo)}</span><small>${issues.length?`⚠ ${issues.join(' · ')}`:(pageInfo.calendarYear&&pageInfo.calendarMonth?`${pageInfo.calendarYear}.${String(pageInfo.calendarMonth).padStart(2,'0')}`:pageInfo.id)}</small><button type="button">원본 보기</button>`;

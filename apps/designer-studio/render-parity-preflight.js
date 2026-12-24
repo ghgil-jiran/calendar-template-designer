@@ -10,7 +10,7 @@
  function pageSnapshot(page,pageInfo){
   const rect=page.getBoundingClientRect(),objects=[...page.querySelectorAll('.free-element[data-element-id]')].filter(node=>getComputedStyle(node).display!=='none').map(nodeSnapshot);
   if(page.querySelector('#calendarRegion,.calendar-region'))objects.push({id:'@calendar-region',type:'calendar-grid',role:'calendar',scope:'master',geometry:{},image:null});
-  return {pageId:text(pageInfo?.id),role:text(pageInfo?.role),width:round(page.offsetWidth||rect.width||parseFloat(page.style.width)||Number(page.dataset.previewWidth)),height:round(page.offsetHeight||rect.height||parseFloat(page.style.height)||Number(page.dataset.previewHeight)),objects};
+  return {pageId:text(pageInfo?.id),role:text(pageInfo?.role),width:round(page.offsetWidth||rect.width||parseFloat(page.style.width)||Number(page.dataset.previewWidth)),height:round(page.offsetHeight||rect.height||parseFloat(page.style.height)||Number(page.dataset.previewHeight)),objects,scheduleLabelOverflows:root.ACDLSharedSchedule?.deskLabelOverflows(page)||[]};
  }
  function comparePage(screen,output,index=0){
   const problems=[],path=`render.pages[${index}]`,outputById=new Map(list(output?.objects).map(item=>[item.id,item]));
@@ -25,6 +25,8 @@
    if(object.image&&!object.image.loaded)problems.push(issue('error','SCREEN_IMAGE_NOT_READY',`화면 이미지가 로드되지 않았습니다: ${object.id}`,objectPath));
    if(resolved.image&&!resolved.image.loaded)problems.push(issue('error','RGB_IMAGE_NOT_READY',`RGB PDF 출력 이미지가 로드되지 않았습니다: ${object.id}`,objectPath));
   });
+  const overflow=[...list(screen?.scheduleLabelOverflows),...list(output?.scheduleLabelOverflows)];
+  if(overflow.length)problems.push(issue('warning','DESK_SCHEDULE_LABEL_TRUNCATED','일정 표시 공간 부족으로 일부 문구가 말줄임표로 표시됩니다. 해당 날짜와 인쇄 결과를 확인해 주세요: '+[...new Set(overflow.map(item=>item.title))].join(' / '),path+'.schedule'));
   return problems;
  }
  function auditPage(live,output,pageInfo,index=0){

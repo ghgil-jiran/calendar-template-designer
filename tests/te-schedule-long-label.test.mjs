@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import '../apps/designer-studio/shared-screen-schedule.js';
-const {fitDeskBarLabel,fitDeskTwoLineLabel,fitDeskSingleColumnLabels}=globalThis.ACDLSharedSchedule;
+const {fitDeskBarLabel,fitDeskMultilineLabel,finalizeDeskBarLabel,fitDeskSingleColumnLabels}=globalThis.ACDLSharedSchedule;
 const read=path=>readFileSync(new URL('../apps/designer-studio/'+path,import.meta.url),'utf8');
 // A deterministic measurement fixture. Browser fitting uses real scrollWidth
 // and scrollHeight, not character counts; here widths simulate measured glyphs.
@@ -16,11 +16,14 @@ function fixture({length=30,width=100,base=13.6,height=18.5}={}){
  const bar={style:{top:'70px',height:height+'px'},dataset:{},querySelector:()=>label,ownerDocument:{defaultView:{getComputedStyle:()=>({fontSize:base+'px'})}},get offsetHeight(){return Math.round(parseFloat(this.style.height))}};
  return {bar,label};
 }
-test('fits a short label without altering base or bar geometry',()=>{const {bar,label}=fixture({length:5});fitDeskBarLabel(bar,1.6);assert.equal(fitDeskTwoLineLabel(bar,1.6,60),false);assert.equal(label.style.fontSize,'');assert.equal(bar.style.height,'18.5px');});
-test('a label fitting at 6.7pt still remains one line',()=>{const {bar,label}=fixture({length:16,width:100});fitDeskBarLabel(bar,1.6);assert.ok(label.scrollWidth<=label.clientWidth);assert.equal(fitDeskTwoLineLabel(bar,1.6,60),false);assert.equal(bar.style.height,'18.5px');});
-test('overflow after minimum font wraps only the affected bar at largest two-line fit',()=>{const {bar,label}=fixture({length:24,width:100});fitDeskBarLabel(bar,1.6);assert.ok(label.scrollWidth>label.clientWidth);assert.equal(fitDeskTwoLineLabel(bar,1.6,60),true);assert.equal(bar.dataset.deskLabelLines,'2');assert.equal(label.style.fontSize,'13.6px');assert.ok(label.scrollHeight<=2*parseFloat(label.style.lineHeight));assert.equal(parseFloat(bar.style.top)+parseFloat(bar.style.height),88.5);});
-test('insufficient space preserves existing font and ellipsis, no date or neighbour overlap',()=>{const {bar,label}=fixture({length:24});fitDeskBarLabel(bar,1.6);const prior=label.style.cssText;assert.equal(fitDeskTwoLineLabel(bar,1.6,18.5),false);assert.equal(label.style.cssText,prior);assert.equal(bar.style.height,'18.5px');assert.equal(bar.style.top,'70px');});
-test('too much text for two lines retains one-line fallback rather than clipping three rows',()=>{const {bar,label}=fixture({length:80,width:70});fitDeskBarLabel(bar,1.6);const prior=label.style.cssText;assert.equal(fitDeskTwoLineLabel(bar,1.6,80),false);assert.equal(label.style.cssText,prior);});
+test('fits a short label without altering base or bar geometry',()=>{const {bar,label}=fixture({length:5});fitDeskBarLabel(bar,1.6);assert.equal(fitDeskMultilineLabel(bar,1.6,60),false);assert.equal(label.style.fontSize,'');assert.equal(bar.style.height,'18.5px');});
+test('a label fitting at 6.7pt still remains one line',()=>{const {bar,label}=fixture({length:16,width:100});fitDeskBarLabel(bar,1.6);assert.ok(label.scrollWidth<=label.clientWidth);assert.equal(fitDeskMultilineLabel(bar,1.6,60),false);assert.equal(bar.style.height,'18.5px');});
+test('overflow after minimum font wraps only the affected bar at largest two-line fit',()=>{const {bar,label}=fixture({length:24,width:100});fitDeskBarLabel(bar,1.6);assert.ok(label.scrollWidth>label.clientWidth);assert.equal(fitDeskMultilineLabel(bar,1.6,60),true);assert.equal(bar.dataset.deskLabelLines,'2');assert.equal(label.style.fontSize,'13.6px');assert.ok(label.scrollHeight<=2*parseFloat(label.style.lineHeight));assert.equal(parseFloat(bar.style.top)+parseFloat(bar.style.height),88.5);});
+test('insufficient space preserves existing font and ellipsis, no date or neighbour overlap',()=>{const {bar,label}=fixture({length:24});fitDeskBarLabel(bar,1.6);const prior=label.style.cssText;assert.equal(fitDeskMultilineLabel(bar,1.6,18.5),false);assert.equal(label.style.cssText,prior);assert.equal(label.style.textOverflow,'clip');assert.equal(finalizeDeskBarLabel(bar),true);assert.equal(label.style.textOverflow,'ellipsis');assert.equal(bar.style.height,'18.5px');assert.equal(bar.style.top,'70px');});
+test('three or more lines are tried before ellipsis',()=>{const {bar,label}=fixture({length:60,width:70});fitDeskBarLabel(bar,1.6);assert.equal(label.style.textOverflow,'clip');assert.equal(fitDeskMultilineLabel(bar,1.6,80),true);assert.ok(Number(bar.dataset.deskLabelLines)>=3);assert.equal(label.style.textOverflow,'clip');assert.equal(finalizeDeskBarLabel(bar),false);});
+test('extreme overflow is marked only after every complete layout has failed',()=>{const {bar,label}=fixture({length:300,width:70});const full=label.textContent;assert.equal(fitDeskBarLabel(bar,1.6),false);assert.equal(label.style.textOverflow,'clip');assert.equal(fitDeskMultilineLabel(bar,1.6,80),false);assert.equal(label.style.textOverflow,'clip');assert.equal(finalizeDeskBarLabel(bar),true);assert.equal(label.style.textOverflow,'ellipsis');assert.equal(bar.dataset.deskLabelOverflow,'true');assert.equal(label.textContent,full);});
+test('two-line fitting restarts at 8.5 then reduces in 0.1pt increments',()=>{const {bar,label}=fixture({length:30,width:100});fitDeskBarLabel(bar,1.6);assert.equal(fitDeskMultilineLabel(bar,1.6,60),true);assert.equal(bar.dataset.deskLabelLines,'2');assert.ok(Math.abs(parseFloat(label.style.fontSize)/1.6-7.3)<1e-8);});
+test('base below 5.9 is not increased or reduced',()=>{const {bar,label}=fixture({length:80,base:8});assert.equal(fitDeskBarLabel(bar,1.6),false);assert.equal(parseFloat(label.style.fontSize)||8,8);});
 test('single-cell fragments can wrap and split-date/multi-column geometry stays protected',()=>{const core=read('features/studio-runtime-core.js'),s=read('shared-screen-schedule.js');assert.match(core,/data-desk-single-day=/);assert.match(s,/matches.length!==1/);assert.match(s,/start\(bar\)!==end\(bar\)/);assert.match(s,/bottomEdge-upper-reserved/);});
 function rowBar({lane=0,start=3,end=start,length=24,top=70,height=18.5}={}){
  const item=fixture({length,width:100,height});
@@ -57,7 +60,7 @@ test('Nov 20 example: 7pt is too wide, 6.9pt fits, stops before 6.8 and leaves m
  assert.equal(fitDeskBarLabel(bar,1.6,13.6),true);
  assert.ok(Math.abs(parseFloat(label.style.fontSize)/1.6-6.9)<1e-8);
  assert.equal(label.style.textOverflow,'clip');
- assert.equal(fitDeskTwoLineLabel(bar,1.6,60,13.6),false);
+ assert.equal(fitDeskMultilineLabel(bar,1.6,60,13.6),false);
  assert.equal(bar.style.height,'18.5px');
 });
 test('fractional glyph overflow is not missed when rounded widths are equal',()=>{
@@ -96,7 +99,7 @@ test('November 24: one-line fit at 5.9pt is preferred to two lines without chang
  Object.defineProperty(label,'scrollWidth',{get(){return Math.ceil((parseFloat(label.style.fontSize)||13.6)*100/(5.95*1.6));}});
  assert.equal(fitDeskBarLabel(bar,1.6,13.6),true);
  assert.ok(Math.abs(parseFloat(label.style.fontSize)/1.6-5.9)<1e-8);
- assert.equal(fitDeskTwoLineLabel(bar,1.6,60,13.6),false);
+ assert.equal(fitDeskMultilineLabel(bar,1.6,60,13.6),false);
  assert.equal(bar.style.height,'18.5px');
  assert.equal(neighbor.label.style.fontSize,'');
  assert.equal(neighbor.bar.style.height,'18.5px');
@@ -106,3 +109,6 @@ test('one-line fitting never goes below 5.9pt when base is larger',()=>{
  assert.equal(fitDeskBarLabel(bar,1.6,13.6),false);
  assert.ok(Math.abs(parseFloat(label.style.fontSize)/1.6-5.9)<1e-8);
 });
+
+import '../apps/designer-studio/render-parity-preflight.js';
+test('quality audit explicitly warns for a final truncated label on either surface',()=>{const page={width:100,height:100,role:'monthly-front',objects:[]};const overflow={title:'긴 일정',text:'긴 일정'};const issues=globalThis.ACDLRenderParityPreflight.comparePage(page,{...page,scheduleLabelOverflows:[overflow]});assert.equal(issues.length,1);assert.equal(issues[0].severity,'warning');assert.equal(issues[0].code,'DESK_SCHEDULE_LABEL_TRUNCATED');assert.match(issues[0].message,/긴 일정/);assert.deepEqual(globalThis.ACDLRenderParityPreflight.comparePage(page,page),[]);});

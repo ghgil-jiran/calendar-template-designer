@@ -247,15 +247,12 @@
   // unchanged; only an individual label is reduced, never neighbouring bars.
   function deskLabelCandidates(base,pxPerPt){
     const sizes=[base],point=base/pxPerPt;
-    for(let pt=Math.ceil(point*2)/2-.5;pt>7;pt-=.5)sizes.push(pt*pxPerPt);
-    for(let tenth=70;tenth>=59;tenth--){const pt=tenth/10;if(pt<point-1e-6)sizes.push(pt*pxPerPt);}
+    for(let tenth=Math.ceil(point*10-1e-7)-1;tenth>=59;tenth--)sizes.push(tenth/10*pxPerPt);
     return sizes;
   }
 
   function deskLabelFitsWidth(label){
     if(!label.clientWidth||label.scrollWidth>label.clientWidth)return false;
-    // scrollWidth/clientWidth are integer-rounded. The DOM Range provides the
-    // fractional rendered glyph width, including Korean and punctuation.
     const doc=label.ownerDocument;
     if(!doc?.createRange||!label.getBoundingClientRect)return true;
     const range=doc.createRange();range.selectNodeContents(label);
@@ -268,45 +265,80 @@
     if(!label||!label.textContent||!(pxPerPt>0))return;
     const base=baseFontPx>0?baseFontPx:parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize);
     if(!(base>0))return;
-    // Set the actual usable width on the flex item. Do not let the parent
-    // clip an intrinsically sized label while its own scrollWidth appears to fit.
-    Object.assign(label.style,{display:'block',flex:'1 1 100%',width:'100%',boxSizing:'border-box',padding:'0',minWidth:'0',maxWidth:'100%',overflow:'hidden',whiteSpace:'nowrap',textOverflow:'ellipsis',fontSize:''});
-    if(!label.clientWidth)return;
-    const candidates=deskLabelCandidates(base,pxPerPt);
-    for(const size of candidates){
+    delete bar.dataset.deskLabelLines;
+    delete bar.dataset.deskLabelOverflow;
+    bar.dataset.deskLabelFit='pending';
+    if(bar.dataset.deskLabelOriginalTitle!==undefined)bar.title=bar.dataset.deskLabelOriginalTitle;
+    bar.style.webkitLineClamp='unset';
+    Object.assign(label.style,{display:'block',flex:'1 1 100%',width:'100%',boxSizing:'border-box',padding:'0',minWidth:'0',maxWidth:'100%',height:'auto',maxHeight:'none',lineHeight:'',overflow:'visible',whiteSpace:'nowrap',wordBreak:'normal',overflowWrap:'normal',textOverflow:'clip',webkitLineClamp:'unset',webkitBoxOrient:'unset',fontSize:''});
+    if(!label.clientWidth)return false;
+    for(const size of deskLabelCandidates(base,pxPerPt)){
       label.style.fontSize=size===base&&!baseFontPx?'':size+'px';
       if(deskLabelFitsWidth(label)){
-        label.style.textOverflow='clip';
+        bar.dataset.deskLabelFit='complete';
+        label.style.overflow='hidden';
         return true;
       }
     }
     return false;
   }
 
-  // When the existing individual one-line fit still truncates, try exactly
-  // two lines at the largest readable size, within that day's free space.
-  // Never change another bar's size, move an adjacent lane, or cover the date.
-  function fitDeskTwoLineLabel(bar,pxPerPt,maxHeight,baseFontPx){
+  // Every line count restarts at the configured size. Measure the untruncated
+  // text against the actual width and available height, not a character limit.
+  function fitDeskMultilineLabel(bar,pxPerPt,maxHeight,baseFontPx){
     const label=bar.querySelector('span');
-    if(!label||!label.textContent||!(pxPerPt>0)||!(maxHeight>0)||deskLabelFitsWidth(label))return false;
+    if(!label||!label.textContent||bar.dataset.deskLabelFit!=='pending'||!(pxPerPt>0)||!(maxHeight>0))return false;
     const base=baseFontPx>0?baseFontPx:parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize);
-    if(!(base>0))return false;
-    const original=label.style.cssText;
-    Object.assign(label.style,{display:'block',width:'100%',minWidth:'0',maxWidth:'100%',height:'auto',maxHeight:'none',overflow:'visible',whiteSpace:'normal',wordBreak:'normal',overflowWrap:'anywhere',textOverflow:'clip',webkitLineClamp:'unset',webkitBoxOrient:'unset'});
-    for(const size of deskLabelCandidates(base,pxPerPt)){
+    if(!(base>0)||!label.clientWidth)return false;
+    const original=label.style.cssText, candidates=deskLabelCandidates(base,pxPerPt);
+    const height=parseFloat(bar.style.height)||bar.offsetHeight;
+    const smallestLine=Math.ceil(candidates[candidates.length-1]*1.14);
+    const maxLines=Math.floor((maxHeight-4)/smallestLine);
+    Object.assign(label.style,{height:'auto',maxHeight:'none',overflow:'visible',whiteSpace:'normal',wordBreak:'normal',overflowWrap:'anywhere',textOverflow:'clip'});
+    // Measure each size once, then select fewer lines first and largest type
+    // within that line count. This avoids repeated layout reads for long labels.
+    const fits=[];
+    for(const size of candidates){
       const lineHeight=Math.ceil(size*1.14);
+      if(2*lineHeight+4>maxHeight)continue;
       label.style.fontSize=size+'px';label.style.lineHeight=lineHeight+'px';
-      const height=parseFloat(bar.style.height)||bar.offsetHeight;
-      const textHeight=label.scrollHeight,required=Math.max(height,2*lineHeight+4);
-      if(label.clientWidth>0&&textHeight<=2*lineHeight+1&&label.scrollWidth<=label.clientWidth&&required<=maxHeight){
-        const bottom=parseFloat(bar.style.top)+height;
-        bar.style.height=required+'px';bar.style.top=(bottom-required)+'px';
-        bar.dataset.deskLabelLines='2';label.style.overflow='hidden';
-        return true;
+      const lines=Math.max(1,Math.ceil((label.scrollHeight-.5)/lineHeight));
+      const required=Math.max(height,lines*lineHeight+4);
+      if(lines>=2&&lines<=maxLines&&deskLabelFitsWidth(label)&&required<=maxHeight){
+        fits.push({size,lineHeight,lines,required});
+        if(lines===2)break; // candidates are descending; no later size can improve this result
       }
+    }
+    fits.sort((a,b)=>a.lines-b.lines||b.size-a.size);
+    const fit=fits[0];
+    if(fit){
+      const bottom=parseFloat(bar.style.top)+height;
+      bar.style.height=fit.required+'px';bar.style.top=(bottom-fit.required)+'px';
+      bar.dataset.deskLabelLines=String(fit.lines);
+      bar.dataset.deskLabelFit='complete';
+      Object.assign(label.style,{fontSize:fit.size+'px',lineHeight:fit.lineHeight+'px',overflow:'hidden'});
+      return true;
     }
     label.style.cssText=original;
     return false;
+  }
+
+  // The only point that activates ellipsis. Keep the original label and
+  // expose an explicit diagnostic to screen and print quality consumers.
+  function finalizeDeskBarLabel(bar){
+    if(bar.dataset.deskLabelFit!=='pending')return false;
+    const label=bar.querySelector('span');
+    if(!label)return false;
+    Object.assign(label.style,{whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'});
+    bar.dataset.deskLabelFit='truncated';
+    bar.dataset.deskLabelOverflow='true';
+    if(bar.dataset.deskLabelOriginalTitle===undefined)bar.dataset.deskLabelOriginalTitle=bar.title||label.textContent;
+    bar.title=bar.dataset.deskLabelOriginalTitle+' · 일정 표시 공간 부족 (전체 문구 확인 필요)';
+    return true;
+  }
+
+  function deskLabelOverflows(page){
+    return [...page.querySelectorAll('[data-desk-label-overflow="true"]')].map(bar=>({title:bar.dataset.deskLabelOriginalTitle||bar.querySelector('span')?.textContent||'',text:bar.querySelector('span')?.textContent||''}));
   }
 
   // Reflow only one date column. A visible one-cell fragment (including a
@@ -330,15 +362,16 @@
         movable.push(other);
       }
       // Reserve every already visible upper bar and its gap. If there is
-      // not enough room for two lines, keep all current geometry unchanged.
+      // not enough room for additional lines, keep all current geometry unchanged.
       const reserved=movable.reduce((sum,other)=>sum+height(other)+gap,0);
-      if(!fitDeskTwoLineLabel(bar,pxPerPt,Math.max(0,bottomEdge-upper-reserved),baseFontPx))continue;
+      if(!fitDeskMultilineLabel(bar,pxPerPt,Math.max(0,bottomEdge-upper-reserved),baseFontPx))continue;
       let cursor=top(bar);
       for(const other of movable){
         const next=Math.min(top(other),cursor-gap-height(other));
         other.style.top=next+'px';cursor=next;
       }
     }
+    for(const bar of visible)finalizeDeskBarLabel(bar);
   }
 
   function fitDeskCalendar(page,style,events,fontPx,fontFamily,widthMm){
@@ -455,10 +488,6 @@
         bar.style.boxShadow='none';
         const label=bar.querySelector('span');
         if((!style.displayMode||style.displayMode==='bar')&&label){
-          if(bar.dataset.deskLabelLines==='2'){
-            delete bar.dataset.deskLabelLines;
-            for(const prop of ['width','height','max-height','word-break','overflow-wrap','line-height','-webkit-line-clamp'])label.style.removeProperty(prop);
-          }
           // Bar markup may have been cloned from a differently sized editor
           // canvas; use the target surface's physical font size.
           if(Number(style.fontSizePt)>0)bar.style.fontSize=fontPx+'px';
@@ -478,6 +507,6 @@
     }
     for(const area of byDate.values())mark(area,hidden[area.date]||0);
   }
-  root.ACDLSharedSchedule = Object.freeze({ version, isVacationRange, vacationOnDate, vacationBackground, vacationColor, deskScheduleDefaults, deskScheduleMetrics, deskTextEventsForDate, fitDeskBarLabel, fitDeskTwoLineLabel, fitDeskSingleColumnLabels, fitDeskCalendar, physicalFontPx, fitPhysicalLanes, displayModes, displayStyle, transitionDisplayStyle, fitDisplayLanes, displaySegment, monthSchedule, resolveScheduleEvents, resolveYearScheduleEvents, renderYearScheduleMarkup, renderScheduleMarkup, fitEventList });
+  root.ACDLSharedSchedule = Object.freeze({ version, isVacationRange, vacationOnDate, vacationBackground, vacationColor, deskScheduleDefaults, deskScheduleMetrics, deskTextEventsForDate, fitDeskBarLabel, fitDeskMultilineLabel, finalizeDeskBarLabel, deskLabelOverflows, fitDeskSingleColumnLabels, fitDeskCalendar, physicalFontPx, fitPhysicalLanes, displayModes, displayStyle, transitionDisplayStyle, fitDisplayLanes, displaySegment, monthSchedule, resolveScheduleEvents, resolveYearScheduleEvents, renderYearScheduleMarkup, renderScheduleMarkup, fitEventList });
 })(globalThis);
 
