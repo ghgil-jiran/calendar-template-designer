@@ -138,6 +138,15 @@
     if(!displayModes.includes(mode))throw Error('일정 표시 스타일을 확인해 주세요.');
     return {...current,displayMode:mode,enabled:true,labelPosition:mode==='line'?'above':'inside',barHeight:14,laneGap:2,lineThickness:2};
   }
+  // Authoring transition only; legacy replay continues to use displayStyle.
+  function transitionDisplayStyle(mode,current={}) {
+    const next=displayStyle(mode,current);
+    for(const key of ['barHeight','laneGap','lineThickness']){
+      const value=current[key];
+      if(typeof value==='number'&&Number.isFinite(value)&&value>=(key==='laneGap'?0:1))next[key]=value;
+    }
+    return next;
+  }
   function fitDisplayLanes(layout,style,grid,cellHeight){
     if(!['text','line'].includes(style.displayMode))return layout;
     const gap=Math.max(0,Number(style.laneGap)||0),cap=Math.max(1,Math.min(4,Math.floor((cellHeight-32+gap)/(14+gap)))),hiddenByDate={...layout.hiddenByDate};
@@ -469,6 +478,6 @@
     }
     for(const area of byDate.values())mark(area,hidden[area.date]||0);
   }
-  root.ACDLSharedSchedule = Object.freeze({ version, isVacationRange, vacationOnDate, vacationBackground, vacationColor, deskScheduleDefaults, deskScheduleMetrics, deskTextEventsForDate, fitDeskBarLabel, fitDeskTwoLineLabel, fitDeskSingleColumnLabels, fitDeskCalendar, physicalFontPx, fitPhysicalLanes, displayModes, displayStyle, fitDisplayLanes, displaySegment, monthSchedule, resolveScheduleEvents, resolveYearScheduleEvents, renderYearScheduleMarkup, renderScheduleMarkup, fitEventList });
+  root.ACDLSharedSchedule = Object.freeze({ version, isVacationRange, vacationOnDate, vacationBackground, vacationColor, deskScheduleDefaults, deskScheduleMetrics, deskTextEventsForDate, fitDeskBarLabel, fitDeskTwoLineLabel, fitDeskSingleColumnLabels, fitDeskCalendar, physicalFontPx, fitPhysicalLanes, displayModes, displayStyle, transitionDisplayStyle, fitDisplayLanes, displaySegment, monthSchedule, resolveScheduleEvents, resolveYearScheduleEvents, renderYearScheduleMarkup, renderScheduleMarkup, fitEventList });
 })(globalThis);
 

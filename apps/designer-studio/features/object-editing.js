@@ -1289,7 +1289,22 @@ function registerInspectorSaveButton(button){
   if(changed)setInspectorNotice("dirty","변경사항이 있습니다. 해당 영역의 저장 버튼을 눌러 반영하세요.");
   else if(!inspectorDirty&&inspectorNotice.type==="dirty")setInspectorNotice("ready","저장할 변경사항이 없습니다.");
  };
- container.querySelectorAll("input,select,textarea").forEach(node=>{node.addEventListener("input",update);node.addEventListener("change",update);});update();
+ container.querySelectorAll("input,select,textarea").forEach(node=>{
+  node.addEventListener("input",update);node.addEventListener("change",update);
+  node.addEventListener("change",event=>{
+   if(!window.ACDLInspectorForm.isStyleChoice(event,node,id))return;
+   // Converting legacy decoration removes objects: always require its explicit save.
+   if(id==="applyYearCalendarRule"&&el("yearReplaceLegacyRules"))return;
+   const selection=inspectorSelectionKey(),version=inspectorRenderVersion;
+   queueMicrotask(()=>{
+    if(version!==inspectorRenderVersion||selection!==inspectorSelectionKey()||!button.isConnected||button.disabled)return;
+    const owners=inspectorTracked.filter(other=>other.container.contains(node)&&window.ACDLInspectorForm.isStyleChoice(event,node,other.button.id));
+    if(owners.length!==1||owners[0]!==entry)return;
+    // The exact existing apply action owns validation, undo, render and dirty state.
+    button.click();
+   });
+  });
+ });update();
  button.addEventListener("click",event=>{
   const validation=validateInspectorContainer(container);
   if(!validation.valid||!button.classList.contains("has-changes")){
@@ -1354,7 +1369,7 @@ function renderInspector(){
  }
  if(p.role==="monthly-front"&&monthTitleEditing){
   const typography=project.template.masters.calendar.calendarLayout?.monthTitle?.style||{};
-  design+=`<div class="section"><span class="layer-chip">월 표시 글꼴·크기·색상</span><p class="calendar-master-note">12개월 공통 설정입니다. 빈 값은 기존 템플릿 스타일을 유지합니다. 글자가 넘치면 월 표시 개체의 크기를 조절하세요. 격자 크기는 바뀌지 않습니다.</p><label>글꼴<select id="monthFontFamily"><option value="">기존 템플릿 글꼴 유지</option>${window.ACDLFontCatalog.choices(typography.fontFamily).map(font=>`<option value="${escapeAttr(font)}" ${typography.fontFamily===font?"selected":""}>${escapeAttr(font)}</option>`).join("")}</select></label><label>굵기<select id="monthFontWeight"><option value="">기존 굵기 유지</option>${[100,200,300,400,500,600,700,800,900].map(n=>`<option value="${n}" ${typography.fontWeight===n?"selected":""}>${n}</option>`).join("")}</select></label>${[["number","월 숫자"],["year","연도"],["english","영문 월"],["text","직접 입력 제목"]].map(([key,label])=>`<div class="grid2"><label>${label} 크기 (px)<input id="month-${key}-size" data-optional="true" type="number" min="1" max="240" step=".5" placeholder="기존 값 유지" value="${typography[key+"Size"]??""}"></label><label>${label} 색상<input id="month-${key}-color" type="text" pattern="#[a-fA-F0-9]{6}" placeholder="#RRGGBB · 빈 값은 유지" value="${typography[key+"Color"]||""}"></label>${key!=="text"?`<label>${label} 글꼴<select id="month-${key}-font"><option value="">공통 글꼴 사용</option>${window.ACDLFontCatalog.choices(typography[key+"FontFamily"]).map(font=>`<option value="${escapeAttr(font)}" ${typography[key+"FontFamily"]===font?"selected":""}>${escapeAttr(font)}</option>`).join("")}</select></label><label>${label} 굵기<select id="month-${key}-weight"><option value="">공통 굵기 사용</option>${[100,200,300,400,500,600,700,800,900].map(n=>`<option value="${n}" ${typography[key+"FontWeight"]===n?"selected":""}>${n}</option>`).join("")}</select></label>`:""}</div>`).join("")}<div class="grid2"><label>요소·줄 간격 (px)<input id="monthGap" data-optional="true" type="number" min="0" max="100" step=".5" placeholder="기존 값 유지" value="${typography.gap??""}"></label><label>기존 구성의 세로 간격 (px)<input id="monthMetaGap" data-optional="true" type="number" min="0" max="100" step=".5" placeholder="기존 값 유지" value="${typography.metaGap??""}"></label></div><button id="applyMonthTypography" class="action">월 표시 스타일 저장</button></div>`;
+  design+=`<div class="section"><span class="layer-chip">월 표시 글꼴·크기·색상</span><p class="calendar-master-note">12개월 공통 설정입니다. 빈 값은 기존 템플릿 스타일을 유지합니다. 글자가 넘치면 월 표시 개체의 크기를 조절하세요. 격자 크기는 바뀌지 않습니다.</p><label>글꼴<select id="monthFontFamily"><option value="">기존 템플릿 글꼴 유지</option>${window.ACDLFontCatalog.choices(typography.fontFamily).map(font=>`<option value="${escapeAttr(font)}" ${typography.fontFamily===font?"selected":""}>${escapeAttr(font)}</option>`).join("")}</select></label><label>굵기<select id="monthFontWeight"><option value="">기존 굵기 유지</option>${[100,200,300,400,500,600,700,800,900].map(n=>`<option value="${n}" ${typography.fontWeight===n?"selected":""}>${n}</option>`).join("")}</select></label>${[["number","월 숫자"],["year","연도"],["english","영문 월"],["text","직접 입력 제목"]].map(([key,label])=>`<div class="grid2"><label>${label} 크기 (px)<input id="month-${key}-size" data-optional="true" type="number" min="1" max="240" step=".5" placeholder="자동 · 기존 글자 크기" title="빈 값은 저장된 숫자가 아니라 템플릿 상속값입니다." value="${typography[key+"Size"]??""}"></label><label>${label} 색상<input id="month-${key}-color" type="text" pattern="#[a-fA-F0-9]{6}" placeholder="#RRGGBB · 빈 값은 유지" value="${typography[key+"Color"]||""}"></label>${key!=="text"?`<label>${label} 글꼴<select id="month-${key}-font"><option value="">공통 글꼴 사용</option>${window.ACDLFontCatalog.choices(typography[key+"FontFamily"]).map(font=>`<option value="${escapeAttr(font)}" ${typography[key+"FontFamily"]===font?"selected":""}>${escapeAttr(font)}</option>`).join("")}</select></label><label>${label} 굵기<select id="month-${key}-weight"><option value="">공통 굵기 사용</option>${[100,200,300,400,500,600,700,800,900].map(n=>`<option value="${n}" ${typography[key+"FontWeight"]===n?"selected":""}>${n}</option>`).join("")}</select></label>`:""}</div>`).join("")}<div class="grid2"><label>요소·줄 간격 (px)<input id="monthGap" data-optional="true" type="number" min="0" max="100" step=".5" placeholder="기존 값 유지" value="${typography.gap??""}"></label><label>기존 구성의 세로 간격 (px)<input id="monthMetaGap" data-optional="true" type="number" min="0" max="100" step=".5" placeholder="기존 값 유지" value="${typography.metaGap??""}"></label></div><button id="applyMonthTypography" class="action">월 표시 스타일 저장</button></div>`;
  }
  if(p.role==="monthly-front"&&(monthTitleEditing||calendarEditing)){
   const removeIds=monthTitleEditing?["masterCalendarDesignPreset","masterWeekdayStyle","masterGridStyle","masterMaxEvents"]:["masterCalendarDesignPreset","masterMonthTitleStyle","masterMonthTitleAlign","masterTitleSize"];
@@ -1632,12 +1647,13 @@ function bindInspector(){
   modeButtons.forEach(button=>button.addEventListener('click',()=>{
    modeInput.value=button.dataset.deskScheduleMode;
    modeInput.dispatchEvent(new Event('input',{bubbles:true}));
+   modeInput.dispatchEvent(Object.assign(new Event('change',{bubbles:true}),{acdlStyleChoice:true}));
   }));
  }
  bind("applyRangeEventStyle",()=>change(()=>{
   const calendar=project.template.masters.calendar;
   const mode=el('rangeDisplayMode').value;
-  const s=window.ACDLSharedSchedule.displayStyle(mode,calendar.rangeEventStyle);
+  const s=window.ACDLSharedSchedule.transitionDisplayStyle(mode,calendar.rangeEventStyle);
   const font=el('rangeFontSizePt').valueAsNumber,height=el('rangeBarHeight').valueAsNumber;
   if(Number.isFinite(font))s.fontSizePt=s.minimumFontSizePt=Math.max(3,Math.min(18,font));
   else {delete s.fontSizePt;delete s.minimumFontSizePt;}
@@ -1702,7 +1718,11 @@ function setupCalendarFontPreviews(container){
 
 const calendarGridPanelState={background:true,text:false,lines:false,mini:false};
 function readCalendarGridAppearance(){
- const value={};for(const key of ['weekday','date','mini'])value[key]={mode:el('grid-'+key+'-mode').value,color:el('grid-'+key+'-color').value,opacity:Number(el('grid-'+key+'-opacity').value)};
+ const previous=window.ACDLSharedGridPresentation.normalizeAppearance(project.template.masters.calendar.calendarLayout?.gridAppearance);
+ const value={};for(const key of ['weekday','date','mini']){
+  const mode=el('grid-'+key+'-mode').value;
+  value[key]=mode==='solid'?{mode,color:el('grid-'+key+'-color').value,opacity:Number(el('grid-'+key+'-opacity').value)}:{...previous[key],mode};
+ }
  for(const key of ['weekdaySize','dateSize','weekdayColor','dateColor','weekdayFont','dateFont','lineColor','lineWidth'])value[key]=el('grid-'+key).value;
  for(const key of ['sundayBackground','saturdayBackground','weekdayRuleColor','weekdayRuleWidth','frameMode','weekdayRadius','datePadding'])value[key]=el('grid-'+key).value;
  for(const key of ['watermarkSize','watermarkOpacity','watermarkColor','watermarkFont','dateFitPercent'])if(el('grid-'+key))value[key]=el('grid-'+key).value;
@@ -1726,7 +1746,7 @@ function setupCalendarGridAppearance(container){
  el('masterMaxEvents')?.closest('label')?.remove();
  mini.innerHTML=`<label class="inline-check calendar-style-check"><input id="grid-mini-visible" type="checkbox" ${project.settings.showAdjacentMiniCalendars?'checked':''}>이전·다음 달 미니월력 표시</label>`+paint('mini','남은 날짜 칸의 미니월력');
  for(const [id,target] of [['masterWeekdayStyle',text],['masterGridStyle',lines]]){const node=el(id);if(node)target.prepend(node.closest('label'));}
- const update=()=>{for(const key of ['weekday','date','mini']){const mode=el('grid-'+key+'-mode').value;container.querySelector('[data-paint-fields="'+key+'"]').hidden=mode!=='solid';}const brief=key=>el('grid-'+key+'-mode').value==='solid'?el('grid-'+key+'-color').value+' · '+el('grid-'+key+'-opacity').value+'%':el('grid-'+key+'-mode').selectedOptions[0].textContent;panels.text.querySelector('[data-grid-summary]').textContent='글자 '+(el('grid-weekdaySize').value||'기존')+' · '+el('masterWeekdayStyle').selectedOptions[0].textContent;panels.lines.querySelector('[data-grid-summary]').textContent=(el('grid-lineColor').value||'기존 선색')+' · '+(el('grid-lineWidth').value||'기존')+'px';panels.background.querySelector('[data-grid-summary]').textContent='요일 '+brief('weekday')+' / 날짜 '+brief('date');panels.mini.querySelector('[data-grid-summary]').textContent=el('grid-mini-visible').checked?brief('mini'):'표시 안 함';};
+ const update=()=>{for(const key of ['weekday','date','mini']){const mode=el('grid-'+key+'-mode').value;const fields=container.querySelector('[data-paint-fields="'+key+'"]');fields.hidden=mode!=='solid';fields.querySelectorAll('input,select').forEach(field=>field.disabled=mode!=='solid');}const brief=key=>el('grid-'+key+'-mode').value==='solid'?el('grid-'+key+'-color').value+' · '+el('grid-'+key+'-opacity').value+'%':el('grid-'+key+'-mode').selectedOptions[0].textContent;panels.text.querySelector('[data-grid-summary]').textContent='글자 '+(el('grid-weekdaySize').value||'기존')+' · '+el('masterWeekdayStyle').selectedOptions[0].textContent;panels.lines.querySelector('[data-grid-summary]').textContent=(el('grid-lineColor').value||'기존 선색')+' · '+(el('grid-lineWidth').value||'기존')+'px';panels.background.querySelector('[data-grid-summary]').textContent='요일 '+brief('weekday')+' / 날짜 '+brief('date');panels.mini.querySelector('[data-grid-summary]').textContent=el('grid-mini-visible').checked?brief('mini'):'표시 안 함';};
  section.addEventListener('input',update);section.addEventListener('change',update);update();
 }
 

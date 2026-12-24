@@ -33,7 +33,7 @@
   if(source.type==='checkbox'||source.type==='radio')source.checked=proxy.checked;
   else source.value=proxy.value;
   source.dispatchEvent(new Event('input',{bubbles:true}));
-  if(source.isConnected)source.dispatchEvent(new Event('change',{bubbles:true}));
+  if(source.isConnected)source.dispatchEvent(Object.assign(new Event('change',{bubbles:true}),{acdlStyleChoice:proxy.tagName==='SELECT'||proxy.type==='checkbox'||proxy.type==='radio'}));
  }
  function cloneField(source,design,refreshers,{mirror=false}={}){
   if(!source||!design.contains(source)||source.type==='hidden'||!source.closest('label'))return null;

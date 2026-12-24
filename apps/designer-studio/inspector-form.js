@@ -31,5 +31,19 @@
     return { valid: true, message: '' };
   }
 
-  root.ACDLInspectorForm = Object.freeze({ signature, validate });
+  // Only presentation choices are committed automatically. Numeric/text edits,
+  // destructive conversions, content and page scopes remain explicit.
+  const styleGroups = new Set([
+    'applyMaster','applyMonthComposition','applyMonthTypography','applyDateStripDesign',
+    'applyYearCalendarLayout','applyYearCalendarTitle','applyYearCalendarRule','applyYearCalendarDays',
+    'applyMiniCalendarStyle','applyElementStyle','applyImageStyle','applyGraphicStyle',
+    'applyGraphicShapeForm','applyMemoTitleStyle','applyMemoLineStyle','applyMonthlyQuoteStyle',
+    'savePageWidgetStyles','applyEventListLayout','applyCalendarAnnotations','applyRangeEventStyle'
+  ]);
+  function isStyleChoice(event, node, saveId) {
+    if (!styleGroups.has(saveId) || !(event.isTrusted || event.acdlStyleChoice === true) || node.disabled || node.readOnly) return false;
+    if (node.id === 'yearReplaceLegacyRules' || /(?:scope|allpages|resetmonths)/i.test(node.id)) return false;
+    return node.tagName === 'SELECT' || node.type === 'checkbox' || node.type === 'radio' || (node.id === 'rangeDisplayMode' && event.acdlStyleChoice === true);
+  }
+  root.ACDLInspectorForm = Object.freeze({ signature, validate, isStyleChoice });
 })(typeof window !== 'undefined' ? window : globalThis);

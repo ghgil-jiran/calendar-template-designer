@@ -95,6 +95,7 @@
  function validateState(state){
   if(state?.deskScheduleSizing){const s=state.deskScheduleSizing;if(typeof s!=='object'||Array.isArray(s)||Object.keys(s).some(k=>!['fontSizePt','barHeight','joinText','rangeEachDay','bullet','showVacationBackground','vacationBackgroundColor'].includes(k))||s.fontSizePt!==undefined&&(!Number.isFinite(s.fontSizePt)||s.fontSizePt<3||s.fontSizePt>18)||s.barHeight!==undefined&&(!Number.isFinite(s.barHeight)||s.barHeight<1||s.barHeight>24)||s.joinText!==undefined&&typeof s.joinText!=='boolean'||s.rangeEachDay!==undefined&&typeof s.rangeEachDay!=='boolean'||s.bullet!==undefined&&typeof s.bullet!=='boolean'||s.showVacationBackground!==undefined&&typeof s.showVacationBackground!=='boolean'||s.vacationBackgroundColor!==undefined&&!/^#[a-f0-9]{6}$/i.test(s.vacationBackgroundColor))throw Error('일정 글자 크기와 영역 높이를 확인해 주세요.');}
 
+  if(state?.deskScheduleStylePolicy!==undefined&&state.deskScheduleStylePolicy!=='preserve')throw Error('일정 표시 정책을 확인해 주세요.');
   if(state?.deskScheduleStyle!==undefined&&!['bar','text','line'].includes(state.deskScheduleStyle))throw Error('일정 표시 스타일을 확인해 주세요.');
   if(state?.logoMode!==undefined&&!['split','combined'].includes(state.logoMode))throw Error('로고 구성을 확인해 주세요.');
   if(state?.logoGeometry)for(const [mode,edits] of Object.entries(state.logoGeometry)){if(!['split','combined'].includes(mode))throw Error('로고 배치를 확인해 주세요.');validateState({version:1,pageId:state.pageId,edits});}
@@ -264,7 +265,7 @@
   if((state.deskScheduleStyle||state.deskScheduleSizing)&&!desk)throw Error('탁상형 월력 설정을 찾을 수 없습니다.');
   if(desk&&(project.mode==='calendar-workspace'||state.deskScheduleStyle||state.deskScheduleSizing)){
    const current=calendar.rangeEventStyle||{};
-   const style=state.deskScheduleStyle?root.ACDLSharedSchedule.displayStyle(state.deskScheduleStyle,current):current;
+   const style=state.deskScheduleStyle?(state.deskScheduleStylePolicy==='preserve'?root.ACDLSharedSchedule.transitionDisplayStyle:root.ACDLSharedSchedule.displayStyle)(state.deskScheduleStyle,current):current;
    const sizing=project.mode==='calendar-workspace'?root.ACDLSharedSchedule.deskScheduleDefaults(document.book.events,document.book.pageInstances):{};
    if(current.deskDateSchedule){
     if(current.fontSizePt!=null)sizing.fontSizePt=current.fontSizePt;
@@ -354,7 +355,7 @@
   function commit(next){if(capabilities==='school-basic-v2')next.capabilityVersion=2;apply(source,next,assets,{capabilities});if(equal(current,next))return false;past.push(clone(current));if(past.length>20)past.shift();current=next;future=[];return true;}
   return Object.freeze({targets:pageId=>targets(withCopies(source,current,capabilities),pageId,capabilities),select(target){selection=target?targets(withCopies(source,current,capabilities),target.pageId,capabilities).find(t=>t.elementId===target.elementId&&t.scope===target.scope)||null:null;return selection;},selection:()=>selection,getState:()=>clone(current),getDocument:()=>apply(source,current,assets,{capabilities}),canUndo:()=>past.length>0,canRedo:()=>future.length>0,
    setDeskScheduleSizing(patch){if(!selection?.rights.scheduleStyle)throw Error('날짜 격자를 먼저 선택해 주세요.');const next=clone(current);next.deskScheduleSizing={...next.deskScheduleSizing,...patch};return commit(next);},
-   setDeskScheduleStyle(mode){if(!selection?.rights.scheduleStyle)throw Error('날짜 격자를 먼저 선택해 주세요.');const next=clone(current);next.deskScheduleStyle=mode;return commit(next);},
+   setDeskScheduleStyle(mode){if(!selection?.rights.scheduleStyle)throw Error('날짜 격자를 먼저 선택해 주세요.');const next=clone(current);if(next.deskScheduleStyle===mode)return false;next.deskScheduleStyle=mode;next.deskScheduleStylePolicy='preserve';return commit(next);},
    setLogoMode(mode){
     if(!['split','combined'].includes(mode))throw Error('로고 구성을 확인해 주세요.');
     if(!selection?.logoGroupId||selection.logoPart!=='image')throw Error('로고 이미지 개체를 선택해 주세요.');
