@@ -283,7 +283,7 @@
     const base=baseFontPx>0?baseFontPx:parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize);
     if(!(base>0))return false;
     const original=label.style.cssText;
-    Object.assign(label.style,{display:'block',width:'100%',minWidth:'0',maxWidth:'100%',height:'auto',maxHeight:'none',overflow:'visible',whiteSpace:'normal',wordBreak:'normal',overflowWrap:'anywhere',textOverflow:'clip',webkitLineClamp:'unset'});
+    Object.assign(label.style,{display:'block',width:'100%',minWidth:'0',maxWidth:'100%',height:'auto',maxHeight:'none',overflow:'visible',whiteSpace:'normal',wordBreak:'normal',overflowWrap:'anywhere',textOverflow:'clip',webkitLineClamp:'unset',webkitBoxOrient:'unset'});
     for(const size of deskLabelCandidates(base,pxPerPt)){
       const lineHeight=Math.ceil(size*1.14);
       label.style.fontSize=size+'px';label.style.lineHeight=lineHeight+'px';
@@ -386,7 +386,7 @@
       Object.assign(marker.style,{height:markerHeight+'px',lineHeight:markerHeight+'px',fontSize:'7px',fontWeight:'700',color:'#526071',textAlign:'right'});
     };
     if(style.displayMode==='text'){
-      const sorted=[...events].sort((a,b)=>a.startDate.localeCompare(b.startDate));
+      const sorted=[...events].sort((a,b)=>(Number(b.priority)||0)-(Number(a.priority)||0)||a.startDate.localeCompare(b.startDate));
       for(const area of byDate.values()){
         const active=deskTextEventsForDate(sorted,area.date,style.rangeEachDay);
         if(!active.length)continue;

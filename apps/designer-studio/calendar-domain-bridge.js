@@ -155,14 +155,15 @@
     weekStart: 'sunday',
     clipToMonth: true,
     splitByWeek: true,
-    sort: Object.freeze(['duration-desc', 'start-date-asc', 'title-asc']),
+    sort: Object.freeze(['priority-desc', 'duration-desc', 'start-date-asc', 'title-asc']),
     maxLanes: 4,
     overflow: 'count-badge',
     labelMode: 'every-segment',
     typography: Object.freeze({ shortMax: 12, mediumMax: 28, shortPx: 8, mediumPx: 7, longPx: 6, maxLines: 2 }),
     bar: Object.freeze({ heightPx: 14, laneGapPx: 1 }),
     colors: Object.freeze({
-      explicitFirst: true,
+      explicitFirst: true, // for unclassified events only
+      categoryFirst: true,
       single: '#687894',
       periodPalette: Object.freeze(['oklch(0.72 0.09 20)', 'oklch(0.68 0.09 180)', 'oklch(0.75 0.11 75)']),
       keepAcrossSegments: true
@@ -193,7 +194,24 @@
     return oklch ? Number(oklch[1]) <= 0.06 : false;
   }
 
-  function assignCalendarScheduleColors(input) {
+  // Presentation only: never write category-derived values back to the event.
+  function scheduleCategoryPresentation(event, categories = []) {
+    if (!event || event.category === 'holiday' || event.reference || event.referenceKind) return {};
+    const category = (Array.isArray(categories) ? categories : []).find(item => item?.id === event.category);
+    if (!category || category.calendarDisplay === 'holiday') return {};
+    const raw = Number(category.priority);
+    return {
+      color: /^#[0-9a-f]{6}$/i.test(String(category.color || '')) ? category.color : undefined,
+      priority: category.priority != null && Number.isFinite(raw) ? raw : undefined
+    };
+  }
+
+  function schedulePriority(event) {
+    const priority = Number(event?.priority);
+    return Number.isFinite(priority) ? priority : 0;
+  }
+
+  function assignCalendarScheduleColors(input, categories = []) {
     let periodIndex = 0;
     return (Array.isArray(input) ? input : []).map(event => {
       const isPeriod = (event?.endDate || event?.startDate) !== event?.startDate;
@@ -202,7 +220,8 @@
         : SCHEDULE_DISPLAY_CONTRACT.colors.single;
       if (isPeriod) periodIndex += 1;
       const explicit = typeof event?.color === 'string' && event.color.trim() ? event.color.trim() : '';
-      return { ...event, color: explicit && !isLegacyAutomaticScheduleColor(explicit) ? explicit : paletteColor };
+      const category = scheduleCategoryPresentation(event, categories);
+      return { ...event, color: category.color || (explicit && !isLegacyAutomaticScheduleColor(explicit) ? explicit : paletteColor), ...(category.priority == null ? {} : {priority: category.priority}) };
     });
   }
 
@@ -228,7 +247,8 @@
       }))
       .map(event=>({...event,visibleDates:visibleDates(event)}))
       .filter(event=>event.visibleDates.size)
-      .sort((left, right) => dateLength(right) - dateLength(left)
+      .sort((left, right) => schedulePriority(right) - schedulePriority(left)
+        || dateLength(right) - dateLength(left)
         || left.startDate.localeCompare(right.startDate)
         || left.title.localeCompare(right.title));
 
@@ -314,6 +334,8 @@
     buildCalendarScheduleLanes,
     SCHEDULE_MAX_LANES,
     SCHEDULE_DISPLAY_CONTRACT,
-    assignCalendarScheduleColors
+    assignCalendarScheduleColors,
+    scheduleCategoryPresentation,
+    schedulePriority
   });
 })(typeof window !== 'undefined' ? window : globalThis);

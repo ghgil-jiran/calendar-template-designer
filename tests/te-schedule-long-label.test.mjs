@@ -79,3 +79,12 @@ test('screen refits on layout and font readiness from pristine schedule layer',(
  assert.match(editor,/fittedLayer\.replaceWith\(fresh\)/);
  assert.match(editor,/document\.fonts\.ready\.then\(\(\)=>requestAnimationFrame\(refit\)\)/);
 });
+
+test('November priority puts the long category in upper lane; it wraps without moving lower or other days',()=>{
+ const short=rowBar({lane:0,length:5}),long=rowBar({lane:1,length:24,top:50}),neighbor=rowBar({lane:1,start:4,length:5,top:50});
+ fitDeskSingleColumnLabels([long.bar,neighbor.bar,short.bar],[{column:3,top:5},{column:4,top:5}],1.5,1.6,13.6);
+ assert.equal(long.bar.dataset.deskLabelLines,'2');
+ assert.equal(parseFloat(long.bar.style.top)+parseFloat(long.bar.style.height),68.5);
+ assert.equal(short.bar.style.top,'70px');assert.equal(short.bar.style.height,'18.5px');
+ assert.equal(neighbor.bar.style.top,'50px');
+});

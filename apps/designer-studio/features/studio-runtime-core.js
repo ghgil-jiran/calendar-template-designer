@@ -28,8 +28,8 @@ function ensureTemplateResources(){
 }
 function applyThemeTokens(){if(!project)return;ensureTemplateResources();const page=el("page");if(!page)return;const c=project.template.resources.colorTheme,f=project.template.resources.fontTheme,e=project.template.resources.exportSettings,ps=project.productType?.pageSize||{width:260,height:180},bleed=Math.max(0,Number(e.bleed||0)),editorGuides=!preview&&project.mode!=="calendar-workspace",bleedX=bleed/Number(ps.width||260)*100,bleedY=bleed/Number(ps.height||180)*100;Object.entries({primary:c.primary,secondary:c.secondary,accent:c.accent,holiday:c.holiday,weekend:c.weekend,background:c.background,line:c.line}).forEach(([k,v])=>page.style.setProperty(`--tpl-${k}`,v));page.style.setProperty("--tpl-title-font",`${f.title}, ${f.fallback}`);page.style.setProperty("--tpl-body-font",`${f.body}, ${f.fallback}`);page.style.setProperty("--tpl-calendar-font",`${f.calendar}, ${f.fallback}`);page.style.setProperty("--tpl-event-font",`${f.event}, ${f.fallback}`);page.style.setProperty("--export-bleed-mm",bleed);page.style.setProperty("--export-bleed-x-pct",`${bleedX}%`);page.style.setProperty("--export-bleed-y-pct",`${bleedY}%`);page.style.setProperty("--export-safe-x-pct",`${bleedX+2}%`);page.style.setProperty("--export-safe-y-pct",`${bleedY+2}%`);page.classList.toggle("editor-bleed-visible",editorGuides&&bleed>0);page.classList.toggle("export-guides-visible",preview&&e.guides===true);page.classList.toggle("export-crop-marks",editorGuides&&e.cropMarks===true);if(typeof appMode==="undefined"||appMode!=="user")window.ACDLCanvasProductionGuides?.render(page,project,{guides:editorGuides})}
 function eventCategoryFor(ev){ensureTemplateResources();return project.template.resources.eventCategories.find(c=>c.id===ev.category)||null}
-function eventPriority(ev){const category=eventCategoryFor(ev);return Number(ev.priority??category?.priority??0)}
-function eventColor(ev){if(typeof ev?.color==='string'&&ev.color.trim())return ev.color.trim();const category=eventCategoryFor(ev);if(category?.color)return category.color;const c=project.template.resources.colorTheme;return ev.category==="holiday"?c.holiday:c.accent}
+function eventPriority(ev){const category=window.ACDLCalendarDomain.scheduleCategoryPresentation(ev,project.template.resources.eventCategories);return category.priority??window.ACDLCalendarDomain.schedulePriority(ev)}
+function eventColor(ev){const category=window.ACDLCalendarDomain.scheduleCategoryPresentation(ev,project.template.resources.eventCategories);if(category.color)return category.color;if(typeof ev?.color==='string'&&ev.color.trim())return ev.color.trim();const c=project.template.resources.colorTheme;return ev.category==="holiday"?c.holiday:c.accent}
 function escapeAttr(value){return String(value??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
 
 
@@ -1014,7 +1014,7 @@ fillContactEditor(el("userContactEditor"),[{label:"교무실"},{label:"행정실
   assignRangeLanes=function(grid){
     const p=selectedPage(),weekStart=project.settings.weekStart==="monday"?"monday":"sunday",rows=Math.max(1,Math.ceil(grid.length/7));
     const vacationEnabled=project.template.masters.calendar.rangeEventStyle?.showVacationBackground===true;
-    const displayEvents=window.ACDLCalendarDomain.assignCalendarScheduleColors((project.book.events||[]).filter(event=>!isPublicReferenceEvent(event)&&!(vacationEnabled&&window.ACDLSharedSchedule.isVacationRange(event))));
+    const displayEvents=window.ACDLCalendarDomain.assignCalendarScheduleColors((project.book.events||[]).filter(event=>!isPublicReferenceEvent(event)&&!(vacationEnabled&&window.ACDLSharedSchedule.isVacationRange(event))),project.template.resources.eventCategories);
     const isDesk=project.productType?.category==='desk';
     const rawLayout=window.ACDLCalendarDomain.buildCalendarScheduleLanes(
       Number(p?.calendarYear),

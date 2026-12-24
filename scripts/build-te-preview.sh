@@ -5,6 +5,6 @@ npm run style:check
 npm run test:asset-care
 npm run test:holiday-policy
 node --test tests/workspace-schedule-proxy.test.mjs tests/template-remote-persistence.test.mjs tests/template-save-performance.test.mjs tests/template-project-loader.test.mjs tests/te-deferred-assets.test.mjs tests/template-persistence-api.test.mjs tests/template-library-stale-remote.test.mjs tests/template-print-preflight.test.mjs tests/te-save-load-preflight-regression.test.mjs
-node --test tests/te-object-add-menu.test.mjs tests/period-schedule-display.test.mjs tests/local-holiday-display.test.mjs tests/te-schedule-long-label.test.mjs
+node --test tests/te-object-add-menu.test.mjs tests/period-schedule-display.test.mjs tests/local-holiday-display.test.mjs tests/te-schedule-long-label.test.mjs tests/te-schedule-category-rendering.test.mjs
 node scripts/build-vercel-static.mjs
 

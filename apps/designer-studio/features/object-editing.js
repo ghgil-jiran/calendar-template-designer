@@ -1047,7 +1047,7 @@ function deskSchedulePageFitter(p){
  const deskSchedule=p.role==="monthly-front"&&project.template.masters.calendar.rangeEventStyle;
  if(deskSchedule&&deskSchedule.enabled!==false&&(project.productType?.category==='desk'||deskSchedule.deskDateSchedule)){
   const shared=window.ACDLSharedSchedule;
-  const events=deskSchedule.displayMode==='text'?window.ACDLCalendarDomain.assignCalendarScheduleColors((project.book.events||[]).filter(event=>!isPublicReferenceEvent(event)&&!(deskSchedule.showVacationBackground&&shared.isVacationRange(event)))):[];
+  const events=deskSchedule.displayMode==='text'?window.ACDLCalendarDomain.assignCalendarScheduleColors((project.book.events||[]).filter(event=>!isPublicReferenceEvent(event)&&!(deskSchedule.showVacationBackground&&shared.isVacationRange(event))),project.template.resources.eventCategories):[];
   const widthMm=project.productType.pageSize.width;
   const fontFamily=project.template.resources?.fontTheme?.calendar||project.template.resources?.fontTheme?.body||'Arial';
   return page=>{
