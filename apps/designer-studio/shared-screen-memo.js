@@ -60,7 +60,8 @@
       if (day > count || day < 1) return null;
       const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
       const key = year + '-' + String(month).padStart(2,'0') + '-' + String(day).padStart(2,'0');
-      return {day, weekday, label:['일','월','화','수','목','금','토'][weekday], holiday:holidays.has(key), date:key};
+      const dateInk=root.ACDLCalendarDomain?.scheduleDateColor(defaults.project,key,holidays.has(key));
+      return {day, weekday, ...(dateInk?{dateInk}:{}),label:['일','월','화','수','목','금','토'][weekday], holiday:holidays.has(key), date:key};
     };
     return {year, month, title:value.title || '일일 자기주도 계획', rows:Array.from({length:16}, (_,i) => [i < 15 ? date(i+1) : null, date(i+16)])};
   }
@@ -73,7 +74,7 @@
     const accent=color('titleColor','#719da4'), line=color('lineColor','#d5dbd7'), stripe=color('stripeColor','#edf0e9');
     const rows=model.rows.map((pair,i) => {
       const y=136+i*47;
-      return '<rect x="0" y="'+y+'" width="1000" height="47" fill="'+(i%2?stripe:'#ffffff')+'"/><path d="M0 '+(y+47)+'H1000" stroke="'+line+'" stroke-width=".7"/>'+pair.map((entry,col)=>entry?'<text data-plan-date="'+entry.date+'" data-weekday="'+entry.weekday+'" x="'+(col*500+22)+'" y="'+(y+30)+'" fill="'+(entry.holiday||entry.weekday===0?sunday:entry.weekday===6?saturday:ink)+'" font-size="'+(23*dateScale)+'" font-weight="700">'+entry.day+'<tspan font-size="'+(16*dateScale)+'"> '+entry.label+'</tspan></text>':'').join('');
+      return '<rect x="0" y="'+y+'" width="1000" height="47" fill="'+(i%2?stripe:'#ffffff')+'"/><path d="M0 '+(y+47)+'H1000" stroke="'+line+'" stroke-width=".7"/>'+pair.map((entry,col)=>entry?'<text data-plan-date="'+entry.date+'" data-weekday="'+entry.weekday+'" x="'+(col*500+22)+'" y="'+(y+30)+'" fill="'+(entry.holiday?sunday:(/^#[0-9a-f]{6}$/i.test(entry.dateInk||"")?entry.dateInk:entry.weekday===0?sunday:entry.weekday===6?saturday:ink))+'" font-size="'+(23*dateScale)+'" font-weight="700">'+entry.day+'<tspan font-size="'+(16*dateScale)+'"> '+entry.label+'</tspan></text>':'').join('');
     }).join('');
     return '<svg class="shared-daily-plan" style="font-family:'+escapeText(String(style.fontFamily||'inherit').replace(/[;{}]/g,''))+'" data-memo-layout="daily-plan" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 1000 900" preserveAspectRatio="none" role="img" aria-label="'+model.year+'년 '+model.month+'월 '+escapeText(model.title)+'"><text x="500" y="48" text-anchor="middle" fill="'+accent+'" font-size="'+(35*titleScale)+'" font-weight="700">'+model.month+'월의</text><text x="500" y="100" text-anchor="middle" fill="'+accent+'" font-size="'+(40*titleScale)+'" font-weight="700">'+escapeText(model.title)+'</text>'+rows+'<path d="M88 136V888 M500 136V888 M588 136V888" stroke="'+line+'" stroke-width=".7"/></svg>';
   }
@@ -116,7 +117,7 @@
           const x=i%7*width,y=40+Math.floor(i/7)*height,day=i-offset+1;
           const key=`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
           return rect(x,y,width,height,'none','#c3cbd0')+(day>=1&&day<=dayCount
-            ? text(x+8,y+19,day,20,color((i%7+weekStart)%7,holidays.has(key))) : '');
+            ? text(x+8,y+19,day,20,(root.ACDLCalendarDomain?.scheduleDateColor(defaults.project,key,holidays.has(key))||color((i%7+weekStart)%7,holidays.has(key)))) : '');
         }).join('');
     }
     return `<svg class="shared-writing-planner" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 1000 600" preserveAspectRatio="none" role="img" aria-label="${month}월 기록표" font-family="system-ui, sans-serif">${content}</svg>`;
@@ -201,7 +202,7 @@
     const count=new Date(Date.UTC(year,month,0)).getUTCDate(),weekStart=(defaults.weekStart||element.weekStart)==='monday'?1:0;
     const offset=(new Date(Date.UTC(year,month-1,1)).getUTCDay()-weekStart+7)%7,weekCount=Math.ceil((offset+count)/7);
     const date=day=>year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
-    const holidays=new Set(defaults.holidayDates||[]),dayColor=day=>holidays.has(date(day))||new Date(Date.UTC(year,month-1,day)).getUTCDay()===0?color('sundayColor','#ba4242'):new Date(Date.UTC(year,month-1,day)).getUTCDay()===6?color('saturdayColor','#3466ad'):p.ink;
+    const holidays=new Set(defaults.holidayDates||[]),dayColor=day=>root.ACDLCalendarDomain?.scheduleDateColor(defaults.project,date(day),holidays.has(date(day)))||(holidays.has(date(day))||new Date(Date.UTC(year,month-1,day)).getUTCDay()===0?color('sundayColor','#ba4242'):new Date(Date.UTC(year,month-1,day)).getUTCDay()===6?color('saturdayColor','#3466ad'):p.ink);
     const events=(defaults.events||[]).filter(ev=>ev&&/^\d{4}-\d{2}-\d{2}$/.test(ev.startDate||''));
     const onDay=day=>events.filter(ev=>ev.startDate<=date(day)&&(ev.endDate||ev.startDate)>=date(day));
     const rowLines=bound(style.plannerLines,3,0,12),top=element.hideTitle?0:45;

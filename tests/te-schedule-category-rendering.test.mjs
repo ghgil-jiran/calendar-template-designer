@@ -38,3 +38,34 @@ test('poster resolver uses the same category values and JSON roundtrip preserves
  assert.equal(JSON.stringify(project),before);
  assert.deepEqual(mini.resolvePosterMonths(annual,element,JSON.parse(before)),mini.resolvePosterMonths(annual,element,project));
 });
+
+test('date ink is independently resolved by category priority and preserves old data and holiday behavior',()=>{
+ const p={template:{resources:{eventCategories:[{id:'school',color:'#445566',priority:30},{id:'closure',color:'#008899',dateColor:'#d92d20',priority:90},{id:'other',color:'#123456',dateColor:'#662299',priority:80},{id:'fake',dateColor:'red',priority:100},{id:'holiday-custom',calendarDisplay:'holiday',dateColor:'#005500',priority:100}]}},book:{events:[{id:'a',category:'closure',startDate:'2027-03-05',endDate:'2027-03-08',periodDisplay:{excludeSaturday:true,excludeSunday:true}},{id:'b',category:'other',startDate:'2027-03-05'},{id:'c',category:'fake',startDate:'2027-03-05'},{id:'d',category:'holiday-custom',startDate:'2027-03-06'},{id:'e',category:'closure',reference:true,startDate:'2027-03-09'},{id:'f',category:'school',startDate:'2027-03-10'}]}};
+ const before=JSON.stringify(p);
+ assert.equal(d.scheduleDateColor(p,'2027-03-05'), '#d92d20');
+ assert.equal(d.scheduleDateColor(p,'2027-03-06'), '#d92d20');
+ assert.equal(d.scheduleDateColor(p,'2027-03-05',true),undefined);
+ assert.equal(d.scheduleDateColor(p,'2027-03-09'),undefined);
+ assert.equal(d.scheduleDateColor(p,'2027-03-10'),undefined);
+ assert.equal(d.assignCalendarScheduleColors(p.book.events,p.template.resources.eventCategories)[0].color,'#008899');
+ assert.equal(JSON.stringify(p),before);
+ assert.equal(d.scheduleDateColor(JSON.parse(before),'2027-03-08'),'#d92d20');
+ p.template.resources.eventCategories[2].priority=95;
+ assert.equal(d.scheduleDateColor(p,'2027-03-05'),'#662299');
+ delete p.template.resources.eventCategories[2].dateColor;
+ assert.equal(d.scheduleDateColor(p,'2027-03-05'),'#d92d20');
+});
+
+test('date color affects only the date in shared annotations and mini/annual renderers',async()=>{
+ await import('../apps/designer-studio/shared-screen-calendar-annotations.js');
+ const p={settings:{year:2027,startMonth:3,calendarData:{}},template:{resources:{eventCategories:[{id:'closure',color:'#446688',dateColor:'#b00011',priority:90}]}},book:{events:[{id:'a',title:'자율휴업일',category:'closure',startDate:'2027-03-05'}]}};
+ const anno=globalThis.ACDLSharedCalendarAnnotations;
+ const render=holiday=>anno.render({day:5,weekday:5,isHoliday:holiday,dateInk:d.scheduleDateColor(p,'2027-03-05',holiday),refs:{solarTerms:[{name:'절기'}]},style:{layout:'basic-1',fontSize:6}});
+ assert.match(render(false),/class="day ann-date" style="color:#b00011!important">5/);
+ assert.doesNotMatch(render(false),/color:#b00011[^>]*>절기/);
+ assert.doesNotMatch(render(true),/#b00011/);
+ const model=mini.resolveAnnualCalendar({baseYear:2027,startMonth:3,monthCount:1},{calendarYear:2027},{year:2027});
+ assert.match(mini.renderAnnualCalendarMarkup(model,{}, {project:p}),/data-date="2027-03-05" style="color:#b00011">5/);
+ const html=mini.renderMiniCalendarMarkup({...model.months[0],showAdjacentMonths:true,showWeekdayHeader:true},{project:p});
+ assert.match(html,/color:#b00011!important">5<\/span>/);
+});

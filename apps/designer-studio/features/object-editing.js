@@ -175,12 +175,12 @@ function renderWidgetContent(view,p){
   return window.ACDLPageCompositionRuntime.renderMonthDateStripMarkup(strip,view.style?.background===false)
  }
  if(view.type==="memo"){
-  if(view.memoLayout==="monthly-scheduler")return window.ACDLSharedMemo.renderMonthlyScheduler(view,p,{year:project.settings.year,weekStart:project.settings.weekStart,holidayDates:window.ACDLSharedMemo.projectHolidayDates(project),events:(project.book.events||[]).filter(ev=>!window.ACDLSharedMiniCalendar.isPromotedHolidayEvent(project,ev))});
+  if(view.memoLayout==="monthly-scheduler")return window.ACDLSharedMemo.renderMonthlyScheduler(view,p,{project,year:project.settings.year,weekStart:project.settings.weekStart,holidayDates:window.ACDLSharedMemo.projectHolidayDates(project),events:(project.book.events||[]).filter(ev=>!window.ACDLSharedMiniCalendar.isPromotedHolidayEvent(project,ev))});
   if(view.memoLayout==="yearly-grid"&&view.style?.structuredPlanner)return window.ACDLSharedMemo.renderStructuredYearlyPlan(view,{year:project.settings.year,startMonth:project.settings.startMonth});
   if(view.themeMemo&&window.ACDLDeskAcademicShadowRenderer)return window.ACDLDeskAcademicShadowRenderer.renderObject(view);
-  if(["month-writing-grid","habit-tracker"].includes(view.memoLayout))return window.ACDLSharedMemo.renderMonthlyWriting(view,p,{year:project.settings.year,weekStart:project.settings.weekStart,holidayDates:window.ACDLSharedMemo.projectHolidayDates(project)});
+  if(["month-writing-grid","habit-tracker"].includes(view.memoLayout))return window.ACDLSharedMemo.renderMonthlyWriting(view,p,{project,year:project.settings.year,weekStart:project.settings.weekStart,holidayDates:window.ACDLSharedMemo.projectHolidayDates(project)});
   if(["weekly-columns","striped-checklist","split-notes"].includes(view.memoLayout))return window.ACDLSharedMemo.renderWritingPlanner(view);
-  if(view.memoLayout==="daily-plan")return window.ACDLSharedMemo.renderDailyPlan(window.ACDLSharedMemo.resolveDailyPlan(view,p,{year:project.settings.year,startMonth:project.settings.startMonth,holidayDates:window.ACDLSharedMemo.projectHolidayDates(project)}),view.style);
+  if(view.memoLayout==="daily-plan")return window.ACDLSharedMemo.renderDailyPlan(window.ACDLSharedMemo.resolveDailyPlan(view,p,{project,year:project.settings.year,startMonth:project.settings.startMonth,holidayDates:window.ACDLSharedMemo.projectHolidayDates(project)}),view.style);
   if(view.hideTitle)return window.ACDLPageObjectModel.renderPlanLines(view);
   const memoModel=window.ACDLPageCompositionRuntime.resolveMemoLayout({...view,baseYear:view.baseYear||project.settings.year}),layout=memoModel.layout,title=view.hideTitle?"":v21Escape(memoModel.title);
   if(layout==="yearly-grid")return window.ACDLSharedMemo.renderYearlyPlan(memoModel);
@@ -1090,16 +1090,17 @@ function renderPage({deferDeskSchedule=false,preserveArtwork=false}={}){
     const vacationLabel=vacation.labels.length?`<div class="calendar-reference calendar-vacation-label" style="white-space:normal;overflow-wrap:anywhere">${vacation.labels.map(escapeAttr).join('<br>')}</div>`:'';
     const hideAdjacent=day.month!==p.calendarMonth&&(englishNumberGrid||project.template.masters.calendar.showAdjacentMonths===false);
     const refs=calendarReferenceForDate(day.date),holiday=refs.holidays.some(item=>item.isHoliday!==false)||(project.settings.calendarData?.includeHolidays!==false&&publicHolidayDates.has(day.date));
+    const dateInk=window.ACDLCalendarDomain.scheduleDateColor(project,day.date,holiday);
     const annotations=window.ACDLSharedCalendarAnnotations,annotationStyle=project.template.masters.calendar.calendarLayout?.annotations;
     if(annotations?.normalize(annotationStyle)){
      if(hideAdjacent)return `<div class="day-block" data-date="${day.date}"></div>`;
      const appearance=project.template.masters.calendar.calendarLayout?.gridAppearance||{},annotationHiddenCount=Number(hiddenScheduleByDate[day.date]||0);
-     return `<div class="day-block ${holiday?"public-holiday":""}" data-date="${day.date}" style="${vacationFill}font-family:${escapeAttr(project.template.resources?.fontTheme?.calendar||project.template.resources?.fontTheme?.body||'Arial')}">${annotations.render({day:day.day,weekday:day.dow,isHoliday:Boolean(holiday),refs,style:annotationStyle,referenceColors:project.template.masters.calendar.calendarLayout?.referenceColors,colors:{color:appearance.dateColor,saturdayColor:appearance.saturdayColor,holidayColor:appearance.holidayColor||appearance.sundayColor}})}${vacationLabel}${annotationHiddenCount>0?`<span class="calendar-overflow-count" title="표시 공간을 넘은 일정">+${annotationHiddenCount}</span>`:""}</div>`;
+     return `<div class="day-block ${holiday?"public-holiday":""}" data-date="${day.date}" style="${vacationFill}font-family:${escapeAttr(project.template.resources?.fontTheme?.calendar||project.template.resources?.fontTheme?.body||'Arial')}">${annotations.render({day:day.day,weekday:day.dow,isHoliday:Boolean(holiday),dateInk,refs,style:annotationStyle,referenceColors:project.template.masters.calendar.calendarLayout?.referenceColors,colors:{color:appearance.dateColor,saturdayColor:appearance.saturdayColor,holidayColor:appearance.holidayColor||appearance.sundayColor}})}${vacationLabel}${annotationHiddenCount>0?`<span class="calendar-overflow-count" title="표시 공간을 넘은 일정">+${annotationHiddenCount}</span>`:""}</div>`;
     }
     const appearance=project.template.masters.calendar.calendarLayout?.gridAppearance||{},referenceContext={weekday:day.dow,isHoliday:Boolean(holiday),referenceColors:project.template.masters.calendar.calendarLayout?.referenceColors,colors:{color:appearance.dateColor,saturdayColor:appearance.saturdayColor,holidayColor:appearance.holidayColor||appearance.sundayColor}};
     const auxiliary=annotations.renderLegacy(refs,referenceContext,['lunars','solarTerms']);
     const special=annotations.renderLegacy(refs,referenceContext,['holidays','anniversaries']);
-    let part=`<div class="day-block ${extra?"compact-extra":""} ${holiday?"public-holiday":""}" data-date="${day.date}"${vacationFill?` style="${vacationFill}"`:""}><div class="day-head-row"><div class="day">${hideAdjacent?"":day.day}</div>`;
+    let part=`<div class="day-block ${extra?"compact-extra":""} ${holiday?"public-holiday":""}" data-date="${day.date}"${vacationFill?` style="${vacationFill}"`:""}><div class="day-head-row"><div class="day"${dateInk&&!hideAdjacent?` style="color:${dateInk}!important"`:""}>${hideAdjacent?"":day.day}</div>`;
     if(!hideAdjacent&&auxiliary)part+=`<span class="calendar-reference auxiliary" style="color:${annotations.context(referenceContext).tone}">${auxiliary}</span>`;
     part+="</div>";
     if(!hideAdjacent&&special)part+=`<span class="calendar-reference special" style="color:${annotations.context(referenceContext).tone}">${special}</span>`;

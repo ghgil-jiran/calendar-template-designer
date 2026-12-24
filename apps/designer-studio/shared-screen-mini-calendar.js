@@ -220,8 +220,14 @@
       return name === item.name ? item : {...item, name};
     });
   }
-  function miniDateLabel(cell, holidays, separator) {
-    if (!cell.extra) return String(cell.day);
+  function miniDateLabel(cell, holidays, separator, project) {
+    const dateInk = day => root.ACDLCalendarDomain?.scheduleDateColor(project,day.date,holidays.has(day.date));
+    const override = day => {const ink=dateInk(day);return ink?'<span style="color:'+ink+'!important">'+day.day+'</span>':String(day.day);};
+    if (!cell.extra) return override(cell);
+    if (dateInk(cell)||dateInk(cell.extra)) {
+      const label = day => holidays.has(day.date)?'<span class="mini-holiday-date">'+day.day+'</span>':override(day);
+      return label(cell)+separator+label(cell.extra);
+    }
     const first = holidays.has(cell.date), second = holidays.has(cell.extra.date);
     if (first === second) return cell.day + separator + cell.extra.day;
     const label = (day, holiday) => '<span class="' + (holiday ? 'mini-holiday-date' : '') + '">' + day + '</span>';
@@ -246,8 +252,8 @@
       const holiday = holidays.has(cell.date) && (!cell.extra || holidays.has(cell.extra.date));
       const classes = [adjacent && !cell.extra ? "adj" : "", cell.weekday === 0 ? "sun" : "", cell.weekday === 6 ? "sat" : "", holiday ? "holiday" : ""].filter(Boolean).join(" ");
       const label = adjacent && !model.showAdjacentMonths
-        ? cell.extra ? miniDateLabel(cell.extra, holidays, " · ") : ""
-        : miniDateLabel(cell, holidays, " · ");
+        ? cell.extra ? miniDateLabel(cell.extra, holidays, " · ", options.project) : ""
+        : miniDateLabel(cell, holidays, " · ", options.project);
       const tone = adjacent && !model.showAdjacentMonths && cell.extra && holidays.has(cell.extra.date) ? classes + " holiday" : classes;
       inner += `<span class="${tone}">${label}</span>`;
     });
@@ -264,7 +270,7 @@
         const current = cell.month === model.month;
         const holiday = holidays.has(cell.date) && (!cell.extra || holidays.has(cell.extra.date));
         const tone = !current && !cell.extra ? "adj" : holiday || (!current && holidays.has(cell.extra?.date)) || cell.weekday === 0 ? "sun-mini" : cell.weekday === 6 ? "sat-mini" : "";
-        const label = current ? miniDateLabel(cell, holidays, "/") : cell.extra?.day ?? "";
+        const label = current ? miniDateLabel(cell, holidays, "/", project) : cell.extra ? miniDateLabel(cell.extra,holidays,"/",project) : "";
         html += `<span class="${tone}${cell.extra ? " merged" : ""}">${label}</span>`;
       });
       html += "</div>";
@@ -423,7 +429,7 @@
         const refs=cell.events.filter(e=>e.reference||e.category==='holiday'),normal=cell.events.filter(e=>!e.reference&&e.category!=='holiday'),primary=refs.filter(e=>['holidays','anniversaries'].includes(e.referenceKind||'holidays')),secondary=refs.filter(e=>!primary.includes(e));
         const side=layout==='basic-1'?secondary:layout==='basic-2'?primary:layout==='beside'?refs:[],bottom=layout==='basic-1'?primary:layout==='basic-2'?secondary:layout==='below'?refs:[];
         const block=list=>list.length?'<span style="min-width:0;font-weight:400;font-size:'+unit(referenceSize)+';line-height:1.2;overflow-wrap:anywhere">'+list.map(e=>'<span data-reference-kind="'+(e.referenceKind||'holidays')+'" style="color:'+referenceTone(e)+'">'+text(e)+'</span>').join(' · ')+'</span>':'';
-        return '<div style="display:flex;align-items:flex-start;gap:'+unit(2)+';color:'+tone(cell)+'"><b style="flex:none;font-size:'+unit(dateSize)+';font-weight:700;line-height:1.15">'+cell.day+'</b>'+block(side)+'</div>'+block(bottom)+normal.map(e=>'<div style="font-size:'+unit(eventSize)+';line-height:1.2;overflow-wrap:anywhere;color:'+referenceTone(e)+'">'+text(e)+'</div>').join('');
+        return '<div style="display:flex;align-items:flex-start;gap:'+unit(2)+';color:'+tone(cell)+'"><b style="flex:none;font-size:'+unit(dateSize)+';font-weight:700;line-height:1.15;'+(root.ACDLCalendarDomain?.scheduleDateColor(project,cell.date,holidayDates.has(cell.date))?'color:'+root.ACDLCalendarDomain.scheduleDateColor(project,cell.date,holidayDates.has(cell.date)):'')+'">'+cell.day+'</b>'+block(side)+'</div>'+block(bottom)+normal.map(e=>'<div style="font-size:'+unit(eventSize)+';line-height:1.2;overflow-wrap:anywhere;color:'+referenceTone(e)+'">'+text(e)+'</div>').join('');
       };
       const days=month.days.map((cell,i)=>{const lanes=month.ranges.filter(e=>e.row===Math.floor(i/7)).reduce((n,e)=>Math.max(n,e.lane+1),0);return '<div data-poster-date="'+cell.date+'" style="grid-column:'+(i%7+1)+';grid-row:'+(Math.floor(i/7)+1)+';min-width:0;min-height:0;border-top:1px solid '+accent+';'+(element.posterGridStyle==='boxed'?'border-right:1px solid '+accent+';':'')+'padding:'+unit(2)+' '+unit(1)+' '+unit(2+lanes*(eventSize*1.4+2))+';box-sizing:border-box;overflow:visible">'+(cell.month===month.month?dayMarkup(cell):'')+'</div>'}).join('');
       const ranges=month.ranges.map(e=>'<div data-poster-range="'+escapeText(e.id||e.title)+'" style="grid-column:'+(e.start+1)+' / span '+(e.end-e.start+1)+';grid-row:'+(e.row+1)+';align-self:end;z-index:2;margin-bottom:'+unit(e.lane*(eventSize*1.4+2))+';background:'+e.color+'33;border-bottom:2px solid '+e.color+';color:#17202e;text-align:center;font-size:'+unit(eventSize)+';line-height:1.1;overflow-wrap:anywhere">'+text(e)+'</div>').join('');
@@ -441,7 +447,7 @@
     const dateColor=hex(style.dateColor,"#293878"),sunday=hex(style.sunday,"#ef3340"),saturday=hex(style.saturday,"#4777bd");
     const day=(cell,mm)=>{
       if(element.showAdjacentMonths===false&&cell.month!==mm.month)return '<span></span>';
-      const adjacent=cell.month!==mm.month,holiday=holidayDates.has(cell.date),color=holiday?sunday:adjacent?"#aeb5c2":cell.weekday===0?sunday:cell.weekday===6?saturday:dateColor;
+      const adjacent=cell.month!==mm.month,holiday=holidayDates.has(cell.date),color=holiday?sunday:root.ACDLCalendarDomain?.scheduleDateColor(context.project,cell.date,holiday)||(adjacent?"#aeb5c2":cell.weekday===0?sunday:cell.weekday===6?saturday:dateColor);
       return '<span data-date="'+cell.date+'" style="'+dayFont+'color:'+color+'">'+cell.day+'</span>';
     };
     const open=annual.layout==='open-grid',renderMonth=mm=>{

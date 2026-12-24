@@ -206,6 +206,23 @@
     };
   }
 
+  // Date ink is independent of schedule bars, reference labels and period exclusions.
+  // A holiday's own renderer always has precedence; equal priorities keep input order.
+  function scheduleDateColor(project, date, isHoliday = false) {
+    if (isHoliday || !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return undefined;
+    const categories = project?.template?.resources?.eventCategories || [];
+    let best, priority = -Infinity;
+    for (const event of project?.book?.events || []) {
+      if (!event?.startDate || event.startDate > date || (event.endDate || event.startDate) < date ||
+          event.category === 'holiday' || event.reference || event.referenceKind) continue;
+      const category = categories.find(item => item?.id === event.category);
+      if (!category || category.calendarDisplay === 'holiday' || !/^#[0-9a-f]{6}$/i.test(category.dateColor || '')) continue;
+      const rank = Number.isFinite(Number(category.priority)) && category.priority != null ? Number(category.priority) : schedulePriority(event);
+      if (rank > priority) { best = category.dateColor; priority = rank; }
+    }
+    return best;
+  }
+
   function schedulePriority(event) {
     const priority = Number(event?.priority);
     return Number.isFinite(priority) ? priority : 0;
@@ -336,6 +353,7 @@
     SCHEDULE_DISPLAY_CONTRACT,
     assignCalendarScheduleColors,
     scheduleCategoryPresentation,
+    scheduleDateColor,
     schedulePriority
   });
 })(typeof window !== 'undefined' ? window : globalThis);

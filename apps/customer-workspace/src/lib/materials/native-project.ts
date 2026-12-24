@@ -2,11 +2,15 @@ import {templateCalendarDisplay,resolveCalendarDisplay} from './calendar-display
 import {schoolInformationFields,normalizeSchoolVisibility} from '../api/school-visibility.ts';
 import '../../../../designer-studio/shared-page-object-model.js';
 import '../../../../designer-studio/persistence-project.js';
-import type {SchoolField, SchoolInput, ScheduleEvent, PhotoSlot, PhotoAssignment} from '@/lib/api/contracts';
+import type {SchoolField, SchoolInput, ScheduleEvent, ScheduleCategory, PhotoSlot, PhotoAssignment} from '@/lib/api/contracts';
 // The native authoring document stays opaque except for fields needed by input binding.
 // Unknown object properties are always preserved by structuredClone.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type NativeProject = Record<string, any>;
+export function scheduleCategoriesForProject(project?:NativeProject|null):ScheduleCategory[]{
+ const categories=project?.template?.resources?.eventCategories;
+ return Array.isArray(categories)?categories.filter((c:ScheduleCategory)=>c&&typeof c.id==='string'&&typeof c.name==='string'):[];
+}
 export function schedulePublicHolidays(project?:NativeProject|null){
  const years=Object.values(project?.book?.calendarReference?.years||{}) as {public_holiday?:{items?:{date:string;name:string;isHoliday?:boolean}[]}}[];
  return years.flatMap(year=>year.public_holiday?.items||[]);
@@ -94,7 +98,19 @@ export function applyMaterials(source:NativeProject,fields:SchoolField[],school:
  project.settings.calendarData={...project.settings.calendarData,...resolveCalendarDisplay(templateCalendarDisplay(source),school.calendarDisplay)};
  if(school.omitEmptyContacts){for(const field of fields.filter(f=>f.binding?.match(/^school\.contacts\.\d+\.phone$/))){const row=project.book.school.contacts?.[Number(field.binding!.split('.')[2])];if(row&&!row.phone)row.value='';}const contacts=project.book.school?.contacts||[];if(!contacts.some((r:NativeProject)=>r.phone||r.value))project.book.school.phone='';if(!contacts.some((r:NativeProject)=>r.fax))project.book.school.fax='';if(!contacts.some((r:NativeProject)=>r.phone||r.value||r.fax)&&!project.book.school.phone&&!project.book.school.fax)for(const e of all)if(e.bindingEnabled!==false&&e.binding==='school.contacts')e.visible=false;}
  if(school.hidden.some(key=>fields.find(f=>f.key===key)?.binding?.startsWith('school.contacts.'))){const contacts=project.book.school.contacts||[];if(!contacts.some((r:NativeProject)=>r.phone||r.value||r.fax))for(const e of all)if(e.bindingEnabled!==false&&e.binding==='school.contacts')e.visible=false;if(!contacts.some((r:NativeProject)=>r.phone||r.value))project.book.school.phone='';if(!contacts.some((r:NativeProject)=>r.fax))project.book.school.fax='';}
- project.book.events=[...(project.book.events||[]).filter((e:NativeProject)=>e.source!=='user'&&(bindingVersion<5||e.source!=='user-import')),...events.map(e=>({...e,category:'school',source:'user'}))];
+ const categories=scheduleCategoriesForProject(project);
+ const overrides=school.scheduleCategoryDateColors;
+ if(overrides&&categories.length){
+  project.template.resources.eventCategories=categories.map(c=>{
+   if(c.id==='holiday'||c.calendarDisplay==='holiday'||!Object.prototype.hasOwnProperty.call(overrides,c.id))return c;
+   const ink=overrides[c.id],next={...c};
+   if(ink===null)delete next.dateColor;
+   else if(/^#[0-9a-f]{6}$/i.test(ink))next.dateColor=ink;
+   return next;
+  });
+ }
+ const categoryIds=new Set(categories.map(c=>c.id));
+ project.book.events=[...(project.book.events||[]).filter((e:NativeProject)=>e.source!=='user'&&(bindingVersion<5||e.source!=='user-import')),...events.map(e=>({...e,category:e.category&&categoryIds.has(e.category)?e.category:'school',source:'user'}))];
  const slots=photoSlotsForProject(source);
  for(const [slotId,a] of Object.entries(assignments)){const slot=slots.find(s=>s.id===slotId);if(!slot)throw Error('교체할 수 없는 사진 영역입니다.');if(slot.scope==='school'&&slot.binding){setAt(project,slot.binding,{...(getAt(project,slot.binding) as object||{}),image:a.url,src:a.url,assetId:a.photoId});continue;}const list=slot.scope==='master'?project.template.masterElements[slot.masterId!]:project.book.elementsByPage[slot.pageId],e=list.find((item:NativeProject)=>item.id===slot.elementId);if(!e)throw Error('사진 영역을 찾을 수 없습니다.');
   if(slot.binding?.startsWith('school.profile.')){setAt(project,slot.binding,{...(getAt(project,slot.binding) as object||{}),image:a.url,assetId:a.photoId});for(const linked of all){if(linked.bindingEnabled===false||imageBinding(linked)!==slot.binding)continue;if(linked.type==='image')linked.src=a.url;else if(linked.type==='image-frame')linked.image={...linked.image,src:a.url,scale:1,offsetX:0,offsetY:0};}}

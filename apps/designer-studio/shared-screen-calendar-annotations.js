@@ -58,7 +58,7 @@
  }
  function renderEntries(list,ctx,separator=' · '){return list.map(item=>'<span data-reference-kind="'+item.kind+'" style="color:'+(item.koreanLabelOnly?ctx.referenceInk:ctx.colorFor(item.kind))+'">'+escape(item.name)+'</span>').join(separator);}
  function renderLegacy(refs,options={},kinds=['holidays','anniversaries']){const all=entries(refs),list=kinds.flatMap(kind=>all.filter(item=>item.kind===kind));return renderEntries(list,context(options),kinds.includes('lunars')?' / ':' · ');}
- function render({day,weekday=0,isHoliday=false,refs={},style,colors={},referenceColors}){
+ function render({day,weekday=0,isHoliday=false,dateInk,refs={},style,colors={},referenceColors}){
   const config=normalize(style);if(!config)return '';
   const data=entries(refs),ctx=context({weekday,isHoliday,style,colors,referenceColors});
   const primary=data.filter(item=>['holidays','anniversaries'].includes(item.kind)),secondary=data.filter(item=>['solarTerms','lunars'].includes(item.kind));
@@ -68,7 +68,7 @@
   if(config.layout==='below')bottom=[...primary,...secondary];
   if(config.layout==='beside')side=[...primary,...secondary];
   const block=(list,where)=>list.length?'<div class="calendar-annotation-text ann-'+where+'">'+renderEntries(list,ctx)+'</div>':'';
-  return '<div class="calendar-annotations-day ann-'+config.layout+'" data-ann-base="'+config.fontSize+'" style="--ann-size:'+config.fontSize+'pt;--ann-color:'+ctx.tone+';--ann-right:'+config.rightInsetMm+'mm"><div class="ann-heading"><span class="day ann-date">'+escape(day)+'</span>'+block(side,'side')+'</div>'+block(bottom,'bottom')+'</div>';
+  return '<div class="calendar-annotations-day ann-'+config.layout+'" data-ann-base="'+config.fontSize+'" style="--ann-size:'+config.fontSize+'pt;--ann-color:'+ctx.tone+';--ann-right:'+config.rightInsetMm+'mm"><div class="ann-heading"><span class="day ann-date"'+(!isHoliday&&/^#[0-9a-f]{6}$/i.test(dateInk||'')?' style="color:'+dateInk+'!important"':'')+'>'+escape(day)+'</span>'+block(side,'side')+'</div>'+block(bottom,'bottom')+'</div>';
  }
  const css='.calendar-annotations-day{box-sizing:border-box;width:100%;padding-right:var(--ann-right,1.2mm);min-width:0;font-family:inherit;line-height:1.2}.calendar-annotations-day .ann-heading{display:flex;align-items:center;gap:.7mm;min-width:0}.calendar-annotations-day .ann-date{flex:none;align-self:flex-start}.calendar-annotations-day .calendar-annotation-text{font-family:inherit;font-size:var(--ann-size,6pt)!important;font-weight:400;line-height:1.2;letter-spacing:normal;color:var(--ann-color);white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;word-break:normal;-webkit-line-clamp:unset!important;line-clamp:unset!important}.calendar-annotations-day .ann-side{flex:1;min-width:0}.calendar-annotations-day .ann-bottom{margin-top:.5mm}.calendar-annotations-day .ann-warning{color:#b54708;font:9px sans-serif;display:block}.calendar-annotations-day[data-ann-overflow="true"]{outline:1px dashed #d97706}@media print{.calendar-annotations-day .ann-warning{display:none!important}.calendar-annotations-day[data-ann-overflow="true"]{outline:none!important}}';
  function fit(scope,{avoidEvents=true}={}){
@@ -92,3 +92,4 @@
  install();
  root.ACDLSharedCalendarAnnotations=Object.freeze({version:'1.1.0',labels,normalize,normalizeColors,normalizeProject,lunarItemsForDate,items,entries,context,renderLegacy,render,fit,css});
 })(globalThis);
+

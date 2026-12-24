@@ -29,7 +29,7 @@
       cells: Array.from({ length: count }, (_, index) => {
         const day = index + 1;
         const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-        const date=year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0");return { day, weekday, weekdayLabel: "SMTWTFS"[weekday],...(holidays.has(date)?{isHoliday:true}:{}) };
+        const date=year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0");const dateInk=root.ACDLCalendarDomain?.scheduleDateColor(defaults.project,date,holidays.has(date));return { day, weekday, weekdayLabel: "SMTWTFS"[weekday],...(holidays.has(date)?{isHoliday:true}:{}),...(dateInk?{dateInk}:{}) };
       })
     };
   }
@@ -74,11 +74,13 @@
   }
   function renderMonthDateStripMarkup(strip, transparent = false) {
     if (!strip || !Array.isArray(strip.cells)) return "";
+    const ink=cell=>!cell.isHoliday&&/^#[0-9a-f]{6}$/i.test(cell.dateInk||"")?"color:"+cell.dateInk+"!important;":"";
+    const inkAttr=cell=>ink(cell)?' style="'+ink(cell)+'"':"";
     if (strip.dateRows) {
       const rows=strip.dateRows===2?[strip.cells.slice(0,16),strip.cells.slice(16)]:[strip.cells];
       return `<div class="month-date-strip" style="display:grid;grid-template-columns:1fr;grid-template-rows:repeat(${rows.length},minmax(0,1fr));container-type:size;background:${transparent?'transparent':'white'}">${rows.map(row=>
         `<div style="display:grid;grid-template-columns:repeat(${row.length},minmax(0,1fr))">${row.map(cell=>
-          `<span class="month-date-cell${cell.weekday===0||cell.isHoliday?' sun':cell.weekday===6?' sat':''}" style="grid-template-rows:${strip.showWeekday&&strip.showDate?'1fr 1fr':'1fr'}">${strip.showWeekday?`<span class="dow">${escapeMonthStripText(cell.weekdayLabel)}</span>`:''}${strip.showDate?`<span class="date" style="font-size:min(2cqw,40cqh)">${cell.day}</span>`:''}</span>`).join('')}</div>`).join('')}</div>`;
+          `<span class="month-date-cell${cell.weekday===0||cell.isHoliday?' sun':cell.weekday===6?' sat':''}" style="grid-template-rows:${strip.showWeekday&&strip.showDate?'1fr 1fr':'1fr'}">${strip.showWeekday?`<span class="dow">${escapeMonthStripText(cell.weekdayLabel)}</span>`:''}${strip.showDate?`<span class="date" style="font-size:min(2cqw,40cqh);${ink(cell)}">${cell.day}</span>`:''}</span>`).join('')}</div>`).join('')}</div>`;
     }
     if(["editorial-inline","editorial-two-row","editorial-large-month"].includes(strip.stripStyle)){
       const names=["JANUARY","FEBRUARY","MARCH","APRIL","MAY","JUNE","JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"];
@@ -87,8 +89,8 @@
       const twoRow=strip.stripStyle==="editorial-two-row"||largeMonth;
       const dates=strip.cells.map(cell=>{
         const kind=cell.weekday===0||cell.isHoliday?' sun':cell.weekday===6?' sat':'';
-        if(!twoRow)return '<span class="strip-inline-date'+kind+'">'+(strip.showDate?escapeMonthStripText(cell.day):'')+'</span>';
-        return '<span class="strip-inline-date'+kind+'" style="grid-template-rows:repeat('+(Number(strip.showWeekday)+Number(strip.showDate)||1)+',minmax(0,1fr))">'+(strip.showWeekday?'<span class="strip-weekday">'+escapeMonthStripText(cell.weekdayLabel)+'</span>':'')+(strip.showDate?'<span class="strip-day">'+escapeMonthStripText(cell.day)+'</span>':'')+'</span>';
+        if(!twoRow)return '<span class="strip-inline-date'+kind+'"'+inkAttr(cell)+'>'+(strip.showDate?escapeMonthStripText(cell.day):'')+'</span>';
+        return '<span class="strip-inline-date'+kind+'" style="grid-template-rows:repeat('+(Number(strip.showWeekday)+Number(strip.showDate)||1)+',minmax(0,1fr))">'+(strip.showWeekday?'<span class="strip-weekday">'+escapeMonthStripText(cell.weekdayLabel)+'</span>':'')+(strip.showDate?'<span class="strip-day"'+inkAttr(cell)+'>'+escapeMonthStripText(cell.day)+'</span>':'')+'</span>';
       }).join('');
       return '<div class="month-date-strip editorial-inline'+(twoRow?' editorial-two-row'+(!transparent?' strip-rules':''):'')+(largeMonth?' editorial-large-month':'')+'" style="--date-count:'+strip.cells.length+(transparent?';background:transparent':'')+'">'+title+'<div class="strip-inline-dates">'+dates+'</div></div>';
     }
@@ -96,7 +98,7 @@
       const kind = cell.weekday === 0 || cell.isHoliday ? " sun" : cell.weekday === 6 ? " sat" : "";
       return '<div class="month-date-cell' + kind + '">' +
         (strip.showWeekday ? '<span class="dow">' + escapeMonthStripText(cell.weekdayLabel) + '</span>' : "") +
-        (strip.showDate ? '<span class="date">' + escapeMonthStripText(cell.day) + '</span>' : "") + '</div>';
+        (strip.showDate ? '<span class="date"'+inkAttr(cell)+'>' + escapeMonthStripText(cell.day) + '</span>' : "") + '</div>';
     }).join("");
     return '<div class="month-date-strip" style="--date-count:' + strip.cells.length +
       (transparent ? ';background:transparent;border-color:transparent' : "") + '">' + cells + '</div>';
