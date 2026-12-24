@@ -17,7 +17,7 @@ function fixture({length=30,width=100,base=13.6,height=18.5}={}){
  return {bar,label};
 }
 test('fits a short label without altering base or bar geometry',()=>{const {bar,label}=fixture({length:5});fitDeskBarLabel(bar,1.6);assert.equal(fitDeskTwoLineLabel(bar,1.6,60),false);assert.equal(label.style.fontSize,'');assert.equal(bar.style.height,'18.5px');});
-test('a label fitting at the existing 6.7pt minimum remains one line',()=>{const {bar,label}=fixture({length:16,width:100});fitDeskBarLabel(bar,1.6);assert.ok(label.scrollWidth<=label.clientWidth);assert.equal(fitDeskTwoLineLabel(bar,1.6,60),false);assert.equal(bar.style.height,'18.5px');});
+test('a label fitting at 6.7pt still remains one line',()=>{const {bar,label}=fixture({length:16,width:100});fitDeskBarLabel(bar,1.6);assert.ok(label.scrollWidth<=label.clientWidth);assert.equal(fitDeskTwoLineLabel(bar,1.6,60),false);assert.equal(bar.style.height,'18.5px');});
 test('overflow after minimum font wraps only the affected bar at largest two-line fit',()=>{const {bar,label}=fixture({length:24,width:100});fitDeskBarLabel(bar,1.6);assert.ok(label.scrollWidth>label.clientWidth);assert.equal(fitDeskTwoLineLabel(bar,1.6,60),true);assert.equal(bar.dataset.deskLabelLines,'2');assert.equal(label.style.fontSize,'13.6px');assert.ok(label.scrollHeight<=2*parseFloat(label.style.lineHeight));assert.equal(parseFloat(bar.style.top)+parseFloat(bar.style.height),88.5);});
 test('insufficient space preserves existing font and ellipsis, no date or neighbour overlap',()=>{const {bar,label}=fixture({length:24});fitDeskBarLabel(bar,1.6);const prior=label.style.cssText;assert.equal(fitDeskTwoLineLabel(bar,1.6,18.5),false);assert.equal(label.style.cssText,prior);assert.equal(bar.style.height,'18.5px');assert.equal(bar.style.top,'70px');});
 test('too much text for two lines retains one-line fallback rather than clipping three rows',()=>{const {bar,label}=fixture({length:80,width:70});fitDeskBarLabel(bar,1.6);const prior=label.style.cssText;assert.equal(fitDeskTwoLineLabel(bar,1.6,80),false);assert.equal(label.style.cssText,prior);});
@@ -87,4 +87,22 @@ test('November priority puts the long category in upper lane; it wraps without m
  assert.equal(parseFloat(long.bar.style.top)+parseFloat(long.bar.style.height),68.5);
  assert.equal(short.bar.style.top,'70px');assert.equal(short.bar.style.height,'18.5px');
  assert.equal(neighbor.bar.style.top,'50px');
+});
+
+test('November 24: one-line fit at 5.9pt is preferred to two lines without changing other bars',()=>{
+ const {bar,label}=fixture({base:13.6});
+ label.textContent='2학년 과정평가형 산업기사(~11.30)';
+ const neighbor=fixture({length:5});
+ Object.defineProperty(label,'scrollWidth',{get(){return Math.ceil((parseFloat(label.style.fontSize)||13.6)*100/(5.95*1.6));}});
+ assert.equal(fitDeskBarLabel(bar,1.6,13.6),true);
+ assert.ok(Math.abs(parseFloat(label.style.fontSize)/1.6-5.9)<1e-8);
+ assert.equal(fitDeskTwoLineLabel(bar,1.6,60,13.6),false);
+ assert.equal(bar.style.height,'18.5px');
+ assert.equal(neighbor.label.style.fontSize,'');
+ assert.equal(neighbor.bar.style.height,'18.5px');
+});
+test('one-line fitting never goes below 5.9pt when base is larger',()=>{
+ const {bar,label}=fixture({length:100});
+ assert.equal(fitDeskBarLabel(bar,1.6,13.6),false);
+ assert.ok(Math.abs(parseFloat(label.style.fontSize)/1.6-5.9)<1e-8);
 });

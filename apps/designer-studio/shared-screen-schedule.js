@@ -248,7 +248,7 @@
   function deskLabelCandidates(base,pxPerPt){
     const sizes=[base],point=base/pxPerPt;
     for(let pt=Math.ceil(point*2)/2-.5;pt>7;pt-=.5)sizes.push(pt*pxPerPt);
-    for(const pt of [7,6.9,6.8,6.7])if(pt<point-1e-6)sizes.push(pt*pxPerPt);
+    for(let tenth=70;tenth>=59;tenth--){const pt=tenth/10;if(pt<point-1e-6)sizes.push(pt*pxPerPt);}
     return sizes;
   }
 
