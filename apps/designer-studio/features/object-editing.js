@@ -1410,7 +1410,7 @@ function renderInspector(){
    </div></div>
   </div>
   <label>초과 일정<select id="rangeOverflowStyle"><option value="count" ${rs.overflowStyle!=="hide"?"selected":""}>+N개 표시</option><option value="hide" ${rs.overflowStyle==="hide"?"selected":""}>숨김</option></select></label>
-  <p class="hint">날짜 칸의 여유 공간에 맞춰 표시합니다. 일정이 숨겨지면 글자 크기와 높이를 줄여 보세요.</p>
+  <p class="hint">자동 조절 시 겹치는 일정의 전체 문구를 우선하고 글자 크기, 줄 수, 막대 높이를 함께 맞춥니다.</p>
   <button id="applyRangeEventStyle" class="action">일정 표시 설정 저장</button>
  </div>`;
  if(p.role.includes('cover-front'))design+=`<div class="section"><label>표지 제목 크기<input id="coverTitleSize" type="number" min="20" max="50" value="${project.template.masters.cover.titleSize}"></label><button id="applyCoverMaster" class="action">표지 Master 설정 저장</button></div>`;
@@ -1897,3 +1897,4 @@ function openPageBackgroundEditor(){
  };
  refresh();readDimensions();dialog.showModal();
 }
+

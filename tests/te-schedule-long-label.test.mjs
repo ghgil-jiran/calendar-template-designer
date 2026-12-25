@@ -196,12 +196,12 @@ test('three crowded labels at 5.3pt fit a two-plus-two-plus-one-line allocation'
  for(const {bar,label} of items){assert.equal(bar.dataset.deskLabelFit,'complete');assert.ok(parseFloat(label.style.fontSize)>=5.3*pxPerPt-1e-8);}
  assert.ok(items.every(x=>parseFloat(x.bar.style.height)<20));
 });
-test('single line down to 5.3pt is preferred and four lines precede final ellipsis',()=>{
+test('a larger two-line fit wins over a tiny one-line fit when space permits; four lines precede ellipsis',()=>{
  const a=rowBar({length:20,width:100});
  Object.defineProperty(a.label,'scrollWidth',{get(){return a.label.style.whiteSpace==='normal'?100:Math.ceil(parseFloat(a.label.style.fontSize)*100/(5.35*1.6));}});
  assert.equal(fitDeskAdaptiveLabels([a.bar],0,100,1.5,1.6,13.6,{minPt:5.3,lineLimit:4}),true);
- assert.equal(a.bar.dataset.deskLabelLines,undefined);
- assert.equal(parseFloat(a.label.style.fontSize),5.3*1.6);
+ assert.equal(a.bar.dataset.deskLabelLines,'2');
+ assert.equal(parseFloat(a.label.style.fontSize),13.6);
  const b=rowBar({length:70,width:100});
  assert.equal(fitDeskAdaptiveLabels([b.bar],0,100,1.5,1.6,13.6,{minPt:5.3,lineLimit:4}),true);
  assert.equal(b.bar.dataset.deskLabelFit,'complete');
@@ -232,4 +232,41 @@ test('after every full fit fails, final ellipsis uses the remaining lines and ke
  assert.equal(a.bar.dataset.deskLabelLines,'4');
  assert.equal(a.label.style.webkitLineClamp,'4');
  assert.equal(a.label.textContent,full);
+});
+
+test('cell optimizer uses extra lines to keep two long labels at the original font size',()=>{
+ const items=[rowBar({lane:0,length:17,width:100,base:13.6}),rowBar({lane:1,length:19,width:100,base:13.6})];
+ assert.equal(fitDeskAdaptiveLabels(items.map(x=>x.bar),0,75,1.5,1.6,13.6,{minPt:5.3,lineLimit:4}),true);
+ for(const {bar,label} of items){assert.equal(bar.dataset.deskLabelFit,'complete');assert.equal(parseFloat(label.style.fontSize),13.6);assert.equal(bar.dataset.deskLabelLines,'2');}
+});
+
+test('three equally long labels share the font and decorative padding instead of favoring first lane',()=>{
+ const items=[0,1,2].map(lane=>rowBar({lane,length:24,width:100,base:13.6}));
+ const options={minPt:5.3,lineLimit:4};
+ assert.equal(fitDeskAdaptiveLabels(items.map(x=>x.bar),0,67,1.5,1.6,13.6,options),true);
+ const sizes=items.map(x=>Math.round(parseFloat(x.label.style.fontSize)/1.6*10)/10);
+ for(const {bar} of items)assert.equal(bar.dataset.deskLabelFit,'complete');
+ assert.ok(Math.min(...sizes)>5.3);
+ assert.ok(Math.max(...sizes)-Math.min(...sizes)<=.4);
+ const reversed=[0,1,2].map(lane=>rowBar({lane,length:24,width:100,base:13.6}));
+ fitDeskAdaptiveLabels(reversed.map(x=>x.bar).reverse(),0,67,1.5,1.6,13.6,options);
+ assert.deepEqual(reversed.map(x=>parseFloat(x.label.style.fontSize)),items.map(x=>parseFloat(x.label.style.fontSize)));
+});
+
+test('when full coverage is impossible, allocate a second visible line before enlarging complete neighbors',()=>{
+ const items=[rowBar({lane:0,length:25,width:100}),rowBar({lane:1,length:25,width:100}),rowBar({lane:2,length:110,width:100})];
+ assert.equal(fitDeskAdaptiveLabels(items.map(x=>x.bar),0,64,1.5,1.6,13.6,{minPt:5.3,lineLimit:4}),true);
+ assert.equal(items[0].bar.dataset.deskLabelFit,'complete');
+ assert.equal(items[1].bar.dataset.deskLabelFit,'complete');
+ assert.equal(items[2].bar.dataset.deskLabelFit,'truncated');
+ assert.ok(Number(items[2].bar.dataset.deskLabelLines)>=2);
+});
+
+test('long connected date chain maintains complete text and independent column geometry',()=>{
+ const items=Array.from({length:7},(_,i)=>rowBar({lane:i%2,start:i,end:Math.min(6,i+1),length:30,width:200,base:13.6}));
+ const lone=rowBar({lane:0,start:8,length:5,base:13.6});
+ assert.equal(fitDeskAdaptiveLabels([...items.map(x=>x.bar),lone.bar],0,53,1.5,1.6,13.6,{minPt:5.3,lineLimit:4}),true);
+ for(const {bar,label} of items){assert.equal(bar.dataset.deskLabelFit,'complete');assert.ok(parseFloat(label.style.fontSize)/1.6>=5.3-1e-8);}
+ assert.equal(parseFloat(lone.label.style.fontSize),13.6);
+ assert.equal(lone.bar.style.height,'18.5px');
 });

@@ -388,37 +388,34 @@
       lineLimit:Math.max(1,Math.min(4,Math.trunc(Number(style.labelMaxLines)||4)))};
   }
 
-  // A row is a dependency graph: only bars sharing a date constrain each other.
-  // Allocate from the bottom upwards, always reserving all already-visible bars.
-  // This supports one-day and multi-day labels without moving unrelated columns.
+  // Only bars which share physical date blocks constrain each other. A
+  // multi-day segment joins all of its overlapping date groups.
+  function deskBarsOverlap(a,b,bounds){
+    const x=bounds?.get(a),y=bounds?.get(b);
+    if(x?.dates&&y?.dates&&!x.dates.some(date=>y.dates.includes(date)))return false;
+    return Number(a.dataset.deskStart)<=Number(b.dataset.deskEnd)&&Number(a.dataset.deskEnd)>=Number(b.dataset.deskStart);
+  }
+  function deskBarOrder(a,b){return Number(a.dataset.deskLane)-Number(b.dataset.deskLane);}
   function packDeskAdaptiveBars(bars,top,bottom,gap,heights,bounds,onFailure){
-    const ordered=[...bars].sort((a,b)=>Number(a.dataset.deskLane)-Number(b.dataset.deskLane));
-    const placed=new Map();
+    const ordered=[...bars].sort(deskBarOrder),placed=new Map();
     for(const bar of ordered){
-      const start=Number(bar.dataset.deskStart),end=Number(bar.dataset.deskEnd);
       const area=bounds?.get(bar);
       let edge=area?.bottom??bottom;
-      for(const [other,position] of placed){
-        const otherArea=bounds?.get(other);
-        const sharedDates=area?.dates&&otherArea?.dates
-          ?area.dates.some(date=>otherArea.dates.includes(date)):true;
-        if(sharedDates&&start<=Number(other.dataset.deskEnd)&&end>=Number(other.dataset.deskStart))
-          edge=Math.min(edge,position.top-gap);
-      }
-      const height=heights.get(bar);
-      const y=edge-height;
-      if(y<(area?.top??top)-0.0001){onFailure?.(bar);return null;}
+      for(const [other,position] of placed)if(deskBarsOverlap(bar,other,bounds))edge=Math.min(edge,position.top-gap);
+      const height=heights.get(bar),y=edge-height;
+      if(y<(area?.top??top)-1e-8){onFailure?.(bar);return null;}
       placed.set(bar,{top:y,height});
     }
     return placed;
   }
 
-  // Measure all feasible complete layouts before allocating vertical space.
-  // Compact line spacing and padding are local to the rendered bar; no saved
-  // font or bar-height setting is modified.
+  // Measure the full text at every allowed font and line spacing. Even if a
+  // small single-line fit exists, a larger two-line fit can be more legible.
+  // Partial candidates are measured only at the minimum size, and can be
+  // selected only when a complete solution for all events is impossible.
   function deskAdaptiveCandidates(bar,pxPerPt,baseFontPx,options,originalHeight){
     const label=bar.querySelector('span');
-    if(!label?.textContent)return [{required:Math.min(originalHeight,Math.ceil(options.minPt*pxPerPt*1.05)+2),lines:0,complete:true,blank:true}];
+    if(!label?.textContent)return [{required:Math.min(originalHeight,Math.ceil(options.minPt*pxPerPt*1.05)+2),lines:0,complete:true,blank:true,shown:1}];
     const base=baseFontPx>0?baseFontPx:parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize);
     const sizes=deskLabelCandidates(base,pxPerPt,options.minPt),fits=[];
     const original=label.style.cssText;
@@ -428,95 +425,164 @@
       if(deskLabelFitsWidth(label)){
         for(const compact of [false,true]){
           const lineHeight=Math.ceil(size*(compact?1.05:1.14)*10)/10;
-          fits.push({size,lineHeight,lines:1,required:lineHeight+2,complete:true,compact});
+          fits.push({size,lineHeight,lines:1,required:lineHeight+2,complete:true,compact,shown:1});
         }
       }
     }
-    // One line is preferred whenever possible. Otherwise measure wrapping
-    // using the actual glyph widths and line boxes, not character counts.
-    if(!fits.length&&options.lineLimit>1){
-      Object.assign(label.style,{whiteSpace:'normal',overflowWrap:'anywhere'});
-      for(const size of sizes){
-        label.style.fontSize=size+'px';
-        for(const compact of [false,true]){
-          const lineHeight=Math.ceil(size*(compact?1.05:1.14)*10)/10;
-          label.style.lineHeight=lineHeight+'px';
-          const lines=Math.max(1,Math.ceil((label.scrollHeight-.5)/lineHeight));
-          if(lines>=2&&lines<=options.lineLimit&&label.scrollHeight<=Math.ceil(lines*lineHeight)&&deskLabelFitsWidth(label))
-            fits.push({size,lineHeight,lines,required:lines*lineHeight+(compact?2:4),complete:true,compact});
-        }
+    const minSize=sizes.at(-1);
+    let minLines=Infinity;
+    Object.assign(label.style,{whiteSpace:'normal',overflowWrap:'anywhere'});
+    for(const size of sizes){
+      label.style.fontSize=size+'px';
+      for(const compact of [false,true]){
+        const lineHeight=Math.ceil(size*(compact?1.05:1.14)*10)/10;
+        label.style.lineHeight=lineHeight+'px';
+        const lines=Math.max(1,Math.ceil((label.scrollHeight-.5)/lineHeight));
+        const widthFits=deskLabelFitsWidth(label);
+        if(size===minSize&&compact&&widthFits)minLines=lines;
+        if(lines>=2&&lines<=options.lineLimit&&label.scrollHeight<=Math.ceil(lines*lineHeight)&&widthFits)
+          fits.push({size,lineHeight,lines,required:lines*lineHeight+(compact?2:4),complete:true,compact,shown:1});
       }
+    }
+    // Approximate visible coverage from measured line boxes. Keep original
+    // text in the DOM and let the final renderer apply the last-line ellipsis.
+    const lineHeight=Math.ceil(minSize*1.05*10)/10;
+    if(!fits.some(f=>f.lines===1)){
+      for(let lines=1;lines<=options.lineLimit&&lines<minLines;lines++)
+        fits.push({size:minSize,lineHeight,lines,required:lines*lineHeight+2,complete:false,compact:true,shown:Number.isFinite(minLines)?lines/minLines:0});
     }
     label.style.cssText=original;
-    const size=sizes.at(-1),lineHeight=Math.ceil(size*1.05*10)/10;
-    // This is used only if every full layout is impossible for the row.
-    const fallback={size,lineHeight,lines:1,required:Math.min(originalHeight,lineHeight+2),complete:false,compact:true};
-    return fits.length?fits:[fallback];
+    return fits.length?fits:[{size:minSize,lineHeight,lines:1,required:lineHeight+2,complete:false,compact:true,shown:0}];
+  }
+
+  // Remove options that cost at least as much height while improving none of
+  // the objectives. Keep distinct normal/compact line-height tradeoffs.
+  function deskParetoCandidates(list){
+    const dominates=(a,b)=>a.required<=b.required+1e-8&&Number(a.complete)>=Number(b.complete)&&
+      a.shown>=b.shown&&(a.size||0)>=(b.size||0)&&a.lines<=b.lines&&Number(!!a.compact)<=Number(!!b.compact)&&
+      (a.required<b.required-1e-8||Number(a.complete)>Number(b.complete)||a.shown>b.shown||
+       (a.size||0)>(b.size||0)||a.lines<b.lines||Number(!!a.compact)<Number(!!b.compact));
+    return list.filter(b=>!list.some(a=>a!==b&&dominates(a,b)));
+  }
+  function deskFitScore(fits){
+    const labels=fits.filter(f=>!f.blank),full=labels.filter(f=>f.complete);
+    const fontSizes=full.map(f=>f.size),min=fontSizes.length?Math.min(...fontSizes):0,max=fontSizes.length?Math.max(...fontSizes):0;
+    return [full.length,labels.reduce((sum,f)=>sum+(f.complete?0:f.shown),0),min,
+      fontSizes.reduce((sum,size)=>sum+size,0),-(max-min),-labels.reduce((sum,f)=>sum+f.lines,0),
+      -labels.filter(f=>f.compact).length,-fits.reduce((sum,f)=>sum+f.required,0)];
+  }
+  function deskCompareScore(a,b){
+    for(let i=0;i<a.length;i++)if(Math.abs(a[i]-b[i])>1e-7)return a[i]-b[i];
+    return 0;
+  }
+  function deskAdaptiveGroups(bars,bounds){
+    const remaining=new Set(bars),groups=[];
+    while(remaining.size){
+      const first=remaining.values().next().value,group=[first];remaining.delete(first);
+      for(let i=0;i<group.length;i++)for(const bar of remaining)if(deskBarsOverlap(group[i],bar,bounds)){group.push(bar);remaining.delete(bar);}
+      groups.push(group.sort(deskBarOrder));
+    }
+    return groups;
+  }
+
+  // Solve each connected date component, not individual bars. Narrow cases
+  // (1–3 labels) are exhaustive after Pareto pruning; larger components use
+  // a deterministic node budget, starting with a guaranteed feasible minimum
+  // layout. Thus the search never loses a possible all-complete solution.
+  function deskOptimizeGroup(group,lists,top,bottom,gap,bounds,onFailure){
+    const n=group.length,minimum=list=>[...list].sort((a,b)=>a.required-b.required||deskCompareScore(deskFitScore([b]),deskFitScore([a])))[0];
+    const fullLists=group.map(bar=>lists.get(bar).filter(f=>f.complete));
+    const pack=fits=>packDeskAdaptiveBars(group,top,bottom,gap,new Map(group.map((bar,i)=>[bar,fits[i].required])),bounds);
+    const allFull=fullLists.every(list=>list.length)&&pack(fullLists.map(minimum));
+    let eligible=allFull?fullLists:group.map(bar=>lists.get(bar));
+    // Maximize the weakest font exactly whenever every label can be shown.
+    // Feasibility is monotone: the smallest-height candidate at a given font
+    // floor cannot be beaten geometrically by a larger candidate. This also
+    // guarantees balanced type even in long multi-date dependency chains.
+    if(allFull){
+      const levels=[...new Set(fullLists.flatMap(list=>list.filter(f=>!f.blank).map(f=>f.size)))].sort((a,b)=>a-b);
+      const atFloor=floor=>fullLists.map(list=>list.filter(f=>f.blank||f.size>=floor-1e-8));
+      let low=0,high=levels.length-1;
+      while(low<=high){
+        const mid=(low+high)>>1,trial=atFloor(levels[mid]);
+        if(trial.every(list=>list.length)&&pack(trial.map(minimum))){eligible=trial;low=mid+1;}else high=mid-1;
+      }
+    }
+    const choices=eligible.map(list=>[...list].sort((a,b)=>deskCompareScore(deskFitScore([b]),deskFitScore([a]))));
+    let best=choices.map(minimum);
+    if(!packDeskAdaptiveBars(group,top,bottom,gap,new Map(group.map((bar,i)=>[bar,best[i].required])),bounds,onFailure))return null;
+    let bestScore=deskFitScore(best),visits=0;
+    const limit=n<=3?Infinity:20000,selected=[],placed=new Map();
+    // Suffix upper bound on complete labels; never prune a possible better
+    // coverage solution. Minimum feasible future heights prune geometric dead ends.
+    const remainingFull=new Array(n+1).fill(0);
+    const suffix=Array.from({length:n+1},()=>({sum:0,min:Infinity,lines:0,compact:0,height:0}));
+    for(let i=n-1;i>=0;i--){
+      const list=choices[i],after=suffix[i+1],label=list.some(f=>!f.blank),largest=Math.max(...list.map(f=>f.size||0));
+      remainingFull[i]=remainingFull[i+1]+Number(list.some(f=>f.complete&&!f.blank));
+      suffix[i]={sum:after.sum+largest,min:label?Math.min(after.min,largest):after.min,
+        lines:after.lines+Math.min(...list.map(f=>f.lines)),
+        compact:after.compact+Math.min(...list.map(f=>Number(!!f.compact))),
+        height:after.height+Math.min(...list.map(f=>f.required))};
+    }
+    const place=(bar,fit,positions)=>{
+      const area=bounds?.get(bar);let edge=area?.bottom??bottom;
+      for(const [other,position] of positions)if(deskBarsOverlap(bar,other,bounds))edge=Math.min(edge,position.top-gap);
+      const y=edge-fit.required;
+      return y>=(area?.top??top)-1e-8?{top:y,height:fit.required}:null;
+    };
+    const smallest=choices.map(minimum);
+    const canFinish=i=>{
+      const trial=new Map(placed);
+      for(let j=i;j<n;j++){const pos=place(group[j],smallest[j],trial);if(!pos)return false;trial.set(group[j],pos);}
+      return true;
+    };
+    function search(i,complete){
+      if(++visits>limit||complete+remainingFull[i]<bestScore[0])return;
+      if(allFull&&i<n){
+        const now=deskFitScore(selected),rest=suffix[i],floor=Math.min(complete?now[2]:Infinity,rest.min);
+        const upper=[complete+remainingFull[i],0,Number.isFinite(floor)?floor:0,now[3]+rest.sum,
+          now[4],now[5]-rest.lines,now[6]-rest.compact,now[7]-rest.height];
+        if(deskCompareScore(upper,bestScore)<=0)return;
+      }
+      if(i===n){const score=deskFitScore(selected);if(deskCompareScore(score,bestScore)>0){bestScore=score;best=selected.slice();}return;}
+      const bar=group[i];
+      for(const fit of choices[i]){
+        if(visits>=limit)break;
+        const pos=place(bar,fit,placed);if(!pos)continue;
+        selected.push(fit);placed.set(bar,pos);
+        if(canFinish(i+1))search(i+1,complete+Number(fit.complete&&!fit.blank));
+        selected.pop();placed.delete(bar);
+      }
+    }
+    search(0,0);
+    return best;
   }
 
   function fitDeskAdaptiveLabels(bars,top,bottom,gap,pxPerPt,baseFontPx,options,bounds,onFailure){
     if(!bars.length)return true;
     const original=new Map(bars.map(bar=>[bar,parseFloat(bar.style.height)||bar.offsetHeight]));
-    const candidates=new Map(bars.map(bar=>[bar,deskAdaptiveCandidates(bar,pxPerPt,baseFontPx,options,original.get(bar))]));
+    const candidates=new Map(bars.map(bar=>[bar,deskParetoCandidates(deskAdaptiveCandidates(bar,pxPerPt,baseFontPx,options,original.get(bar)))]));
     const chosen=new Map(),heights=new Map();
-    const set=(bar,fit)=>{chosen.set(bar,fit);heights.set(bar,fit.required);};
-    const pack=report=>packDeskAdaptiveBars(bars,top,bottom,gap,heights,bounds,report);
-    const preference=(a,b)=>Number(b.complete)-Number(a.complete)||a.lines-b.lines||(b.size||0)-(a.size||0)||Number(a.compact)-Number(b.compact)||b.required-a.required;
-    // First reserve the minimum height of EVERY complete label, including
-    // short labels and multi-day ranges. Then spend remaining space on type
-    // size, normal line spacing and the configured bar height.
-    for(const bar of bars){
-      const list=candidates.get(bar);
-      set(bar,[...list].sort((a,b)=>a.required-b.required||preference(a,b))[0]);
-    }
-    if(!pack()){
-      // When physical space is truly insufficient, retain short complete
-      // labels and try each remaining complete label individually.
-      for(const bar of bars){
-        const fit=chosen.get(bar);
-        if(!fit.blank&&fit.lines>1){
-          const size=deskLabelCandidates(baseFontPx||parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize),pxPerPt,options.minPt).at(-1);
-          const lineHeight=Math.ceil(size*1.05*10)/10;
-          set(bar,{size,lineHeight,lines:1,required:Math.min(original.get(bar),lineHeight+2),complete:false,compact:true});
-        }
+    for(const group of deskAdaptiveGroups(bars,bounds)){
+      const fits=deskOptimizeGroup(group,candidates,top,bottom,gap,bounds,onFailure);
+      if(!fits)return false;
+      group.forEach((bar,i)=>{chosen.set(bar,fits[i]);heights.set(bar,fits[i].required);});
+      // Restore the original decorative height evenly, only after typography
+      // and coverage are settled. Binary search a common padding fraction,
+      // rather than giving the first bar all the unused room.
+      const padding=group.map((bar,i)=>Math.max(0,original.get(bar)-fits[i].required));
+      const setPadding=fraction=>group.forEach((bar,i)=>heights.set(bar,fits[i].required+padding[i]*fraction));
+      const fitsPadding=fraction=>{setPadding(fraction);return !!packDeskAdaptiveBars(group,top,bottom,gap,heights,bounds);};
+      if(!fitsPadding(1)){
+        let low=0,high=1;
+        for(let i=0;i<16;i++){const mid=(low+high)/2;if(fitsPadding(mid))low=mid;else high=mid;}
+        setPadding(low);
       }
     }
-    if(!pack(onFailure))return false;
-    // Upgrade full text before spending space on appearance; never replace
-    // a complete label with a truncated candidate to make another larger.
-    for(const bar of bars){
-      const previous=chosen.get(bar);
-      if(previous.complete)continue;
-      for(const fit of [...candidates.get(bar)].filter(f=>f.complete).sort((a,b)=>a.required-b.required||preference(a,b))){
-        set(bar,fit);if(pack())break;set(bar,previous);
-      }
-    }
-    for(const bar of bars){
-      const previous=chosen.get(bar);
-      const variants=previous.complete?candidates.get(bar).filter(f=>f.complete):[previous];
-      const choices=[...variants].sort(preference);
-      for(const fit of choices){set(bar,fit);if(pack())break;set(bar,previous);}
-    }
-    // All feasible complete layouts have been allocated. For unavoidable
-    // truncation, show as many lines as still fit without sacrificing another
-    // complete label. Ellipsis is applied only after this final allocation.
-    for(const bar of bars){
-      const previous=chosen.get(bar);
-      if(previous.complete)continue;
-      for(let lines=options.lineLimit;lines>=2;lines--){
-        set(bar,{...previous,lines,required:lines*previous.lineHeight+2});
-        if(pack())break;
-        set(bar,previous);
-      }
-    }
-    // Only restore extra visual padding after every full label has received
-    // its best feasible typography.
-    for(const bar of bars){
-      const fit=chosen.get(bar);
-      set(bar,{...fit,required:Math.max(original.get(bar),fit.required)});
-      if(!pack())set(bar,fit);
-    }
-    for(const [bar,p] of pack()){
+    const packed=packDeskAdaptiveBars(bars,top,bottom,gap,heights,bounds,onFailure);
+    if(!packed)return false;
+    for(const [bar,p] of packed){
       const fit=chosen.get(bar),label=bar.querySelector('span');
       bar.style.top=p.top+'px';bar.style.height=p.height+'px';
       if(!label?.textContent||fit.blank)continue;
