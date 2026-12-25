@@ -140,11 +140,25 @@
   const decode=value=>{if(Array.isArray(value))return value.map(decode);if(value&&typeof value==='object'){if(Object.hasOwn(value,'$acdlRecoveryString')){const id=value.$acdlRecoveryString;if(Object.keys(value).length!==1||!Number.isInteger(id)||id<0||id>=strings.length)throw Error('복구 파일 이미지 참조가 잘못되었습니다.');return strings[id]}return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,decode(v)]))}return value};
   const project=decode(header.document);if(project.format!=='acdl-project'||!project.book||!project.settings)throw Error('올바른 달력 복구 파일이 아닙니다.');return project;
  }
+ // Recovery is always a new independent draft: never send the original
+ // library identity or publishing state back to the save endpoint.
+ function createRecoveryDraft(source){
+  const draft=copyData(source);const template=draft.template||={};
+  const originalId=template.remoteId||template.id||null;
+  const originalVersion=Number(template.remoteVersionNumber)||null;
+  const originalName=template.metadata?.name||'달력';
+  template.id=null;delete template.remoteId;delete template.remoteStableKey;delete template.remoteVersionNumber;
+  delete template.publishing;delete template.savedPagePreviews;
+  template.recoverySource={templateId:originalId,version:originalVersion};
+  template.librarySource='local';template.libraryScope='custom';
+  template.metadata={...(template.metadata||{}),name:'복구 검증용 · '+originalName,state:'draft',isStandard:false};
+  return draft;
+ }
  function createRecoveryRecord(project,selectedPageId,options={}){
   const compact=typeof options.compact==="function"?options.compact:value=>value;
   const now=typeof options.now==="function"?options.now:()=>new Date();
   return {id:"latest",project:compact(project),selectedPageId:selectedPageId||null,updatedAt:now().toISOString()}
  }
- root.ACDLPersistenceProject=Object.freeze({serialize,deserialize,clone,hash,copyData,writeRecoveryFile,readRecoveryFile,createRecoveryRecord})
+ root.ACDLPersistenceProject=Object.freeze({serialize,deserialize,clone,hash,copyData,writeRecoveryFile,readRecoveryFile,createRecoveryDraft,createRecoveryRecord})
 })(typeof window!=="undefined"?window:globalThis);
 
