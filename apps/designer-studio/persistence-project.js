@@ -87,16 +87,64 @@
  }
  function effectiveAdditions(project,page){if(preset(project)!=='individual'){const allowed=eligiblePage(project,page);return {image:allowed,text:allowed}}return Object.fromEntries(ADDITIONS.map(key=>[key,typeof page?.userEditing?.additions?.[key]==='boolean'?page.userEditing.additions[key]:project?.template?.userEditing?.additions?.[key]===true]))}
  root.ACDLUserEditingPolicy=Object.freeze({schemaVersion:POLICY_SCHEMA,actions:Object.freeze(ACTIONS),isImage,managedImage,normalizeElement,normalizeProject:normalizeUserEditing,preset,userLinked,userPhoto,eligiblePage,effectivePermissions,effectiveAdditions});
- function normalizedCopy(project){const copy=JSON.parse(JSON.stringify(project));root.ACDLPageObjectModel?.normalizeProject(copy);root.ACDLSharedCalendarAnnotations?.normalizeProject(copy);return normalizeUserEditing(copy)}
+ // Copy JSON-compatible containers without materializing one enormous string.
+ // Image strings are immutable and may safely share their existing storage.
+ function copyData(value,ancestors=new Set(),key=''){
+  if(value&&typeof value.toJSON==='function')value=value.toJSON(key);
+  if(value===null||typeof value==='string'||typeof value==='boolean')return value;
+  if(typeof value==='number')return Number.isFinite(value)?value:null;
+  if(typeof value==='bigint')throw new TypeError('BigInt is not JSON-compatible');
+  if(typeof value!=='object')return undefined;
+  if(ancestors.has(value))throw new TypeError('Circular project data');
+  ancestors.add(value);
+  let result;
+  if(Array.isArray(value))result=Array.from(value,(item,index)=>copyData(item,ancestors,String(index))??null);
+  else result=Object.fromEntries(Object.keys(value).flatMap(k=>{const v=copyData(value[k],ancestors,k);return v===undefined?[]:[[k,v]]}));
+  ancestors.delete(value);return result;
+ }
+ function normalizedCopy(project){const copy=copyData(project);root.ACDLPageObjectModel?.normalizeProject(copy);root.ACDLSharedCalendarAnnotations?.normalizeProject(copy);return normalizeUserEditing(copy)}
  function serialize(project){return JSON.stringify(normalizedCopy(project))}
  function deserialize(text){const project=JSON.parse(text);root.ACDLPageObjectModel?.normalizeProject(project);root.ACDLSharedCalendarAnnotations?.normalizeProject(project);return normalizeUserEditing(project)}
- function clone(project){return deserialize(serialize(project))}
- function hash(project){return JSON.stringify(normalizedCopy(project),(_key,value)=>typeof value==='string'&&value.startsWith('data:image/')&&value.length>512?`data-image:${value.length}:${value.slice(0,96)}:${value.slice(-96)}`:value)}
+ function clone(project){return normalizedCopy(project)}
+ // Compact the dirty-state fingerprint before JSON serialization. Keep only
+ // the previous call's string fingerprints so removed large photos are released.
+ let stringHashes=new Map();
+ function hash(project){
+  const next=new Map();
+  function fingerprint(value){if(next.has(value))return next.get(value);let result=stringHashes.get(value);if(!result){let a=2166136261,b=0x9e3779b9;for(let i=0;i<value.length;i++){const c=value.charCodeAt(i);a=Math.imul(a^c,16777619);b=(Math.imul(b,31)+c)|0}result=['acdl-large-string',value.length,a>>>0,b>>>0]}next.set(value,result);return result}
+  const result=JSON.stringify(normalizedCopy(project),(_key,value)=>typeof value==='string'&&value.length>512?fingerprint(value):value);stringHashes=next;return result;
+ }
+ async function writeRecoveryFile(project,writable){
+  const strings=[],ids=new Map();
+  const encode=value=>{if(typeof value==='string'&&value.length>262144){if(!ids.has(value)){ids.set(value,strings.length);strings.push(value)}return {$acdlRecoveryString:ids.get(value)}}if(Array.isArray(value))return value.map(encode);if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,encode(v)]));return value};
+  const document=encode(copyData(project));
+  await writable.write(JSON.stringify({format:'acdl-recovery-v1',document,strings:strings.length})+'\n');
+  for(let id=0;id<strings.length;id++)for(let offset=0;offset<strings[id].length;offset+=1048576)await writable.write(JSON.stringify({id,value:strings[id].slice(offset,offset+1048576)})+'\n');
+  await writable.write(JSON.stringify({complete:true})+'\n');
+ }
+ async function readRecoveryFile(file){
+  const reader=file.stream().pipeThrough(new TextDecoderStream()).getReader();
+  let buffer='',header=null,complete=false,lastId=-1;const parts=[];
+  function line(raw){
+   if(!raw.trim())return;
+   const row=JSON.parse(raw);
+   if(!header){if(row.format!=='acdl-recovery-v1'||!Number.isSafeInteger(row.strings)||row.strings<0||!row.document)throw Error('잘못된 복구 파일입니다.');header=row;return}
+   if(complete)throw Error('복구 파일에 추가 데이터가 있습니다.');
+   if(row.complete===true){complete=true;return}
+   if(!Number.isInteger(row.id)||row.id<0||row.id>=header.strings||row.id<lastId||row.id>lastId+1||typeof row.value!=='string'||!row.value.length)throw Error('복구 파일 이미지 데이터가 손상되었습니다.');
+   if(row.id!==lastId){parts.push([]);lastId=row.id}parts[row.id].push(row.value);
+  }
+  try{while(true){const {value,done}=await reader.read();if(done)break;buffer+=value;let index;while((index=buffer.indexOf('\n'))>=0){line(buffer.slice(0,index));buffer=buffer.slice(index+1)}}if(buffer.trim())line(buffer)}finally{reader.releaseLock()}
+  if(!header||!complete||parts.length!==header.strings)throw Error('복구 파일 기록이 완료되지 않았습니다.');
+  const strings=parts.map(chunks=>chunks.join(''));
+  const decode=value=>{if(Array.isArray(value))return value.map(decode);if(value&&typeof value==='object'){if(Object.hasOwn(value,'$acdlRecoveryString')){const id=value.$acdlRecoveryString;if(Object.keys(value).length!==1||!Number.isInteger(id)||id<0||id>=strings.length)throw Error('복구 파일 이미지 참조가 잘못되었습니다.');return strings[id]}return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,decode(v)]))}return value};
+  const project=decode(header.document);if(project.format!=='acdl-project'||!project.book||!project.settings)throw Error('올바른 달력 복구 파일이 아닙니다.');return project;
+ }
  function createRecoveryRecord(project,selectedPageId,options={}){
   const compact=typeof options.compact==="function"?options.compact:value=>value;
   const now=typeof options.now==="function"?options.now:()=>new Date();
   return {id:"latest",project:compact(project),selectedPageId:selectedPageId||null,updatedAt:now().toISOString()}
  }
- root.ACDLPersistenceProject=Object.freeze({serialize,deserialize,clone,hash,createRecoveryRecord})
+ root.ACDLPersistenceProject=Object.freeze({serialize,deserialize,clone,hash,copyData,writeRecoveryFile,readRecoveryFile,createRecoveryRecord})
 })(typeof window!=="undefined"?window:globalThis);
 

@@ -90,7 +90,8 @@
    if(!candidates.includes(a))return true;
    const keys=[a.id,a.src,markerId(a.src)?'acdl-asset://'+markerId(a.src):null].filter(Boolean);
    if(keys.some(k=>protectedIds.has(k)))return true;
-   return assets.some(b=>b!==a&&keys.some(k=>JSON.stringify(b).includes(JSON.stringify(k))));
+   const references=(v,k)=>typeof v==='string'?v===k:v&&typeof v==='object'&&Object.entries(v).some(([name,child])=>name===k||references(child,k));
+   return assets.some(b=>b!==a&&keys.some(k=>references(b,k)));
   });
   resources.assets=kept;return assets.length-kept.length;
  }
@@ -113,7 +114,7 @@
  function assertAIDesignIntegrity(projectData){const integrity=aiDesignIntegrity(projectData);if(integrity.expectsBackgrounds&&(!integrity.resourceCount||!integrity.backgroundCount||integrity.resolvedBackgroundCount!==integrity.backgroundCount))throw Object.assign(new Error('AI 디자인 배경이 완전하지 않아 템플릿을 저장하거나 열 수 없습니다.'),{code:'AI_DESIGN_INCOMPLETE',integrity});return projectData}
  // Local replacement IDs are not portable. Preserve original bytes before any save/export.
  async function prepareImageOriginals(projectData){
-  const copy=structuredClone(projectData),cache=new Map(),missing=[],sources=new Map();
+  const copy=root.ACDLPersistenceProject?.copyData?.(projectData)??structuredClone(projectData),cache=new Map(),missing=[],sources=new Map();
   async function walk(value){
    if(!value||typeof value!=='object')return;
    const localAssetId=typeof value.assetId==='string'&&value.assetId.startsWith('asset-')?value.assetId:
@@ -125,6 +126,7 @@
     if(remoteId){value.assetId=remoteId;}
     else{
     const localId=localAssetId;value.assetId=localId;
+    if(value.originalPreserved===true&&value.src.startsWith('data:image/')&&typeof value.previewSrc==='string')cache.set(localId,Promise.resolve(value.src));
     if(!cache.has(localId))cache.set(localId,(async()=>{
      try{if(!root.ACDLAssetStore?.originalDataUrl)throw Error('Original store unavailable');return await root.ACDLAssetStore.originalDataUrl(localId)}catch(error){return null}
     })());
@@ -140,6 +142,23 @@
   function share(value){if(!value||typeof value!=='object')return;for(const [key,child] of Object.entries(value)){if(typeof child==='string'&&key!=='previewSrc'&&sources.has(child))value[key]=sources.get(child);else if(child&&typeof child==='object')share(child)}}
   share(copy);return copy;
  }
+ async function prepareRecoveryData(projectData){
+  const copy=await prepareImageOriginals(projectData),cache=new Map();
+  async function portable(value){
+   if(typeof value==='string'){
+    value=signedToMarker.get(value)||value;
+    if(value.startsWith('blob:')){
+     if(!cache.has(value))cache.set(value,(async()=>{const response=await root.fetch(value);if(!response.ok)throw Error('복구 이미지 원본을 읽지 못했습니다.');const blob=await response.blob();return new Promise((resolve,reject)=>{const reader=new root.FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob)})})());
+     return cache.get(value);
+    }
+    return value;
+   }
+   if(Array.isArray(value)){const result=[];for(const child of value)result.push(await portable(child));return result}
+   if(value&&typeof value==='object'){const result=[];for(const [key,child] of Object.entries(value))result.push([key,await portable(child)]);return Object.fromEntries(result)}
+   return value;
+  }
+  return portable(copy);
+ }
  async function uploadImage(dataUrl){
   // Each request stays below hosting body limits, including base64 overhead.
   if(dataUrl.length<=2*1024*1024)return request('/api/template-assets',{method:'POST',body:JSON.stringify({dataUrl})});
@@ -151,7 +170,7 @@
  async function prepareProjectData(projectData,{onProgress,concurrency=4,onPreparedSources}={}){
   root.ACDLSharedMiniCalendar?.normalizePosterProject(projectData);
   const performanceApi=root.ACDLTemplateSavePerformance,before=projectData.template?.savedPagePreviews?.fingerprintSchema&&performanceApi?await performanceApi.fingerprints(projectData):null;
-  const canonical=structuredClone(projectData);pruneGeneratedOrphans(canonical);
+  const canonical=root.ACDLPersistenceProject?.copyData?.(projectData)??structuredClone(projectData);pruneGeneratedOrphans(canonical);
   const copy=await prepareImageOriginals(canonical);root.ACDLProjectAssetResolver?.normalize?.(copy);assertAIDesignIntegrity(materializeAIDesignBackgrounds(copy));const images=new Set();visit(copy,value=>{if(value.startsWith('data:image/'))images.add(value)});const replacements=new Map(signedToMarker),uploaded=new Map();
   const pending=[...images],total=pending.length;let completed=0,next=0;onProgress?.({phase:'assets',completed,total});
   const worker=async()=>{while(next<total){const index=next++,dataUrl=pending[index],result=await uploadImage(dataUrl);replacements.set(dataUrl,`acdl-asset://${result.asset.id}`);uploaded.set(result.asset.id,dataUrl);completed+=1;onProgress?.({phase:'assets',completed,total})}};
@@ -164,7 +183,7 @@
  async function hydrateProjectData(projectData,{onProgress,reuseProject,uploadedSources,mode='full',onMetrics}={}){
   const started=clock();
   onProgress?.({phase:'asset-scan',completed:0,total:1});
-  const copy=replace(structuredClone(projectData),signedToMarker),ids=new Set(),legacyUrls=new Map();visit(copy,value=>{const match=value.match(markerPattern);if(match)ids.add(match[1]);else{const path=legacyStoragePath(value);if(path)legacyUrls.set(value,path)}});
+  const copy=replace(root.ACDLPersistenceProject?.copyData?.(projectData)??structuredClone(projectData),signedToMarker),ids=new Set(),legacyUrls=new Map();visit(copy,value=>{const match=value.match(markerPattern);if(match)ids.add(match[1]);else{const path=legacyStoragePath(value);if(path)legacyUrls.set(value,path)}});
   const deferred=mode==='editor'?editorAssetPlan(copy).deferred:new Set();
   if(ids.size||legacyUrls.size)cacheSession();
   const replacements=new Map(),reused=new Map();
@@ -214,7 +233,7 @@
  async function restore(templateId,versionId,saveNote){return request('/api/template-restore',{method:'POST',body:JSON.stringify({templateId,versionId,saveNote})})}
  async function packagePreflight(templateId){return request(`/api/template-package-preflight?templateId=${encodeURIComponent(templateId)}`)}
  async function remove({templateId=null,stableKey,hideCatalog=false}){return request('/api/templates',{method:'DELETE',body:JSON.stringify({templateId,stableKey,hideCatalog})})}
- root.ACDLTemplateRemotePersistence=Object.freeze({isRemote,hasSession:()=>Boolean(accessToken()),accessToken,list,metadata,load,changeState,savePaperCatalog,save,saveDraft,versions,hydrateVersion,restore,packagePreflight,remove,deletedCatalogKeys:()=>[...deletedCatalogKeys],toLibraryRecord:record,materializeAIDesignBackgrounds,aiDesignIntegrity,assertAIDesignIntegrity,prepareImageOriginals,prepareProjectData,hydrateProjectData,editorAssetPlan,pruneGeneratedOrphans,isDeferredSource,bindDeferredImage,hasDeferredSources(value){let found=false;visit(value,src=>{if(isDeferredSource(src))found=true});return found},assetObjectUrl,assetObjectUrls,resolveAssetUrls,legacyStoragePath,canonicalAssetSource:src=>signedToMarker.get(src)||src});
+ root.ACDLTemplateRemotePersistence=Object.freeze({isRemote,hasSession:()=>Boolean(accessToken()),accessToken,list,metadata,load,changeState,savePaperCatalog,save,saveDraft,versions,hydrateVersion,restore,packagePreflight,remove,deletedCatalogKeys:()=>[...deletedCatalogKeys],toLibraryRecord:record,materializeAIDesignBackgrounds,aiDesignIntegrity,assertAIDesignIntegrity,prepareImageOriginals,prepareRecoveryData,prepareProjectData,hydrateProjectData,editorAssetPlan,pruneGeneratedOrphans,isDeferredSource,bindDeferredImage,hasDeferredSources(value){let found=false;visit(value,src=>{if(isDeferredSource(src))found=true});return found},assetObjectUrl,assetObjectUrls,resolveAssetUrls,legacyStoragePath,canonicalAssetSource:src=>signedToMarker.get(src)||src});
 })(window);
 
 
