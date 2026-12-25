@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../apps/designer-studio/shared-page-object-model.js';
+import '../apps/designer-studio/shared-screen-composition.js';
+import '../apps/designer-studio/persistence-project.js';
+import '../apps/designer-studio/editor-session.js';
+const model=globalThis.ACDLPageObjectModel,engine=globalThis.ACDLEditorSession;
+const school=()=>({contacts:[{label:'국제전화',phone:'111'},{label:'전자우편',phone:'mail@example.test'},{label:'인터넷전화',phone:'222'},{label:'팩스',fax:'333'},{label:'홈페이지',phone:'example.test'}]});
+const names=(s,o)=>model.schoolContactItems(s,o).map(i=>i.label);
+test('registered order, including fax, is authoritative without changing source',()=>{
+ const s=school(),before=JSON.stringify(s);
+ assert.deepEqual(names(s),['국제전화','전자우편','인터넷전화','팩스','홈페이지']);
+ assert.deepEqual(names({contacts:[{label:'행정실',phone:'A'},{label:'교무실',phone:'B'}]}),['행정실','교무실']);
+ assert.equal(JSON.stringify(s),before);
+});
+test('stable keys survive reorder, rename, changed values and JSON roundtrip',()=>{
+ const s=school(),rows=model.schoolContactRows(s),keys=model.schoolContactItems(s).map(i=>i.id);
+ const edited={contacts:[{...rows[3],label:'FAX',fax:'444'},rows[0],rows[4],rows[1],rows[2]]};
+ const option={contactSelection:[keys[3],keys[0]]};
+ const restored=JSON.parse(JSON.stringify({school:edited,option}));
+ assert.deepEqual(names(restored.school,restored.option),['FAX','국제전화']);
+ assert.equal(model.schoolContactsText(restored.school,restored.option),'FAX 444 · 국제전화 111');
+ assert.deepEqual(names(restored.school,{contactSelection:[]}),[]);
+ assert.equal(model.renderSchoolContacts(restored.school,{contactSelection:[]}), '');
+ assert.deepEqual(names(restored.school,{contactSelection:null}),['FAX','국제전화','홈페이지','전자우편','인터넷전화']);
+});
+test('separate phone/fax in same row, legacy scalars, safe HTML, and stacked website',()=>{
+ const s={contacts:[{id:'office',label:'교무실',phone:'<x>',fax:'333'}],website:'example.test'};
+ const o={contactLayout:'stacked-website'};
+ const all=model.schoolContactItems(s,o);
+ assert.deepEqual(all.map(i=>i.id),['office:phone','office:fax','school-website:website']);
+ assert.equal(model.schoolContactsText(s,{...o,contactSelection:['office:fax']}),'팩스 333');
+ assert.doesNotMatch(model.renderSchoolContacts(s,o),/<x>/);
+ assert.match(model.renderSchoolContacts(s,o),/&lt;x&gt;/);
+ assert.doesNotMatch(model.renderSchoolContacts(s,{...o,contactSelection:['office:phone']}),/example.test|333/);
+ assert.deepEqual(names({phone:'1',fax:'2'}),['교무실','팩스']);
+ assert.deepEqual(names({contacts:[{label:'교무실',phone:'1'}],fax:'2'}),['교무실','팩스']);
+});
+const obj=id=>({id,type:'text',binding:'school.contacts',role:'school-contacts',x:0,y:0,width:90,height:5,style:{fontSize:10}});
+const project=()=>({format:'acdl-project',productType:{category:'desk',pageSize:{width:260,height:180}},settings:{year:2027,startMonth:3},template:{masters:{calendar:{}},masterElements:{},resources:{}},book:{school:school(),events:[],pageInstances:[{id:'cover',role:'cover-front',masterId:'cover'},{id:'back',role:'back-cover-front',masterId:'back'}],elementsByPage:{cover:[obj('a')],back:[obj('b')]}}});
+test('UE object selection, global order, undo and reopen work on a clone',()=>{
+ const p=project(),before=JSON.stringify(p),keys=model.schoolContactItems(p.book.school).map(i=>i.id),session=engine.create({project:p,capabilities:'school-basic-v2'});
+ const target=session.targets('cover').find(t=>t.elementId==='a');
+ assert.ok(target.rights.content);session.select(target);
+ session.editPhoto({contactSelection:[keys[0],keys[3]]});
+ session.setContactOrder(['legacy-contact-3','legacy-contact-0','legacy-contact-1','legacy-contact-2','legacy-contact-4']);
+ let d=session.getDocument();
+ assert.equal(model.schoolContactsText(d.book.school,d.book.elementsByPage.cover[0]),'팩스 333 · 국제전화 111');
+ assert.equal(model.schoolContactItems(d.book.school,d.book.elementsByPage.back[0]).length,5);
+ assert.equal(JSON.stringify(p),before);
+ const restored=engine.create({project:p,state:JSON.parse(JSON.stringify(session.getState())),capabilities:'school-basic-v2'});
+ assert.deepEqual(restored.getDocument(),d);
+ assert.ok(session.undo());assert.equal(model.schoolContactsText(session.getDocument().book.school,session.getDocument().book.elementsByPage.cover[0]),'국제전화 111 · 팩스 333');
+ assert.ok(session.redo());assert.deepEqual(session.getDocument(),d);
+ restored.select(restored.targets('cover')[0]);restored.editPhoto({contactSelection:[]});
+ d=restored.getDocument();assert.equal(model.schoolContactsText(d.book.school,d.book.elementsByPage.cover[0]),'');assert.equal(model.schoolContactItems(d.book.school,d.book.elementsByPage.back[0]).length,5);
+ assert.throws(()=>engine.validateState({...session.getState(),contactOrder:['x','x']}),/연락처/);
+});

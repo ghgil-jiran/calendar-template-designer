@@ -826,3 +826,6 @@ body:has(.page.poster[data-wall-sample="a"]) #inspector label:has(>input[type="c
 .holiday-category-grid input,.holiday-category-grid select,.holiday-category-grid button{box-sizing:border-box;height:36px;min-width:0}
 .holiday-category-grid input[type=color]:disabled{opacity:.42;cursor:not-allowed}
 @media(max-width:700px){.holiday-category-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}.holiday-category-grid button{justify-self:start}}
+
+/* Connected contact selection uses the existing inspector typography and controls. */
+.contact-row-actions{display:flex;align-items:center;gap:4px}.contact-row-actions .move-contact{min-width:26px;padding:5px 6px}.contact-choice-actions{display:flex;justify-content:flex-end;gap:5px;margin:4px 0}.contact-choice-actions button{font-size:11px;padding:4px 7px}.contact-choice-list{display:grid;gap:4px;border:1px solid #e2e8f0;border-radius:7px;padding:7px}.inspector .contact-choice,.contact-choice{display:flex!important;flex-direction:row;align-items:flex-start;gap:7px;margin:0;padding:3px 0}.contact-choice input[type=checkbox]{width:14px;height:14px;flex:none;margin-top:3px}.contact-choice span{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}.contact-choice small{font-size:11px;color:#64748b;font-weight:400}

@@ -66,7 +66,7 @@ export interface SchoolDataSchema{version:"2.0";fields:SchoolDataFieldDefinition
 export interface SchoolAssetReference{assetId?:string;src?:string;alt?:string;}
 export interface SchoolRichText{plainText:string;document?:unknown;}
 export interface SchoolSymbol{name?:string;description?:string;image?:SchoolAssetReference;}
-export interface SchoolContact{label:string;phone?:string;fax?:string;email?:string;}
+export interface SchoolContact{id?:string;label:string;phone?:string;fax?:string;email?:string;}
 export interface SchoolData{
   name:string;
   nameEn?:string;
@@ -109,7 +109,7 @@ function symbolValue(value:unknown):SchoolSymbol|undefined{
   return name||description||image?{name,description,image}:undefined;
 }
 function contactValues(value:unknown,phone?:unknown,fax?:unknown):SchoolContact[]{
-  if(Array.isArray(value))return value.map(recordValue).map(item=>({label:textValue(item.label)??"연락처",phone:textValue(item.phone),fax:textValue(item.fax),email:textValue(item.email)})).filter(item=>Boolean(item.phone||item.fax||item.email));
+  if(Array.isArray(value))return value.map(recordValue).map(item=>({...(textValue(item.id)?{id:textValue(item.id)}:{}),label:textValue(item.label)??"연락처",phone:textValue(item.phone)??textValue(item.value),fax:textValue(item.fax),email:textValue(item.email)})).filter(item=>Boolean(item.phone||item.fax||item.email));
   const primaryPhone=textValue(phone),primaryFax=textValue(fax);
   return primaryPhone||primaryFax?[{label:"대표",phone:primaryPhone,fax:primaryFax}]:[];
 }

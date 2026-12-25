@@ -184,30 +184,53 @@
   return '<div class="widget-memo editable-plan-lines" style="border:0;border-radius:0;background:'+paint.backgroundCss+';padding:4px;height:100%;box-sizing:border-box"><div style="position:relative;height:100%">'+Array.from({length:count},(_,i)=>'<span data-print-rule="'+(i+1)+'" style="position:absolute;left:0;right:0;top:'+((i+1)/count*100)+'%;'+paint.ruleCss+'"></span>').join('')+'</div></div>';
  }
  
- // Contact display order is independent of input-row order. Keep complete
- // label/number pairs together and let the authored frame decide line breaks.
- function schoolContactItems(input){
-  const school=input&&typeof input==='object'&&!Array.isArray(input)?input:{},rows=Array.isArray(input)?input:Array.isArray(school.contacts)?school.contacts:[],phones=[],faxes=[];
-  const clean=value=>value==null?'':String(value).trim(),isFax=label=>/팩스|fax/i.test(label),rank=label=>label.includes('교무실')?0:label.includes('행정실')?1:2;
-  rows.forEach((row,index)=>{
-   if(!row||typeof row!=='object')return;
-   const label=clean(row.label)||({academic:'교무실',admin:'행정실',fax:'팩스'}[row.type])||'연락처',phone=clean(row.phone||row.value),fax=clean(row.fax);
-   if(isFax(label)){if(phone||fax)faxes.push({label,value:fax||phone,index});}
-   else {if(phone)phones.push({label,value:phone,index});if(fax)faxes.push({label,value:fax,index});}
+ // Stable contact slot keys survive value/label edits and row movement. Legacy
+ // rows derive keys without mutating stored projects until an explicit edit.
+ function schoolContactRows(input){
+  const school=input&&typeof input==='object'&&!Array.isArray(input)?input:{},source=Array.isArray(input)?input:Array.isArray(school.contacts)?school.contacts:[];
+  const clean=v=>v==null?'':String(v).trim(),used=new Set();
+  const rows=source.map((row,index)=>{
+   if(!row||typeof row!=='object')return null;
+   let id=clean(row.id)||'legacy-contact-'+index;
+   if(used.has(id)){id='legacy-contact-'+index;while(used.has(id))id+='-';}
+   used.add(id);return {...row,id};
+  }).filter(Boolean);
+  // Retain legacy scalar fallback when a row list exists but has no value of
+  // that kind. Explicit selection never bypasses these stable fallback keys.
+  const isFax=r=>/팩스|fax/i.test(clean(r.label));
+  const addFallback=(id,label,field,value)=>{while(used.has(id))id+='-';used.add(id);rows.push({id,label,[field]:value});};
+  if(!rows.some(r=>!isFax(r)&&clean(r.phone||r.value))&&clean(school.phone))addFallback('legacy-phone','교무실','phone',school.phone);
+  if(!rows.some(r=>clean(r.fax)||isFax(r)&&clean(r.phone||r.value))&&clean(school.fax))addFallback('legacy-fax','팩스','fax',school.fax);
+  return rows;
+ }
+ function schoolContactItems(input,options={}){
+  const school=input&&typeof input==='object'&&!Array.isArray(input)?input:{},rows=schoolContactRows(input),items=[];
+  const clean=v=>v==null?'':String(v).trim(),isFax=label=>/팩스|fax/i.test(label);
+  const add=(row,label,value,kind)=>{if(value)items.push({id:row.id+':'+kind,rowId:row.id,label,value,kind});};
+  rows.forEach(row=>{
+   const label=clean(row.label)||({academic:'교무실',admin:'행정실',fax:'팩스'}[row.type])||'연락처',phone=clean(row.phone||row.value),fax=clean(row.fax),email=clean(row.email);
+   if(isFax(label))add(row,label,fax||phone,'fax');
+   else {add(row,label,phone,'phone');add(row,label,fax,'fax');}
+   if(email&&email!==phone)add(row,phone||fax?label+' 전자우편':label,email,'email');
   });
-  if(!phones.length&&clean(school.phone))phones.push({label:'교무실',value:clean(school.phone),index:0});
-  if(!faxes.length&&clean(school.fax))faxes.push({label:'팩스',value:clean(school.fax),index:0});
-  const order=(a,b)=>rank(a.label)-rank(b.label)||a.index-b.index;
-  phones.sort(order);faxes.sort(order);
-  return [...phones.map(({label,value})=>({label,value,kind:'phone'})),...faxes.map(({label,value})=>({label:isFax(label)?label:faxes.length>1?label+' 팩스':'팩스',value,kind:'fax'}))];
+  const faxCount=items.filter(i=>i.kind==='fax').length;
+  for(const item of items)if(item.kind==='fax'&&!isFax(item.label))item.label=faxCount>1?item.label+' 팩스':'팩스';
+  // The authored two-row layout includes the standalone website field. Make it
+  // selectable as well, without adding it a second time if a row already has it.
+  if(options.contactLayout==='stacked-website'&&clean(school.website)&&!items.some(i=>i.value===clean(school.website)))items.push({id:'school-website:website',rowId:null,label:'홈페이지',value:clean(school.website),kind:'website'});
+  return Array.isArray(options.contactSelection)?items.filter(i=>options.contactSelection.includes(i.id)):items;
  }
- function schoolContactsText(input){return schoolContactItems(input).map(item=>item.label+' '+item.value).join(' · ');}
+ function schoolContactsText(input,options={}){return schoolContactItems(input,options).map(item=>item.label+' '+item.value).join(' · ');}
  function renderSchoolContacts(input,options={}){
-  const items=schoolContactItems(input);if(!items.length)return '';
-  if(options.contactLayout==='stacked-website'){const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const pair=i=>'<span style="white-space:nowrap"><strong style="font-weight:700">'+esc(i.kind==='fax'?'FAX':i.label)+'</strong>&nbsp;'+esc(i.value)+'</span>';return '<div class="school-contact-list" style="width:100%;text-align:center;line-height:1.6"><div style="display:flex;justify-content:center;gap:.8em">'+items.filter(i=>i.kind==='phone').map(pair).join('')+'</div><div style="display:flex;justify-content:center;gap:.8em">'+items.filter(i=>i.kind==='fax').map(pair).join('')+(input.website?'<strong style="font-weight:700">'+esc(input.website)+'</strong>':'')+'</div></div>';}
+  const items=schoolContactItems(input,options);if(!items.length)return '';
   const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  return '<div class="school-contact-list" style="display:flex;flex-wrap:wrap;justify-content:inherit;align-content:flex-start;column-gap:.8em;row-gap:0;width:100%;min-width:0;white-space:normal">'+items.map(item=>'<span class="school-contact-item" style="display:inline-block;white-space:nowrap">'+'<strong style="font-weight:700">'+escape(item.label)+'</strong>&nbsp;'+escape(item.value)+'</span>').join('')+'</div>';
+  const pair=(i,stacked=false)=>'<span class="school-contact-item" style="display:inline-block;white-space:nowrap">'+(stacked&&i.kind==='website'?'<strong style="font-weight:700">'+escape(i.value)+'</strong>':'<strong style="font-weight:700">'+escape(stacked&&i.kind==='fax'?'FAX':i.label)+'</strong>&nbsp;'+escape(i.value))+'</span>';
+  if(options.contactLayout==='stacked-website'){
+   const split=items.findIndex(i=>i.kind==='fax'||i.kind==='website'),at=split<0?items.length:split;
+   return '<div class="school-contact-list" style="width:100%;text-align:center;line-height:1.6">'+[items.slice(0,at),items.slice(at)].filter(row=>row.length).map(row=>'<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:.8em">'+row.map(i=>pair(i,true)).join('')+'</div>').join('')+'</div>';
+  }
+  return '<div class="school-contact-list" style="display:flex;flex-wrap:wrap;justify-content:inherit;align-content:flex-start;column-gap:.8em;row-gap:0;width:100%;min-width:0;white-space:normal">'+items.map(i=>pair(i)).join('')+'</div>';
  }
- root.ACDLPageObjectModel=Object.freeze({version:'1.1.0',normalizeProject,normalizeWallSampleA,updateBoundSchoolImage,updateSchoolSymbolMetadata,schoolText,connectSymbolText,splitCoverYear,coverYearText,monthText,resolvePageBackground,solidPageBackgroundColor,memoLinePaint,renderPlanLines,schoolContactItems,schoolContactsText,renderSchoolContacts});
+ root.ACDLPageObjectModel=Object.freeze({version:'1.1.0',normalizeProject,normalizeWallSampleA,updateBoundSchoolImage,updateSchoolSymbolMetadata,schoolText,connectSymbolText,splitCoverYear,coverYearText,monthText,resolvePageBackground,solidPageBackgroundColor,memoLinePaint,renderPlanLines,schoolContactRows,schoolContactItems,schoolContactsText,renderSchoolContacts});
 })(globalThis);
 
