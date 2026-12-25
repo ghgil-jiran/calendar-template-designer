@@ -270,10 +270,10 @@
    const current=calendar.rangeEventStyle||{};
    const style=state.deskScheduleStyle?(state.deskScheduleStylePolicy==='preserve'?root.ACDLSharedSchedule.transitionDisplayStyle:root.ACDLSharedSchedule.displayStyle)(state.deskScheduleStyle,current):current;
    const sizing=project.mode==='calendar-workspace'?root.ACDLSharedSchedule.deskScheduleDefaults(document.book.events,document.book.pageInstances):{};
-   if(current.deskDateSchedule){
-    if(current.fontSizePt!=null)sizing.fontSizePt=current.fontSizePt;
-    if(current.barHeight!=null)sizing.barHeight=current.barHeight;
-   }
+   // Automatic sizing is a fallback only; the template’s explicit values
+   // remain authoritative even before the first user schedule is entered.
+   if(current.fontSizePt!=null)sizing.fontSizePt=current.fontSizePt;
+   if(current.barHeight!=null)sizing.barHeight=current.barHeight;
    calendar.rangeEventStyle={displayMode:'bar',...style,...sizing,...state.deskScheduleSizing,deskDateSchedule:true};
   }
   if(state.contactOrder){

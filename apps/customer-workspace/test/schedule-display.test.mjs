@@ -124,3 +124,16 @@ test('adaptive schedule options survive project state, style switches, undo and 
  try{assert.deepEqual(h.record.editorState.deskScheduleSizing,options);assert.deepEqual(shared.deskAdaptiveOptions(h.appliedProject.template.masters.calendar.rangeEventStyle),{lineLimit:4,minPt:5.5});}finally{h.urls.forEach(URL.revokeObjectURL);}
  for(const sizing of [{autoBarHeight:'yes'},{labelMaxLines:0},{labelMaxLines:5},{labelMinPt:5.4},{labelMinPt:5.65}])assert.throws(()=>applyEditor(p,{...state,deskScheduleSizing:sizing},[]));
 });
+
+test('first schedule and reloaded calendar workspace preserve template sizing before deskDateSchedule is set',()=>{
+ const p=source();p.mode='calendar-workspace';p.book.pageInstances[0].calendarYear=2027;p.book.pageInstances[0].calendarMonth=3;
+ Object.assign(p.template.masters.calendar.rangeEventStyle,{fontSizePt:8.5,barHeight:20,autoBarHeight:true,labelMinPt:5.5,labelMaxLines:3});
+ const noEvents=structuredClone(p);noEvents.book.events=[];
+ const session=createEditorSession({project:noEvents});
+ const state=JSON.parse(JSON.stringify(session.getState()));
+ for(const project of [noEvents,p]){
+  const doc=applyEditor(project,state,[]),style=doc.template.masters.calendar.rangeEventStyle;
+  assert.equal(style.fontSizePt,8.5);assert.equal(style.barHeight,20);
+  assert.equal(style.labelMinPt,5.5);assert.equal(style.labelMaxLines,3);assert.equal(style.autoBarHeight,true);
+ }
+});

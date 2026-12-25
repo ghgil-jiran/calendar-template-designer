@@ -25,11 +25,11 @@ test('extreme overflow is marked only after every complete layout has failed',()
 test('two-line fitting restarts at 8.5 then reduces in 0.1pt increments',()=>{const {bar,label}=fixture({length:30,width:100});fitDeskBarLabel(bar,1.6);assert.equal(fitDeskMultilineLabel(bar,1.6,60),true);assert.equal(bar.dataset.deskLabelLines,'2');assert.ok(Math.abs(parseFloat(label.style.fontSize)/1.6-7.3)<1e-8);});
 test('base below 5.9 is not increased or reduced',()=>{const {bar,label}=fixture({length:80,base:8});assert.equal(fitDeskBarLabel(bar,1.6),false);assert.equal(parseFloat(label.style.fontSize)||8,8);});
 test('single-cell fragments can wrap and split-date/multi-column geometry stays protected',()=>{const core=read('features/studio-runtime-core.js'),s=read('shared-screen-schedule.js');assert.match(core,/data-desk-single-day=/);assert.match(s,/matches.length!==1/);assert.match(s,/start\(bar\)!==end\(bar\)/);assert.match(s,/bottomEdge-upper-reserved/);});
-function rowBar({lane=0,start=3,end=start,length=24,top=70,height=18.5}={}){
- const item=fixture({length,width:100,height});
+function rowBar({lane=0,start=3,end=start,length=24,top=70,height=18.5,width=100,base=13.6,pxPerPt=1.6}={}){
+ const item=fixture({length,width,height,base});
  Object.assign(item.bar.style,{top:top+'px'});
  Object.assign(item.bar.dataset,{deskLane:String(lane),deskStart:String(start),deskEnd:String(end),deskSingleDay:'false'});
- fitDeskBarLabel(item.bar,1.6,13.6);return item;
+ fitDeskBarLabel(item.bar,pxPerPt,base);return item;
 }
 test('November two bars: bottom long bar wraps, upper same-date bar moves, other dates stay fixed',()=>{
  const long=rowBar(),short=rowBar({lane:1,length:5,top:50}),neighbor=rowBar({lane:1,start:4,length:5,top:50});
@@ -150,4 +150,30 @@ test('packing rejects overfull overlapping lanes without affecting other dates',
  assert.equal(packDeskAdaptiveBars([a.bar,b.bar],0,30,1.5,new Map([[a.bar,18],[b.bar,18]])),null);
  b.bar.dataset.deskStart='5';
  assert.ok(packDeskAdaptiveBars([a.bar,b.bar],0,30,1.5,new Map([[a.bar,18],[b.bar,18]])));
+});
+
+test('July 16 three overlapping events share 52.5px with compact line spacing before ellipsis',()=>{
+ const pxPerPt=1.15,base=8.5*pxPerPt,opts={height:16.5,base,pxPerPt};
+ const items=[
+  rowBar({...opts,lane:0,start:1,end:5,length:80,width:530}),
+  rowBar({...opts,lane:1,start:5,length:39,width:106}),
+  rowBar({...opts,lane:2,start:5,length:51,width:106})
+ ];
+ fitDeskAdaptiveLabels(items.map(x=>x.bar),0,52.5,1.5,pxPerPt,base,{minPt:5.5,lineLimit:3});
+ for(const [i,{bar,label}] of items.entries()){
+  assert.equal(bar.dataset.deskLabelFit,'complete');
+  assert.equal(label.style.textOverflow,'clip');
+  assert.ok(parseFloat(label.style.fontSize)/pxPerPt>=5.5-1e-7);
+  assert.ok(Number(bar.dataset.deskLabelLines||1)<=3);
+  assert.ok(parseFloat(bar.style.top)>=-1e-7);
+  if(i>0)assert.ok(parseFloat(bar.style.top)+parseFloat(bar.style.height)+1.5<=parseFloat(items[i-1].bar.style.top)+1e-7);
+ }
+ assert.ok(parseFloat(items[0].bar.style.height)<16.5);
+});
+test('impossible long label does not prevent other overlapping full labels',()=>{
+ const a=rowBar({lane:0,length:5}),b=rowBar({lane:1,length:24}),c=rowBar({lane:2,length:500});
+ fitDeskAdaptiveLabels([a.bar,b.bar,c.bar],0,60,1.5,1.6,13.6,{minPt:5.5,lineLimit:3});
+ assert.equal(a.bar.dataset.deskLabelFit,'complete');
+ assert.equal(b.bar.dataset.deskLabelFit,'complete');
+ assert.equal(c.bar.dataset.deskLabelFit,'truncated');
 });
