@@ -155,7 +155,7 @@
    const rows=existing.filter(event=>!protectedEvents.includes(event)).map(event=>({...event,endDate:event.endDate||event.startDate}));
    window.ACDLTemplateScheduleEditor.mount(host,{
     ...(isThemeTemplateSetup()?{importTitle:"일정 가져오기"}:{}),
-    year,startMonth,monthCount,events:rows,publicHolidays:Object.values(target.book.calendarReference?.years||{}).flatMap(year=>year.public_holiday?.items||[]),categories:target.template.resources.eventCategories,
+    year,startMonth,monthCount,events:rows,publicHolidays:window.ACDLSharedMiniCalendar.projectHolidayOverrideOptions(target,[...new Set(Array.from({length:monthCount},(_,i)=>year+Math.floor((startMonth-1+i)/12)))]),categories:target.template.resources.eventCategories,
     async extract(form){
      const token=window.ACDLTemplateRemotePersistence?.accessToken?.();
      if(!token)throw Error('Master Admin 로그인이 필요합니다.');

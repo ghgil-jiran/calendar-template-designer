@@ -1,6 +1,7 @@
 import {templateCalendarDisplay,resolveCalendarDisplay} from './calendar-display.ts';
 import {schoolInformationFields,normalizeSchoolVisibility} from '../api/school-visibility.ts';
 import '../../../../designer-studio/shared-page-object-model.js';
+import '../../../../designer-studio/shared-screen-mini-calendar.js';
 import '../../../../designer-studio/persistence-project.js';
 import type {SchoolField, SchoolInput, ScheduleEvent, ScheduleCategory, PhotoSlot, PhotoAssignment} from '@/lib/api/contracts';
 // The native authoring document stays opaque except for fields needed by input binding.
@@ -12,8 +13,10 @@ export function scheduleCategoriesForProject(project?:NativeProject|null):Schedu
  return Array.isArray(categories)?categories.filter((c:ScheduleCategory)=>c&&typeof c.id==='string'&&typeof c.name==='string'):[];
 }
 export function schedulePublicHolidays(project?:NativeProject|null){
- const years=Object.values(project?.book?.calendarReference?.years||{}) as {public_holiday?:{items?:{date:string;name:string;isHoliday?:boolean}[]}}[];
- return years.flatMap(year=>year.public_holiday?.items||[]);
+ const first=Number(project?.settings?.year),start=Number(project?.settings?.startMonth)||1,count=Number(project?.settings?.monthCount)||12;
+ const years=[...new Set([...Object.keys(project?.book?.calendarReference?.years||{}).map(Number),...Array.from({length:count},(_,i)=>first+Math.floor((start-1+i)/12)).filter(Number.isFinite)])];
+ const api=(globalThis as unknown as {ACDLSharedMiniCalendar:{projectHolidayOverrideOptions:(project:NativeProject|undefined|null,years:number[])=>{date:string;name:string;isHoliday?:boolean;hideLabel?:boolean}[]}}).ACDLSharedMiniCalendar;
+ return api.projectHolidayOverrideOptions(project,years);
 }
 
 const textFields = [
@@ -110,7 +113,7 @@ export function applyMaterials(source:NativeProject,fields:SchoolField[],school:
   });
  }
  const categoryIds=new Set(categories.map(c=>c.id));
- project.book.events=[...(project.book.events||[]).filter((e:NativeProject)=>e.source!=='user'&&(bindingVersion<5||e.source!=='user-import')),...events.map(e=>({...e,category:e.category&&categoryIds.has(e.category)?e.category:'school',source:'user'}))];
+ project.book.events=[...(project.book.events||[]).filter((e:NativeProject)=>e.source!=='user'&&(bindingVersion<5||e.source!=='user-import')),...events.map(e=>({...e,category:e.holidayOverrideName&&e.category==='holiday'?'holiday':e.category&&categoryIds.has(e.category)?e.category:'school',source:'user'}))];
  const slots=photoSlotsForProject(source);
  for(const [slotId,a] of Object.entries(assignments)){const slot=slots.find(s=>s.id===slotId);if(!slot)throw Error('교체할 수 없는 사진 영역입니다.');if(slot.scope==='school'&&slot.binding){setAt(project,slot.binding,{...(getAt(project,slot.binding) as object||{}),image:a.url,src:a.url,assetId:a.photoId});continue;}const list=slot.scope==='master'?project.template.masterElements[slot.masterId!]:project.book.elementsByPage[slot.pageId],e=list.find((item:NativeProject)=>item.id===slot.elementId);if(!e)throw Error('사진 영역을 찾을 수 없습니다.');
   if(slot.binding?.startsWith('school.profile.')){setAt(project,slot.binding,{...(getAt(project,slot.binding) as object||{}),image:a.url,assetId:a.photoId});for(const linked of all){if(linked.bindingEnabled===false||imageBinding(linked)!==slot.binding)continue;if(linked.type==='image')linked.src=a.url;else if(linked.type==='image-frame')linked.image={...linked.image,src:a.url,scale:1,offsetX:0,offsetY:0};}}

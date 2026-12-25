@@ -22,7 +22,7 @@ function isPublicReferenceEvent(event){
  const refs=calendarReferenceForDate(start),title=normalizeReferenceTitle(window.ACDLSharedMiniCalendar.holidayDisplayName(start,event.title));
  if(window.ACDLSharedMiniCalendar.koreanHolidayLabelsOnly(project)&&window.ACDLSharedMiniCalendar.projectCalendarHolidayItems(project,start).some(item=>item.koreanLabelOnly&&window.ACDLSharedMiniCalendar.sameHolidayLabel(start,item.name,event.title)))return true;
  if(refs.holidays.some(item=>item.name==="신정")&&window.ACDLSharedMiniCalendar.isNewYearDate(start)&&window.ACDLSharedMiniCalendar.isNewYearName(event.title))return true;
- return [...refs.holidays,...refs.anniversaries,...refs.solarTerms].some(item=>normalizeReferenceTitle(item.name)===title)
+ return [...refs.holidays,...refs.anniversaries,...refs.solarTerms].some(item=>(normalizeReferenceTitle(item.name)===title||normalizeReferenceTitle(item.originalHolidayName)===title))
 }
 function weekDayHeaders(compact=false){
  const monday=project.settings.weekStart==="monday";
