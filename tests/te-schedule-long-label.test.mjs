@@ -115,8 +115,9 @@ test('quality audit explicitly warns for a final truncated label on either surfa
 
 
 const {deskAdaptiveOptions,fitDeskAdaptiveLabels,packDeskAdaptiveBars}=globalThis.ACDLSharedSchedule;
-test('expanded adaptive mode is opt-in and limits shrinking and line count',()=>{
- assert.equal(deskAdaptiveOptions({}),null);
+test('legacy defaults recover automatically; explicit opt-out and text mode are preserved',()=>{
+ assert.deepEqual(deskAdaptiveOptions({}),{minPt:5.3,lineLimit:4});
+ assert.equal(deskAdaptiveOptions({autoBarHeight:false}),null);
  assert.equal(deskAdaptiveOptions({autoBarHeight:true,displayMode:'text'}),null);
  assert.deepEqual(deskAdaptiveOptions({autoBarHeight:true}),{minPt:5.3,lineLimit:4});
  assert.deepEqual(deskAdaptiveOptions({autoBarHeight:true,labelMinPt:3,labelMaxLines:99}),{minPt:5.3,lineLimit:4});
@@ -219,7 +220,7 @@ test('when compact fitting cannot place all bars, report actual conflicting bar'
  assert.equal(blocked,b.bar);
 });
 test('geometry fitter measures adaptive labels before legacy fixed lane removal',()=>{
- const s=read('shared-screen-schedule.js'),branch=s.slice(s.indexOf('if(adaptive){\n        // Do not reserve'),s.indexOf('const lanes=Math.max(0,...rowBars'));
+ const s=read('shared-screen-schedule.js'),branch=s.slice(s.indexOf('if(adaptive&&(style.autoBarHeight===true||legacyTooCrowded||legacyNeedsWrap())){'),s.indexOf('const lanes=Math.max(0,...rowBars'));
  assert.match(branch,/fitDeskAdaptiveLabels\(visible/);
  assert.match(branch,/dates\.map\(a=>a\.top\)/);
  assert.match(branch,/continue;/);
@@ -269,4 +270,37 @@ test('long connected date chain maintains complete text and independent column g
  for(const {bar,label} of items){assert.equal(bar.dataset.deskLabelFit,'complete');assert.ok(parseFloat(label.style.fontSize)/1.6>=5.3-1e-8);}
  assert.equal(parseFloat(lone.label.style.fontSize),13.6);
  assert.equal(lone.bar.style.height,'18.5px');
+});
+
+function legacyDeskGeometry(items,style={}){
+ const layer={offsetHeight:100,offsetWidth:700,dataset:{hiddenSchedule:'{}'},getBoundingClientRect:()=>({left:0,top:0,width:700,height:100}),querySelectorAll:()=>items.map(x=>x.bar).filter(x=>x.parentNode===layer)};
+ const doc={defaultView:{getComputedStyle:node=>node===layer?{width:'700px',height:'100px'}:{borderBottomWidth:'1px',fontSize:'13.6px'}}};
+ layer.ownerDocument=doc;
+ const cells=Array.from({length:7},(_,i)=>{
+   const area={left:i*100,top:0,width:100,height:100,bottom:100};
+   const heading={getBoundingClientRect:()=>({bottom:22})};
+   const block={dataset:{date:'2027-07-0'+(i+1)},children:[heading],getBoundingClientRect:()=>area,querySelector:()=>heading,querySelectorAll:()=>[]};
+   return {getBoundingClientRect:()=>area,querySelectorAll:()=>[block]};
+ });
+ for(const {bar} of items){bar.dataset.deskRow='0';bar.parentNode=layer;bar.remove=()=>{bar.parentNode=null};}
+ const page={clientWidth:1000,querySelector:()=>layer,querySelectorAll:()=>cells};
+ const settings={fontSizePt:8.5,barHeight:20,displayMode:'bar',...style};
+ const before=JSON.stringify(settings);
+ globalThis.ACDLSharedSchedule.fitDeskCalendar(page,settings,[],13.6,'Arial',1000*25.4/72/1.6);
+ assert.equal(JSON.stringify(settings),before,'must not migrate or save settings while rendering');
+}
+test('existing template with no adaptive setting recovers two overlapping multi-day labels before ellipsis',()=>{
+ const items=[rowBar({lane:0,start:4,end:5,length:55,width:190}),rowBar({lane:1,start:4,end:5,length:65,width:190})];
+ legacyDeskGeometry(items);
+ for(const {bar,label} of items){assert.equal(bar.dataset.deskLabelFit,'complete');assert.ok(Number(bar.dataset.deskLabelLines)>=2);assert.ok(parseFloat(label.style.fontSize)>=5.3*1.6-1e-7);}
+ assert.ok(parseFloat(items[1].bar.style.top)+parseFloat(items[1].bar.style.height)+1.5<=parseFloat(items[0].bar.style.top)+1e-6);
+});
+test('explicit opt-out remains fixed and short legacy schedule retains normal geometry',()=>{
+ const items=[rowBar({lane:0,start:4,end:5,length:55,width:190}),rowBar({lane:1,start:4,end:5,length:65,width:190})];
+ legacyDeskGeometry(items,{autoBarHeight:false});
+ for(const {bar} of items)assert.equal(bar.dataset.deskLabelFit,'truncated');
+ const short=[rowBar({length:5})],fixed=[rowBar({length:5})];
+ legacyDeskGeometry(short);legacyDeskGeometry(fixed,{autoBarHeight:false});
+ assert.deepEqual(short[0].bar.style,fixed[0].bar.style);
+ assert.equal(short[0].bar.dataset.deskLabelFit,'complete');
 });

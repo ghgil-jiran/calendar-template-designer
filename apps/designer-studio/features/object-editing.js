@@ -1403,8 +1403,8 @@ function renderInspector(){
    <label><span id="rangeHeightLabel">${scheduleMode==='text'?'일정 줄 높이(px)':'일정 영역 높이(px)'}</span><input id="rangeBarHeight" data-optional="true" type="number" min="1" max="24" step="1" value="${rs.deskDateSchedule?rs.barHeight??'':rs.barHeight||14}" placeholder="자동"></label>
   </div>
   <div id="rangeAdaptiveOptions" ${scheduleMode==='bar'?'':'hidden'}>
-   <label class="desk-schedule-check"><span>일정 막대 높이 자동 조절</span><input id="rangeAutoBarHeight" type="checkbox" ${rs.autoBarHeight===true?'checked':''}></label>
-   <div id="rangeAdaptiveFields" ${rs.autoBarHeight===true?'':'hidden'}><div class="range-style-grid">
+   <label class="desk-schedule-check"><span>일정 막대 높이 자동 조절</span><input id="rangeAutoBarHeight" type="checkbox" ${rs.autoBarHeight!==false?'checked':''}></label>
+   <div id="rangeAdaptiveFields" ${rs.autoBarHeight!==false?'':'hidden'}><div class="range-style-grid">
     <label>최대 표시 줄 수<select id="rangeLabelMaxLines">${[1,2,3,4].map(n=>`<option value="${n}" ${Number(rs.labelMaxLines||4)===n?'selected':''}>${n}줄</option>`).join('')}</select></label>
     <label>최소 글자 크기(pt)<select id="rangeLabelMinPt">${[5.9,5.8,5.7,5.6,5.5,5.4,5.3].map(n=>`<option value="${n}" ${Number(rs.labelMinPt||5.3)===n?'selected':''}>${n.toFixed(1)}</option>`).join('')}</select></label>
    </div></div>
@@ -1680,7 +1680,7 @@ function bindInspector(){
   else delete s.barHeight;
   s.deskDateSchedule=true;
   if(el('rangeAutoBarHeight').checked){s.autoBarHeight=true;s.labelMaxLines=Number(el('rangeLabelMaxLines').value);s.labelMinPt=Number(el('rangeLabelMinPt').value);}
-  else {delete s.autoBarHeight;delete s.labelMaxLines;delete s.labelMinPt;}
+  else {s.autoBarHeight=false;delete s.labelMaxLines;delete s.labelMinPt;}
   s.bullet=el('rangeBullet').checked;
   s.joinText=el('rangeJoinText').checked;
   s.rangeEachDay=el('rangeEachDay').checked;

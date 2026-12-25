@@ -381,9 +381,10 @@
     for(const bar of visible)finalizeDeskBarLabel(bar);
   }
 
-  // Optional expanded layout. Keep legacy templates on the original fitter.
+  // Missing settings mean automatic recovery, not opt-out. An explicit false
+  // preserves the fixed-height policy; the saved document is never mutated.
   function deskAdaptiveOptions(style={}){
-    if(style.autoBarHeight!==true||(style.displayMode&&style.displayMode!=='bar'))return null;
+    if(style.autoBarHeight===false||(style.displayMode&&style.displayMode!=='bar'))return null;
     return {minPt:Math.round(Math.max(5.3,Math.min(5.9,Number(style.labelMinPt)||5.3))*10)/10,
       lineLimit:Math.max(1,Math.min(4,Math.trunc(Number(style.labelMaxLines)||4)))};
   }
@@ -691,7 +692,19 @@
       const bottom=Math.min(...areas.map(area=>area.bottom));
       const gap=laneGap;
       const rowBars=bars.filter(bar=>Number(bar.dataset.deskRow)===row);
-      if(adaptive){
+      // Legacy documents keep their normal one-line layout. Only when the
+      // fixed lanes cannot display everything do we use the joint solver.
+      // Explicitly enabled adaptive mode always uses the joint solver.
+      const legacyLanes=Math.max(0,...rowBars.map(bar=>Number(bar.dataset.deskLane)+1));
+      const legacyAvailable=bottom-top-(style.overflowStyle!=='hide'&&areas.some(area=>hidden[area.date])?markerHeight:0);
+      const legacyTooCrowded=legacyLanes*minimum+Math.max(0,legacyLanes-1)*gap>legacyAvailable;
+      const configured=Number(style.fontSizePt)>0?fontPx:undefined;
+      const legacyNeedsWrap=()=>rowBars.some(bar=>{
+        if(!bar.querySelector('span')?.textContent)return false;
+        if(configured)bar.style.fontSize=configured+'px';
+        return fitDeskBarLabel(bar,pxPerPt,configured)!==true;
+      });
+      if(adaptive&&(style.autoBarHeight===true||legacyTooCrowded||legacyNeedsWrap())){
         // Do not reserve equally sized lanes or drop a lane before measuring
         // text. A segment only borrows space from the dates that it covers.
         // Preserve the date heading, split-cell boundary and overflow marker.
@@ -699,7 +712,6 @@
           ?bar.dataset.deskVisibleDates.split(',').includes(area.date)
           :area.column>=Number(bar.dataset.deskStart)&&area.column<=Number(bar.dataset.deskEnd));
         const relevant=new Map(rowBars.map(bar=>[bar,covered(bar)]));
-        const configured=Number(style.fontSizePt)>0?fontPx:undefined;
         const visible=[...rowBars];
         for(const bar of visible){
           bar.style.height=height+'px';
