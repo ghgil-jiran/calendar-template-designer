@@ -370,3 +370,55 @@ test('Bilingual separator gets a DOM-only break opportunity, preserving the exac
  fitDeskBarLabel(v.bar,1.6,13.6,5.3);
  assert.equal(label.children.length,1);assert.equal(label.children[0].tag,'wbr');assert.equal(label.textContent,title);
 });
+
+// At a compact line-height the actual Korean/Cyrillic glyph rectangles may
+// extend beyond the CSS line box. Simulate fractional DOM rectangles at each
+// zoom, including the bilingual break opportunity and post-pack height change.
+function rectFixture({title,width,base,lane,start,end,zoom=1,extraInk=2,lateInk=0}){
+ const item=wordFixture({title:title.replace('·','· '),width,base,lane,start,end,height:16.5});
+ const {bar,label}=item;
+ label.textContent=title;
+ const rect=(left,top,w,h)=>({left,top,width:w,height:h,right:left+w,bottom:top+h});
+ const outer=()=>rect(0,parseFloat(bar.style.top)*zoom,width*zoom,parseFloat(bar.style.height)*zoom);
+ bar.getBoundingClientRect=outer;
+ const lh=()=>parseFloat(label.style.lineHeight)||base;
+ const count=()=>Math.max(1,Math.round(label.scrollHeight/lh()));
+ const box=()=>{const b=outer(),h=count()*lh()*zoom;return rect(0,(b.top+b.bottom-h)/2,width*zoom,h);};
+ const ink=()=>{const b=box(),h=(lh()+extraInk+(parseFloat(bar.style.top)!==70?lateInk:0))*zoom;
+  return Array.from({length:count()},(_,i)=>rect(0,b.top+i*lh()*zoom+(lh()*zoom-h)/2,Math.min(width,label.scrollWidth)*zoom,h));};
+ label.getBoundingClientRect=box;
+ label.ownerDocument={createRange:()=>({selectNodeContents(){},getClientRects:ink,getBoundingClientRect(){const rs=ink();return rect(0,rs[0].top,label.scrollWidth*zoom,rs.at(-1).bottom-rs[0].top);}})};
+ return item;
+}
+test('July 16 full Korean/Russian labels: actual ink fits all three bars, date spacing and order at four zooms',()=>{
+ for(const zoom of [.75,1,1.4,2]){
+  const pxPerPt=1.15,base=8.5*pxPerPt,opts={base,zoom};
+  const items=[
+   rectFixture({...opts,title:'단축수업(4교시,급식)·Период гибкого учебного графика в конце семестра(4урока, питание)',width:530,lane:0,start:1,end:5}),
+   rectFixture({...opts,title:'여름방학식(4교시, 급식)·Начало каникул',width:106,lane:1,start:5,end:5,lateInk:1.5}),
+   rectFixture({...opts,title:'조기졸업식(초등)·церемония вручения дипломов',width:106,lane:2,start:5,end:5,lateInk:1.5})
+  ];
+  const titles=items.map(x=>x.label.textContent);
+  assert.equal(fitDeskAdaptiveLabels(items.map(x=>x.bar),24,83,1.5,pxPerPt,base,{minPt:5.3,lineLimit:4}),true);
+  for(const [i,{bar,label}] of items.entries()){
+   assert.equal(bar.dataset.deskLabelFit,'complete',label.textContent);
+   assert.equal(label.textContent,titles[i]);
+   assert.ok(parseFloat(label.style.fontSize)>=5.3*pxPerPt-1e-8);
+   assert.ok(Number(bar.dataset.deskLabelLines||1)<=4);
+   const b=bar.getBoundingClientRect(),t=label.ownerDocument.createRange().getBoundingClientRect();
+   assert.ok(t.top>=b.top+.9*zoom&&t.bottom<=b.bottom-.9*zoom,JSON.stringify({zoom,i,b,t}));
+   assert.equal(label.style.overflow,'visible');
+   assert.ok(b.top>=24*zoom-1e-6&&b.bottom<=83*zoom+1e-6);
+   if(i)assert.ok(b.bottom+1.5*zoom<=items[i-1].bar.getBoundingClientRect().top+1e-6);
+  }
+ }
+});
+test('width-only one-line candidate is rejected when DOM reports two lines',()=>{
+ const item=rectFixture({title:'학교·Церемония',width:90,base:9.775,lane:0,start:5,end:5});
+ Object.defineProperty(item.label,'scrollWidth',{get(){return 80}});
+ Object.defineProperty(item.label,'scrollHeight',{get(){return 2*(parseFloat(item.label.style.lineHeight)||9.775)}});
+ assert.equal(fitDeskAdaptiveLabels([item.bar],0,45,1.5,1.15,9.775,{minPt:5.3,lineLimit:4}),true);
+ assert.equal(item.bar.dataset.deskLabelFit,'complete');
+ assert.equal(item.bar.dataset.deskLabelLines,'2');
+ assert.ok(parseFloat(item.bar.style.height)>=2*parseFloat(item.label.style.lineHeight)+2);
+});

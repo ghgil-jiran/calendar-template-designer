@@ -260,6 +260,46 @@
     return text.width<=box.width+.001;
   }
 
+  // Measure the same unbounded line boxes that will be painted, including
+  // font fallback ascenders/descenders (not just the nominal line-height).
+  // DOM rects are scaled by editor zoom; candidates use layout coordinates.
+  function deskLabelGeometry(bar,label,lineHeight){
+    const declared=parseFloat(bar.style.height)||bar.offsetHeight;
+    const barBox=bar.getBoundingClientRect?.(),box=label.getBoundingClientRect?.();
+    const sy=barBox?.height>0&&declared>0?barBox.height/declared:1;
+    const scroll=label.scrollHeight||0;
+    let lines=Math.max(1,Math.ceil((scroll-.5)/lineHeight));
+    let content=lines*lineHeight,placedContent=content;
+    if(box?.height>0){
+      const layoutHeight=box.height/sy;
+      lines=Math.max(1,Math.round(layoutHeight/lineHeight));
+      content=Math.max(layoutHeight,scroll,lines*lineHeight);
+      let inkTop=box.top,inkBottom=box.bottom;
+      const doc=label.ownerDocument;
+      if(doc?.createRange){
+        const range=doc.createRange();range.selectNodeContents(label);
+        const rects=Array.from(range.getClientRects?.()||[]).filter(r=>r.width>.01&&r.height>.01);
+        // In a mixed-font line, several glyph runs can have different
+        // ascenders. Cluster their centres, rather than counting each run.
+        const centers=[];
+        for(const r of rects.sort((a,b)=>(a.top+a.bottom)-(b.top+b.bottom))){
+          const center=(r.top+r.bottom)/2;
+          if(!centers.some(y=>Math.abs(y-center)<lineHeight*sy*.65))centers.push(center);
+        }
+        lines=Math.max(lines,centers.length);
+        const ink=range.getBoundingClientRect();
+        if(ink.height>0){
+          const center=(box.top+box.bottom)/2;
+          content=Math.max(content,2*Math.max(center-ink.top,ink.bottom-center)/sy,lines*lineHeight);
+          inkTop=Math.min(inkTop,ink.top);inkBottom=Math.max(inkBottom,ink.bottom);
+        }
+      }
+      const center=barBox?.height>0?(barBox.top+barBox.bottom)/2:(box.top+box.bottom)/2;
+      placedContent=Math.max(content,2*Math.max(center-inkTop,inkBottom-center)/sy);
+    }
+    return {lines,content,placedContent,widthFits:deskLabelFitsWidth(label)};
+  }
+
   // A bilingual middle-dot separator is an intentional break opportunity.
   // WBR changes only layout; textContent (including the exact separator) stays
   // intact for editing, tooltips, PDF extraction and subsequent refits.
@@ -276,6 +316,14 @@
     return {whiteSpace:'normal',wordBreak:emergency?'normal':'keep-all',overflowWrap:emergency?'anywhere':'normal',hyphens:'manual'};
   }
 
+  function deskApplyLabelFit(label,fit){
+    const multi=fit.lines>1;
+    Object.assign(label.style,{fontSize:fit.size+'px',lineHeight:fit.lineHeight+'px',height:'auto',maxHeight:'none',
+      display:'block',alignSelf:'center',overflow:'visible',textOverflow:'clip',
+      ...(multi?deskWrapStyle(fit.emergency):{whiteSpace:'nowrap',wordBreak:'normal',overflowWrap:'normal',hyphens:'manual'})});
+    for(const wbr of label.querySelectorAll?.('wbr')||[])wbr.style.display=multi?'':'none';
+  }
+
   function resetDeskBarLabel(bar){
     const label=bar.querySelector('span');
     if(!label?.textContent)return;
@@ -287,6 +335,7 @@
     if(bar.dataset.deskLabelOriginalTitle!==undefined)bar.title=bar.dataset.deskLabelOriginalTitle;
     bar.style.webkitLineClamp='unset';
     Object.assign(label.style,{display:'block',flex:'1 1 100%',width:'100%',boxSizing:'border-box',padding:'0',minWidth:'0',maxWidth:'100%',height:'auto',maxHeight:'none',lineHeight:'',overflow:'visible',whiteSpace:'nowrap',wordBreak:'normal',overflowWrap:'normal',textOverflow:'clip',webkitLineClamp:'unset',webkitBoxOrient:'unset',fontSize:''});
+    for(const wbr of label.querySelectorAll?.('wbr')||[])wbr.style.display='none';
     return label;
   }
 
@@ -319,6 +368,7 @@
     const maxLines=Math.min(lineLimit,Math.floor((maxHeight-4)/smallestLine));
     prepareDeskLabelBreaks(label);
     Object.assign(label.style,{height:'auto',maxHeight:'none',overflow:'visible',textOverflow:'clip'});
+    for(const wbr of label.querySelectorAll?.('wbr')||[])wbr.style.display='';
     // Try complete word/eojeol layouts at every allowed size before allowing
     // emergency character breaks, even if the latter could use larger type.
     const fits=[];
@@ -445,29 +495,25 @@
     const sizes=deskLabelCandidates(base,pxPerPt,options.minPt),fits=[];
     prepareDeskLabelBreaks(label);
     const original=label.style.cssText;
-    Object.assign(label.style,{height:'auto',maxHeight:'none',overflow:'visible',textOverflow:'clip',whiteSpace:'nowrap',wordBreak:'normal',overflowWrap:'normal'});
     for(const size of sizes){
-      label.style.fontSize=size+'px';
-      if(deskLabelFitsWidth(label)){
-        for(const compact of [false,true]){
-          const lineHeight=Math.ceil(size*(compact?1.05:1.14)*10)/10;
-          fits.push({size,lineHeight,lines:1,required:lineHeight+2,complete:true,compact,shown:1});
-        }
+      for(const compact of [false,true]){
+        const lineHeight=Math.ceil(size*(compact?1.05:1.14)*10)/10;
+        deskApplyLabelFit(label,{size,lineHeight,lines:1});
+        const measured=deskLabelGeometry(bar,label,lineHeight);
+        if(measured.lines===1&&measured.widthFits)
+          fits.push({size,lineHeight,lines:1,required:measured.content+2,complete:true,compact,shown:1});
       }
     }
     const minSize=sizes.at(-1);
     let minLines=Infinity;
-    Object.assign(label.style,deskWrapStyle(emergency));
     for(const size of sizes){
-      label.style.fontSize=size+'px';
       for(const compact of [false,true]){
         const lineHeight=Math.ceil(size*(compact?1.05:1.14)*10)/10;
-        label.style.lineHeight=lineHeight+'px';
-        const lines=Math.max(1,Math.ceil((label.scrollHeight-.5)/lineHeight));
-        const widthFits=deskLabelFitsWidth(label);
-        if(size===minSize&&compact&&widthFits)minLines=lines;
-        if(lines>=2&&lines<=options.lineLimit&&label.scrollHeight<=Math.ceil(lines*lineHeight)&&widthFits)
-          fits.push({size,lineHeight,lines,required:lines*lineHeight+(compact?2:4),complete:true,compact,shown:1,emergency});
+        deskApplyLabelFit(label,{size,lineHeight,lines:2,emergency});
+        const measured=deskLabelGeometry(bar,label,lineHeight),lines=measured.lines;
+        if(size===minSize&&compact&&measured.widthFits)minLines=lines;
+        if(lines>=2&&lines<=options.lineLimit&&measured.widthFits)
+          fits.push({size,lineHeight,lines,required:measured.content+(compact?2:4),complete:true,compact,shown:1,emergency});
       }
     }
     // Approximate visible coverage from measured line boxes. Keep original
@@ -536,6 +582,7 @@
         if(trial.every(list=>list.length)&&pack(trial.map(minimum))){eligible=trial;low=mid+1;}else high=mid-1;
       }
     }
+    if(eligible.some((list,i)=>{if(list.length)return false;onFailure?.(group[i]);return true;}))return null;
     const choices=eligible.map(list=>[...list].sort((a,b)=>deskCompareScore(deskFitScore([b]),deskFitScore([a]))));
     let best=choices.map(minimum);
     if(!packDeskAdaptiveBars(group,top,bottom,gap,new Map(group.map((bar,i)=>[bar,best[i].required])),bounds,onFailure))return null;
@@ -591,31 +638,61 @@
   function fitDeskAdaptiveLabels(bars,top,bottom,gap,pxPerPt,baseFontPx,options,bounds,onFailure){
     if(!bars.length)return true;
     const original=new Map(bars.map(bar=>[bar,parseFloat(bar.style.height)||bar.offsetHeight]));
-    const candidates=new Map(bars.map(bar=>[bar,deskParetoCandidates(deskAdaptiveCandidates(bar,pxPerPt,baseFontPx,options,original.get(bar)))]));
+    const measuredLists=new Map(bars.map(bar=>[bar,deskAdaptiveCandidates(bar,pxPerPt,baseFontPx,options,original.get(bar))]));
     const chosen=new Map(),heights=new Map();
     for(const group of deskAdaptiveGroups(bars,bounds)){
-      // Check whether every label can fit with natural breaks at some allowed
-      // size. Only a genuinely constrained group pays for emergency measurement.
-      const natural=group.map(bar=>candidates.get(bar).filter(f=>f.complete));
-      const allNatural=natural.every(list=>list.length)&&packDeskAdaptiveBars(group,top,bottom,gap,
-        new Map(group.map((bar,i)=>[bar,Math.min(...natural[i].map(f=>f.required))])),bounds);
-      if(!allNatural)for(const bar of group){
-        const extra=deskAdaptiveCandidates(bar,pxPerPt,baseFontPx,options,original.get(bar),true);
-        candidates.set(bar,deskParetoCandidates([...candidates.get(bar),...extra.filter(f=>f.emergency)]));
-      }
-      const fits=deskOptimizeGroup(group,candidates,top,bottom,gap,bounds,onFailure);
-      if(!fits)return false;
-      group.forEach((bar,i)=>{chosen.set(bar,fits[i]);heights.set(bar,fits[i].required);});
-      // Restore the original decorative height evenly, only after typography
-      // and coverage are settled. Binary search a common padding fraction,
-      // rather than giving the first bar all the unused room.
-      const padding=group.map((bar,i)=>Math.max(0,original.get(bar)-fits[i].required));
-      const setPadding=fraction=>group.forEach((bar,i)=>heights.set(bar,fits[i].required+padding[i]*fraction));
-      const fitsPadding=fraction=>{setPadding(fraction);return !!packDeskAdaptiveBars(group,top,bottom,gap,heights,bounds);};
-      if(!fitsPadding(1)){
-        let low=0,high=1;
-        for(let i=0;i<16;i++){const mid=(low+high)/2;if(fitsPadding(mid))low=mid;else high=mid;}
-        setPadding(low);
+      let emergencyMeasured=false;
+      // Renew the joint layout if the final geometry differs from the
+      // candidate measurement. Retain dominated alternatives until verified.
+      while(true){
+        const candidates=new Map(group.map(bar=>[bar,deskParetoCandidates(measuredLists.get(bar))]));
+        const natural=group.map(bar=>candidates.get(bar).filter(f=>f.complete));
+        const allNatural=natural.every(list=>list.length)&&packDeskAdaptiveBars(group,top,bottom,gap,
+          new Map(group.map((bar,i)=>[bar,Math.min(...natural[i].map(f=>f.required))])),bounds);
+        if(!allNatural&&!emergencyMeasured){
+          emergencyMeasured=true;
+          for(const bar of group){
+            const extra=deskAdaptiveCandidates(bar,pxPerPt,baseFontPx,options,original.get(bar),true);
+            measuredLists.get(bar).push(...extra.filter(f=>f.emergency));
+          }
+          continue;
+        }
+        const fits=deskOptimizeGroup(group,candidates,top,bottom,gap,bounds,onFailure);
+        if(!fits)return false;
+        group.forEach((bar,i)=>heights.set(bar,fits[i].required));
+        const padding=group.map((bar,i)=>Math.max(0,original.get(bar)-fits[i].required));
+        const setPadding=fraction=>group.forEach((bar,i)=>heights.set(bar,fits[i].required+padding[i]*fraction));
+        const fitsPadding=fraction=>{setPadding(fraction);return !!packDeskAdaptiveBars(group,top,bottom,gap,heights,bounds);};
+        if(!fitsPadding(1)){
+          let low=0,high=1;
+          for(let i=0;i<16;i++){const mid=(low+high)/2;if(fitsPadding(mid))low=mid;else high=mid;}
+          setPadding(low);
+        }
+        const positions=packDeskAdaptiveBars(group,top,bottom,gap,heights,bounds,onFailure);
+        if(!positions)return false;
+        let retry=false;
+        for(const [bar,p] of positions){
+          const fit=fits[group.indexOf(bar)],label=bar.querySelector('span');
+          bar.style.top=p.top+'px';bar.style.height=p.height+'px';
+          if(!label?.textContent||fit.blank)continue;
+          deskApplyLabelFit(label,fit);
+          if(!fit.complete)continue;
+          const actual=deskLabelGeometry(bar,label,fit.lineHeight);
+          const needed=Math.max(actual.content,actual.placedContent)+(fit.lines===1||fit.compact?2:4);
+          if(!actual.widthFits||actual.lines!==fit.lines||needed>p.height+.01){
+            // A candidate that changed line count cannot be represented by
+            // its old styles. A height discrepancy feeds back into packing.
+            const list=measuredLists.get(bar),index=list.indexOf(fit);
+            if(index>=0){
+              if(!actual.widthFits||actual.lines!==fit.lines||fit.remeasured)list.splice(index,1);
+              else {fit.required=Math.max(fit.required,needed);fit.remeasured=true;}
+            }
+            retry=true;
+          }
+        }
+        if(retry)continue;
+        group.forEach((bar,i)=>chosen.set(bar,fits[i]));
+        break;
       }
     }
     const packed=packDeskAdaptiveBars(bars,top,bottom,gap,heights,bounds,onFailure);
@@ -624,8 +701,10 @@
       const fit=chosen.get(bar),label=bar.querySelector('span');
       bar.style.top=p.top+'px';bar.style.height=p.height+'px';
       if(!label?.textContent||fit.blank)continue;
-      Object.assign(label.style,{fontSize:fit.size+'px',lineHeight:fit.lineHeight+'px',height:'auto',maxHeight:'none',
-        ...(fit.lines>1?deskWrapStyle(fit.emergency):{whiteSpace:'nowrap',wordBreak:'normal',overflowWrap:'normal'}),overflow:'hidden',textOverflow:'clip'});
+      deskApplyLabelFit(label,fit);
+      // The measured ink may extend outside a compact line box. The bar,
+      // not the label, is the clipping boundary for complete text.
+      label.style.overflow=fit.complete?'visible':'hidden';
       bar.dataset.deskLabelWrap=fit.lines>1?(fit.emergency?'emergency':'word'):'single';
       delete bar.dataset.deskLabelOverflow;delete bar.dataset.deskLabelLines;
       bar.dataset.deskLabelFit=fit.complete?'complete':'pending';
@@ -740,7 +819,13 @@
       const legacyNeedsWrap=()=>rowBars.some(bar=>{
         if(!bar.querySelector('span')?.textContent)return false;
         if(configured)bar.style.fontSize=configured+'px';
-        return fitDeskBarLabel(bar,pxPerPt,configured)!==true;
+        if(fitDeskBarLabel(bar,pxPerPt,configured)!==true)return true;
+        const label=bar.querySelector('span');
+        if(!label?.getBoundingClientRect||!bar.getBoundingClientRect)return false;
+        const font=parseFloat(label.style.fontSize)||configured||parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize);
+        const lineHeight=parseFloat(bar.ownerDocument.defaultView.getComputedStyle(label).lineHeight)||font*1.14;
+        const measured=deskLabelGeometry(bar,label,lineHeight);
+        return measured.lines!==1||measured.placedContent>(parseFloat(bar.style.height)||bar.offsetHeight)+.01;
       });
       if(adaptive&&(style.autoBarHeight===true||legacyTooCrowded||legacyNeedsWrap())){
         // Do not reserve equally sized lanes or drop a lane before measuring
