@@ -1405,8 +1405,8 @@ function renderInspector(){
   <div id="rangeAdaptiveOptions" ${scheduleMode==='bar'?'':'hidden'}>
    <label class="desk-schedule-check"><span>일정 막대 높이 자동 조절</span><input id="rangeAutoBarHeight" type="checkbox" ${rs.autoBarHeight===true?'checked':''}></label>
    <div id="rangeAdaptiveFields" ${rs.autoBarHeight===true?'':'hidden'}><div class="range-style-grid">
-    <label>최대 표시 줄 수<select id="rangeLabelMaxLines">${[1,2,3,4].map(n=>`<option value="${n}" ${Number(rs.labelMaxLines||3)===n?'selected':''}>${n}줄</option>`).join('')}</select></label>
-    <label>최소 글자 크기(pt)<select id="rangeLabelMinPt">${[5.9,5.8,5.7,5.6,5.5].map(n=>`<option value="${n}" ${Number(rs.labelMinPt||5.9)===n?'selected':''}>${n.toFixed(1)}</option>`).join('')}</select></label>
+    <label>최대 표시 줄 수<select id="rangeLabelMaxLines">${[1,2,3,4].map(n=>`<option value="${n}" ${Number(rs.labelMaxLines||4)===n?'selected':''}>${n}줄</option>`).join('')}</select></label>
+    <label>최소 글자 크기(pt)<select id="rangeLabelMinPt">${[5.9,5.8,5.7,5.6,5.5,5.4,5.3].map(n=>`<option value="${n}" ${Number(rs.labelMinPt||5.3)===n?'selected':''}>${n.toFixed(1)}</option>`).join('')}</select></label>
    </div></div>
   </div>
   <label>초과 일정<select id="rangeOverflowStyle"><option value="count" ${rs.overflowStyle!=="hide"?"selected":""}>+N개 표시</option><option value="hide" ${rs.overflowStyle==="hide"?"selected":""}>숨김</option></select></label>

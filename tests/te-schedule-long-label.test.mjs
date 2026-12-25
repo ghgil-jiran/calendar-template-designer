@@ -118,8 +118,8 @@ const {deskAdaptiveOptions,fitDeskAdaptiveLabels,packDeskAdaptiveBars}=globalThi
 test('expanded adaptive mode is opt-in and limits shrinking and line count',()=>{
  assert.equal(deskAdaptiveOptions({}),null);
  assert.equal(deskAdaptiveOptions({autoBarHeight:true,displayMode:'text'}),null);
- assert.deepEqual(deskAdaptiveOptions({autoBarHeight:true}),{minPt:5.9,lineLimit:3});
- assert.deepEqual(deskAdaptiveOptions({autoBarHeight:true,labelMinPt:3,labelMaxLines:99}),{minPt:5.5,lineLimit:4});
+ assert.deepEqual(deskAdaptiveOptions({autoBarHeight:true}),{minPt:5.3,lineLimit:4});
+ assert.deepEqual(deskAdaptiveOptions({autoBarHeight:true,labelMinPt:3,labelMaxLines:99}),{minPt:5.3,lineLimit:4});
  const {bar,label}=fixture({length:25,width:130});
  Object.defineProperty(label,'scrollWidth',{get(){return Math.ceil((parseFloat(label.style.fontSize)||13.6)*130/(5.65*1.6));}});
  assert.equal(fitDeskBarLabel(bar,1.6,13.6),false);
@@ -176,4 +176,60 @@ test('impossible long label does not prevent other overlapping full labels',()=>
  assert.equal(a.bar.dataset.deskLabelFit,'complete');
  assert.equal(b.bar.dataset.deskLabelFit,'complete');
  assert.equal(c.bar.dataset.deskLabelFit,'truncated');
+});
+
+test('joint fit uses each segment date budget, not the tallest unrelated date header',()=>{
+ const range=rowBar({start:4,end:5,length:60,width:190});
+ const second=rowBar({lane:1,start:4,end:5,length:70,width:190});
+ const neighbor=rowBar({start:1,length:5});
+ const bounds=new Map([[range.bar,{top:0,bottom:69,dates:['1','2']}],[second.bar,{top:0,bottom:69,dates:['1','2']}],[neighbor.bar,{top:49,bottom:69,dates:['unrelated']}]]);
+ assert.equal(fitDeskAdaptiveLabels([range.bar,second.bar,neighbor.bar],49,69,1.5,1.6,13.6,{minPt:5.3,lineLimit:4},bounds),true);
+ for(const {bar} of [range,second,neighbor])assert.equal(bar.dataset.deskLabelFit,'complete');
+ assert.ok(parseFloat(second.bar.style.top)<49);
+ assert.ok(parseFloat(neighbor.bar.style.top)>=49);
+});
+test('three crowded labels at 5.3pt fit a two-plus-two-plus-one-line allocation',()=>{
+ const pxPerPt=1.15,base=8.5*pxPerPt,opts={height:20,base,pxPerPt};
+ const items=[rowBar({...opts,lane:0,start:1,end:5,length:78,width:530}),rowBar({...opts,lane:1,start:5,length:49,width:97}),rowBar({...opts,lane:2,start:5,length:54,width:97})];
+ assert.equal(fitDeskAdaptiveLabels(items.map(x=>x.bar),0,45,1.5,pxPerPt,base,{minPt:5.3,lineLimit:4}),true);
+ assert.deepEqual(items.map(x=>Number(x.bar.dataset.deskLabelLines||1)),[1,2,2]);
+ for(const {bar,label} of items){assert.equal(bar.dataset.deskLabelFit,'complete');assert.ok(parseFloat(label.style.fontSize)>=5.3*pxPerPt-1e-8);}
+ assert.ok(items.every(x=>parseFloat(x.bar.style.height)<20));
+});
+test('single line down to 5.3pt is preferred and four lines precede final ellipsis',()=>{
+ const a=rowBar({length:20,width:100});
+ Object.defineProperty(a.label,'scrollWidth',{get(){return a.label.style.whiteSpace==='normal'?100:Math.ceil(parseFloat(a.label.style.fontSize)*100/(5.35*1.6));}});
+ assert.equal(fitDeskAdaptiveLabels([a.bar],0,100,1.5,1.6,13.6,{minPt:5.3,lineLimit:4}),true);
+ assert.equal(a.bar.dataset.deskLabelLines,undefined);
+ assert.equal(parseFloat(a.label.style.fontSize),5.3*1.6);
+ const b=rowBar({length:70,width:100});
+ assert.equal(fitDeskAdaptiveLabels([b.bar],0,100,1.5,1.6,13.6,{minPt:5.3,lineLimit:4}),true);
+ assert.equal(b.bar.dataset.deskLabelFit,'complete');
+ assert.equal(b.bar.dataset.deskLabelLines,'4');
+});
+test('split date blocks in same column are independent if dates do not overlap',()=>{
+ const a=rowBar({start:2,length:5}),b=rowBar({lane:1,start:2,length:5});
+ const bounds=new Map([[a.bar,{top:0,bottom:20,dates:['1']}],[b.bar,{top:20,bottom:40,dates:['8']}]]);
+ assert.ok(packDeskAdaptiveBars([a.bar,b.bar],0,40,1.5,new Map([[a.bar,18],[b.bar,18]]),bounds));
+});
+test('when compact fitting cannot place all bars, report actual conflicting bar',()=>{
+ const a=rowBar({start:2,length:5}),b=rowBar({lane:1,start:2,length:5}),c=rowBar({lane:3,start:6,length:5});
+ const bounds=new Map([[a.bar,{top:0,bottom:17}],[b.bar,{top:0,bottom:17}],[c.bar,{top:0,bottom:17}]]);let blocked;
+ assert.equal(fitDeskAdaptiveLabels([a.bar,b.bar,c.bar],0,17,1.5,1.6,13.6,{minPt:5.3,lineLimit:4},bounds,bar=>{blocked=bar}),false);
+ assert.equal(blocked,b.bar);
+});
+test('geometry fitter measures adaptive labels before legacy fixed lane removal',()=>{
+ const s=read('shared-screen-schedule.js'),branch=s.slice(s.indexOf('if(adaptive){\n        // Do not reserve'),s.indexOf('const lanes=Math.max(0,...rowBars'));
+ assert.match(branch,/fitDeskAdaptiveLabels\(visible/);
+ assert.match(branch,/dates\.map\(a=>a\.top\)/);
+ assert.match(branch,/continue;/);
+ assert.doesNotMatch(branch,/laneHeight|lane>=limit/);
+});
+test('after every full fit fails, final ellipsis uses the remaining lines and keeps the original title',()=>{
+ const a=rowBar({length:400,width:80}),full=a.label.textContent;
+ assert.equal(fitDeskAdaptiveLabels([a.bar],0,60,1.5,1.6,13.6,{minPt:5.3,lineLimit:4}),true);
+ assert.equal(a.bar.dataset.deskLabelFit,'truncated');
+ assert.equal(a.bar.dataset.deskLabelLines,'4');
+ assert.equal(a.label.style.webkitLineClamp,'4');
+ assert.equal(a.label.textContent,full);
 });
