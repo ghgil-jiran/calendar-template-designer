@@ -19,6 +19,8 @@
     if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) return null;
     const holidayDates=[...new Set(defaults.project?root.ACDLSharedMiniCalendar.projectHolidayDates(defaults.project,{years:[year]}):element.holidayDates??widget.holidayDates??value.holidayDates??defaults.holidayDates??[])].filter(v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v))),holidays=new Set(holidayDates);
     const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const stripKind=element.style?.stripStyle??widget.stripStyle??value.stripStyle;
+    const datePalette=stripKind==="editorial-large-month"?{weekday:"#5c5e63",sunday:"#f04e3e",saturday:"#3289b4"}:String(stripKind).startsWith("editorial-")?{weekday:"#202020",sunday:"#df5666",saturday:"#202020"}:{weekday:"#202124",sunday:"#d04444",saturday:"#3569b8"};
     return {
       year, month,
       ...([1,2].includes(element.style?.dateRows) ? {dateRows:element.style.dateRows} : {}),
@@ -29,7 +31,7 @@
       cells: Array.from({ length: count }, (_, index) => {
         const day = index + 1;
         const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-        const date=year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0");const dateInk=root.ACDLCalendarDomain?.scheduleDateColor(defaults.project,date,holidays.has(date));return { day, weekday, weekdayLabel: "SMTWTFS"[weekday],...(holidays.has(date)?{isHoliday:true}:{}),...(dateInk?{dateInk}:{}) };
+        const date=year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0");const dateInk=root.ACDLCalendarDomain?.scheduleDateColor(defaults.project,date,holidays.has(date),datePalette);return { day, weekday, weekdayLabel: "SMTWTFS"[weekday],...(holidays.has(date)?{isHoliday:true}:{}),...(dateInk?{dateInk}:{}) };
       })
     };
   }
@@ -74,7 +76,7 @@
   }
   function renderMonthDateStripMarkup(strip, transparent = false) {
     if (!strip || !Array.isArray(strip.cells)) return "";
-    const ink=cell=>!cell.isHoliday&&/^#[0-9a-f]{6}$/i.test(cell.dateInk||"")?"color:"+cell.dateInk+"!important;":"";
+    const ink=cell=>/^#[0-9a-f]{6}$/i.test(cell.dateInk||"")?"color:"+cell.dateInk+"!important;":"";
     const inkAttr=cell=>ink(cell)?' style="'+ink(cell)+'"':"";
     if (strip.dateRows) {
       const rows=strip.dateRows===2?[strip.cells.slice(0,16),strip.cells.slice(16)]:[strip.cells];

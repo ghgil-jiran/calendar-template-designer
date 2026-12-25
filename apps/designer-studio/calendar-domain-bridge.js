@@ -206,21 +206,33 @@
     };
   }
 
-  // Date ink is independent of schedule bars, reference labels and period exclusions.
-  // A holiday's own renderer always has precedence; equal priorities keep input order.
-  function scheduleDateColor(project, date, isHoliday = false) {
-    if (isHoliday || !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return undefined;
+  // Individual date ink wins over public holidays, then category ink, then weekday defaults.
+  // Equal priorities keep input order. Explicit date ink covers the entire stored range,
+  // independently of the bar's weekend/holiday exclusions.
+  function scheduleDateColor(project, date, isHoliday = false, palette = {}) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return undefined;
     const categories = project?.template?.resources?.eventCategories || [];
-    let best, priority = -Infinity;
+    const valid = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+    const appearance = project?.template?.masters?.calendar?.calendarLayout?.gridAppearance || {};
+    const firstColor = (...values) => values.find(valid);
+    const modes = {
+      weekday: firstColor(palette.weekday, appearance.dateColor, '#202124'),
+      sunday: firstColor(palette.sunday, appearance.sundayColor, appearance.holidayColor, '#d92d20'),
+      saturday: firstColor(palette.saturday, appearance.saturdayColor, '#175cd3')
+    };
+    let explicit, explicitPriority = -Infinity, best, priority = -Infinity;
     for (const event of project?.book?.events || []) {
       if (!event?.startDate || event.startDate > date || (event.endDate || event.startDate) < date ||
-          event.category === 'holiday' || event.reference || event.referenceKind) continue;
+          event.reference || event.referenceKind || event.source === 'KASI') continue;
       const category = categories.find(item => item?.id === event.category);
-      if (!category || category.calendarDisplay === 'holiday' || !/^#[0-9a-f]{6}$/i.test(category.dateColor || '')) continue;
-      const rank = Number.isFinite(Number(category.priority)) && category.priority != null ? Number(category.priority) : schedulePriority(event);
+      const rank = Number.isFinite(Number(category?.priority)) && category?.priority != null ? Number(category.priority) : schedulePriority(event);
+      const override = event.dateColorOverride;
+      const resolved = Object.prototype.hasOwnProperty.call(modes,override) ? modes[override] : override;
+      if (valid(resolved) && rank > explicitPriority) { explicit = resolved; explicitPriority = rank; }
+      if (isHoliday || event.category === 'holiday' || !category || category.calendarDisplay === 'holiday' || !valid(category.dateColor)) continue;
       if (rank > priority) { best = category.dateColor; priority = rank; }
     }
-    return best;
+    return explicit || best;
   }
 
   function schedulePriority(event) {

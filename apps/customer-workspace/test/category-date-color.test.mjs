@@ -34,3 +34,15 @@ test('UE save snapshot and hydrate restores date category color and schedule cat
  try{assert.equal(restored.record.events[0].category,'closure');assert.deepEqual(restored.record.school.scheduleCategoryDateColors,school.scheduleCategoryDateColors);assert.equal(globalThis.ACDLCalendarDomain.scheduleDateColor(restored.appliedProject,'2027-03-05'),'#123456');}
  finally{restored.urls.forEach(URL.revokeObjectURL);}
 });
+
+test('UE individual date overrides survive save snapshot, reopen, and material application',async()=>{
+ const {prepareSnapshot,hydrateSnapshot}=await import('../src/lib/projects/store.ts');
+ const {draftSignature}=await import('../src/lib/projects/signature.ts');
+ const p=source(),before=JSON.stringify(p),school={values:{},hidden:[]};
+ const events=[{id:'closure-nov',title:'학교 자율휴업일',category:'closure',startDate:'2027-11-01',endDate:'2027-11-03',dateColorOverride:'sunday'},{id:'attendance',title:'학교 등교일',category:'school',startDate:'2027-11-20',endDate:'2027-11-20',dateColorOverride:'weekday'}];
+ const draft={name:'검증용',template:{id:'date-color-test',version:1,name:'검사',fields:[],pages:[{label:'11월',number:1}],composition:[],widthMm:260,heightMm:180,previewKind:'published'},source:p,school,events,photos:[],assignments:{},step:'editor'};
+ assert.notEqual(draftSignature(draft),draftSignature({...draft,events:events.map(e=>({...e,dateColorOverride:null}))}));
+ const restored=hydrateSnapshot(await prepareSnapshot(draft));
+ try{assert.deepEqual(restored.record.events,events);const d=globalThis.ACDLCalendarDomain;for(let day=1;day<=3;day++)assert.equal(d.scheduleDateColor(restored.appliedProject,'2027-11-0'+day,true),'#d92d20');assert.equal(d.scheduleDateColor(restored.appliedProject,'2027-11-20'),'#202124');assert.equal(JSON.stringify(p),before);}
+ finally{restored.urls.forEach(URL.revokeObjectURL);}
+});

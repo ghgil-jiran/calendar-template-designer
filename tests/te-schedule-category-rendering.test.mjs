@@ -69,3 +69,25 @@ test('date color affects only the date in shared annotations and mini/annual ren
  const html=mini.renderMiniCalendarMarkup({...model.months[0],showAdjacentMonths:true,showWeekdayHeader:true},{project:p});
  assert.match(html,/color:#b00011!important">5<\/span>/);
 });
+
+test('individual date color wins over holiday and category; Nov 1–3 and Saturday 20, roundtrip',async()=>{
+ const p={settings:{year:2027,startMonth:3,calendarData:{}},template:{masters:{calendar:{calendarLayout:{gridAppearance:{dateColor:'#222222',sundayColor:'#cc2222',saturdayColor:'#2459c4'}}}},resources:{eventCategories:[{id:'closure',priority:90,color:'#008899',dateColor:'#123456'},{id:'school',priority:70,color:'#776655'}]}},book:{events:[{id:'a',title:'학교 자율휴업일',category:'closure',startDate:'2027-11-01',endDate:'2027-11-03',dateColorOverride:'sunday'},{id:'b',title:'학교 등교일',category:'school',startDate:'2027-11-20',endDate:'2027-11-20',dateColorOverride:'weekday'}]}};
+ const before=JSON.stringify(p), restored=JSON.parse(before);
+ for(const date of ['2027-11-01','2027-11-02','2027-11-03'])assert.equal(d.scheduleDateColor(restored,date,true),'#cc2222');
+ assert.equal(d.scheduleDateColor(restored,'2027-11-20',false),'#222222');
+ assert.equal(d.scheduleDateColor(restored,'2027-11-21'),undefined);
+ assert.equal(d.scheduleDateColor(restored,'2027-11-20',true,{weekday:'#111111'}),'#111111');
+ const anno=globalThis.ACDLSharedCalendarAnnotations;
+ assert.match(anno.render({day:20,weekday:6,isHoliday:true,dateInk:'#222222',refs:{holidays:[{name:'공휴일'}]},style:{layout:'basic-1',fontSize:6}}),/class="day ann-date" style="color:#222222!important">20/);
+ const model=mini.resolveAnnualCalendar({baseYear:2027,startMonth:11,monthCount:1},{calendarYear:2027},{year:2027});
+ const html=mini.renderAnnualCalendarMarkup(model,{style:{dateColor:'#222222',sunday:'#cc2222'}},{project:restored});
+ assert.match(html,/data-date="2027-11-20" style="[^"]*color:#222222">20/);
+ for(const day of [1,2,3])assert.ok(html.includes('data-date="2027-11-0'+day+'" style="color:#cc2222">'+day));
+ const miniHtml=mini.renderMiniCalendarMarkup({...model.months[0],showAdjacentMonths:true,showWeekdayHeader:true},{project:restored,style:{dateColor:"#222222",sunday:"#cc2222"}});
+ assert.match(miniHtml,/color:#222222!important">20<\/span>/);
+ assert.match(miniHtml,/color:#cc2222!important">1<\/span>/);
+ assert.equal(JSON.stringify(p),before);
+ assert.equal(d.assignCalendarScheduleColors(restored.book.events,restored.template.resources.eventCategories)[0].color,'#008899');
+ restored.book.events[0].dateColorOverride=null;assert.equal(d.scheduleDateColor(restored,'2027-11-01'),'#123456');
+ restored.book.events[1].dateColorOverride='invalid';assert.equal(d.scheduleDateColor(restored,'2027-11-20',true),undefined);
+});

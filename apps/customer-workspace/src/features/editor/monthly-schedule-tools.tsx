@@ -2,6 +2,7 @@
 
 import {useRef, useState} from 'react';
 import {Button} from '@/components/ui/button';
+import {ScheduleDateColor} from '@/features/materials/schedule-date-color';
 import type {ScheduleEvent} from '@/lib/api/contracts';
 import {applyScheduleDraft, eventInMonth, sortSchedules, holidayOverrideOptions, type SchedulePublicHoliday} from '@/lib/materials/schedule-review';
 
@@ -89,6 +90,7 @@ export function MonthlyScheduleTools({month, events, publicHolidays=[], saving, 
     }}/></label>
     <label>종료일<input type="date" required min={current.startDate} disabled={locked} value={current.endDate} onChange={event => setDraft({...current, endDate:event.target.value,holidayOverrideName:null,...(current.holidayOverrideName?{category:'school'}:{})})}/></label>
    </div>
+   <ScheduleDateColor disabled={locked} value={current.dateColorOverride} onChange={dateColorOverride=>setDraft({...current,dateColorOverride})}/>
    {current.startDate===current.endDate&&(holidayOverrideOptions(publicHolidays,current).length>0||current.holidayOverrideName)&&<label>기본 공휴일 명칭 대체<select disabled={locked} value={current.holidayOverrideName||''} onChange={e=>setDraft({...current,holidayOverrideName:e.target.value||null,category:e.target.value?'holiday':current.holidayOverrideName?'school':current.category})}><option value="">대체하지 않음</option>{holidayOverrideOptions(publicHolidays,current).map(name=><option key={name} value={name}>{name}</option>)}{current.holidayOverrideName&&!holidayOverrideOptions(publicHolidays,current).includes(current.holidayOverrideName)&&<option value={current.holidayOverrideName}>{current.holidayOverrideName} (기존 연결)</option>}</select></label>}
    {current.startDate!==current.endDate&&<fieldset className="period-display-options"><legend>구간 일정 표시</legend>{([['excludeSaturday','토요일 제외'],['excludeSunday','일요일 제외'],['excludeHolidays','공휴일 제외']] as const).map(([key,label])=><label key={key}><input type="checkbox" checked={current.periodDisplay?.[key]===true} onChange={e=>setDraft({...current,periodDisplay:{...current.periodDisplay,[key]:e.target.checked}})}/>{label}</label>)}<label>일정명 정렬<select value={current.periodDisplay?.labelAlign||''} onChange={e=>setDraft({...current,periodDisplay:{...current.periodDisplay,labelAlign:(e.target.value||undefined) as 'left'|'center'|'right'|undefined}})}><option value="">기존 정렬</option><option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></label></fieldset>}
    <div className="monthly-schedule-form-actions">
