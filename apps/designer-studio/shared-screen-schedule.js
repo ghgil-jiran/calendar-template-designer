@@ -260,11 +260,29 @@
     return text.width<=box.width+.001;
   }
 
+  // A bilingual middle-dot separator is an intentional break opportunity.
+  // WBR changes only layout; textContent (including the exact separator) stays
+  // intact for editing, tooltips, PDF extraction and subsequent refits.
+  function prepareDeskLabelBreaks(label){
+    const doc=label.ownerDocument;
+    if(!doc?.createElement||!doc?.createTextNode||!label.replaceChildren||label.children?.length)return;
+    const text=label.textContent||'';
+    if(!/\p{Script=Hangul}/u.test(text)||!/[\p{Script=Cyrillic}\p{Script=Latin}]/u.test(text))return;
+    const parts=text.split(/(?<=·)(?=[\p{Script=Cyrillic}\p{Script=Latin}\p{Script=Hangul}])/u);
+    if(parts.length<2)return;
+    label.replaceChildren(...parts.flatMap((part,i)=>i?[doc.createElement('wbr'),doc.createTextNode(part)]:[doc.createTextNode(part)]));
+  }
+  function deskWrapStyle(emergency=false){
+    return {whiteSpace:'normal',wordBreak:emergency?'normal':'keep-all',overflowWrap:emergency?'anywhere':'normal',hyphens:'manual'};
+  }
+
   function resetDeskBarLabel(bar){
     const label=bar.querySelector('span');
     if(!label?.textContent)return;
+    prepareDeskLabelBreaks(label);
     delete bar.dataset.deskLabelLines;
     delete bar.dataset.deskLabelOverflow;
+    delete bar.dataset.deskLabelWrap;
     bar.dataset.deskLabelFit='pending';
     if(bar.dataset.deskLabelOriginalTitle!==undefined)bar.title=bar.dataset.deskLabelOriginalTitle;
     bar.style.webkitLineClamp='unset';
@@ -299,20 +317,25 @@
     const height=parseFloat(bar.style.height)||bar.offsetHeight;
     const smallestLine=Math.ceil(candidates[candidates.length-1]*1.14);
     const maxLines=Math.min(lineLimit,Math.floor((maxHeight-4)/smallestLine));
-    Object.assign(label.style,{height:'auto',maxHeight:'none',overflow:'visible',whiteSpace:'normal',wordBreak:'normal',overflowWrap:'anywhere',textOverflow:'clip'});
-    // Measure each size once, then select fewer lines first and largest type
-    // within that line count. This avoids repeated layout reads for long labels.
+    prepareDeskLabelBreaks(label);
+    Object.assign(label.style,{height:'auto',maxHeight:'none',overflow:'visible',textOverflow:'clip'});
+    // Try complete word/eojeol layouts at every allowed size before allowing
+    // emergency character breaks, even if the latter could use larger type.
     const fits=[];
-    for(const size of candidates){
-      const lineHeight=Math.ceil(size*1.14);
-      if(2*lineHeight+4>maxHeight)continue;
-      label.style.fontSize=size+'px';label.style.lineHeight=lineHeight+'px';
-      const lines=Math.max(1,Math.ceil((label.scrollHeight-.5)/lineHeight));
-      const required=Math.max(height,lines*lineHeight+4);
-      if(lines>=2&&lines<=maxLines&&deskLabelFitsWidth(label)&&required<=maxHeight){
-        fits.push({size,lineHeight,lines,required});
-        if(lines===2&&!preferCompact)break; // candidates are descending; no later size can improve this result
+    for(const emergency of [false,true]){
+      Object.assign(label.style,deskWrapStyle(emergency));
+      for(const size of candidates){
+        const lineHeight=Math.ceil(size*1.14);
+        if(2*lineHeight+4>maxHeight)continue;
+        label.style.fontSize=size+'px';label.style.lineHeight=lineHeight+'px';
+        const lines=Math.max(1,Math.ceil((label.scrollHeight-.5)/lineHeight));
+        const required=Math.max(height,lines*lineHeight+4);
+        if(lines>=2&&lines<=maxLines&&deskLabelFitsWidth(label)&&required<=maxHeight){
+          fits.push({size,lineHeight,lines,required,emergency});
+          if(lines===2&&!preferCompact)break;
+        }
       }
+      if(fits.length)break;
     }
     fits.sort((a,b)=>(preferCompact?a.required-b.required:0)||a.lines-b.lines||b.size-a.size);
     const fit=fits[0];
@@ -321,7 +344,8 @@
       bar.style.height=fit.required+'px';bar.style.top=(bottom-fit.required)+'px';
       bar.dataset.deskLabelLines=String(fit.lines);
       bar.dataset.deskLabelFit='complete';
-      Object.assign(label.style,{fontSize:fit.size+'px',lineHeight:fit.lineHeight+'px',overflow:'hidden'});
+      bar.dataset.deskLabelWrap=fit.emergency?'emergency':'word';
+      Object.assign(label.style,deskWrapStyle(fit.emergency),{fontSize:fit.size+'px',lineHeight:fit.lineHeight+'px',overflow:'hidden'});
       return true;
     }
     label.style.cssText=original;
@@ -335,7 +359,7 @@
     const label=bar.querySelector('span');
     if(!label)return false;
     Object.assign(label.style,lines>1?{display:'-webkit-box',webkitBoxOrient:'vertical',webkitLineClamp:String(lines),
-      whiteSpace:'normal',overflowWrap:'anywhere',overflow:'hidden',textOverflow:'ellipsis',maxHeight:(lines*parseFloat(label.style.lineHeight))+'px'}
+      ...deskWrapStyle(true),overflow:'hidden',textOverflow:'ellipsis',maxHeight:(lines*parseFloat(label.style.lineHeight))+'px'}
       :{whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'});
     bar.dataset.deskLabelFit='truncated';
     bar.dataset.deskLabelOverflow='true';
@@ -414,11 +438,12 @@
   // small single-line fit exists, a larger two-line fit can be more legible.
   // Partial candidates are measured only at the minimum size, and can be
   // selected only when a complete solution for all events is impossible.
-  function deskAdaptiveCandidates(bar,pxPerPt,baseFontPx,options,originalHeight){
+  function deskAdaptiveCandidates(bar,pxPerPt,baseFontPx,options,originalHeight,emergency=false){
     const label=bar.querySelector('span');
     if(!label?.textContent)return [{required:Math.min(originalHeight,Math.ceil(options.minPt*pxPerPt*1.05)+2),lines:0,complete:true,blank:true,shown:1}];
     const base=baseFontPx>0?baseFontPx:parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize);
     const sizes=deskLabelCandidates(base,pxPerPt,options.minPt),fits=[];
+    prepareDeskLabelBreaks(label);
     const original=label.style.cssText;
     Object.assign(label.style,{height:'auto',maxHeight:'none',overflow:'visible',textOverflow:'clip',whiteSpace:'nowrap',wordBreak:'normal',overflowWrap:'normal'});
     for(const size of sizes){
@@ -432,7 +457,7 @@
     }
     const minSize=sizes.at(-1);
     let minLines=Infinity;
-    Object.assign(label.style,{whiteSpace:'normal',overflowWrap:'anywhere'});
+    Object.assign(label.style,deskWrapStyle(emergency));
     for(const size of sizes){
       label.style.fontSize=size+'px';
       for(const compact of [false,true]){
@@ -442,33 +467,33 @@
         const widthFits=deskLabelFitsWidth(label);
         if(size===minSize&&compact&&widthFits)minLines=lines;
         if(lines>=2&&lines<=options.lineLimit&&label.scrollHeight<=Math.ceil(lines*lineHeight)&&widthFits)
-          fits.push({size,lineHeight,lines,required:lines*lineHeight+(compact?2:4),complete:true,compact,shown:1});
+          fits.push({size,lineHeight,lines,required:lines*lineHeight+(compact?2:4),complete:true,compact,shown:1,emergency});
       }
     }
     // Approximate visible coverage from measured line boxes. Keep original
     // text in the DOM and let the final renderer apply the last-line ellipsis.
     const lineHeight=Math.ceil(minSize*1.05*10)/10;
-    if(!fits.some(f=>f.lines===1)){
+    if(emergency&&!fits.some(f=>f.lines===1)){
       for(let lines=1;lines<=options.lineLimit&&lines<minLines;lines++)
-        fits.push({size:minSize,lineHeight,lines,required:lines*lineHeight+2,complete:false,compact:true,shown:Number.isFinite(minLines)?lines/minLines:0});
+        fits.push({size:minSize,lineHeight,lines,required:lines*lineHeight+2,complete:false,compact:true,shown:Number.isFinite(minLines)?lines/minLines:0,emergency:true});
     }
     label.style.cssText=original;
-    return fits.length?fits:[{size:minSize,lineHeight,lines:1,required:lineHeight+2,complete:false,compact:true,shown:0}];
+    return fits.length||!emergency?fits:[{size:minSize,lineHeight,lines:1,required:lineHeight+2,complete:false,compact:true,shown:0,emergency:true}];
   }
 
   // Remove options that cost at least as much height while improving none of
   // the objectives. Keep distinct normal/compact line-height tradeoffs.
   function deskParetoCandidates(list){
     const dominates=(a,b)=>a.required<=b.required+1e-8&&Number(a.complete)>=Number(b.complete)&&
-      a.shown>=b.shown&&(a.size||0)>=(b.size||0)&&a.lines<=b.lines&&Number(!!a.compact)<=Number(!!b.compact)&&
+      a.shown>=b.shown&&Number(!!a.emergency)<=Number(!!b.emergency)&&(a.size||0)>=(b.size||0)&&a.lines<=b.lines&&Number(!!a.compact)<=Number(!!b.compact)&&
       (a.required<b.required-1e-8||Number(a.complete)>Number(b.complete)||a.shown>b.shown||
-       (a.size||0)>(b.size||0)||a.lines<b.lines||Number(!!a.compact)<Number(!!b.compact));
+       Number(!!a.emergency)<Number(!!b.emergency)||(a.size||0)>(b.size||0)||a.lines<b.lines||Number(!!a.compact)<Number(!!b.compact));
     return list.filter(b=>!list.some(a=>a!==b&&dominates(a,b)));
   }
   function deskFitScore(fits){
     const labels=fits.filter(f=>!f.blank),full=labels.filter(f=>f.complete);
     const fontSizes=full.map(f=>f.size),min=fontSizes.length?Math.min(...fontSizes):0,max=fontSizes.length?Math.max(...fontSizes):0;
-    return [full.length,labels.reduce((sum,f)=>sum+(f.complete?0:f.shown),0),min,
+    return [full.length,labels.reduce((sum,f)=>sum+(f.complete?0:f.shown),0),-full.filter(f=>f.emergency).length,min,
       fontSizes.reduce((sum,size)=>sum+size,0),-(max-min),-labels.reduce((sum,f)=>sum+f.lines,0),
       -labels.filter(f=>f.compact).length,-fits.reduce((sum,f)=>sum+f.required,0)];
   }
@@ -500,7 +525,9 @@
     // Feasibility is monotone: the smallest-height candidate at a given font
     // floor cannot be beaten geometrically by a larger candidate. This also
     // guarantees balanced type even in long multi-date dependency chains.
-    if(allFull){
+    // A font-floor restriction is only safe after wrap quality is fixed.
+    // Mixed emergency/word candidates must remain available to the search.
+    if(allFull&&fullLists.every(list=>list.every(f=>!!f.emergency===!!list[0].emergency))){
       const levels=[...new Set(fullLists.flatMap(list=>list.filter(f=>!f.blank).map(f=>f.size)))].sort((a,b)=>a-b);
       const atFloor=floor=>fullLists.map(list=>list.filter(f=>f.blank||f.size>=floor-1e-8));
       let low=0,high=levels.length-1;
@@ -517,11 +544,12 @@
     // Suffix upper bound on complete labels; never prune a possible better
     // coverage solution. Minimum feasible future heights prune geometric dead ends.
     const remainingFull=new Array(n+1).fill(0);
-    const suffix=Array.from({length:n+1},()=>({sum:0,min:Infinity,lines:0,compact:0,height:0}));
+    const suffix=Array.from({length:n+1},()=>({sum:0,min:Infinity,lines:0,compact:0,height:0,emergency:0}));
     for(let i=n-1;i>=0;i--){
       const list=choices[i],after=suffix[i+1],label=list.some(f=>!f.blank),largest=Math.max(...list.map(f=>f.size||0));
       remainingFull[i]=remainingFull[i+1]+Number(list.some(f=>f.complete&&!f.blank));
       suffix[i]={sum:after.sum+largest,min:label?Math.min(after.min,largest):after.min,
+        emergency:after.emergency+Math.min(...list.map(f=>Number(!!f.emergency))),
         lines:after.lines+Math.min(...list.map(f=>f.lines)),
         compact:after.compact+Math.min(...list.map(f=>Number(!!f.compact))),
         height:after.height+Math.min(...list.map(f=>f.required))};
@@ -541,9 +569,9 @@
     function search(i,complete){
       if(++visits>limit||complete+remainingFull[i]<bestScore[0])return;
       if(allFull&&i<n){
-        const now=deskFitScore(selected),rest=suffix[i],floor=Math.min(complete?now[2]:Infinity,rest.min);
-        const upper=[complete+remainingFull[i],0,Number.isFinite(floor)?floor:0,now[3]+rest.sum,
-          now[4],now[5]-rest.lines,now[6]-rest.compact,now[7]-rest.height];
+        const now=deskFitScore(selected),rest=suffix[i],floor=Math.min(complete?now[3]:Infinity,rest.min);
+        const upper=[complete+remainingFull[i],0,now[2]-rest.emergency,Number.isFinite(floor)?floor:0,now[4]+rest.sum,
+          now[5],now[6]-rest.lines,now[7]-rest.compact,now[8]-rest.height];
         if(deskCompareScore(upper,bestScore)<=0)return;
       }
       if(i===n){const score=deskFitScore(selected);if(deskCompareScore(score,bestScore)>0){bestScore=score;best=selected.slice();}return;}
@@ -566,6 +594,15 @@
     const candidates=new Map(bars.map(bar=>[bar,deskParetoCandidates(deskAdaptiveCandidates(bar,pxPerPt,baseFontPx,options,original.get(bar)))]));
     const chosen=new Map(),heights=new Map();
     for(const group of deskAdaptiveGroups(bars,bounds)){
+      // Check whether every label can fit with natural breaks at some allowed
+      // size. Only a genuinely constrained group pays for emergency measurement.
+      const natural=group.map(bar=>candidates.get(bar).filter(f=>f.complete));
+      const allNatural=natural.every(list=>list.length)&&packDeskAdaptiveBars(group,top,bottom,gap,
+        new Map(group.map((bar,i)=>[bar,Math.min(...natural[i].map(f=>f.required))])),bounds);
+      if(!allNatural)for(const bar of group){
+        const extra=deskAdaptiveCandidates(bar,pxPerPt,baseFontPx,options,original.get(bar),true);
+        candidates.set(bar,deskParetoCandidates([...candidates.get(bar),...extra.filter(f=>f.emergency)]));
+      }
       const fits=deskOptimizeGroup(group,candidates,top,bottom,gap,bounds,onFailure);
       if(!fits)return false;
       group.forEach((bar,i)=>{chosen.set(bar,fits[i]);heights.set(bar,fits[i].required);});
@@ -588,7 +625,8 @@
       bar.style.top=p.top+'px';bar.style.height=p.height+'px';
       if(!label?.textContent||fit.blank)continue;
       Object.assign(label.style,{fontSize:fit.size+'px',lineHeight:fit.lineHeight+'px',height:'auto',maxHeight:'none',
-        whiteSpace:fit.lines>1?'normal':'nowrap',overflowWrap:fit.lines>1?'anywhere':'normal',overflow:'hidden',textOverflow:'clip'});
+        ...(fit.lines>1?deskWrapStyle(fit.emergency):{whiteSpace:'nowrap',wordBreak:'normal',overflowWrap:'normal'}),overflow:'hidden',textOverflow:'clip'});
+      bar.dataset.deskLabelWrap=fit.lines>1?(fit.emergency?'emergency':'word'):'single';
       delete bar.dataset.deskLabelOverflow;delete bar.dataset.deskLabelLines;
       bar.dataset.deskLabelFit=fit.complete?'complete':'pending';
       if(fit.lines>1)bar.dataset.deskLabelLines=String(fit.lines);

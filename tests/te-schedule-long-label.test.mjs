@@ -304,3 +304,69 @@ test('explicit opt-out remains fixed and short legacy schedule retains normal ge
  assert.deepEqual(short[0].bar.style,fixed[0].bar.style);
  assert.equal(short[0].bar.dataset.deskLabelFit,'complete');
 });
+
+// Word-aware measurement fixture: simulate browser keep-all / emergency
+// wrapping of complete words. No stored titles are rewritten.
+function wordFixture({title,width=100,base=13.6,lane=0,start=4,end=start,height=18.5}){
+ const v=rowBar({length:title.length,width,base,lane,start,end,height});
+ const label=v.label;label.textContent=title;
+ const measured=()=>{
+  const font=parseFloat(label.style.fontSize)||base,space=font*.32;
+  const measure=t=>Array.from(t).reduce((sum,c)=>sum+font*(/\p{Script=Hangul}/u.test(c)?1:/\s/u.test(c)?.32:.57),0);
+  if(label.style.whiteSpace!=='normal')return {lines:1,width:measure(title)};
+  let row=0,lines=1,max=0;
+  const add=(n,gap=0)=>{if(row&&row+gap+n>width){max=Math.max(max,row);row=0;lines++;}row+=row?gap+n:n;};
+  for(const word of title.split(/\s+/)){
+   const n=measure(word);
+   if(label.style.overflowWrap==='anywhere'&&n>width){
+    if(row){max=Math.max(max,row);row=0;lines++;}
+    for(const c of Array.from(word))add(measure(c));
+   }else add(n,space);
+  }
+  return {width:Math.max(max,row),lines};
+ };
+ Object.defineProperty(label,'scrollWidth',{get(){return Math.ceil(measured().width)}});
+ Object.defineProperty(label,'scrollHeight',{get(){return Math.ceil(measured().lines*(parseFloat(label.style.lineHeight)||base))}});
+ return v;
+}
+test('Russian word fits at a smaller font: prefer intact word over a larger emergency split',()=>{
+ const title='Окончание дополнительных занятий',v=wordFixture({title,width:105});
+ assert.equal(fitDeskAdaptiveLabels([v.bar],0,85,1.5,1.6,13.6,{minPt:5.3,lineLimit:4}),true);
+ assert.equal(v.bar.dataset.deskLabelFit,'complete');
+ assert.equal(v.bar.dataset.deskLabelWrap,'word');
+ assert.equal(v.label.style.wordBreak,'keep-all');
+ assert.equal(v.label.style.overflowWrap,'normal');
+ assert.ok(parseFloat(v.label.style.fontSize)<13.6);
+ assert.equal(v.label.textContent,title);
+});
+test('Korean eojeol and English/Russian words are retained in an overlapping group when possible',()=>{
+ const a=wordFixture({title:'조기졸업식 церемония вручения дипломов',width:105,lane:0});
+ const b=wordFixture({title:'여름방학식 Начало каникул',width:105,lane:1});
+ assert.equal(fitDeskAdaptiveLabels([a.bar,b.bar],0,90,1.5,1.6,13.6,{minPt:5.3,lineLimit:4}),true);
+ for(const v of [a,b]){assert.equal(v.bar.dataset.deskLabelFit,'complete');assert.equal(v.bar.dataset.deskLabelWrap,'word');assert.ok(parseFloat(v.label.style.fontSize)>=5.3*1.6-1e-8);}
+ assert.ok(parseFloat(b.bar.style.top)+parseFloat(b.bar.style.height)+1.5<=parseFloat(a.bar.style.top)+1e-8);
+});
+test('Only an unavoidable oversized word uses emergency wrap; another complete label stays natural',()=>{
+ const a=wordFixture({title:'Сверхдлинноесловобезпробелов',width:57,lane:0});
+ const b=wordFixture({title:'학교 행사',width:57,lane:1});
+ assert.equal(fitDeskAdaptiveLabels([a.bar,b.bar],0,100,1.5,1.6,13.6,{minPt:5.3,lineLimit:4}),true);
+ assert.equal(a.bar.dataset.deskLabelFit,'complete');assert.equal(a.bar.dataset.deskLabelWrap,'emergency');
+ assert.equal(b.bar.dataset.deskLabelFit,'complete');assert.notEqual(b.bar.dataset.deskLabelWrap,'emergency');
+ assert.equal(a.label.textContent,'Сверхдлинноесловобезпробелов');
+});
+test('Fixed-height fallback also searches word-safe layouts before emergency wraps',()=>{
+ const v=wordFixture({title:'Окончание дополнительных занятий',width:105});
+ assert.equal(fitDeskBarLabel(v.bar,1.6,13.6,5.3),false);
+ assert.equal(fitDeskMultilineLabel(v.bar,1.6,80,13.6,{minPt:5.3,lineLimit:4}),true);
+ assert.equal(v.bar.dataset.deskLabelWrap,'word');
+});
+test('Bilingual separator gets a DOM-only break opportunity, preserving the exact label and idempotence',()=>{
+ const title='학교 행사·Церемония',v=wordFixture({title,width:100});
+ const label=v.label;
+ label.children=[];
+ label.ownerDocument={createElement:tag=>({tag}),createTextNode:text=>({text})};
+ label.replaceChildren=(...nodes)=>{label.children=nodes.filter(n=>n.tag);assert.equal(nodes.filter(n=>!n.tag).map(n=>n.text).join(''),title);};
+ fitDeskBarLabel(v.bar,1.6,13.6,5.3);
+ fitDeskBarLabel(v.bar,1.6,13.6,5.3);
+ assert.equal(label.children.length,1);assert.equal(label.children[0].tag,'wbr');assert.equal(label.textContent,title);
+});
