@@ -127,6 +127,10 @@
   // Project policy: leave the Korean source/cache intact. Custom holidays are
   // identified by the category ID, never by school or category display name.
   function koreanHolidayLabelsOnly(project) { return project?.settings?.calendarData?.koreanHolidayLabelsOnly===true; }
+  function hideKoreanSubstituteHolidays(project) { return project?.settings?.calendarData?.hideKoreanSubstituteHolidays===true; }
+  function isKoreanSubstituteHoliday(item) {
+    return item?.kind==='substitute_holiday'||/대체\s*(?:공\s*)?휴일/.test(String(item?.name??item?.title??''));
+  }
   function isCustomHolidayEvent(project,event) {
     return event?.category!=='holiday' && (project?.template?.resources?.eventCategories||[]).some(c=>c.id===event?.category&&c.calendarDisplay==='holiday');
   }
@@ -163,6 +167,11 @@
     return calendarHolidayItems(date,[],bucket).find(item=>item.isHoliday!==false&&!item.hideLabel&&
       (sameQualifiedHoliday(date,item.name,name)||(isNewYearDate(date)&&isNewYearName(item.name)&&isNewYearName(name))))||null;
   }
+  function isHiddenKoreanSubstituteEvent(project,event) {
+    if(!hideKoreanSubstituteHolidays(project)||isCustomHolidayEvent(project,event)||event?.category!=='holiday')return false;
+    const target=holidayOverrideTarget(project,event);
+    return target?isKoreanSubstituteHoliday(target):isKoreanSubstituteHoliday(event);
+  }
   function projectHolidayOverrideOptions(project,years) {
     return [...new Set(years.map(Number))].flatMap(year=>{
       const bucket=project?.book?.calendarReference?.years?.[String(year)]?.public_holiday;
@@ -175,7 +184,7 @@
     if(!/^\d{4}$/.test(String(year)))return result;
     for(const event of project?.book?.events||[]) {
       const custom=isCustomHolidayEvent(project,event),korean=koreanHolidayLabelsOnly(project)&&event.category==='holiday';
-      if((!custom&&!korean)||holidayOverrideTarget(project,event))continue;
+      if((!custom&&!korean)||holidayOverrideTarget(project,event)||isHiddenKoreanSubstituteEvent(project,event))continue;
       const start=event.startDate,end=event.endDate||start,name=String(event.title||'').trim();
       if(!name||!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||start>end||start>to||end<from)continue;
       for(let date=start<from?from:start;date<=end&&date<=to;date=shiftDay(date,1)){
@@ -188,7 +197,7 @@
   function projectCalendarHolidayItems(project,date) {
     const year=String(date).slice(0,4),bucket=project?.book?.calendarReference?.years?.[year]?.public_holiday;
     const labelsOnly=koreanHolidayLabelsOnly(project);
-    const korean=calendarHolidayItems(date,[],bucket).map(item=>labelsOnly&&item.isHoliday!==false?{...item,isHoliday:false,koreanLabelOnly:true}:item);
+    const korean=calendarHolidayItems(date,[],bucket).filter(item=>!hideKoreanSubstituteHolidays(project)||!isKoreanSubstituteHoliday(item)).map(item=>labelsOnly&&item.isHoliday!==false?{...item,isHoliday:false,koreanLabelOnly:true}:item);
     const extra=registeredHolidayRecords(project,year,date);
     // Prefer the official/fallback label when a registered Korean holiday
     // duplicates it; a custom holiday of the same name still determines tone.
@@ -201,7 +210,7 @@
     // local holiday when the two labels describe the same named observance.
     // This is display-only: preserve all stored events and the reference cache.
     const activeLocal=extra.filter(item=>item.source==='custom_category'&&item.isHoliday!==false);
-    const overrides=(project?.book?.events||[]).filter(event=>event.startDate===date).map(event=>({event,target:holidayOverrideTarget(project,event)})).filter(entry=>entry.target);
+    const overrides=(project?.book?.events||[]).filter(event=>event.startDate===date&&!isHiddenKoreanSubstituteEvent(project,event)).map(event=>({event,target:holidayOverrideTarget(project,event)})).filter(entry=>entry.target);
     const replaced=new Set();
     return korean.filter(item=>!item.koreanLabelOnly||!activeLocal.some(local=>sameQualifiedHoliday(date,local.name,item.name)))
       .map(item=>{
@@ -215,7 +224,7 @@
       });
   }
   function projectDisplayHolidayYear(project,year) {
-    if(!koreanHolidayLabelsOnly(project)&&!(project?.template?.resources?.eventCategories||[]).some(c=>c.id!=='holiday'&&c.calendarDisplay==='holiday')&&!(project?.book?.events||[]).some(event=>event.holidayOverrideName))return projectHolidayItems(project,year);
+    if(!hideKoreanSubstituteHolidays(project)&&!koreanHolidayLabelsOnly(project)&&!(project?.template?.resources?.eventCategories||[]).some(c=>c.id!=='holiday'&&c.calendarDisplay==='holiday')&&!(project?.book?.events||[]).some(event=>event.holidayOverrideName))return projectHolidayItems(project,year);
     const dates=new Set([...projectHolidayItems(project,year).map(item=>item.date),...registeredHolidayRecords(project,year).map(item=>item.date)]);
     return [...dates].sort().flatMap(date=>projectCalendarHolidayItems(project,date));
   }
@@ -226,7 +235,7 @@
       const target=holidayOverrideTarget(project,other);
       return target&&sameQualifiedHoliday(date,target.name,event.title);
     });
-    return !!holidayOverrideTarget(project,event)||duplicateOfOverride||isCustomHolidayEvent(project,event) || (koreanHolidayLabelsOnly(project)&&event?.category==='holiday');
+    return isHiddenKoreanSubstituteEvent(project,event)||!!holidayOverrideTarget(project,event)||duplicateOfOverride||isCustomHolidayEvent(project,event) || (koreanHolidayLabelsOnly(project)&&event?.category==='holiday');
   }
   function projectHolidayDates(project,{respectVisibility=true,years=[]}={}) {
     if(respectVisibility&&project?.settings?.calendarData?.includeHolidays===false)return [];
@@ -239,10 +248,16 @@
       if(start>=1900&&end<=2200&&end>=start)for(let year=start;year<=end;year++)candidates.add(year);
     }
     const labelsOnly=koreanHolidayLabelsOnly(project);
-    return [...new Set([...(labelsOnly?[]:(project?.book?.events||[]).filter(e=>e.category==='holiday').map(e=>e.startDate)),...[...candidates].flatMap(y=>[
-      ...(labelsOnly?[]:projectHolidayItems(project,y).filter(x=>x.isHoliday!==false).map(x=>x.date)),
+    return [...new Set([...(labelsOnly?[]:(project?.book?.events||[]).filter(e=>e.category==='holiday'&&!isHiddenKoreanSubstituteEvent(project,e)).map(e=>e.startDate)),...[...candidates].flatMap(y=>[
+      ...(labelsOnly?[]:projectHolidayItems(project,y).filter(x=>x.isHoliday!==false&&(!hideKoreanSubstituteHolidays(project)||!isKoreanSubstituteHoliday(x))).map(x=>x.date)),
       ...registeredHolidayRecords(project,y).filter(x=>x.isHoliday!==false).map(x=>x.date)
     ])])].filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(String(date)));
+  }
+  function legacyHolidayDates(project,dates) {
+    if(koreanHolidayLabelsOnly(project))return [];
+    if(!hideKoreanSubstituteHolidays(project))return dates||[];
+    const visible=new Set(projectHolidayDates(project,{respectVisibility:false}));
+    return (dates||[]).filter(date=>visible.has(date)||!projectHolidayItems(project,String(date).slice(0,4)).some(item=>item.date===date&&isKoreanSubstituteHoliday(item)));
   }
   function calendarHolidayItems(date, items=[], bucket) {
     const records=holidayYearItems(String(date).slice(0,4),bucket??{items}).filter(item=>item.date===date);
@@ -276,7 +291,7 @@
     const label = reference ? `<span style="font-family:${font(s.monthNumberFontFamily||s.fontFamily)};font-size:var(--mini-number-size)">${model.month}</span><small style="font-family:${font(s.monthEnglishFontFamily||s.fontFamily)};font-size:var(--mini-english-size);margin-left:8px">${["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"][model.month-1]}</small>` : s.titleStyle === "editorial-photo" ? `<span style="font-family:${font(s.monthNumberFontFamily||s.fontFamily)};font-size:var(--mini-number-size);line-height:1">${model.month}</span><small style="font-family:${font(s.monthEnglishFontFamily||s.fontFamily)};font-size:var(--mini-english-size);margin-left:8px">${["January","February","March","April","May","June","July","August","September","October","November","December"][model.month-1]} · ${model.year}</small>` : options.monthLabelStyle === "number-en"
       ? `<span style="font-family:${font(s.monthNumberFontFamily||s.fontFamily)}">${model.month}</span> <small style="font-family:${font(s.monthEnglishFontFamily||s.fontFamily)}">${["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"][model.month-1]}</small>`
       : escapeText(model.label);
-    const holidays = new Set(!koreanHolidayLabelsOnly(options.project)&&Array.isArray(options.holidayDates) ? options.holidayDates : []);
+    const holidays = new Set(legacyHolidayDates(options.project,Array.isArray(options.holidayDates)?options.holidayDates:[]));
     if (options.includeHolidays !== false) for (const date of projectHolidayDates(options.project,{respectVisibility:false,years:[model.year-1,model.year,model.year+1]})) holidays.add(date);
     let inner = `<div class="widget-mini-calendar shared-screen-mini-calendar${reference ? " mini-reference-photo" : ""}${s.bottomRule && Number(s.ruleWidth) !== 0 ? " mini-bottom-rule" : ""}${s.gridLine ? " mini-grid-lines" : ""}" style="${css}"><strong${s.titleStyle === "editorial-photo"?' style="display:flex;align-items:baseline;justify-content:flex-start;border-bottom:1px dotted #9da7a5;padding-bottom:6px"':''}>${label}</strong><div class="mini-grid" style="--mini-calendar-rows:${model.rows};grid-template-rows:${model.showWeekdayHeader && !reference ? "auto " : ""}repeat(${model.rows},1fr)">`;
     if (model.showWeekdayHeader && !reference) model.headers.forEach(name => { inner += `<span class="mh">${escapeText(name)}</span>`; });
@@ -294,7 +309,7 @@
   }
   function renderCellMiniCalendarMarkup(model, holidayDates = [], project) {
     if (!model || !Array.isArray(model.cells) || model.cells.length !== model.rows * 7) return "";
-    const holidays = new Set(koreanHolidayLabelsOnly(project)?[]:holidayDates);
+    const holidays = new Set(legacyHolidayDates(project,holidayDates));
     for (const date of projectHolidayDates(project,{respectVisibility:false,years:[model.year-1,model.year,model.year+1]})) holidays.add(date);
     let html = `<div class="cell-mini-calendar"><strong>${model.month}</strong><div class="cell-mini-grid" style="--mini-calendar-rows:${model.rows}">`;
     for (let index = 0; index < model.cells.length; index += 7) {
@@ -473,7 +488,7 @@
   function renderAnnualCalendarMarkup(annual, element = {}, context = {}) {
     if(annual&&element.academicPoster===true)return renderPosterCalendarMarkup(annual,element,context.project);
     if (!annual) return "";
-    const style=element.style||{},brand=style.annualPresentation==="number-led",dateSize=Math.max(3,Math.min(36,Number(style.dateSize)||(brand?32:7))),titleSize=Math.max(5,Math.min(40,Number(style.monthLabelSize??style.titleSize)||10)),gridStyle=style.dayGridStyle||"none",line=hex(style.lineColor,"#d8dbe2"),holidayDates=new Set(context.project?.settings?.calendarData?.includeHolidays===false?[]:[...(koreanHolidayLabelsOnly(context.project)?[]:element.holidayDates||[]),...projectHolidayDates(context.project,{years:annual.months.map(m=>m.year)})]),font=escapeText(String(style.fontFamily||"inherit").replace(/[;{}]/g,""));
+    const style=element.style||{},brand=style.annualPresentation==="number-led",dateSize=Math.max(3,Math.min(36,Number(style.dateSize)||(brand?32:7))),titleSize=Math.max(5,Math.min(40,Number(style.monthLabelSize??style.titleSize)||10)),gridStyle=style.dayGridStyle||"none",line=hex(style.lineColor,"#d8dbe2"),holidayDates=new Set(context.project?.settings?.calendarData?.includeHolidays===false?[]:[...legacyHolidayDates(context.project,element.holidayDates),...projectHolidayDates(context.project,{years:annual.months.map(m=>m.year)})]),font=escapeText(String(style.fontFamily||"inherit").replace(/[;{}]/g,""));
     const unit=value=>Number(style.fontReferenceWidthPx)>0?(value/Number(style.fontReferenceWidthPx)*100)+"cqw":value+"px";
     const fontOverride=value=>value?'font-family:'+escapeText(String(value).replace(/[;{}]/g,""))+';':'';
     const monthFont=fontOverride(style.monthFontFamily),dayFont=fontOverride(style.dateFontFamily);
@@ -509,7 +524,7 @@
     else inner+=annual.months.map(renderMonth).join('');
     return inner+'</div>';
   }
-  root.ACDLSharedMiniCalendar = Object.freeze({version, calendarHolidayItems, holidayYearItems, projectHolidayItems, projectHolidayDates, projectCalendarHolidayItems, projectDisplayHolidayYear, projectHolidayOverrideOptions, holidayOverrideTarget, koreanHolidayLabelsOnly, isCustomHolidayEvent, isPromotedHolidayEvent, sameHolidayLabel, holidayDisplayName, isNewYearDate, isNewYearName, resolveMiniCalendar, renderMiniCalendarMarkup, renderCellMiniCalendarMarkup, resolveAnnualCalendar, renderAnnualCalendarMarkup, resolvePosterMonths, renderPosterCalendarMarkup, normalizePosterElement, normalizePosterProject, posterDefaults, posterSchoolSymbolKey, posterPlacementKey, posterCounterparts, posterSharingState, applyPosterAppearance, posterObjectRegion, posterRegionState, applyPosterRegion, applyPosterPlacement});
+  root.ACDLSharedMiniCalendar = Object.freeze({version, calendarHolidayItems, holidayYearItems, projectHolidayItems, projectHolidayDates, projectCalendarHolidayItems, projectDisplayHolidayYear, projectHolidayOverrideOptions, holidayOverrideTarget, koreanHolidayLabelsOnly, hideKoreanSubstituteHolidays, isHiddenKoreanSubstituteEvent, isCustomHolidayEvent, isPromotedHolidayEvent, sameHolidayLabel, holidayDisplayName, isNewYearDate, isNewYearName, resolveMiniCalendar, renderMiniCalendarMarkup, renderCellMiniCalendarMarkup, resolveAnnualCalendar, renderAnnualCalendarMarkup, resolvePosterMonths, renderPosterCalendarMarkup, normalizePosterElement, normalizePosterProject, posterDefaults, posterSchoolSymbolKey, posterPlacementKey, posterCounterparts, posterSharingState, applyPosterAppearance, posterObjectRegion, posterRegionState, applyPosterRegion, applyPosterPlacement});
 })(globalThis);
 
 

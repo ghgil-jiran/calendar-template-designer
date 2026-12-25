@@ -53,3 +53,42 @@ test('poster rendering model preserves label and other schedule without original
  assert.ok(!month.visibleHolidayDates.includes(date));
  const options=api.projectHolidayOverrideOptions({book:{}},[2027]);assert.ok(options.some(i=>i.date===date&&i.name==='광복절'));
 });
+
+test('hide Korean substitute reference and imported duplicate without losing same-day local holiday or regular event',()=>{
+ const day='2027-05-03',p=original();
+ p.book.calendarReference.years['2027'].public_holiday.items.push({date:day,name:'대체공휴일(노동절)',kind:'substitute_holiday',isHoliday:true});
+ p.template.resources.eventCategories.push({id:'local',calendarDisplay:'holiday'});
+ const substitute={category:'holiday',startDate:day,title:'대체공휴일(노동절)'},local={category:'local',startDate:day,title:'노동절 대체 휴일'},ordinary={category:'school',startDate:day,title:'학교 행사'};
+ p.book.events.push(substitute,local,ordinary);
+ p.settings.calendarData.hideKoreanSubstituteHolidays=true;
+ const before=JSON.stringify(p);
+ assert.deepEqual(Array.from(api.projectCalendarHolidayItems(p,day),x=>x.name),[local.title]);
+ assert.equal(api.isPromotedHolidayEvent(p,substitute),true);
+ assert.equal(api.isPromotedHolidayEvent(p,ordinary),false);
+ assert.equal(api.projectHolidayDates(p).includes(day),true);
+ assert.equal(JSON.stringify(p),before);
+ p.book.events=p.book.events.filter(e=>e!==local);p.settings.calendarData.koreanHolidayLabelsOnly=false;
+ assert.equal(api.projectHolidayDates(p).includes(day),false);
+ assert.ok(!api.projectDisplayHolidayYear(p,2027).some(x=>x.date===day));
+ assert.equal(api.projectHolidayDates(p).includes('2027-08-15'),true);
+ const model=api.resolveMiniCalendar({},{calendarYear:2027,calendarMonth:5});
+ assert.ok(!api.renderMiniCalendarMarkup(model,{project:p,holidayDates:[day]}).includes('class="holiday">3</span>'));
+ const poster=api.resolvePosterMonths({months:[{year:2027,month:5,rows:1,cells:[{date:day,month:5,day:3,weekday:1}]}]}, {},p)[0];
+ assert.ok(poster.items.some(e=>e.title===ordinary.title));
+ assert.ok(!poster.items.some(e=>e.title===substitute.title));
+ assert.ok(!poster.visibleHolidayDates.includes(day));
+ delete p.settings.calendarData.hideKoreanSubstituteHolidays;
+ assert.ok(api.projectCalendarHolidayItems(p,day).some(e=>e.name===substitute.title));
+});
+test('hidden substitute label override remains stored and returns when option is disabled',()=>{
+ const day='2027-05-03',p=original();
+ p.book.calendarReference.years['2027'].public_holiday.items.push({date:day,name:'대체공휴일(노동절)',kind:'substitute_holiday',isHoliday:true});
+ const event={category:'holiday',startDate:day,endDate:day,title:'День труда',holidayOverrideName:'대체공휴일(노동절)'};
+ p.book.events.push(event);
+ p.settings.calendarData.hideKoreanSubstituteHolidays=true;
+ const q=JSON.parse(JSON.stringify(p));
+ assert.ok(!api.projectCalendarHolidayItems(q,day).some(x=>x.name===event.title));
+ assert.ok(api.isPromotedHolidayEvent(q,q.book.events.at(-1)));
+ delete q.settings.calendarData.hideKoreanSubstituteHolidays;
+ assert.ok(api.projectCalendarHolidayItems(q,day).some(x=>x.name===event.title));
+});

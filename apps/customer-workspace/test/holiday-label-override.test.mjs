@@ -20,3 +20,12 @@ test('UE materials and real snapshot hydration preserve explicit link and source
  try{assert.equal(restored.record.events[0].holidayOverrideName,'광복절');const result=globalThis.ACDLSharedMiniCalendar.projectCalendarHolidayItems(restored.appliedProject,date);assert.equal(result.find(i=>i.name===title).isHoliday,false);assert.equal(result.filter(i=>i.name===title).length,1);assert.equal(JSON.stringify(p),before);}
  finally{restored.urls.forEach(URL.revokeObjectURL);}
 });
+test('UE snapshot persists substitute visibility and accepts legacy calendar display without new property',async()=>{
+ const p=source(),display={includeHolidays:true,includeAnniversaries:true,includeSolarTerms:true,includeLunar:true};
+ const makeDraft=calendarDisplay=>({name:'검증용',template:{id:'holiday-label-test',version:1,name:'검사',fields:[],pages:[{label:'5월',number:1}],composition:[],widthMm:260,heightMm:180,previewKind:'published'},source:p,school:{values:{},hidden:[],calendarDisplay},events:[],photos:[],assignments:{},step:'editor'});
+ for(const setting of [display,{...display,hideKoreanSubstituteHolidays:true}]){
+   const restored=hydrateSnapshot(await prepareSnapshot(makeDraft(setting)));
+   try{assert.deepEqual(restored.record.school.calendarDisplay,setting);assert.equal(restored.appliedProject.settings.calendarData.hideKoreanSubstituteHolidays,setting.hideKoreanSubstituteHolidays);assert.equal(globalThis.ACDLSharedMiniCalendar.projectCalendarHolidayItems(restored.appliedProject,'2027-05-03').some(x=>x.name.includes('대체')),setting.hideKoreanSubstituteHolidays!==true);}
+   finally{restored.urls.forEach(URL.revokeObjectURL);}
+ }
+});

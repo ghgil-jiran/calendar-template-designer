@@ -41,7 +41,7 @@ export type CatalogResponse = {
 };
 // Input values and explicit visibility are distinct. Neither is a rendered page.
 export type ScheduleCategory = {id:string;name:string;color:string;priority?:number;calendarDisplay?:string;dateColor?:string};
-export type SchoolInput = {scheduleCategoryDateColors?:Record<string,string|null>;values: Record<string, string>; hidden: string[]; cleared?:string[]; omitEmptyContacts?: boolean; calendarDisplay?: {includeHolidays:boolean;includeAnniversaries:boolean;includeSolarTerms:boolean;includeLunar:boolean}};
+export type SchoolInput = {scheduleCategoryDateColors?:Record<string,string|null>;values: Record<string, string>; hidden: string[]; cleared?:string[]; omitEmptyContacts?: boolean; calendarDisplay?: {includeHolidays:boolean;includeAnniversaries:boolean;includeSolarTerms:boolean;includeLunar:boolean;hideKoreanSubstituteHolidays?:boolean}};
 export type PeriodDisplay = {excludeSaturday?:boolean;excludeSunday?:boolean;excludeHolidays?:boolean;labelAlign?:'left'|'center'|'right'};
 export type ScheduleEvent = {id:string; title:string; startDate:string; endDate:string; category?:string; holidayOverrideName?:string|null; periodDisplay?:PeriodDisplay};
 export type ScheduleExtraction = {events:ScheduleEvent[]; warnings:string[]; sourceName:string; totalLines:number;method?:'shared-ai'|'basic';engineVersion?:string};
