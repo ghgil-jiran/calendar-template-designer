@@ -161,7 +161,7 @@
   // reference. The reference date, holiday status and visibility stay intact.
   function holidayOverrideTarget(project,event) {
     const date=event?.startDate, name=event?.holidayOverrideName;
-    if(event?.reference||event?.source==='KASI'||event?.category!=='holiday'||!name||!String(event.title||'').trim()||
+    if(event?.reference||event?.source==='KASI'||(event?.category!=='holiday'&&!isCustomHolidayEvent(project,event))||!name||!String(event.title||'').trim()||
       !/^\d{4}-\d{2}-\d{2}$/.test(date||'')||(event.endDate||date)!==date)return null;
     const bucket=project?.book?.calendarReference?.years?.[date.slice(0,4)]?.public_holiday;
     return calendarHolidayItems(date,[],bucket).find(item=>item.isHoliday!==false&&!item.hideLabel&&
@@ -184,12 +184,12 @@
     if(!/^\d{4}$/.test(String(year)))return result;
     for(const event of project?.book?.events||[]) {
       const custom=isCustomHolidayEvent(project,event),korean=koreanHolidayLabelsOnly(project)&&event.category==='holiday';
-      if((!custom&&!korean)||holidayOverrideTarget(project,event)||isHiddenKoreanSubstituteEvent(project,event))continue;
+      if((!custom&&!korean)||(!custom&&holidayOverrideTarget(project,event))||isHiddenKoreanSubstituteEvent(project,event))continue;
       const start=event.startDate,end=event.endDate||start,name=String(event.title||'').trim();
       if(!name||!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||start>end||start>to||end<from)continue;
       for(let date=start<from?from:start;date<=end&&date<=to;date=shiftDay(date,1)){
         if(!Number.isFinite(Date.parse(date+'T12:00:00Z')))break;
-        result.push({date,name,kind:'public_holiday',category:'public_holiday',isHoliday:custom,source:custom?'custom_category':'registered_korean',...(korean?{koreanLabelOnly:true}:{})});
+        result.push({date,name,kind:'public_holiday',category:'public_holiday',isHoliday:custom,source:custom?'custom_category':'registered_korean',...(custom&&start!==end&&(event.holidayLabelMode==='none'||(event.holidayLabelMode==='first'&&date!==start))?{hideLabel:true}:{}),...(korean?{koreanLabelOnly:true}:{})});
       }
     }
     return result;
@@ -197,24 +197,27 @@
   function projectCalendarHolidayItems(project,date) {
     const year=String(date).slice(0,4),bucket=project?.book?.calendarReference?.years?.[year]?.public_holiday;
     const labelsOnly=koreanHolidayLabelsOnly(project);
-    const korean=calendarHolidayItems(date,[],bucket).filter(item=>!hideKoreanSubstituteHolidays(project)||!isKoreanSubstituteHoliday(item)).map(item=>labelsOnly&&item.isHoliday!==false?{...item,isHoliday:false,koreanLabelOnly:true}:item);
+    const overrides=(project?.book?.events||[]).filter(event=>event.startDate===date&&!isHiddenKoreanSubstituteEvent(project,event)).map(event=>({event,target:holidayOverrideTarget(project,event)})).filter(entry=>entry.target);
+    const localOverrides=overrides.filter(({event})=>isCustomHolidayEvent(project,event));
+    const replacesKorean=item=>localOverrides.some(({target})=>sameQualifiedHoliday(date,target.name,item.name));
+    const korean=calendarHolidayItems(date,[],bucket).filter(item=>(!hideKoreanSubstituteHolidays(project)||!isKoreanSubstituteHoliday(item))&&!replacesKorean(item)).map(item=>labelsOnly&&item.isHoliday!==false?{...item,isHoliday:false,koreanLabelOnly:true}:item);
     const extra=registeredHolidayRecords(project,year,date);
     // Prefer the official/fallback label when a registered Korean holiday
     // duplicates it; a custom holiday of the same name still determines tone.
     for(const item of extra){
+      if(item.source==='registered_korean'&&replacesKorean(item))continue;
       const same=(other)=>labelsOnly?sameQualifiedHoliday(date,other.name,item.name):sameHolidayLabel(date,other.name,item.name);
       if(korean.some(other=>other.koreanLabelOnly&&item.koreanLabelOnly&&same(other)))continue;
-      if(!korean.some(other=>other.isHoliday===item.isHoliday&&same(other)))korean.push(item);
+      if(!korean.some(other=>other.isHoliday===item.isHoliday&&same(other)&&(!other.hideLabel||item.hideLabel)))korean.push(item);
     }
     // In local-holiday mode the Korean cache is label-only. Prefer the active
     // local holiday when the two labels describe the same named observance.
     // This is display-only: preserve all stored events and the reference cache.
     const activeLocal=extra.filter(item=>item.source==='custom_category'&&item.isHoliday!==false);
-    const overrides=(project?.book?.events||[]).filter(event=>event.startDate===date&&!isHiddenKoreanSubstituteEvent(project,event)).map(event=>({event,target:holidayOverrideTarget(project,event)})).filter(entry=>entry.target);
     const replaced=new Set();
-    return korean.filter(item=>!item.koreanLabelOnly||!activeLocal.some(local=>sameQualifiedHoliday(date,local.name,item.name)))
+    return korean.filter(item=>!item.koreanLabelOnly||!activeLocal.some(local=>!local.hideLabel&&sameQualifiedHoliday(date,local.name,item.name)))
       .map(item=>{
-        const match=overrides.find(({target})=>sameQualifiedHoliday(date,target.name,item.name));
+        const match=item.source==='custom_category'?null:overrides.find(({event,target})=>!isCustomHolidayEvent(project,event)&&sameQualifiedHoliday(date,target.name,item.name));
         return match?{...item,name:String(match.event.title).trim(),originalHolidayName:match.target.name}:item;
       }).sort((a,b)=>Number(b.isHoliday!==false)-Number(a.isHoliday!==false)).filter(item=>{
         if(!item.originalHolidayName)return true;
@@ -446,14 +449,14 @@
     const options=root.ACDLWallCalendar?root.ACDLWallCalendar.resolve(element,project):project?.settings?.calendarData||{},book=project?.book||{},events=(book.events||[]).filter(e=>e.startDate&&e.title),categories=project?.template?.resources?.eventCategories||[];
     const references=[];
     const years=new Set([...annual.months.map(m=>m.year),...Object.keys(book.calendarReference?.years||{})].map(Number));
-    for(const year of years)for(const key of ['public_holiday','anniversary','solar_term','lunar'])for(const item of key==='public_holiday'?projectDisplayHolidayYear(project,year):book.calendarReference?.years?.[year]?.[key]?.items||[])if(item.date&&item.name)references.push({id:'ref.'+key+'.'+item.date+'.'+item.name,startDate:item.date,endDate:item.date,holidayKind:key==='public_holiday'?item.kind:undefined,title:key==='public_holiday'&&item.isHoliday!==false?(isNewYearDate(item.date)&&isNewYearName(item.name)?'신정':holidayDisplayName(item.date,item.name)):item.name,category:key==='public_holiday'&&item.isHoliday!==false?'holiday':'reference',reference:true,koreanLabelOnly:item.koreanLabelOnly===true,referenceKind:key==='public_holiday'?(item.isHoliday===false&&!item.koreanLabelOnly?'anniversaries':'holidays'):{anniversary:'anniversaries',solar_term:'solarTerms',lunar:'lunars'}[key]});
+    for(const year of years)for(const key of ['public_holiday','anniversary','solar_term','lunar'])for(const item of key==='public_holiday'?projectDisplayHolidayYear(project,year):book.calendarReference?.years?.[year]?.[key]?.items||[])if(item.date&&item.name)references.push({id:'ref.'+key+'.'+item.date+'.'+item.name,startDate:item.date,endDate:item.date,holidayKind:key==='public_holiday'?item.kind:undefined,hideLabel:item.source==='custom_category'&&item.hideLabel===true,title:key==='public_holiday'&&item.isHoliday!==false?(isNewYearDate(item.date)&&isNewYearName(item.name)?'신정':holidayDisplayName(item.date,item.name)):item.name,category:key==='public_holiday'&&item.isHoliday!==false?'holiday':'reference',reference:true,koreanLabelOnly:item.koreanLabelOnly===true,referenceKind:key==='public_holiday'?(item.isHoliday===false&&!item.koreanLabelOnly?'anniversaries':'holidays'):{anniversary:'anniversaries',solar_term:'solarTerms',lunar:'lunars'}[key]});
     // Use exactly the existing calendar-reference records, including the basic calendar's lunar selection.
     const referenceKey=e=>e.startDate+'|'+String(holidayDisplayName(e.startDate,e.title)).replace(/\s/g,''),known=new Map(references.map(e=>[referenceKey(e),e])),kindOf=e=>e.referenceKind||(e.category==='holiday'?'holidays':e.reference?'anniversaries':'school'),flag={school:'includeSchoolEvents',holidays:'includeHolidays',anniversaries:'includeAnniversaries',solarTerms:'includeSolarTerms',lunars:'includeLunar'};
     const otherEvents=events.filter(event=>!isPromotedHolidayEvent(project,event)&&!(isNewYearDate(event.startDate)&&(!event.endDate||event.endDate===event.startDate)&&isNewYearName(event.title)));
     const all=[],seen=new Set();for(const entry of [...otherEvents,...references]){const original=entry.category==='holiday'?{...entry,title:holidayDisplayName(entry.startDate,entry.title)}:entry;const e=original.endDate&&original.endDate!==original.startDate?original:{...original,...known.get(referenceKey(original))};const key=e.startDate+'|'+(e.endDate||e.startDate)+'|'+String(e.title).replace(/\s/g,'')+(e.koreanLabelOnly?'|korean-label':'');if(seen.has(key))continue;seen.add(key);const appearance=root.ACDLCalendarDomain?.scheduleCategoryPresentation(e,categories)||{};all.push({...e,...(appearance.priority==null?{}:{priority:appearance.priority}),endDate:e.endDate||e.startDate,color:hex(appearance.color||e.color,['bar','line'].includes(options.scheduleDisplayMode)?hex(project?.template?.resources?.colorTheme?.accent,'#4777bd'):'#dce9f0')})}
     return annual.months.map(month=>{
       const monthOptions=root.ACDLWallCalendar?.resolve(element,project,month.month)||options;
-      const first=`${month.year}-${String(month.month).padStart(2,'0')}-01`,last=`${month.year}-${String(month.month).padStart(2,'0')}-${new Date(Date.UTC(month.year,month.month,0)).getUTCDate()}`,visibleEvents=all.filter(e=>e.startDate<=last&&e.endDate>=first&&monthOptions[flag[kindOf(e)]]!==false),items=visibleEvents.filter(e=>e.category!=='holiday'||!hidesFestivalLabel(e.startDate,e.title,e.holidayKind||e.kind)).sort((a,b)=>a.startDate.localeCompare(b.startDate)||(Number(b.priority)||0)-(Number(a.priority)||0)||a.title.localeCompare(b.title)),ranges=[];
+      const first=`${month.year}-${String(month.month).padStart(2,'0')}-01`,last=`${month.year}-${String(month.month).padStart(2,'0')}-${new Date(Date.UTC(month.year,month.month,0)).getUTCDate()}`,visibleEvents=all.filter(e=>e.startDate<=last&&e.endDate>=first&&monthOptions[flag[kindOf(e)]]!==false),items=visibleEvents.filter(e=>!e.hideLabel&&(e.category!=='holiday'||!hidesFestivalLabel(e.startDate,e.title,e.holidayKind||e.kind))).sort((a,b)=>a.startDate.localeCompare(b.startDate)||(Number(b.priority)||0)-(Number(a.priority)||0)||a.title.localeCompare(b.title)),ranges=[];
       for(let row=0;row<month.rows;row++){const week=month.cells.slice(row*7,row*7+7),lanes=[];for(const event of items.filter(e=>e.endDate>e.startDate)){const columns=week.map((cell,index)=>cell.month===month.month&&cell.date>=event.startDate&&cell.date<=event.endDate?index:-1).filter(index=>index>=0);if(!columns.length)continue;const start=columns[0],end=columns.at(-1);let lane=lanes.findIndex(last=>last<start);if(lane<0)lane=lanes.length;lanes[lane]=end;ranges.push({...event,row,start,end,lane})}}
       const holidayDates=projectHolidayDates(project,{respectVisibility:false,years:[...years]});return {...month,items,ranges,holidayDates,visibleHolidayDates:visibleEvents.filter(e=>e.category==='holiday').map(e=>e.startDate),days:month.cells.map(cell=>({...cell,events:cell.month===month.month?items.filter(e=>e.startDate===cell.date&&e.endDate===cell.date):[]}))};
     });

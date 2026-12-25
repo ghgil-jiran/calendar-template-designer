@@ -92,3 +92,54 @@ test('hidden substitute label override remains stored and returns when option is
  delete q.settings.calendarData.hideKoreanSubstituteHolidays;
  assert.ok(api.projectCalendarHolidayItems(q,day).some(x=>x.name===event.title));
 });
+
+test('Moscow May 1 explicit local replacement retains local category and red date, other labels',()=>{
+ const day='2027-05-01',p=original();
+ p.template.resources.eventCategories.push({id:'local',calendarDisplay:'holiday'});
+ p.book.calendarReference.years['2027'].public_holiday.items.push({date:day,name:'노동절',isHoliday:true},{date:day,name:'별도 공휴일',isHoliday:true});
+ const event={id:'ru',category:'local',startDate:day,endDate:day,title:'노동절·Праздник весны и труда',holidayOverrideName:'노동절'};
+ p.book.events.push(event,{id:'kr',category:'holiday',startDate:day,endDate:day,title:'근로자의 날'});
+ for(const labelsOnly of [true,false]){
+  p.settings.calendarData.koreanHolidayLabelsOnly=labelsOnly;
+  const q=JSON.parse(JSON.stringify(p)),before=JSON.stringify(q),items=api.projectCalendarHolidayItems(q,day);
+  assert.equal(items.filter(i=>i.name===event.title).length,1);
+  assert.ok(!items.some(i=>i.name==='노동절'||i.name==='근로자의 날'));
+  assert.ok(items.some(i=>i.name==='별도 공휴일'));
+  assert.equal(items.find(i=>i.name===event.title).isHoliday,true);
+  assert.ok(api.projectHolidayDates(q).includes(day));
+  assert.ok(api.isPromotedHolidayEvent(q,q.book.events.find(e=>e.id==='kr')));
+  const html=ann.render({day:1,weekday:6,isHoliday:true,refs:{holidays:items},style:{layout:'basic-1',fontSize:8.5},colors:{color:'#222222',holidayColor:'#d92d20'}});
+  assert.ok(html.includes('color:#d92d20">'+event.title));
+  assert.equal(JSON.stringify(q),before);
+ }
+});
+test('January 1-8 local holiday name modes preserve every date and exclude no weekends',()=>{
+ const p=original(),start='2028-01-01',end='2028-01-08',name='신년 연휴·Выходной в Новый год';
+ p.template.resources.eventCategories.push({id:'local',calendarDisplay:'holiday'});
+ const event={category:'local',startDate:start,endDate:end,title:name,periodDisplay:{excludeSaturday:true,excludeSunday:true,excludeHolidays:true}};
+ p.book.events.push(event);
+ for(const mode of [undefined,'all','first','none']){
+  event.holidayLabelMode=mode;
+  const q=JSON.parse(JSON.stringify(p)),before=JSON.stringify(q),days=Array.from({length:8},(_,i)=>'2028-01-0'+(i+1));
+  for(const d of days){
+   const items=api.projectCalendarHolidayItems(q,d);
+   const item=items.find(i=>i.name===name);
+   assert.ok(item&&item.isHoliday,d);
+   const expected=mode==='none'||(mode==='first'&&d!==start);
+   assert.equal(!!item.hideLabel,expected,d);
+   assert.ok(api.projectHolidayDates(q).includes(d),d);
+   const html=ann.render({day:Number(d.slice(-2)),weekday:1,isHoliday:true,refs:{holidays:items},style:{layout:'basic-1',fontSize:8.5},colors:{color:'#222222',holidayColor:'#d92d20'}});
+   assert.equal(html.includes(name),!expected);
+  }
+  const month=api.resolvePosterMonths({months:[{year:2028,month:1,rows:2,cells:days.map(d=>({date:d,month:1,day:Number(d.slice(-2)),weekday:1}))}]},{},q)[0];
+  assert.equal(month.items.filter(i=>i.title===name).length,mode==='none'?0:mode==='first'?1:8);
+  assert.ok(days.every(d=>month.holidayDates.includes(d)));
+  assert.equal(JSON.stringify(q),before);
+ }
+});
+test('first-day holiday visibility does not restart at month or year boundaries',()=>{
+ const p=original();p.template.resources.eventCategories.push({id:'local',calendarDisplay:'holiday'});
+ p.book.events.push({category:'local',startDate:'2027-12-31',endDate:'2028-01-02',title:'연말연시',holidayLabelMode:'first'});
+ assert.equal(!!api.projectCalendarHolidayItems(p,'2027-12-31').find(i=>i.name==='연말연시').hideLabel,false);
+ for(const d of ['2028-01-01','2028-01-02'])assert.equal(api.projectCalendarHolidayItems(p,d).find(i=>i.name==='연말연시').hideLabel,true);
+});
