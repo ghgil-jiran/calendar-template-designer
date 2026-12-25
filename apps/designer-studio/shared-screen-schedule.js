@@ -245,9 +245,9 @@
 
   // Round to the physical point grid, not screen px. Keep the saved size
   // unchanged; only an individual label is reduced, never neighbouring bars.
-  function deskLabelCandidates(base,pxPerPt){
+  function deskLabelCandidates(base,pxPerPt,minPt=5.9){
     const sizes=[base],point=base/pxPerPt;
-    for(let tenth=Math.ceil(point*10-1e-7)-1;tenth>=59;tenth--)sizes.push(tenth/10*pxPerPt);
+    for(let tenth=Math.ceil(point*10-1e-7)-1;tenth>=Math.round(minPt*10);tenth--)sizes.push(tenth/10*pxPerPt);
     return sizes;
   }
 
@@ -260,7 +260,7 @@
     return text.width<=box.width+.001;
   }
 
-  function fitDeskBarLabel(bar,pxPerPt,baseFontPx){
+  function fitDeskBarLabel(bar,pxPerPt,baseFontPx,minPt=5.9){
     const label=bar.querySelector('span');
     if(!label||!label.textContent||!(pxPerPt>0))return;
     const base=baseFontPx>0?baseFontPx:parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize);
@@ -272,7 +272,7 @@
     bar.style.webkitLineClamp='unset';
     Object.assign(label.style,{display:'block',flex:'1 1 100%',width:'100%',boxSizing:'border-box',padding:'0',minWidth:'0',maxWidth:'100%',height:'auto',maxHeight:'none',lineHeight:'',overflow:'visible',whiteSpace:'nowrap',wordBreak:'normal',overflowWrap:'normal',textOverflow:'clip',webkitLineClamp:'unset',webkitBoxOrient:'unset',fontSize:''});
     if(!label.clientWidth)return false;
-    for(const size of deskLabelCandidates(base,pxPerPt)){
+    for(const size of deskLabelCandidates(base,pxPerPt,minPt)){
       label.style.fontSize=size===base&&!baseFontPx?'':size+'px';
       if(deskLabelFitsWidth(label)){
         bar.dataset.deskLabelFit='complete';
@@ -285,15 +285,15 @@
 
   // Every line count restarts at the configured size. Measure the untruncated
   // text against the actual width and available height, not a character limit.
-  function fitDeskMultilineLabel(bar,pxPerPt,maxHeight,baseFontPx){
+  function fitDeskMultilineLabel(bar,pxPerPt,maxHeight,baseFontPx,{minPt=5.9,lineLimit=Infinity,preferCompact=false}={}){
     const label=bar.querySelector('span');
     if(!label||!label.textContent||bar.dataset.deskLabelFit!=='pending'||!(pxPerPt>0)||!(maxHeight>0))return false;
     const base=baseFontPx>0?baseFontPx:parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize);
     if(!(base>0)||!label.clientWidth)return false;
-    const original=label.style.cssText, candidates=deskLabelCandidates(base,pxPerPt);
+    const original=label.style.cssText, candidates=deskLabelCandidates(base,pxPerPt,minPt);
     const height=parseFloat(bar.style.height)||bar.offsetHeight;
     const smallestLine=Math.ceil(candidates[candidates.length-1]*1.14);
-    const maxLines=Math.floor((maxHeight-4)/smallestLine);
+    const maxLines=Math.min(lineLimit,Math.floor((maxHeight-4)/smallestLine));
     Object.assign(label.style,{height:'auto',maxHeight:'none',overflow:'visible',whiteSpace:'normal',wordBreak:'normal',overflowWrap:'anywhere',textOverflow:'clip'});
     // Measure each size once, then select fewer lines first and largest type
     // within that line count. This avoids repeated layout reads for long labels.
@@ -306,10 +306,10 @@
       const required=Math.max(height,lines*lineHeight+4);
       if(lines>=2&&lines<=maxLines&&deskLabelFitsWidth(label)&&required<=maxHeight){
         fits.push({size,lineHeight,lines,required});
-        if(lines===2)break; // candidates are descending; no later size can improve this result
+        if(lines===2&&!preferCompact)break; // candidates are descending; no later size can improve this result
       }
     }
-    fits.sort((a,b)=>a.lines-b.lines||b.size-a.size);
+    fits.sort((a,b)=>(preferCompact?a.required-b.required:0)||a.lines-b.lines||b.size-a.size);
     const fit=fits[0];
     if(fit){
       const bottom=parseFloat(bar.style.top)+height;
@@ -372,6 +372,86 @@
       }
     }
     for(const bar of visible)finalizeDeskBarLabel(bar);
+  }
+
+  // Optional expanded layout. Keep legacy templates on the original fitter.
+  function deskAdaptiveOptions(style={}){
+    if(style.autoBarHeight!==true||(style.displayMode&&style.displayMode!=='bar'))return null;
+    return {minPt:Math.round(Math.max(5.5,Math.min(5.9,Number(style.labelMinPt)||5.9))*10)/10,
+      lineLimit:Math.max(1,Math.min(4,Math.trunc(Number(style.labelMaxLines)||3)))};
+  }
+
+  // A row is a dependency graph: only bars sharing a date constrain each other.
+  // Allocate from the bottom upwards, always reserving all already-visible bars.
+  // This supports one-day and multi-day labels without moving unrelated columns.
+  function packDeskAdaptiveBars(bars,top,bottom,gap,heights){
+    const ordered=[...bars].sort((a,b)=>Number(a.dataset.deskLane)-Number(b.dataset.deskLane));
+    const placed=new Map();
+    for(const bar of ordered){
+      const start=Number(bar.dataset.deskStart),end=Number(bar.dataset.deskEnd);
+      let edge=bottom;
+      for(const [other,position] of placed){
+        if(start<=Number(other.dataset.deskEnd)&&end>=Number(other.dataset.deskStart))
+          edge=Math.min(edge,position.top-gap);
+      }
+      const height=heights.get(bar);
+      const y=edge-height;
+      if(y<top-0.0001)return null;
+      placed.set(bar,{top:y,height});
+    }
+    return placed;
+  }
+
+  function fitDeskAdaptiveLabels(bars,top,bottom,gap,pxPerPt,baseFontPx,options){
+    if(!bars.length)return;
+    const height=bar=>parseFloat(bar.style.height)||bar.offsetHeight;
+    const heights=new Map(bars.map(bar=>[bar,height(bar)]));
+    const apply=positions=>{for(const [bar,p] of positions){bar.style.top=p.top+'px';bar.style.height=p.height+'px';}};
+    const initial=packDeskAdaptiveBars(bars,top,bottom,gap,heights);
+    if(!initial){for(const bar of bars)finalizeDeskBarLabel(bar);return;}
+    apply(initial);
+    const pending=bars.filter(bar=>bar.dataset.deskLabelFit==='pending');
+    // Plan compact, fully visible labels for all bars before spending spare
+    // space on larger type. If that is impossible, keep the original packing
+    // and allocate individually, retaining explicit overflow diagnostics.
+    const original=new Map(pending.map(bar=>[bar,{style:bar.querySelector('span').style.cssText,height:height(bar)}]));
+    function resetPending(bar){
+      bar.dataset.deskLabelFit='pending';delete bar.dataset.deskLabelLines;
+      bar.querySelector('span').style.cssText=original.get(bar).style;
+    }
+    const compactFit=new Set();
+    for(const bar of pending){
+      if(fitDeskMultilineLabel(bar,pxPerPt,bottom-top,baseFontPx,{...options,preferCompact:true})){
+        heights.set(bar,height(bar));compactFit.add(bar);
+      }
+    }
+    const compactLayout=packDeskAdaptiveBars(bars,top,bottom,gap,heights);
+    if(compactLayout)apply(compactLayout);
+    else {
+      for(const bar of pending){resetPending(bar);heights.set(bar,original.get(bar).height);}
+      compactFit.clear();apply(initial);
+    }
+    for(const bar of pending){
+      const originalHeight=heights.get(bar),hadCompact=compactFit.has(bar);
+      const previousStyle=bar.querySelector('span').style.cssText,previousLines=bar.dataset.deskLabelLines;
+      let low=originalHeight,high=bottom-top;
+      // Bound the extra height by every overlapping bar, including ranges.
+      for(let n=0;n<16&&high-low>.01;n++){
+        const candidate=(low+high)/2;
+        heights.set(bar,candidate);
+        if(packDeskAdaptiveBars(bars,top,bottom,gap,heights))low=candidate;else high=candidate;
+      }
+      heights.set(bar,originalHeight);
+      resetPending(bar);
+      if(fitDeskMultilineLabel(bar,pxPerPt,Math.max(originalHeight,low),baseFontPx,options)){
+        heights.set(bar,height(bar));
+        apply(packDeskAdaptiveBars(bars,top,bottom,gap,heights));
+      }else if(hadCompact){
+        bar.querySelector('span').style.cssText=previousStyle;
+        bar.dataset.deskLabelLines=previousLines;bar.dataset.deskLabelFit='complete';
+      }
+    }
+    for(const bar of bars)finalizeDeskBarLabel(bar);
   }
 
   function fitDeskCalendar(page,style,events,fontPx,fontFamily,widthMm){
@@ -461,6 +541,7 @@
       return;
     }
     const pxPerPt=physicalFontPx({fontSizePt:1},page.clientWidth,widthMm);
+    const adaptive=deskAdaptiveOptions(style);
     const hidden=JSON.parse(layer.dataset.hiddenSchedule||'{}');
     const bars=[...layer.querySelectorAll('[data-desk-lane]')];
     for(const [row,areas] of rows){
@@ -470,9 +551,10 @@
       const rowBars=bars.filter(bar=>Number(bar.dataset.deskRow)===row);
       const lanes=Math.max(0,...rowBars.map(bar=>Number(bar.dataset.deskLane)+1));
       const available=Math.max(0,bottom-top);
-      const withMarker=style.overflowStyle!=='hide'&&(areas.some(area=>hidden[area.date])||lanes*minimum+Math.max(0,lanes-1)*gap>available);
+      const minHeight=adaptive?Math.min(minimum,Math.ceil(adaptive.minPt*pxPerPt*1.14)+2):minimum;
+      const withMarker=style.overflowStyle!=='hide'&&(areas.some(area=>hidden[area.date])||lanes*minHeight+Math.max(0,lanes-1)*gap>available);
       const space=Math.max(0,available-(withMarker?markerHeight:0));
-      const limit=Math.min(lanes,Math.floor((space+gap)/(minimum+gap)));
+      const limit=Math.min(lanes,Math.floor((space+gap)/(minHeight+gap)));
       const laneHeight=Math.min(height,Math.floor((space+gap)/Math.max(1,limit))-gap);
       for(const bar of rowBars){
         const lane=Number(bar.dataset.deskLane);
@@ -491,7 +573,10 @@
           // Bar markup may have been cloned from a differently sized editor
           // canvas; use the target surface's physical font size.
           if(Number(style.fontSizePt)>0)bar.style.fontSize=fontPx+'px';
-          fitDeskBarLabel(bar,pxPerPt,Number(style.fontSizePt)>0?fontPx:undefined);
+          const configured=Number(style.fontSizePt)>0?fontPx:undefined;
+          const actual=configured||parseFloat(layer.ownerDocument.defaultView.getComputedStyle(bar).fontSize);
+          const fittingBase=adaptive?Math.min(actual,(laneHeight-2)/1.14):configured;
+          fitDeskBarLabel(bar,pxPerPt,fittingBase,adaptive?.minPt);
         }
         if(style.displayMode==='line'&&label){
           label.style.fontSize=fontPx+'px';
@@ -502,11 +587,13 @@
       }
       if(!style.displayMode||style.displayMode==='bar'){
         const visible=rowBars.filter(bar=>bar.parentNode===layer);
-        fitDeskSingleColumnLabels(visible,areas,gap,pxPerPt,Number(style.fontSizePt)>0?fontPx:undefined);
+        if(adaptive)fitDeskAdaptiveLabels(visible,top,bottom-(withMarker?markerHeight:0),gap,pxPerPt,Number(style.fontSizePt)>0?fontPx:undefined,adaptive);
+        else fitDeskSingleColumnLabels(visible,areas,gap,pxPerPt,Number(style.fontSizePt)>0?fontPx:undefined);
       }
     }
     for(const area of byDate.values())mark(area,hidden[area.date]||0);
   }
-  root.ACDLSharedSchedule = Object.freeze({ version, isVacationRange, vacationOnDate, vacationBackground, vacationColor, deskScheduleDefaults, deskScheduleMetrics, deskTextEventsForDate, fitDeskBarLabel, fitDeskMultilineLabel, finalizeDeskBarLabel, deskLabelOverflows, fitDeskSingleColumnLabels, fitDeskCalendar, physicalFontPx, fitPhysicalLanes, displayModes, displayStyle, transitionDisplayStyle, fitDisplayLanes, displaySegment, monthSchedule, resolveScheduleEvents, resolveYearScheduleEvents, renderYearScheduleMarkup, renderScheduleMarkup, fitEventList });
+  root.ACDLSharedSchedule = Object.freeze({ version, isVacationRange, vacationOnDate, vacationBackground, vacationColor, deskScheduleDefaults, deskScheduleMetrics, deskTextEventsForDate, fitDeskBarLabel, fitDeskMultilineLabel, finalizeDeskBarLabel, deskLabelOverflows, fitDeskSingleColumnLabels, deskAdaptiveOptions, packDeskAdaptiveBars, fitDeskAdaptiveLabels, fitDeskCalendar, physicalFontPx, fitPhysicalLanes, displayModes, displayStyle, transitionDisplayStyle, fitDisplayLanes, displaySegment, monthSchedule, resolveScheduleEvents, resolveYearScheduleEvents, renderYearScheduleMarkup, renderScheduleMarkup, fitEventList });
 })(globalThis);
+
 

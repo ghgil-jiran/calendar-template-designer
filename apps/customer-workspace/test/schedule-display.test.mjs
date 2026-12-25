@@ -107,3 +107,20 @@ test('desk bar fits only the long label, preserving the configured size and bar 
   assert.equal(parseFloat(small.label.style.fontSize),5.9*scale);
  }
 });
+
+
+test('adaptive schedule options survive project state, style switches, undo and snapshot hydration',async()=>{
+ const p=source(),s=createEditorSession({project:p});s.select(s.targets('march').find(t=>t.rights.scheduleStyle));
+ const before=JSON.stringify(p);
+ const options={autoBarHeight:true,labelMaxLines:4,labelMinPt:5.5};
+ s.setDeskScheduleSizing(options);s.setDeskScheduleStyle('text');s.setDeskScheduleStyle('bar');
+ const state=JSON.parse(JSON.stringify(s.getState()));
+ const style=applyEditor(p,state,[]).template.masters.calendar.rangeEventStyle;
+ assert.deepEqual(shared.deskAdaptiveOptions(style),{lineLimit:4,minPt:5.5});
+ assert.equal(JSON.stringify(p),before);
+ s.setDeskScheduleSizing({autoBarHeight:false});s.undo();assert.equal(s.getDocument().template.masters.calendar.rangeEventStyle.autoBarHeight,true);
+ const d={name:'검사',template:{id:'adaptive-test',version:1,name:'검사',fields:[],pages:[{label:'3월 앞면',number:1}],composition:[],widthMm:260,heightMm:180,previewKind:'published'},source:p,school:{values:{name:'학교'},hidden:[]},events:[],photos:[],assignments:{},step:'editor',editorState:state};
+ const h=hydrateSnapshot(await prepareSnapshot(d));
+ try{assert.deepEqual(h.record.editorState.deskScheduleSizing,options);assert.deepEqual(shared.deskAdaptiveOptions(h.appliedProject.template.masters.calendar.rangeEventStyle),{lineLimit:4,minPt:5.5});}finally{h.urls.forEach(URL.revokeObjectURL);}
+ for(const sizing of [{autoBarHeight:'yes'},{labelMaxLines:0},{labelMaxLines:5},{labelMinPt:5.4},{labelMinPt:5.65}])assert.throws(()=>applyEditor(p,{...state,deskScheduleSizing:sizing},[]));
+});

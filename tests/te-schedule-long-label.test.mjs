@@ -112,3 +112,42 @@ test('one-line fitting never goes below 5.9pt when base is larger',()=>{
 
 import '../apps/designer-studio/render-parity-preflight.js';
 test('quality audit explicitly warns for a final truncated label on either surface',()=>{const page={width:100,height:100,role:'monthly-front',objects:[]};const overflow={title:'긴 일정',text:'긴 일정'};const issues=globalThis.ACDLRenderParityPreflight.comparePage(page,{...page,scheduleLabelOverflows:[overflow]});assert.equal(issues.length,1);assert.equal(issues[0].severity,'warning');assert.equal(issues[0].code,'DESK_SCHEDULE_LABEL_TRUNCATED');assert.match(issues[0].message,/긴 일정/);assert.deepEqual(globalThis.ACDLRenderParityPreflight.comparePage(page,page),[]);});
+
+
+const {deskAdaptiveOptions,fitDeskAdaptiveLabels,packDeskAdaptiveBars}=globalThis.ACDLSharedSchedule;
+test('expanded adaptive mode is opt-in and limits shrinking and line count',()=>{
+ assert.equal(deskAdaptiveOptions({}),null);
+ assert.equal(deskAdaptiveOptions({autoBarHeight:true,displayMode:'text'}),null);
+ assert.deepEqual(deskAdaptiveOptions({autoBarHeight:true}),{minPt:5.9,lineLimit:3});
+ assert.deepEqual(deskAdaptiveOptions({autoBarHeight:true,labelMinPt:3,labelMaxLines:99}),{minPt:5.5,lineLimit:4});
+ const {bar,label}=fixture({length:25,width:130});
+ Object.defineProperty(label,'scrollWidth',{get(){return Math.ceil((parseFloat(label.style.fontSize)||13.6)*130/(5.65*1.6));}});
+ assert.equal(fitDeskBarLabel(bar,1.6,13.6),false);
+ assert.equal(fitDeskBarLabel(bar,1.6,13.6,5.5),true);
+ assert.equal(parseFloat(label.style.fontSize),5.6*1.6);
+});
+test('July range and crowded single-day labels expand without overlapping or crossing week bounds',()=>{
+ const a=rowBar({lane:0,start:4,end:5,length:32}),b=rowBar({lane:1,start:4,end:5,length:32});
+ const c=rowBar({lane:2,start:5,end:5,length:24});
+ const unrelated=rowBar({lane:0,start:1,length:5});
+ fitDeskAdaptiveLabels([a.bar,b.bar,c.bar,unrelated.bar],0,100,1.5,1.6,13.6,{minPt:5.5,lineLimit:3});
+ for(const x of [a,b,c]){assert.equal(x.bar.dataset.deskLabelFit,'complete');assert.ok(Number(x.bar.dataset.deskLabelLines)>=2);}
+ for(const [lower,upper] of [[a,b],[b,c]])assert.ok(parseFloat(upper.bar.style.top)+parseFloat(upper.bar.style.height)+1.5<=parseFloat(lower.bar.style.top)+1e-7);
+ assert.ok(parseFloat(c.bar.style.top)>=0);assert.equal(unrelated.bar.style.height,'18.5px');
+ assert.equal(parseFloat(unrelated.bar.style.top)+parseFloat(unrelated.bar.style.height),100);
+});
+test('maximum line setting prevents expansion beyond selected count; final ellipsis is explicit',()=>{
+ const single=rowBar({start:4,end:5,length:60});
+ fitDeskAdaptiveLabels([single.bar],0,100,1.5,1.6,13.6,{minPt:5.5,lineLimit:1});
+ assert.equal(single.bar.dataset.deskLabelFit,'truncated');
+ assert.equal(single.bar.style.height,'18.5px');
+ const more=rowBar({start:4,end:5,length:60});
+ fitDeskAdaptiveLabels([more.bar],0,100,1.5,1.6,13.6,{minPt:5.5,lineLimit:4});
+ assert.equal(more.bar.dataset.deskLabelFit,'complete');assert.ok(Number(more.bar.dataset.deskLabelLines)<=4);
+});
+test('packing rejects overfull overlapping lanes without affecting other dates',()=>{
+ const a=rowBar({start:2,end:4}),b=rowBar({lane:1,start:4,end:5});
+ assert.equal(packDeskAdaptiveBars([a.bar,b.bar],0,30,1.5,new Map([[a.bar,18],[b.bar,18]])),null);
+ b.bar.dataset.deskStart='5';
+ assert.ok(packDeskAdaptiveBars([a.bar,b.bar],0,30,1.5,new Map([[a.bar,18],[b.bar,18]])));
+});

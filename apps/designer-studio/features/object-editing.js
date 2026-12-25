@@ -1402,6 +1402,13 @@ function renderInspector(){
    <label>일정 글자 크기(pt)<input id="rangeFontSizePt" data-optional="true" type="number" min="3" max="18" step=".5" value="${rs.fontSizePt||''}" placeholder="자동"></label>
    <label><span id="rangeHeightLabel">${scheduleMode==='text'?'일정 줄 높이(px)':'일정 영역 높이(px)'}</span><input id="rangeBarHeight" data-optional="true" type="number" min="1" max="24" step="1" value="${rs.deskDateSchedule?rs.barHeight??'':rs.barHeight||14}" placeholder="자동"></label>
   </div>
+  <div id="rangeAdaptiveOptions" ${scheduleMode==='bar'?'':'hidden'}>
+   <label class="desk-schedule-check"><span>일정 막대 높이 자동 조절</span><input id="rangeAutoBarHeight" type="checkbox" ${rs.autoBarHeight===true?'checked':''}></label>
+   <div id="rangeAdaptiveFields" ${rs.autoBarHeight===true?'':'hidden'}><div class="range-style-grid">
+    <label>최대 표시 줄 수<select id="rangeLabelMaxLines">${[1,2,3,4].map(n=>`<option value="${n}" ${Number(rs.labelMaxLines||3)===n?'selected':''}>${n}줄</option>`).join('')}</select></label>
+    <label>최소 글자 크기(pt)<select id="rangeLabelMinPt">${[5.9,5.8,5.7,5.6,5.5].map(n=>`<option value="${n}" ${Number(rs.labelMinPt||5.9)===n?'selected':''}>${n.toFixed(1)}</option>`).join('')}</select></label>
+   </div></div>
+  </div>
   <label>초과 일정<select id="rangeOverflowStyle"><option value="count" ${rs.overflowStyle!=="hide"?"selected":""}>+N개 표시</option><option value="hide" ${rs.overflowStyle==="hide"?"selected":""}>숨김</option></select></label>
   <p class="hint">날짜 칸의 여유 공간에 맞춰 표시합니다. 일정이 숨겨지면 글자 크기와 높이를 줄여 보세요.</p>
   <button id="applyRangeEventStyle" class="action">일정 표시 설정 저장</button>
@@ -1651,9 +1658,11 @@ function bindInspector(){
   modeInput.addEventListener('input',()=>{
    const textMode=modeInput.value==='text';
    el('rangeTextOptions').hidden=!textMode;
+   el('rangeAdaptiveOptions').hidden=modeInput.value!=='bar';
    el('rangeHeightLabel').textContent=textMode?'일정 줄 높이(px)':'일정 영역 높이(px)';
    modeButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.deskScheduleMode===modeInput.value)));
   });
+  el('rangeAutoBarHeight').addEventListener('change',()=>{el('rangeAdaptiveFields').hidden=!el('rangeAutoBarHeight').checked;});
   modeButtons.forEach(button=>button.addEventListener('click',()=>{
    modeInput.value=button.dataset.deskScheduleMode;
    modeInput.dispatchEvent(new Event('input',{bubbles:true}));
@@ -1670,6 +1679,8 @@ function bindInspector(){
   if(Number.isFinite(height))s.barHeight=Math.max(1,Math.min(24,height));
   else delete s.barHeight;
   s.deskDateSchedule=true;
+  if(el('rangeAutoBarHeight').checked){s.autoBarHeight=true;s.labelMaxLines=Number(el('rangeLabelMaxLines').value);s.labelMinPt=Number(el('rangeLabelMinPt').value);}
+  else {delete s.autoBarHeight;delete s.labelMaxLines;delete s.labelMinPt;}
   s.bullet=el('rangeBullet').checked;
   s.joinText=el('rangeJoinText').checked;
   s.rangeEachDay=el('rangeEachDay').checked;
