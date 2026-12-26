@@ -217,7 +217,47 @@ async function downloadEditorRecovery(){
 el("saveBtn").addEventListener("click",()=>{try{const blob=new Blob([JSON.stringify(project,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=project.book.id+".acdl.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),600000)}catch(error){downloadEditorRecovery().catch(e=>alert('복구 파일 저장 실패: '+e.message))}});
 function loadClick(){resetEditorViewState();setEditorContext(appMode==="user"?"기존 달력 열기":"기존 템플릿 열기");el("fileInput").click()}el("loadBtn").addEventListener("click",loadClick);
 if(el("fileInput"))el("fileInput").accept=[el("fileInput").accept,'.acdlrecovery','.acdl-recovery'].filter(Boolean).join(',');
-el("fileInput").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;const transitionId=beginProjectTransition();try{let p;const isRecovery=/\.acdl-?recovery$/i.test(f.name);if(f.name.toLowerCase().endsWith(".acdlpkg"))p=await importTemplatePackage(f);else if(isRecovery)p=await window.ACDLPersistenceProject.readRecoveryFile(f);else p=JSON.parse(await f.text());if(!isCurrentProjectTransition(transitionId))return;if(p.format!=="acdl-project"||!p.book||!p.settings)throw new Error("올바른 ACDL 템플릿이 아닙니다.");const remote=window.ACDLTemplateRemotePersistence;if(isRecovery&&remote?.prepareRecoveryData)p=await remote.prepareRecoveryData(p);p=await window.ACDLTemplateProjectLoader.prepare(p,{hydrate:remote?.isRemote?.()?remote.hydrateProjectData:null,migrate:window.ACDLProjectDocument?.migrateProject,assertIntegrity:remote?.assertAIDesignIntegrity});if(!isCurrentProjectTransition(transitionId))return;if(isRecovery&&p.template?.remoteId&&remote?.isRemote?.()){const latest=await remote.metadata(p.template.remoteId);if(Number(latest?.template?.latestVersionNumber)!==Number(p.template.remoteVersionNumber))throw Error('복구 기준 버전과 서버 최신 버전이 다릅니다. 기존 이력을 보호하기 위해 열기를 중단했습니다.');}if(!isCurrentProjectTransition(transitionId))return;if(isRecovery)p=window.ACDLPersistenceProject.createRecoveryDraft(p);project=p;remoteSaveBaseline=null;normalizeElementData();selectedPageId=p.book.pageInstances[0].id;selectedElementId=null;selectedElementScope=null;history=[];future=[];inspectorNotice={type:"info",message:f.name.toLowerCase().endsWith(".acdlpkg")?"배포 패키지를 불러왔습니다. 분리된 이미지 자산도 복원했습니다.":isRecovery?"복구 파일을 원본과 분리된 새 초안으로 열었습니다. 템플릿 저장을 실행하세요.":"프로젝트 원본을 불러왔습니다."};el("setup").classList.add("hidden");if(isRecovery){savedHash="";history.push(__historyString(project));}else stable();render()}catch(err){if(isCurrentProjectTransition(transitionId))alert(err.message||"올바른 ACDL 템플릿 파일이 아닙니다.")}e.target.value=""});
+// File and library loading share the same progress contract. Keep the previous
+// editor data alive until the new document and its assets have been validated.
+el("fileInput").addEventListener("change",async e=>{
+ const f=e.target.files[0];if(!f)return;
+ const loader=window.ACDLTemplateProjectLoader,progress=loader.beginOpenProgress('file',f.name),onProgress=detail=>progress.update(detail);
+ const transitionId=beginProjectTransition(),previous={project,selectedPageId,selectedElementId,selectedElementScope,history,future,savedHash,remoteSaveBaseline};
+ try{
+  await new Promise(resolve=>setTimeout(resolve,0));
+  let p;const isRecovery=/\.acdl-?recovery$/i.test(f.name);
+  onProgress({phase:'file-read',completed:0,total:f.size});
+  if(f.name.toLowerCase().endsWith(".acdlpkg"))p=await importTemplatePackage(f);
+  else if(isRecovery)p=await window.ACDLPersistenceProject.readRecoveryFile(f,{onProgress});
+  else{
+   const reader=f.stream().getReader(),decoder=new TextDecoder();let bytes=0,last=0;const parts=[];
+   try{while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.byteLength;parts.push(decoder.decode(value,{stream:true}));if(bytes-last>=Math.max(1048576,f.size/100)){last=bytes;onProgress({phase:'file-read',completed:bytes,total:f.size})}}parts.push(decoder.decode());p=JSON.parse(parts.join(''));}finally{reader.releaseLock()}
+  }
+  onProgress({phase:'file-read',completed:f.size,total:f.size});
+  if(!isCurrentProjectTransition(transitionId)){progress.complete();return}
+  if(p.format!=="acdl-project"||!p.book||!p.settings)throw Error("올바른 ACDL 템플릿이 아닙니다.");
+  const remote=window.ACDLTemplateRemotePersistence;
+  if(isRecovery&&p.template?.remoteId&&remote?.isRemote?.()){
+   const latest=await remote.metadata(p.template.remoteId);
+   if(Number(latest?.template?.latestVersionNumber)!==Number(p.template.remoteVersionNumber))throw Error('복구 기준 버전과 서버 최신 버전이 다릅니다. 기존 이력을 보호하기 위해 열기를 중단했습니다.');
+  }
+  if(isRecovery&&remote?.prepareRecoveryData)p=await remote.prepareRecoveryData(p,{owned:true,onProgress});
+  p=await loader.prepare(p,{owned:true,hydrate:remote?.isRemote?.()?(data,opts)=>remote.hydrateProjectData(data,{...opts,mode:'editor'}):null,migrate:window.ACDLProjectDocument?.migrateProject,assertIntegrity:remote?.assertAIDesignIntegrity,onProgress,reuseProject:previous.project});
+  if(!isCurrentProjectTransition(transitionId)){progress.complete();return}
+  if(isRecovery)p=window.ACDLPersistenceProject.createRecoveryDraft(p,{owned:true});
+  onProgress({phase:'render',completed:0,total:1});await new Promise(resolve=>setTimeout(resolve,0));
+  if(!isCurrentProjectTransition(transitionId)){progress.complete();return}
+  project=p;remoteSaveBaseline=null;normalizeElementData();selectedPageId=p.book.pageInstances[0].id;selectedElementId=null;selectedElementScope=null;history=[];future=[];
+  inspectorNotice={type:"info",message:f.name.toLowerCase().endsWith(".acdlpkg")?"배포 패키지를 불러왔습니다. 분리된 이미지 자산도 복원했습니다.":isRecovery?"복구 파일을 원본과 분리된 새 초안으로 열었습니다. 템플릿 저장을 실행하세요.":"프로젝트 원본을 불러왔습니다."};
+  if(isRecovery){savedHash="";history.push(__historyString(project));}else stable();
+  el("setup").classList.add("hidden");render();
+  if(appMode==="designer"){el("entryScreen")?.classList.add("hidden");el("designerHome")?.classList.add("hidden");el("templateLibraryModal")?.classList.add("hidden");}
+  updateRoleIndicator();onProgress({phase:'render',completed:1,total:1});progress.complete();showEditorToast(isRecovery?'복구 검증용 초안 열기 완료':'템플릿 불러오기 완료');
+ }catch(err){
+  if(isCurrentProjectTransition(transitionId)){project=previous.project;selectedPageId=previous.selectedPageId;selectedElementId=previous.selectedElementId;selectedElementScope=previous.selectedElementScope;history=previous.history;future=previous.future;savedHash=previous.savedHash;remoteSaveBaseline=previous.remoteSaveBaseline;progress.fail(err);console.error('템플릿 파일 불러오기 실패',err);if(project)try{render()}catch(renderError){console.warn('이전 화면 복원 실패',renderError)}}
+  else progress.complete();
+ }finally{e.target.value=""}
+});
 
 
 

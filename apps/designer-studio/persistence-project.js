@@ -122,8 +122,11 @@
   for(let id=0;id<strings.length;id++)for(let offset=0;offset<strings[id].length;offset+=1048576)await writable.write(JSON.stringify({id,value:strings[id].slice(offset,offset+1048576)})+'\n');
   await writable.write(JSON.stringify({complete:true})+'\n');
  }
- async function readRecoveryFile(file){
-  const reader=file.stream().pipeThrough(new TextDecoderStream()).getReader();
+ async function readRecoveryFile(file,{onProgress}={}){
+  const reader=file.stream().getReader(),decoder=new TextDecoder();let bytes=0,lastReport=0;
+  const total=Number(file.size)||0;
+  const report=()=>onProgress?.({phase:'file-read',completed:bytes,total});
+  report();
   let buffer='',header=null,complete=false,lastId=-1;const parts=[];
   function line(raw){
    if(!raw.trim())return;
@@ -134,16 +137,18 @@
    if(!Number.isInteger(row.id)||row.id<0||row.id>=header.strings||row.id<lastId||row.id>lastId+1||typeof row.value!=='string'||!row.value.length)throw Error('복구 파일 이미지 데이터가 손상되었습니다.');
    if(row.id!==lastId){parts.push([]);lastId=row.id}parts[row.id].push(row.value);
   }
-  try{while(true){const {value,done}=await reader.read();if(done)break;buffer+=value;let index;while((index=buffer.indexOf('\n'))>=0){line(buffer.slice(0,index));buffer=buffer.slice(index+1)}}if(buffer.trim())line(buffer)}finally{reader.releaseLock()}
+  function consume(text){buffer+=text;let index;while((index=buffer.indexOf('\n'))>=0){line(buffer.slice(0,index));buffer=buffer.slice(index+1)}}
+  try{while(true){const {value,done}=await reader.read();if(done)break;bytes+=value.byteLength;consume(decoder.decode(value,{stream:true}));if(bytes-lastReport>=Math.max(1048576,total/100)){lastReport=bytes;report()}}consume(decoder.decode());if(buffer.trim())line(buffer)}finally{reader.releaseLock()}
+  report();
   if(!header||!complete||parts.length!==header.strings)throw Error('복구 파일 기록이 완료되지 않았습니다.');
-  const strings=parts.map(chunks=>chunks.join(''));
+  const strings=parts.map(chunks=>{const value=chunks.join('');chunks.length=0;return value});
   const decode=value=>{if(Array.isArray(value))return value.map(decode);if(value&&typeof value==='object'){if(Object.hasOwn(value,'$acdlRecoveryString')){const id=value.$acdlRecoveryString;if(Object.keys(value).length!==1||!Number.isInteger(id)||id<0||id>=strings.length)throw Error('복구 파일 이미지 참조가 잘못되었습니다.');return strings[id]}return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,decode(v)]))}return value};
   const project=decode(header.document);if(project.format!=='acdl-project'||!project.book||!project.settings)throw Error('올바른 달력 복구 파일이 아닙니다.');return project;
  }
  // Recovery is always a new independent draft: never send the original
  // library identity or publishing state back to the save endpoint.
- function createRecoveryDraft(source){
-  const draft=copyData(source);const template=draft.template||={};
+ function createRecoveryDraft(source,{owned=false}={}){
+  const draft=owned?source:copyData(source);const template=draft.template||={};
   const originalId=template.remoteId||template.id||null;
   const originalVersion=Number(template.remoteVersionNumber)||null;
   const originalName=template.metadata?.name||'달력';

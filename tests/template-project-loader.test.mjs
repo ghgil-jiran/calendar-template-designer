@@ -30,3 +30,17 @@ test('complete pages still open when private image recovery temporarily fails',a
  assert.equal(prepared.template.assetRecovery.status,'pending');
  assert.equal(prepared.template.assetRecovery.code,'AI_DESIGN_INCOMPLETE');
 });
+
+test('owned project is prepared in place; borrowed source stays isolated',async()=>{
+ const api=runtime(),source=project(),events=[];
+ const prepared=await api.prepare(source,{hydrate:async(value,options)=>{assert.equal(options.owned,true);value.template.test=true;return value},onProgress:e=>events.push(e)});
+ assert.notEqual(prepared,source);assert.equal(source.template.test,undefined);
+ assert.equal(await api.prepare(source,{owned:true,hydrate:async(value,options)=>{assert.equal(options.owned,true);return value}}),source);
+ assert.deepEqual(events.map(e=>[e.phase,e.completed]),[['document',0],['document',1],['validate',0],['validate',1]]);
+});
+test('file progress is monotonic, shows actual data volume, and reserves completion for success',()=>{
+ const track=runtime().createProgressTracker('file');
+ const states=[track({phase:'file-read',completed:0,total:252*1048576}),track({phase:'file-read',completed:126*1048576,total:252*1048576}),track({phase:'file-read',completed:252*1048576,total:252*1048576}),track({phase:'originals',completed:21,total:21}),track({phase:'asset-resolve',completed:90,total:106}),track({phase:'validate',completed:1,total:1}),track({phase:'render',completed:1,total:1}),track({phase:'document',completed:0,total:1})];
+ assert.match(states[1].message,/126\.0 \/ 252\.0 MB/);assert.equal(states.at(-1).percent,99);
+ assert.ok(states.every((state,i)=>i===0||state.percent>=states[i-1].percent));
+});

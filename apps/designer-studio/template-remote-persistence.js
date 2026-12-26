@@ -113,12 +113,14 @@
  }
  function assertAIDesignIntegrity(projectData){const integrity=aiDesignIntegrity(projectData);if(integrity.expectsBackgrounds&&(!integrity.resourceCount||!integrity.backgroundCount||integrity.resolvedBackgroundCount!==integrity.backgroundCount))throw Object.assign(new Error('AI 디자인 배경이 완전하지 않아 템플릿을 저장하거나 열 수 없습니다.'),{code:'AI_DESIGN_INCOMPLETE',integrity});return projectData}
  // Local replacement IDs are not portable. Preserve original bytes before any save/export.
- async function prepareImageOriginals(projectData){
-  const copy=root.ACDLPersistenceProject?.copyData?.(projectData)??structuredClone(projectData),cache=new Map(),missing=[],sources=new Map();
+ async function prepareImageOriginals(projectData,{owned=false,onProgress}={}){
+  const copy=owned?projectData:(root.ACDLPersistenceProject?.copyData?.(projectData)??structuredClone(projectData)),cache=new Map(),missing=[],sources=new Map();
+  const localIdOf=value=>typeof value?.assetId==='string'&&value.assetId.startsWith('asset-')?value.assetId:value?.origin==='editor-monthly-photo'&&!value.assetId&&typeof value.id==='string'&&value.id.startsWith('asset-')?value.id:null;
+  const pending=new Set(),resolved=new Set();function scan(value){if(!value||typeof value!=='object')return;const id=localIdOf(value);if(id&&typeof value.src==='string'&&!markerId(value.src))pending.add(id);Object.values(value).forEach(scan)}
+  if(onProgress){scan(copy);onProgress({phase:'originals',completed:0,total:pending.size})}
   async function walk(value){
    if(!value||typeof value!=='object')return;
-   const localAssetId=typeof value.assetId==='string'&&value.assetId.startsWith('asset-')?value.assetId:
-    value.origin==='editor-monthly-photo'&&!value.assetId&&typeof value.id==='string'&&value.id.startsWith('asset-')?value.id:null;
+   const localAssetId=localIdOf(value);
    if(localAssetId&&typeof value.src==='string'){
     const remoteId=/^acdl-asset:\/\/([0-9a-f-]{36})$/i.exec(signedToMarker.get(value.src)||value.src)?.[1];
     // Reopened legacy library entries already refer to a portable remote original.
@@ -131,6 +133,7 @@
      try{if(!root.ACDLAssetStore?.originalDataUrl)throw Error('Original store unavailable');return await root.ACDLAssetStore.originalDataUrl(localId)}catch(error){return null}
     })());
     const original=await cache.get(localId);
+    if(onProgress&&!resolved.has(localId)){resolved.add(localId);onProgress({phase:'originals',completed:resolved.size,total:pending.size})}
     if(!original)missing.push({assetId:localId,name:value.originalName||localId});
     else {sources.set(value.src,original);value.previewSrc??=value.src;value.src=original;value.originalPreserved=true;}
     }
@@ -142,8 +145,8 @@
   function share(value){if(!value||typeof value!=='object')return;for(const [key,child] of Object.entries(value)){if(typeof child==='string'&&key!=='previewSrc'&&sources.has(child))value[key]=sources.get(child);else if(child&&typeof child==='object')share(child)}}
   share(copy);return copy;
  }
- async function prepareRecoveryData(projectData){
-  const copy=await prepareImageOriginals(projectData),cache=new Map();
+ async function prepareRecoveryData(projectData,{owned=false,onProgress}={}){
+  const copy=await prepareImageOriginals(projectData,{owned,onProgress}),cache=new Map();onProgress?.({phase:'portable',completed:0,total:1});
   async function portable(value){
    if(typeof value==='string'){
     value=signedToMarker.get(value)||value;
@@ -153,11 +156,11 @@
     }
     return value;
    }
-   if(Array.isArray(value)){const result=[];for(const child of value)result.push(await portable(child));return result}
-   if(value&&typeof value==='object'){const result=[];for(const [key,child] of Object.entries(value))result.push([key,await portable(child)]);return Object.fromEntries(result)}
+   if(Array.isArray(value)){for(let i=0;i<value.length;i++)value[i]=await portable(value[i]);return value}
+   if(value&&typeof value==='object'){for(const key of Object.keys(value))value[key]=await portable(value[key]);return value}
    return value;
   }
-  return portable(copy);
+  const result=await portable(copy);onProgress?.({phase:'portable',completed:1,total:1});return result;
  }
  async function uploadImage(dataUrl){
   // Each request stays below hosting body limits, including base64 overhead.
@@ -180,10 +183,10 @@
   function portable(value){if(!value||typeof value!=='object')return;if(originalIds.has(value.assetId))value.assetId=originalIds.get(value.assetId);if(value.originalPreserved&&typeof value.src==='string'){const id=/^acdl-asset:\/\/([0-9a-f-]{36})$/i.exec(value.src)?.[1];if(id)value.assetId=id;}for(const child of Object.values(value))if(child&&typeof child==='object')portable(child)}
   portable(prepared);if(originalIds.size)root.ACDLProjectAssetResolver?.normalize?.(prepared);materializeAIDesignBackgrounds(prepared);await performanceApi?.rebase?.(projectData,prepared,before);onPreparedSources?.(uploaded);return assertAIDesignIntegrity(prepared);
  }
- async function hydrateProjectData(projectData,{onProgress,reuseProject,uploadedSources,mode='full',onMetrics}={}){
+ async function hydrateProjectData(projectData,{onProgress,reuseProject,uploadedSources,mode='full',onMetrics,owned=false}={}){
   const started=clock();
   onProgress?.({phase:'asset-scan',completed:0,total:1});
-  const copy=replace(root.ACDLPersistenceProject?.copyData?.(projectData)??structuredClone(projectData),signedToMarker),ids=new Set(),legacyUrls=new Map();visit(copy,value=>{const match=value.match(markerPattern);if(match)ids.add(match[1]);else{const path=legacyStoragePath(value);if(path)legacyUrls.set(value,path)}});
+  const copy=replace(owned?projectData:(root.ACDLPersistenceProject?.copyData?.(projectData)??structuredClone(projectData)),signedToMarker),ids=new Set(),legacyUrls=new Map();visit(copy,value=>{const match=value.match(markerPattern);if(match)ids.add(match[1]);else{const path=legacyStoragePath(value);if(path)legacyUrls.set(value,path)}});
   const deferred=mode==='editor'?editorAssetPlan(copy).deferred:new Set();
   if(ids.size||legacyUrls.size)cacheSession();
   const replacements=new Map(),reused=new Map();
@@ -211,7 +214,7 @@
  }
  async function list(){const body=await request('/api/templates');deletedCatalogKeys=Array.isArray(body.deletedCatalogKeys)?body.deletedCatalogKeys:[];return (body.templates||[]).map(record)}
  async function metadata(id){return request(`/api/templates?id=${encodeURIComponent(id)}&metadata=1`)}
- async function load(id,{onProgress,deferAssets=false}={}){onProgress?.({phase:'remote',completed:0,total:1});const result=await request(`/api/templates?id=${encodeURIComponent(id)}`);onProgress?.({phase:'remote',completed:1,total:1});if(result?.version?.projectData){const storedProjectData=structuredClone(result.version.projectData),revision=Number(result.version.versionNumber);if(Number.isInteger(revision)&&revision>0){storedProjectData.template||={};storedProjectData.template.remoteVersionNumber=revision;}result.version.storedProjectData=storedProjectData;result.version.projectData=structuredClone(storedProjectData);if(!deferAssets)result.version.projectData=await hydrateProjectData(storedProjectData,{onProgress})}return result}
+ async function load(id,{onProgress,deferAssets=false,canonicalOnly=false}={}){onProgress?.({phase:'remote',completed:0,total:1});const result=await request(`/api/templates?id=${encodeURIComponent(id)}`);onProgress?.({phase:'remote',completed:1,total:1});if(result?.version?.projectData){const storedProjectData=root.ACDLPersistenceProject?.copyData?.(result.version.projectData)??structuredClone(result.version.projectData),revision=Number(result.version.versionNumber);if(Number.isInteger(revision)&&revision>0){storedProjectData.template||={};storedProjectData.template.remoteVersionNumber=revision;}result.version.storedProjectData=storedProjectData;if(canonicalOnly)delete result.version.projectData;else if(deferAssets)result.version.projectData=root.ACDLPersistenceProject?.copyData?.(storedProjectData)??structuredClone(storedProjectData);else result.version.projectData=await hydrateProjectData(storedProjectData,{onProgress})}return result}
  async function verifySavedThumbnail(result,expected){
   const templateId=result.template?.id,versionId=result.version?.id,stored=result.version?.projectData?.template?.thumbnail;
   if(!templateId||!versionId||!expected?.dataUrl||stored?.dataUrl!==expected.dataUrl||stored?.pageId!==expected.pageId)throw Object.assign(new Error('저장된 대표 이미지가 생성한 첫 페이지 이미지와 일치하지 않습니다.'),{code:'THUMBNAIL_SAVE_MISMATCH'});
