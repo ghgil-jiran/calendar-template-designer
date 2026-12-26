@@ -80,7 +80,7 @@
   --calendar-grid-line: var(--calendar-line-width, 1px) solid var(--calendar-line-color, #b8bec7);
 }
 .calendar-grid-geometry.calendar-grid-geometry :is(.calendar,.shared-month-weekdays,.shared-month-date-grid,.shared-month-range-grid) {
-  box-sizing:border-box;column-gap:var(--calendar-grid-column-gap,var(--calendar-grid-gap))!important;row-gap:var(--calendar-grid-gap)!important;
+  box-sizing:border-box;column-gap:var(--calendar-grid-column-gap,var(--calendar-grid-gap))!important;row-gap:var(--calendar-grid-row-gap,var(--calendar-grid-gap))!important;
 }
 .calendar-grid-geometry.calendar-grid-geometry :is(.calendar>.head,.shared-month-weekdays>div) {
   margin-left:0!important;margin-right:0!important;min-width:0;box-sizing:border-box;
@@ -173,6 +173,13 @@
 .calendar-grid-appearance[style*="--calendar-authored-weekday-radius:"] .cell.head,.calendar-grid-appearance[style*="--calendar-authored-weekday-radius:"] .shared-month-weekdays>.head{border-radius:var(--calendar-authored-weekday-radius)!important}
 .calendar-grid-appearance[style*="--calendar-authored-date-padding:"] .cell:not(.head),.calendar-grid-appearance[style*="--calendar-authored-date-padding:"] .shared-month-day-cell{padding:var(--calendar-authored-date-padding)!important;box-sizing:border-box}
 
+/* Top-rule cells end at the next visible rule. A vertical grid gutter here
+   would be counted twice: once by the grid and again by the schedule inset,
+   and would leave an unpainted strip below a mini calendar. Keep the column
+   gutter and date text padding independent. Other styles retain their own
+   gutters (in particular detached cards and underline grids). The overlay
+   grid must use the same row tracks as the paint and date cells. */
+.calendar-grid-geometry.calendar-grid-geometry.grid-top-rules {--calendar-grid-row-gap:0px}
 /* Separate rules above each date cell, with room for the date underneath. */
 .calendar-grid-geometry.calendar-grid-geometry.grid-top-rules :is(.calendar>.cell:not(.head),.shared-month-day-cell) {border-top:var(--calendar-grid-line)!important;border-bottom:0!important;border-left:0!important;border-right:0!important}
 .calendar-grid-geometry.calendar-grid-geometry.grid-top-rules .calendar>.cell:not(.head):not(.mini-host),

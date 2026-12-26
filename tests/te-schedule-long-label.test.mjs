@@ -422,3 +422,16 @@ test('width-only one-line candidate is rejected when DOM reports two lines',()=>
  assert.equal(item.bar.dataset.deskLabelLines,'2');
  assert.ok(parseFloat(item.bar.style.height)>=2*parseFloat(item.label.style.lineHeight)+2);
 });
+
+
+test('top-rule calendar cells, mini backgrounds and schedule overlay share a continuous vertical grid without changing column gutters',()=>{
+ const css=read('shared-screen-calendar-presentation.css');
+ assert.match(css,/column-gap:var\(--calendar-grid-column-gap,var\(--calendar-grid-gap\)\)!important;row-gap:var\(--calendar-grid-row-gap,var\(--calendar-grid-gap\)\)!important/);
+ assert.match(css,/\.calendar-grid-geometry\.calendar-grid-geometry\.grid-top-rules\s*\{--calendar-grid-row-gap:0px\}/);
+ assert.equal((css.match(/--calendar-grid-row-gap:0px/g)||[]).length,1);
+ assert.match(css,/--calendar-grid-gap: 6px/);
+ assert.match(css,/\.calendar-grid-geometry\.calendar-grid-geometry\.grid-boxed[^\n]+\{gap:0!important\}/);
+ assert.match(css,/\.calendar>\.cell\.mini-host,.*\.shared-month-day-cell:has\(\.cell-mini-calendar\)\{background:var\(--calendar-mini-background\)!important\}/);
+ assert.match(css,/\.cell-mini-calendar\{background:transparent\}/);
+ assert.match(read('shared-screen-schedule.js'),/const bottomInset=2;/);
+});
