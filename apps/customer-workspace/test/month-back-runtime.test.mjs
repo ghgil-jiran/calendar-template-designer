@@ -12,7 +12,7 @@ test('saved month-back layouts retain their drawing data through customer editin
  const source=JSON.parse(JSON.stringify({
   format:'acdl-project',settings:{year:2027,startMonth:3,weekStart:'monday'},productType:{category:'desk',pageSize:{width:260,height:180}},
   template:{masters:{calendar:{}},masterElements:{},resources:{}},
-  book:{school:{},events:[],pageInstances:[page],calendarReference:{years:{2028:{public_holiday:{items:[{date:'2028-01-03'}]}}}},elementsByPage:{jan:[
+  book:{school:{},events:[],pageInstances:[page],calendarReference:{years:{2028:{public_holiday:{items:[{date:'2028-01-03',name:'검증용 임시공휴일',isHoliday:true}]}}}},elementsByPage:{jan:[
    {id:'title',type:'text',role:'month-heading',content:'JANUARY GOALS',x:20,y:4,width:55,height:9},
    {id:'panel',type:'shape',style:{fill:'#e9f0e1'},x:3,y:15,width:94,height:30},
    {id:'notes',type:'memo',memoLayout:'lines',hideTitle:true,lineCount:10,x:4,y:22,width:92,height:22},
