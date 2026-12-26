@@ -1,10 +1,11 @@
+import {createImageBudget,MAX_PROJECT_IMAGE_BYTES,MAX_TEMPLATE_IMAGE_BYTES,MAX_CUSTOMER_PHOTO_BYTES} from './image-budget.ts';
 import {preserveOriginals,restoreOriginal,type OriginalReference} from './originals.ts';
 import {schoolInformationFields,normalizeSchoolVisibility} from '../api/school-visibility.ts';
 import {applyEditor,type EditorState} from '../editor/session.ts';
 import type {TemplateCard,SchoolInput,ScheduleEvent,PhotoAssignment,PhotoInputMode,PhotoCategory,PhotoSelections} from '@/lib/api/contracts';
 import {assertNativeProject,applyMaterials,type NativeProject} from '../materials/native-project.ts';
 export const PROJECT_SCHEMA='customer-local-project.v1';
-const DATABASE='school-calendar-customer-projects',VERSION=1,MAX_BYTES=350*1024*1024;
+const DATABASE='school-calendar-customer-projects',VERSION=1,MAX_BYTES=MAX_PROJECT_IMAGE_BYTES;
 export type ResumeStep='school'|'schedule'|'photos'|'input-review'|'editor';
 export type InputPhoto={id:string;file:File;url:string;width:number;height:number;category?:PhotoCategory};
 export type PaperEdits=Record<string,{version:number;state?:EditorState}>;
@@ -29,6 +30,9 @@ export async function listLocalProjects(){const db=await database();return (awai
 function mapValues(value:unknown,convert:(value:string,key:string)=>string,key=''):unknown{
  if(typeof value==='string')return convert(value,key);if(Array.isArray(value))return value.map(item=>mapValues(item,convert,key));if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,mapValues(v,convert,k)]));return value;
 }
+function visitValues(value:unknown,visit:(value:string,key:string)=>unknown,key=''):void{
+ if(typeof value==='string'){visit(value,key);return;}if(Array.isArray(value)){value.forEach(item=>visitValues(item,visit,key));return;}if(value&&typeof value==='object')for(const [k,v] of Object.entries(value))visitValues(v,visit,k);
+}
 function validateRecord(r:ProjectRecord){
  if(r?.photoPageId!==undefined&&(typeof r.photoPageId!=='string'||r.photoPageId.length>200))throw Error('사진 페이지 정보를 확인해 주세요.');
  if(r?.bindingVersion!==undefined&&![2,3,4,5].includes(r.bindingVersion))throw Error('지원하지 않는 반영본 버전이에요.');
@@ -48,10 +52,10 @@ function validateRecord(r:ProjectRecord){
  if(r.photoSelections&&Object.values(r.photoSelections).some(a=>a!==null&&(!a||!photoIds.has(a.photoId))))throw Error('적용 대기 사진 원본을 확인해 주세요.');
  if(Object.values(r.assignments).some(a=>!a||!photoIds.has(a.photoId)))throw Error('사진 배정 정보가 원본과 맞지 않아요.');
 }
-function validateSnapshot(s:Snapshot){validateRecord(s.record);if(!Array.isArray(s.files)||s.files.length>700)throw Error('프로젝트 이미지가 너무 많아요.');const ids=new Set<string>();let total=0;for(const f of s.files){if(!f||!isId(f.id)||f.projectId!==s.record.id||f.key!==`${f.projectId}:${f.id}`||ids.has(f.id)||!(f.blob instanceof Blob)||!f.blob.size||typeof f.type!=='string'||!f.type.startsWith('image/')||!['photo','template-image'].includes(f.kind))throw Error('프로젝트 이미지 파일을 확인해 주세요.');ids.add(f.id);if(f.blob.size>(f.kind==='photo'?25:30)*1024*1024)throw Error('이미지 한 장의 용량이 너무 커요.');total+=f.blob.size;}if(total>MAX_BYTES)throw Error('프로젝트 파일 합계가 350MB를 초과해요.');for(const p of s.record.photos){const f=s.files.find(f=>f.id===p.fileId);if(!f||f.kind!=='photo'||f.blob.size!==p.size||f.type!==p.type)throw Error('사진 원본 파일이 누락됐어요.');}
+function validateSnapshot(s:Snapshot){validateRecord(s.record);if(!Array.isArray(s.files)||s.files.length>700)throw Error('프로젝트 이미지가 너무 많아요.');const ids=new Set<string>();let total=0;for(const f of s.files){if(!f||!isId(f.id)||f.projectId!==s.record.id||f.key!==`${f.projectId}:${f.id}`||ids.has(f.id)||!(f.blob instanceof Blob)||!f.blob.size||typeof f.type!=='string'||!f.type.startsWith('image/')||!['photo','template-image'].includes(f.kind))throw Error('프로젝트 이미지 파일을 확인해 주세요.');ids.add(f.id);if(f.blob.size>(f.kind==='photo'?MAX_CUSTOMER_PHOTO_BYTES:MAX_TEMPLATE_IMAGE_BYTES))throw Error('이미지 한 장의 용량이 너무 커요.');total+=f.blob.size;}if(total>MAX_BYTES)throw Error('프로젝트 파일 합계가 350MB를 초과해요.');for(const p of s.record.photos){const f=s.files.find(f=>f.id===p.fileId);if(!f||f.kind!=='photo'||f.blob.size!==p.size||f.type!==p.type)throw Error('사진 원본 파일이 누락됐어요.');}
  if(s.record.editorState)appliedDocument(s.record);
  if((s.record.editorState||Boolean(s.record.bindingVersion))&&s.record.appliedProject&&JSON.stringify(s.record.appliedProject)!==JSON.stringify(appliedDocument(s.record)))throw Error('템플릿 반영본과 입력 내용이 맞지 않아요. 원본 백업을 다시 선택해 주세요.');
- mapValues([s.record.source,s.record.template,s.record.appliedProject],v=>{if(v.startsWith(PREFIX)&&!ids.has(v.slice(PREFIX.length)))throw Error('템플릿 이미지가 누락됐어요.');return v;});
+ visitValues([s.record.source,s.record.template,s.record.appliedProject],v=>{if(v.startsWith(PREFIX)&&!ids.has(v.slice(PREFIX.length)))throw Error('템플릿 이미지가 누락됐어요.');return v;});
 }
 function appliedDocument(record:ProjectRecord){
  if(!record.source)return null;
@@ -65,11 +69,11 @@ export async function prepareSnapshot(draft:ProjectDraft,templateImageCache?:Map
  const collect=(v:string,k:string)=>{if((IMAGE_KEYS.has(k)||/^\d{4}-\d{2}$/.test(k))&&/^(?:https?:\/\/|blob:|data:image\/|\/api\/workspace\/previews\/)/i.test(v)&&!(/\.pdf(?:[?#]|$)/i.test(v)))urls.add(v);return v;};
  // Pin full-size review previews as well as thumbnails, so later deployments cannot change this project's images.
  const template=structuredClone(draft.template);template.pages=template.pages.map(p=>({...p,largeImageUrl:p.largeImageUrl||(p.imageUrl?.startsWith('/api/workspace/previews/')?p.imageUrl+'?size=large':p.imageUrl)}));
- mapValues([template,draft.source],collect);
+ visitValues([template,draft.source],collect);
  // User originals are kept once; every applied image reference uses that same durable file.
  for(const photo of draft.photos)urls.delete(photo.url);if(urls.size>600)throw Error('템플릿 이미지가 너무 많아요.');
  const pending=[...urls],loaded=new Map<string,Blob>();
- let next=0,total=0;
+ let next=0;const budget=createImageBudget(draft.photos.reduce((sum,photo)=>sum+photo.file.size,0));
  await Promise.all(Array.from({length:Math.min(4,pending.length)},async()=>{
   while(next<pending.length){
    const url=pending[next++];
@@ -80,9 +84,8 @@ export async function prepareSnapshot(draft:ProjectDraft,templateImageCache?:Map
     if(!response.ok)throw Error('템플릿 이미지 주소가 만료됐거나 연결되지 않았어요. 디자인을 다시 선택한 뒤 저장해 주세요.');
     blob=await response.blob();
    }
-   if(!blob.type.startsWith('image/')||!blob.size||blob.size>30*1024*1024)throw Error('템플릿 이미지 형식이나 용량을 확인해 주세요.');
-   total+=blob.size;
-   if(total>100*1024*1024)throw Error('템플릿 이미지가 100MB를 초과해요.');
+   if(!blob.type.startsWith('image/')||!blob.size||blob.size>MAX_TEMPLATE_IMAGE_BYTES)throw Error('템플릿 이미지 형식이나 용량을 확인해 주세요.');
+   budget.add(blob.size);
    const fileId=crypto.randomUUID();
    files.push({key:`${id}:${fileId}`,projectId:id,id:fileId,kind:'template-image',blob,name:'템플릿 이미지',type:blob.type,lastModified:0});
    replacements.set(url,PREFIX+fileId);

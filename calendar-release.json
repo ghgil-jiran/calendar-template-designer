@@ -1,102 +1,24 @@
 {
   "components": {
     "TE": {
-      "version": "1.1.81",
-      "commit": "0b12de16ace25655b21223aa83afeb3fd29e2e88",
-      "fingerprint": "72fb0d2e55802afecfe68db17860d592be08e9e466008f338da9be527439a455"
+      "version": "1.1.80",
+      "commit": "48c98122eb1ccc6339a42e233cd426a5e02ae807",
+      "fingerprint": "686d2cdfc631625360e4b907fe51dbc8ed8e93fb34c3b54ce3b9de0575c68fa3"
     },
     "RT": {
-      "version": "1.0.59",
-      "commit": "0b12de16ace25655b21223aa83afeb3fd29e2e88",
-      "fingerprint": "97ee25e1abb2a82221105967477033134e1da66b33966bf4a4812b9f55542e56"
+      "version": "1.0.58",
+      "commit": "48c98122eb1ccc6339a42e233cd426a5e02ae807",
+      "fingerprint": "a3be4eeccba17e728c6c8ec6afe7b131c05aa23e9926eb7979fea2ca7cda8b04"
     },
     "UE": {
-      "version": "0.1.30",
-      "commit": "0b12de16ace25655b21223aa83afeb3fd29e2e88",
-      "fingerprint": "4a530322617ee4d5abc087148ee4328823294a1e7f0ca314fc1bd50179a85584"
+      "version": "0.1.29",
+      "commit": "69ba938a641aa2de4ad54f16f1c9bf469642d216",
+      "fingerprint": "052aabaf22f403cc47b689317ac8e04f0beab452396c2b239fb6e587a78aa8ec"
     },
     "TC": {
+      "fingerprint": "ec07cd9b64775bf0094ac681d79e0a224fffaff87dd85a755873699fed0825f9",
       "version": "1.1.34",
-      "commit": "ada7c4504ebe345c562b35815415f61eda73ea44",
-      "fingerprint": "ec07cd9b64775bf0094ac681d79e0a224fffaff87dd85a755873699fed0825f9"
+      "commit": "ada7c4504ebe345c562b35815415f61eda73ea44"
     }
-  },
-  "integration": {
-    "version": "1.0.20",
-    "candidate": 1,
-    "components": {
-      "TE": {
-        "version": "1.1.81",
-        "commit": "0b12de16ace25655b21223aa83afeb3fd29e2e88",
-        "fingerprint": "72fb0d2e55802afecfe68db17860d592be08e9e466008f338da9be527439a455"
-      },
-      "RT": {
-        "version": "1.0.59",
-        "commit": "0b12de16ace25655b21223aa83afeb3fd29e2e88",
-        "fingerprint": "97ee25e1abb2a82221105967477033134e1da66b33966bf4a4812b9f55542e56"
-      },
-      "UE": {
-        "version": "0.1.30",
-        "commit": "0b12de16ace25655b21223aa83afeb3fd29e2e88",
-        "fingerprint": "4a530322617ee4d5abc087148ee4328823294a1e7f0ca314fc1bd50179a85584"
-      },
-      "TC": {
-        "version": "1.1.34",
-        "commit": "ada7c4504ebe345c562b35815415f61eda73ea44",
-        "fingerprint": "ec07cd9b64775bf0094ac681d79e0a224fffaff87dd85a755873699fed0825f9"
-      },
-      "W": {
-        "version": "9",
-        "commit": "e96231b0fb4ef41db4d1dd5905cd87740e0b1f77"
-      }
-    },
-    "requiredCommits": [
-      "df59fe79e4d95d318181ba10e978817423fd6f56",
-      "86c89e4aec7afb86600ca001cf80f7d74b1e8a54",
-      "d72d1802d0f7bc71b22c2b9d176d1f7734a647fd",
-      "b774ab01c97c99a7d7a8e9ec7915f7659f799826",
-      "394905c334508aeed9cfaa88a89c4296924b89e1",
-      "90f37e1342098122a1ba9b16bbfcbc207c68d7b1",
-      "e415479f97667a7ec62bd9f86e534149876d872b",
-      "0405fd5391fbb8d5e7440ea820ed3b5c97023e5f",
-      "53a56b216a30b0853ed822444e0843d6225ca95b",
-      "0ffa640ff730a618da0335bd28e9fad0c09611a7",
-      "efd16e4a70f1ee7acd76d739df0da39a98c4f319",
-      "52c40ccbc019865e56f1d9b9fbe1ef6c5757210a",
-      "748fa6c82fd2a6a8079f27b5170a620fd1d67499",
-      "32d240efc5e3c17fc5dcf89bc9982a44850f22c2",
-      "5c13961f3fe7416211117dad2a1a5612635dba16",
-      "eea478bb65d5775383cda442e91815c5189b5cc7",
-      "0563bc4d53c912aa2a74049eb8e3098e94dc6e94",
-      "396081d93bc7ba2f6e363d4b0a6a71626def8db9",
-      "8564ac6d3c3c3ffd60fc37d48b8237e42bf10763",
-      "b0481b59c6ebdc657e17284fce4f58a0bb0c7c1c",
-      "084e18e700e0cd09e48ec45b5e001164568cd8eb",
-      "94a6191de7c5a3e482b834b87c47d343cdbd56ae",
-      "cfc6c4659bcfd9e1d3e6fb47b3fdb412693c07b1",
-      "7884f12760518b5f9b1e8581d3deb17035f7d530",
-      "4594393cd34cf5a7c3445e3aca2cc22a28a1d37a",
-      "b48642f6b175d1759874b3286a34aefbf7fdb16c",
-      "2645e7068234c61c154f55528660bd7a99b5e6bb",
-      "a14939977f340dfa2c17bd33b65cbc731f9dfe06",
-      "52973947394ecacd69293c75d2f8637fd4bbcb49",
-      "eded7d705da595a72cfd1d970cde13cc1c9e3af1",
-      "a97046cc95a67e4fa91f07d56ca089459733b98c",
-      "653dbfe29f995c8f89a7b8cfe2972eb204847402",
-      "a6e28ef3a28ebe9ca4f3ec9532d681ef100ada20",
-      "ddbeadcfc05ae48668f610882335b68fa7043370",
-      "9ebae64ef744a615f631d1806db169a80009bb64",
-      "acda6baa1bfa67b77a0b0a08e82e3a0418492b1f",
-      "69ba938a641aa2de4ad54f16f1c9bf469642d216",
-      "a004b2f12d7a036f8755ed47bd11a645bbd77d58",
-      "cdff105f22a2e69a3dba104f22bb16ee2ce614cc",
-      "48c98122eb1ccc6339a42e233cd426a5e02ae807",
-      "0ca2696ef86f8ed2e7a6ec61e0bd177af76c9e8c",
-      "849b425b5a1a6b0307d33b3cdc0a9a3420c16169",
-      "9bee648ddc2d46fac7e1933a39e2b8e2e4785c72",
-      "c5fdc6eb0f69147a493579c70dedace27678f8fe",
-      "69a44b7b6663f6041aee48d424c0394977125bc7",
-      "0b12de16ace25655b21223aa83afeb3fd29e2e88"
-    ]
   }
 }

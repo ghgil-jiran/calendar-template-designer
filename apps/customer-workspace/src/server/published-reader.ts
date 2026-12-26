@@ -114,22 +114,32 @@ function signedUrl(path:string,base:string){
  const result=new URL(path.startsWith('http')?path:path.startsWith('/storage/v1/')?base+path:base+'/storage/v1'+(path.startsWith('/')?'':'/')+path);
  if(result.origin!==new URL(base).origin||!result.pathname.startsWith('/storage/v1/object/sign/template-assets/'))throw Error('자산 주소를 확인해 주세요.');return result.href;
 }
+// Traverse reference strings without constructing a project-sized JSON string.
+function mapStrings(value:unknown,convert:(value:string)=>string):unknown{
+ if(typeof value==='string')return convert(value);
+ if(Array.isArray(value))return value.map(item=>mapStrings(item,convert));
+ if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,mapStrings(item,convert)]));
+ return value;
+}
+function collectAssetIds(value:unknown,ids:Set<string>){
+ if(typeof value==='string'){const m=/^acdl-asset:\/\/([0-9a-f-]{36})$/i.exec(value);if(m)ids.add(m[1]);}
+ else if(value&&typeof value==='object')for(const child of Object.values(value))collectAssetIds(child,ids);
+}
 async function hydrate(project:NativeProject){
- const ids=[...new Set(JSON.stringify(project).match(/acdl-asset:\/\/[0-9a-f-]{36}/gi)||[])].map(s=>s.slice(13));if(!ids.length)return project;
+ const found=new Set<string>();collectAssetIds(project,found);const ids=[...found];if(!ids.length)return project;
  if(ids.length>500)throw Error('템플릿 자산 수가 너무 많습니다.');
  const assets=await rows(`template_assets?select=id,storage_bucket,storage_path&id=in.(${ids.join(',')})`),urls=new Map<string,string>();const {url,key}=config();
  await Promise.all(assets.map(async asset=>{if(asset.storage_bucket!=='template-assets')throw Error('자산 저장 위치를 확인해 주세요.');const r=await fetch(`${url}/storage/v1/object/sign/template-assets/${String(asset.storage_path).split('/').map(encodeURIComponent).join('/')}`,{method:'POST',headers:{apikey:key,Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600}),signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('템플릿 이미지를 불러오지 못했습니다.');const s=await r.json(),path=s.signedURL||s.signedUrl;if(typeof path!=='string')throw Error('자산 주소를 확인해 주세요.');urls.set(`acdl-asset://${asset.id}`,signedUrl(path,url));}));
  if(ids.some(id=>!urls.has(`acdl-asset://${id}`)))throw Error('템플릿 이미지가 누락되었습니다.');
- return JSON.parse(JSON.stringify(project,(_k,value)=>typeof value==='string'&&urls.has(value)?urls.get(value):value));
+ return mapStrings(project,value=>urls.get(value)||value) as NativeProject;
 }
 async function publishedSource(id:string,version:number){
  if(!uuid.test(id)||!Number.isInteger(version)||version<1)throw Error('템플릿 식별자가 올바르지 않습니다.');
  const [row]=await publishedRows(id);if(!row)throw Error('게시된 템플릿이 없습니다.');
  const [record]=await rows(`template_versions?select=id,template_id,version_number,project_data&state=eq.published&id=eq.${row.latest_version_id}&template_id=eq.${id}&version_number=eq.${version}&limit=1`);if(!record)throw Error('템플릿 버전이 변경되었습니다. 목록을 다시 열어 주세요.');assertNativeProject(record.project_data);
  // Legacy templates reference designer-local sample files. Use the same files bundled with this renderer.
- const project=JSON.parse(JSON.stringify(record.project_data,(_key,value)=>typeof value==='string'
-  ?value.replace(/^(?:\.\/|\/)?assets\/sample-school\/(jiran-(?:(?:building|flower|logo|song|tree)\.webp|logo-composite\.svg))$/,'/generated/page-runtime/assets/sample-school/$1')
-  :value));
+ const project=mapStrings(record.project_data,value=>value.replace(/^(?:\.\/|\/)?assets\/sample-school\/(jiran-(?:(?:building|flower|logo|song|tree)\.webp|logo-composite\.svg))$/,'/generated/page-runtime/assets/sample-school/$1')
+  ) as NativeProject;
  if(project.template?.savedPagePreviews?.fingerprintSchema==='te-page-preview.v1')delete project.template.savedPagePreviews; // editor cache is not part of customer editing/backup
  return {templateId:id,version,project:await hydrate(omitUnusedMonthlyPhotos(project))};
 }
