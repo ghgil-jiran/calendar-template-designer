@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 await import('../apps/designer-studio/production-editor-adapter.js');
+await import('../apps/designer-studio/shared-page-object-model.js');
 await import('../apps/designer-studio/template-print-preflight.js');
 await import('../apps/designer-studio/render-parity-preflight.js');
 await import('../apps/designer-studio/desk-academic-print-parity.js');
@@ -425,4 +426,24 @@ test('structured scheduler style values are cataloged only on supported planner 
  p.book.elementsByPage.cover[1].style.schedulerPreset='unknown';
  p.book.elementsByPage.cover.push({id:'other',type:'text',style:{schedulerLabels:['x']}});
  assert.equal(warnings().length,2);
+});
+
+// The two properties are a single fixed-text contract, not a global style exemption.
+test('partial text font preflight accepts valid ranges and rejects stale, malformed or unsupported values',()=>{
+ const p=project(),source='인(人) 건강하고 바른 인성교육',runs=[{start:0,end:1,fontFamily:'Nanum Pen Script',fontSize:28,color:'#285c43'},{start:1,end:4,color:'#285c43'}];
+ const item={id:'partial',type:'text',content:source,style:{textRunSource:source,textRuns:runs}};p.book.elementsByPage.cover=[item];
+ const warnings=()=>analyze(p).issues.filter(i=>i.code==='STYLE_NOT_CATALOGED');
+ const before=JSON.stringify(p);assert.equal(warnings().length,0);assert.equal(JSON.stringify(p),before);
+ assert.equal(analyze(p).inventory.styleKeys.textRuns,1);
+ for(const bad of [null,[{start:0,end:999}],[{start:0,end:2},{start:1,end:3}],[{start:0,end:1,fontSize:0}],[{start:0,end:1,color:'not-a-color'}],[{start:0,end:1,unknown:true}]]){item.style.textRuns=bad;assert.equal(warnings().length,2);}
+ item.style.textRuns=runs;item.content='다른 문구';assert.equal(warnings().length,2);item.content=source;
+ item.type='image';assert.equal(warnings().length,2);item.type='text';item.binding='school.motto';assert.equal(warnings().length,2);delete item.binding;
+ item.style.textRuns=[];assert.equal(warnings().length,0);delete item.style.textRunSource;assert.equal(warnings().length,1);
+});
+
+test('screen–RGB parity detects a missing or altered inline glyph/style even when geometry is identical',()=>{
+ const make=(runs)=>({role:'monthly-front',width:960,height:650,objects:[{id:'title',type:'text',geometry:{},textRuns:runs}]});
+ const runs=[{text:'존중',fontFamily:'Nanum Pen Script',fontSize:'2.8cqw',fontWeight:'',color:'rgb(40, 92, 67)'},{text:'하는 어린이',fontFamily:'',fontSize:'',fontWeight:'',color:''}];
+ const screen=make(runs);assert.equal(parity.comparePage(screen,make(structuredClone(runs))).length,0);
+ for(const altered of [null,[{...runs[0],fontSize:'1.4cqw'},runs[1]],[{...runs[0],fontFamily:'Noto Sans KR'},runs[1]],[runs[0],{...runs[1],text:'하는'}]])assert.ok(parity.comparePage(screen,make(altered)).some(i=>i.code==='RGB_TEXT_RUN_MISMATCH'&&i.severity==='error'));
 });

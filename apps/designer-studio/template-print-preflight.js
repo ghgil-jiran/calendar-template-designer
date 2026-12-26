@@ -17,6 +17,14 @@
  // Legacy inlineContacts marks the built-in school.contacts text layout, already rendered by the shared contact renderer.
  // Catalog it only for that binding and boolean values; unrelated/unknown properties must still warn.
  const CONTACT_TEXT_STYLE_KEYS=new Set(['inlineContacts']);
+ // The editor and renderer share the range validator. A stale text anchor or an
+ // invalid range must still warn instead of being silently treated as supported.
+ const FIXED_TEXT_RUN_KEYS=new Set(['textRuns','textRunSource']);
+ function supportedTextRunStyle(element,key){
+  if(!FIXED_TEXT_RUN_KEYS.has(key)||element.type!=='text'||element.binding||element.dataBinding||element.bindingPath)return false;
+  const style=element.style||{};
+  return typeof element.content==='string'&&style.textRunSource===element.content&&globalThis.ACDLPageObjectModel?.validTextRuns(style.textRunSource,style.textRuns)===true;
+ }
  // Authored by Sample A and consumed by the shared authoring renderer used for
  // editor, customer pages and worker DOM printing. Keep these scoped: a text
  // decoration on an image or a physical radius on another shape is unsupported.
@@ -54,6 +62,7 @@
   if(key==='edgeFeather')return element.type==='semantic-object'&&element.role==='school-building'&&Number.isFinite(value)&&value>=0&&supportedAuthoredStyle(element,'softEdgePt',element.style?.softEdgePt);
   if(key==='softEdgePt')return (element.type==='image-frame'||element.type==='semantic-object'&&element.role==='school-building')&&Number.isFinite(value)&&value>=0&&value<=80;
   if(element.type!=='text')return false;
+  if(FIXED_TEXT_RUN_KEYS.has(key))return supportedTextRunStyle(element,key);
   if(key==='strokeAlignment')return ['center','outside'].includes(value);
   if(key==='textStrokeColor')return typeof value==='string'&&/^(?:#[0-9a-f]{3,4}|#[0-9a-f]{6}|#[0-9a-f]{8}|transparent|currentColor)$/i.test(value);
   if(key==='textStrokeWidth')return Number.isFinite(value)&&value>=0;
@@ -190,7 +199,7 @@
   const gates=[];baseGates.forEach((gate,index)=>{const prerequisite=index===3?2:index===4?3:null,prior=prerequisite===null?null:gates[prerequisite],available=prerequisite===null||(prior?.access==='available'&&(prior?.status==='passed'||prior?.proceedAllowed===true));gates.push({...gate,access:available?'available':'locked',blockedBy:available?null:prerequisite+1})});
   return Object.freeze({schemaVersion:'template-preflight-report.v6',generatedAt:new Date().toISOString(),identity:{templateId:text(template.id||templateId)||null,version:text(template.version||version)||null},status:errors?'blocked':warnings||finalReviewPending||(printOutput!==undefined&&aiImageGate.status!=='passed')?'review':'passed',approvalLevel:approval.finalApproved?'final-approved':coreOutputReady?'core-print-preflight':'composition-check',finalApproved:approval.finalApproved===true,approval,summary:{pages:pages.length,pageRoles:pageRoles.size,elements:[...elementTypes.values()].reduce((sum,count)=>sum+count,0),elementTypes:elementTypes.size,styles:styleKeys.size,bindings:bindings.size,assets:assets.size,errors,warnings,remainingImprovements:printOutput===undefined?0:aiImageGate.status==='passed'?0:1,followUpChecks:listOf(printOutput?.runtimeArtifactChecks).length,issueGroups:groupIssues(problems).length},stages,gates,coreOutput:{status:corePdfGate.status,artifactVerified:Boolean(printOutput?.artifactVerified),trimContentParity:trimParityStatus||'not_run'},aiImageInspection:aiInspection,userServiceInspection:{status:'deferred',checks:listOf(printOutput?.runtimeArtifactChecks)},runtime:runtimeDocument===undefined?null:{generated:Boolean(runtimeDocument),pages:listOf(runtimeDocument?.pages).length,objects:listOf(runtimeDocument?.pages).reduce((sum,page)=>sum+listOf(page.objects).length,0),diagnostics:listOf(runtimeDocument?.diagnostics).length,version:text(runtimeDocument?.runtimeVersion)||null},renderParity:renderParity===undefined?null:{generated:Boolean(renderParity?.generated),pages:Number(renderParity?.pages)||0,screenObjects:Number(renderParity?.screenObjects)||0,rgbObjects:Number(renderParity?.rgbObjects)||0},printOutput:printOutput===undefined?null:{contractReady:Boolean(printOutput?.contractReady),artifactVerified:Boolean(printOutput?.artifactVerified),artifactChecksComplete:Boolean(printOutput?.artifactChecksComplete),failedArtifactChecks:listOf(printOutput?.failedArtifactChecks),missingArtifactChecks:listOf(printOutput?.missingArtifactChecks),contentParity:printOutput?.contentParity||null,artifact:artifactReport(printOutput?.artifact),worker:text(printOutput?.worker)||null,profile:printOutput?.profile||null},pdfBackgrounds:{required:expectedPdfCount,verified:Boolean(expectedPdfCount&&globalThis.ACDLPdfBackgroundPrint?.verifyEvidence(project,pdfEvidence))},inventory:{pageRoles:Object.fromEntries(pageRoles),elementTypes:Object.fromEntries(elementTypes),styleKeys:Object.fromEntries(styleKeys),bindings:[...bindings].sort(),capabilities:[...capabilities].sort()},issueGroups:groupIssues(problems),issues:problems});
  }
- globalThis.ACDLTemplatePrintPreflight=Object.freeze({analyze,catalog:Object.freeze({pageRoles:[...PAGE_ROLES],elementTypes:[...ELEMENT_TYPES],styleKeys:[...STYLE_KEYS],contactTextStyleKeys:[...CONTACT_TEXT_STYLE_KEYS]})});
+ globalThis.ACDLTemplatePrintPreflight=Object.freeze({analyze,catalog:Object.freeze({pageRoles:[...PAGE_ROLES],elementTypes:[...ELEMENT_TYPES],styleKeys:[...STYLE_KEYS],contactTextStyleKeys:[...CONTACT_TEXT_STYLE_KEYS],fixedTextRunStyleKeys:[...FIXED_TEXT_RUN_KEYS]})});
 })();
 
 
