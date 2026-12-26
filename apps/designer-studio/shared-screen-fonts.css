@@ -29,3 +29,6 @@
 
 /* Tway Sky by T'way Air and Fontlab, using the published Noonnu webfont. */
 @font-face{font-family:'TwaySky';src:url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_tway@1.0/twaysky.woff') format('woff');font-weight:400;font-style:normal;font-display:swap}
+
+/* Nanum Pen Script, original NHN Corporation / Sandoll font, SIL OFL 1.1. */
+@font-face{font-family:'Nanum Pen Script';src:url('./assets/fonts/nanum-pen/NanumPenScript-Regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}
