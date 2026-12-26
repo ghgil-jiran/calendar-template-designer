@@ -203,6 +203,76 @@
   if(!rows.some(r=>clean(r.fax)||isFax(r)&&clean(r.phone||r.value))&&clean(school.fax))addFallback('legacy-fax','팩스','fax',school.fax);
   return rows;
  }
+ // Partial styles use UTF-16 selection offsets, matching native textarea selection.
+ // The original text is retained as an anchor, so data changes never style the wrong characters.
+ const contactLayouts=['flow','inline','inline-website','stacked-website'];
+ const contactLayout=value=>contactLayouts.includes(value)?value:'flow';
+ function validTextRuns(source,runs){
+  if(typeof source!=='string'||source.length>2000||!Array.isArray(runs)||runs.length>200)return false;
+  let end=0;
+  return runs.every(r=>{
+   if(!r||typeof r!=='object'||Object.keys(r).some(k=>!['start','end','fontFamily','fontSize','fontWeight','color'].includes(k))||!Number.isInteger(r.start)||!Number.isInteger(r.end)||r.start<end||r.start>=r.end||r.end>source.length)return false;
+   // Do not split surrogate pairs.
+   const boundary=i=>!(i>0&&i<source.length&&/[\uD800-\uDBFF]/.test(source[i-1])&&/[\uDC00-\uDFFF]/.test(source[i]));
+   if(!boundary(r.start)||!boundary(r.end))return false;
+   end=r.end;
+   return (r.fontFamily===undefined||typeof r.fontFamily==='string'&&r.fontFamily.length<=100&&!/[;{}<>\n]/.test(r.fontFamily))&&(r.fontSize===undefined||Number.isFinite(r.fontSize)&&r.fontSize>=1&&r.fontSize<=240)&&(r.fontWeight===undefined||Number.isFinite(r.fontWeight)&&r.fontWeight>=100&&r.fontWeight<=900)&&(r.color===undefined||/^#[0-9a-f]{6}$/i.test(r.color));
+  });
+ }
+ function textRunPatch(text,style,start,end,patch){
+  text=String(text??'');
+  const previous=style?.textRunSource===text&&validTextRuns(text,style.textRuns)?style.textRuns:[];
+  if(!validTextRuns(text,[{start,end,...patch}]))throw Error('글자 범위와 스타일을 확인해 주세요.');
+  const cuts=[...new Set([start,end,...previous.flatMap(r=>[r.start,r.end])])].sort((a,b)=>a-b),runs=[];
+  for(let i=0;i<cuts.length-1;i++){
+   const a=cuts[i],b=cuts[i+1],old=previous.find(r=>r.start<=a&&r.end>=b);
+   let props=old?Object.fromEntries(Object.entries(old).filter(([k])=>k!=='start'&&k!=='end')):{};
+   if(a>=start&&b<=end)props=Object.keys(patch).length?{...props,...patch}:{};
+   if(!Object.keys(props).length)continue;
+   const last=runs.at(-1),same=last&&['fontFamily','fontSize','fontWeight','color'].every(k=>last[k]===props[k]);
+   if(same&&last.end===a)last.end=b;else runs.push({start:a,end:b,...props});
+  }
+  if(!validTextRuns(text,runs))throw Error('부분 글꼴 범위가 너무 많습니다.');
+  return {textRunSource:text,textRuns:runs};
+ }
+ function renderTextRuns(node,text,style={}){
+  if(style.textRunSource!==text||!style.textRuns?.length||!validTextRuns(text,style.textRuns))return false;
+  const doc=node.ownerDocument,line=doc.createElement('span');
+  line.style.display='block';line.style.width='100%';line.style.minWidth='0';line.style.whiteSpace='inherit';line.dataset.textRunLine='true';
+  let offset=0;
+  for(const run of style.textRuns){
+   if(run.start>offset)line.append(doc.createTextNode(text.slice(offset,run.start)));
+   const span=doc.createElement('span');span.textContent=text.slice(run.start,run.end);
+   if(run.fontFamily)span.style.fontFamily=run.fontFamily;
+   if(run.fontSize!==undefined)span.style.fontSize=Number(style.fontReferenceWidthPx)>0?(run.fontSize/Number(style.fontReferenceWidthPx)*100)+'cqw':run.fontSize+'px';
+   if(run.fontWeight!==undefined)span.style.fontWeight=String(run.fontWeight);
+   if(run.color)span.style.color=run.color;
+   line.append(span);offset=run.end;
+  }
+  if(offset<text.length)line.append(doc.createTextNode(text.slice(offset)));
+  node.replaceChildren(line);return true;
+ }
+ function adjacentTextParts(items,item){
+  const eligible=e=>e&&e.type==='text'&&!e.binding&&e.visible!==false&&!e.hidden&&!e.locked&&!e.rotation&&typeof e.content==='string'&&!e.content.includes('\n')&&!e.style?.background&&!e.style?.textRuns?.length;
+  if(!eligible(item))return [];
+  const parts=[item],remaining=items.filter(e=>e!==item&&eligible(e)&&Math.abs(e.y-item.y)<.1&&Math.abs(e.height-item.height)<.1&&e.style?.fontReferenceWidthPx===item.style?.fontReferenceWidthPx).sort((a,b)=>a.x-b.x);
+  for(const e of remaining){const last=parts.at(-1);if(Math.abs(e.x-last.x-last.width)<=.15)parts.push(e);}
+  return parts.length>1?parts:[];
+ }
+ function mergeTextParts(parts){
+  if(parts.length<2)return null;
+  const first=parts[0],last=parts.at(-1),text=parts.map(e=>e.content).join(''),style={...last.style},runs=[];
+  let offset=0;
+  for(const p of parts){const run={start:offset,end:offset+p.content.length};for(const k of ['fontFamily','fontSize','fontWeight','color'])if(p.style?.[k]!==undefined&&p.style[k]!==style[k])run[k]=p.style[k];if(Object.keys(run).length>2)runs.push(run);offset=run.end;}
+  if(!validTextRuns(text,runs))return null;
+  return {...first,content:text,width:last.x+last.width-first.x,style:{...style,textRunSource:text,textRuns:runs}};
+ }
+ function centeredLogoLayouts(items,groupId){
+  const group=items.filter(e=>e.metadata?.logoGroupId===groupId&&e.visible!==false&&!e.hidden);
+  if(!groupId||group.length<2||group.some(e=>e.locked||e.permissions?.move===false||![e.x,e.y,e.width,e.height].every(Number.isFinite)))return [];
+  const left=Math.min(...group.map(e=>e.x)),right=Math.max(...group.map(e=>e.x+e.width)),dx=50-(left+right)/2;
+  return group.map(e=>({id:e.id,x:e.x+dx,y:e.y,width:e.width,height:e.height}));
+ }
  function schoolContactItems(input,options={}){
   const school=input&&typeof input==='object'&&!Array.isArray(input)?input:{},rows=schoolContactRows(input),items=[];
   const clean=v=>v==null?'':String(v).trim(),isFax=label=>/팩스|fax/i.test(label);
@@ -217,7 +287,7 @@
   for(const item of items)if(item.kind==='fax'&&!isFax(item.label))item.label=faxCount>1?item.label+' 팩스':'팩스';
   // The authored two-row layout includes the standalone website field. Make it
   // selectable as well, without adding it a second time if a row already has it.
-  if(options.contactLayout==='stacked-website'&&clean(school.website)&&!items.some(i=>i.value===clean(school.website)))items.push({id:'school-website:website',rowId:null,label:'홈페이지',value:clean(school.website),kind:'website'});
+  if(['stacked-website','inline-website'].includes(options.contactLayout)&&clean(school.website)&&!items.some(i=>i.value===clean(school.website)))items.push({id:'school-website:website',rowId:null,label:'홈페이지',value:clean(school.website),kind:'website'});
   return Array.isArray(options.contactSelection)?items.filter(i=>options.contactSelection.includes(i.id)):items;
  }
  function schoolContactsText(input,options={}){return schoolContactItems(input,options).map(item=>item.label+' '+item.value).join(' · ');}
@@ -225,12 +295,15 @@
   const items=schoolContactItems(input,options);if(!items.length)return '';
   const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const pair=(i,stacked=false)=>'<span class="school-contact-item" style="display:inline-block;white-space:nowrap">'+(stacked&&i.kind==='website'?'<strong style="font-weight:700">'+escape(i.value)+'</strong>':'<strong style="font-weight:700">'+escape(stacked&&i.kind==='fax'?'FAX':i.label)+'</strong>&nbsp;'+escape(i.value))+'</span>';
+  if(options.contactLayout==='inline'||options.contactLayout==='inline-website'){
+   return '<div class="school-contact-list" style="display:flex;flex-wrap:nowrap;justify-content:inherit;column-gap:.8em;width:100%;min-width:0;white-space:nowrap">'+items.map(i=>pair(i,options.contactLayout==='inline-website')).join('')+'</div>';
+  }
   if(options.contactLayout==='stacked-website'){
    const split=items.findIndex(i=>i.kind==='fax'||i.kind==='website'),at=split<0?items.length:split;
    return '<div class="school-contact-list" style="width:100%;text-align:center;line-height:1.6">'+[items.slice(0,at),items.slice(at)].filter(row=>row.length).map(row=>'<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:.8em">'+row.map(i=>pair(i,true)).join('')+'</div>').join('')+'</div>';
   }
   return '<div class="school-contact-list" style="display:flex;flex-wrap:wrap;justify-content:inherit;align-content:flex-start;column-gap:.8em;row-gap:0;width:100%;min-width:0;white-space:normal">'+items.map(i=>pair(i)).join('')+'</div>';
  }
- root.ACDLPageObjectModel=Object.freeze({version:'1.1.0',normalizeProject,normalizeWallSampleA,updateBoundSchoolImage,updateSchoolSymbolMetadata,schoolText,connectSymbolText,splitCoverYear,coverYearText,monthText,resolvePageBackground,solidPageBackgroundColor,memoLinePaint,renderPlanLines,schoolContactRows,schoolContactItems,schoolContactsText,renderSchoolContacts});
+ root.ACDLPageObjectModel=Object.freeze({version:'1.1.0',normalizeProject,normalizeWallSampleA,updateBoundSchoolImage,updateSchoolSymbolMetadata,schoolText,connectSymbolText,splitCoverYear,coverYearText,monthText,resolvePageBackground,solidPageBackgroundColor,memoLinePaint,renderPlanLines,schoolContactRows,schoolContactItems,schoolContactsText,renderSchoolContacts,contactLayouts,contactLayout,validTextRuns,textRunPatch,renderTextRuns,centeredLogoLayouts,adjacentTextParts,mergeTextParts});
 })(globalThis);
 
