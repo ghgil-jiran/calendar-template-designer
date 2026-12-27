@@ -222,6 +222,7 @@
     const shadowed = new Set(localElements.map(element => element.shadowOfMasterElementId).filter(Boolean));
     return [
       ...masterElements.filter(element => !shadowed.has(element.id)
+        && (!page?.monthFrontComposition?.replaceMasterContent || originalBackground(element,page,'master') || replacementBackground(element))
         && (!(page?.schedulerLayout?.replaceMasterContent || page?.aiMonthBackComposition?.layoutId?.startsWith("editor-basic-")) || ["graphic-package-background","graphic-library-background","ai-design-background","background-decoration"].includes(element.role))
         && (page?.aiDesignBase?.mode !== "neutral" || !(
           element.role === "background-decoration" || element.role === "ai-design-background" || Boolean(element.backgroundPresetId)

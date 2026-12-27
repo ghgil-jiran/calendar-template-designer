@@ -97,7 +97,7 @@
  let nativeSelection='',nativeType=null,nativeHost=null,nativeRenderToken=0,nativeProjectKey=null;
  const nativeBackground=item=>['graphic-package-background','graphic-library-background','ai-design-background','background-decoration','cover-background','page-background'].includes(item.role)||Boolean(item.backgroundPresetId)||item.metadata?.pageBackgroundReplacement===true;
  const nativeLabels={'cover-front':'표지','cover-back':'표지 안쪽면','monthly-front':'월력 앞면','monthly-back':'월력 뒷면','back-cover-front':'뒷표지 안쪽면','back-cover-back':'뒷표지','school-symbols':'학교 상징'};
- const nativeObjectLabels={'text':'텍스트','semantic-object':'연결 개체','shape':'도형','vector':'벡터','event-list':'일정 목록','mini-calendar':'미니 월력','mini-calendar-prev':'전달 미니 월력','mini-calendar-next':'다음 달 미니 월력','school-contact':'학교 연락처','month-label':'월 제목','month-title':'월 제목','month-grid':'날짜 격자',year:'연도','school-building':'학교 전경 사진','school-logo':'교표','school-name':'학교명','school-english-name':'영문 학교명','school-slogan':'슬로건','school-address':'주소','school-contacts':'연락처','school-website':'웹사이트','school-motto':'교훈','school-song':'교가','school-tree':'교목','school-flower':'교화','image-frame':'사진 프레임',image:'사진 프레임','current-calendar':'뒷면 월력','previous-mini-calendar':'전달 미니 월력','next-mini-calendar':'다음 달 미니 월력','month-date-strip':'월력 띠력','academic-schedule':'학사일정','planner-monthly-goal':'월 목표','planner-checklist':'할 일','planner-weekly':'주간 계획',memo:'메모','annual-calendar':'연간 월력','year-calendar':'연간 월력','yearly-plan':'Yearly Plan','schedule-list':'일정 목록',title:'제목',body:'본문'};
+ const nativeObjectLabels={'text':'텍스트','semantic-object':'연결 개체','shape':'도형','vector':'벡터','event-list':'일정 목록','mini-calendar':'미니 월력','mini-calendar-prev':'전달 미니 월력','mini-calendar-next':'다음 달 미니 월력','school-contact':'학교 연락처','month-label':'월 제목','month-title':'월 제목','month-grid':'날짜 격자',year:'연도','school-building':'학교 전경 사진','school-logo':'교표','school-name':'학교명','school-english-name':'영문 학교명','school-slogan':'슬로건','school-address':'주소','school-contacts':'연락처','school-website':'웹사이트','school-motto':'교훈','school-song':'교가','school-tree':'교목','school-flower':'교화','image-frame':'사진 프레임',image:'사진 프레임','current-calendar':'뒷면 월력','previous-mini-calendar':'전달 미니 월력','next-mini-calendar':'다음 달 미니 월력','month-date-strip':'월력 띠력','academic-schedule':'학사일정','monthly-goal':'월 목표','habit-tracker':'습관 기록표','planner-monthly-goal':'월 목표','planner-checklist':'할 일','planner-weekly':'주간 계획',memo:'메모','annual-calendar':'연간 월력','year-calendar':'연간 월력','yearly-plan':'Yearly Plan','schedule-list':'일정 목록',title:'제목',body:'본문'};
  const nativeLabel=id=>nativeObjectLabels[id]||(/^image-\d+$/.test(id)?'사진 프레임':id);
  const nativePages=()=>{const groups=new Map();for(const p of project.book?.pageInstances||[]){const monthly=['monthly-front','monthly-back'].includes(p.role)&&!p.sharedSurface,key=monthly?p.role:p.id;const label=p.sharedSurface?'공유 면 · '+(nativeLabels[p.role]||p.role):window.ACDLPageStructurePolicy?.pageLabel?.(project,p)||nativeLabels[p.role]||(/insert/.test(p.role)?window.ACDLDividerComposition?.targetLabel?.({pageId:p.id,sourceRole:p.role,position:p.role.startsWith('rear')?'rear':'front',insertIndex:p.insertIndex,surface:p.role.endsWith('back')?'back':'front'}):p.role);if(!groups.has(key))groups.set(key,{key,role:p.role,label,pages:[],shared:Boolean(p.sharedSurface)});groups.get(key).pages.push(p)}return [...groups.values()]};
  function nativePresets(group){
@@ -108,7 +108,7 @@
    Object.entries(window.ACDLSchedulerTemplateLayouts?.basicPresets||{}).forEach(([id,p])=>items.push({id:'basic:'+id,kind:'basic',type:id,label:p.label,components:p.boxes.map(b=>b[0])}));
    (window.SchedulerLayouts?.choices('month-back')||[]).forEach(p=>items.push({id:'scheduler:'+p.id,kind:'scheduler',type:p.id,label:'월간 스케줄러 · '+p.title,components:[]}));
   }else if(group.role==='cover-front'){(cat.cover.options||[]).forEach(([type,label])=>add('cover',type,label,(COVER_LAYOUTS[type]||COVER_LAYOUTS.free).layouts))}
-  else if(group.role==='monthly-front'){add('month','calendar-led','월력 기본 구성',MONTH_FRONT_LAYOUTS)}
+  else if(group.role==='monthly-front'){for(const p of window.ACDLMonthlyFrontComposition.presets)items.push({...p,id:'month-front:'+p.id,type:p.id,kind:'month-front'})}
   else if(group.role==='back-cover-back'){(cat['back-cover'].options||[]).forEach(([type,label])=>add('back-cover',type,label,(BACK_COVER_LAYOUTS[type]||BACK_COVER_LAYOUTS['school-information']).layouts))}
   else if(['cover-back','back-cover-front','school-symbols','front-insert-front','front-insert-back','rear-insert-front','rear-insert-back'].includes(group.role)){
    const div=window.ACDLDividerComposition;
@@ -119,7 +119,7 @@
   }
   return items;
  }
- function nativeAppliedPreset(page){if(page.schedulerLayout?.id)return 'scheduler:'+page.schedulerLayout.id;const basic=page.aiMonthBackComposition?.layoutId?.match(/^editor-basic-(.+)$/);if(basic)return 'basic:'+basic[1];const layout=page.aiDesignLayout;if(page.contentPurpose==='blank')return 'divider:blank';if(!layout)return '';if(layout.designRole==='annual')return 'annual:'+layout.typeId;if(layout.designRole==='divider')return 'divider:'+page.contentPurpose+':'+layout.typeId;return layout.designRole+':'+layout.typeId+':'+layout.layoutId}
+ function nativeAppliedPreset(page){if(page.monthFrontComposition?.id)return 'month-front:'+page.monthFrontComposition.id;if(page.schedulerLayout?.id)return 'scheduler:'+page.schedulerLayout.id;const basic=page.aiMonthBackComposition?.layoutId?.match(/^editor-basic-(.+)$/);if(basic)return 'basic:'+basic[1];const layout=page.aiDesignLayout;if(page.contentPurpose==='blank')return 'divider:blank';if(!layout)return '';if(layout.designRole==='annual')return 'annual:'+layout.typeId;if(layout.designRole==='divider')return 'divider:'+page.contentPurpose+':'+layout.typeId;return layout.designRole+':'+layout.typeId+':'+layout.layoutId}
  function nativeVisible(page,doc=project){return window.ACDLSharedScreenComposition.visibleElements(page,doc.template.masterElements?.[page.masterId]||[],doc.book.elementsByPage?.[page.id]||[]).filter(x=>!nativeBackground(x))}
  function nativeComponentLabels(preset,group){
   if(!preset)return nativeVisible(group.pages[0]).map(x=>x.aiDesignComponent||x.role||x.type).map(nativeLabel);
@@ -127,12 +127,13 @@
    const clone=structuredClone(project),p=clone.book.pageInstances.find(x=>x.id===group.pages[0].id);
    return window.ACDLSchedulerTemplateLayouts.create(clone,p,preset.type).objects.map(x=>nativeLabel(x.memoLayout||x.type));
   }catch(_){return ['선택한 스케줄러의 표준 개체']}}
-  return preset.components.map(nativeLabel).concat(preset.kind==='month'?['월 제목','요일','날짜 격자','일정']:[]);
+  return preset.components.map(nativeLabel).concat(['month','month-front'].includes(preset.kind)?[preset.type==='number-led'?'영문 월 배경':'월 제목','요일','날짜 배열','일정']:[]);
  }
  function nativeResetPhoto(item,original){if(item.type!=='image-frame')return;if(original?.image?.src&&!String(original.image.src).startsWith('assets/sample-three/')){item.image={...item.image,...original.image};if(original.printSource)item.printSource=structuredClone(original.printSource)}else if(item.image?.sampleFallback||String(item.image?.src||'').startsWith('assets/sample-three/')){item.image={...item.image,src:'',sampleFallback:false};delete item.printSource}}
  function nativeApplyToClone(doc,group,preset){
   const ids=new Set(group.pages.map(x=>x.id)),targets=doc.book.pageInstances.filter(p=>ids.has(p.id));
   if(!targets.length)throw Error('선택 페이지가 없습니다.');
+  if(preset.kind==='month-front'){window.ACDLMonthlyFrontComposition.apply(doc,targets,preset.type);return;}
   if(preset.kind==='basic'||preset.kind==='scheduler'){
    window.ACDLSchedulerTemplateLayouts.applyBatch(doc,targets,{basicId:preset.kind==='basic'?preset.type:null,layoutId:preset.kind==='scheduler'?preset.type:null,makeElement:aiMonthBackElement});
    

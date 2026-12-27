@@ -50,7 +50,7 @@ test('every selectable standard composition is constructed using native applicat
  const source=read('features/template-settings-refresh-runtime.js');
  const context={structuredClone,URLSearchParams,location:{search:''},document:{querySelector:()=>null,getElementById:()=>null,addEventListener:()=>{}}};
  context.window=context;vm.createContext(context);
- for(const file of ['ai-design/page-composition-policy.js','ai-design/design-type-catalog@0.3.0.js','ai-design/design-spec@0.3.0.js','shared-screen-composition.js','ai-design/design-layout-application@0.1.0.js','ai-design/divider-composition-runtime.js','template-designer/scheduler-layouts.js','scheduler-template-layouts.js','project-document.js'])vm.runInContext(read(file),context,{filename:file});
+ for(const file of ['ai-design/page-composition-policy.js','ai-design/design-type-catalog@0.3.0.js','ai-design/design-spec@0.3.0.js','shared-screen-composition.js','monthly-front-composition.js','ai-design/design-layout-application@0.1.0.js','ai-design/divider-composition-runtime.js','template-designer/scheduler-layouts.js','scheduler-template-layouts.js','project-document.js'])vm.runInContext(read(file),context,{filename:file});
  vm.runInContext("let project=null;const designTypeCatalog=ACDLDesignTypeCatalog,designSpecApi=ACDLDesignSpec;window.makeProject=opts=>ACDLProjectDocument.createProject(opts,{sizePresets:{desk:[{id:'desk-standard',width:260,height:180}]},buildMonths:(y,m)=>Array.from({length:12},(_,i)=>({year:y+Math.floor((m+i-1)/12),month:(m+i-1)%12+1}))});",context);
  const ai=read('features/ai-design-runtime.js');
  vm.runInContext(ai.slice(ai.indexOf('const AI_MONTH_BACK_SAMPLE_PHOTOS'),ai.indexOf('function monthBackLayoutForPage')),context);
@@ -102,4 +102,57 @@ test('standard preview generation deduplicates requests, reuses common assets an
  assert([...storage.keys()][0].includes('te-v1-rt-v1'));
  await context.api.nativePresetAsset('cover-back',preset);
  assert.equal(renders,2);
+});
+
+test('seven monthly-front compositions use real Master geometry and page objects, preserve source data and other roles',async()=>{
+ await import('../apps/designer-studio/monthly-front-composition.js');
+ await import('../apps/designer-studio/shared-screen-memo.js');
+ const api=globalThis.ACDLMonthlyFrontComposition,shared=globalThis.ACDLSharedScreenComposition;
+ const make=(width=260,height=180)=>{
+  const pages=[...Array.from({length:14},(_,i)=>({id:'f'+i,role:'monthly-front',masterId:'m',calendarYear:i<10?2027:2028,calendarMonth:(i+2)%12+1,overrides:{calendarRegion:{x:1,y:1,width:10,height:10},monthTitle:'old'}})),{id:'back',role:'monthly-back',masterId:'m'}];
+  const photo={id:'photo',type:'image-frame',role:'monthly-image',image:{src:'real-photo.png'},printSource:{src:'original.pdf'},x:2,y:2,width:30,height:30};
+  return {productType:{category:'desk',pageSize:{width,height}},settings:{year:2027,calendarRows:6,weekStart:'monday',showAdjacentMiniCalendars:true},template:{masters:{calendar:{rangeEventStyle:{enabled:true,labelMode:'first',minFontSize:5.5},calendarLayout:{referenceColors:{holiday:'#ff0000'}}}},masterElements:{m:[{id:'master-bg',role:'graphic-package-background',type:'image',x:0,y:0,width:100,height:100},{id:'master-logo',type:'semantic-object',role:'school-logo',x:4,y:4,width:8,height:8}]}},book:{school:{name:'학교',slogan:'교훈'},pageInstances:pages,events:[{id:'event',title:'방학',startDate:'2027-07-17',endDate:'2027-08-24',periodDisplay:{deferSaturdayStartLabel:true}}],elementsByPage:Object.fromEntries(pages.map(p=>[p.id,[{id:'bg-'+p.id,role:'graphic-package-background',type:'image',x:0,y:0,width:100,height:100},...(p.role==='monthly-front'?[photo]:[])]]))}};
+ };
+ assert.equal(api.presets.length,7);
+ for(const [w,h] of [[260,180],[297,140],[180,260]])for(const preset of api.presets){
+  const project=make(w,h),before=structuredClone(project),fronts=project.book.pageInstances.filter(p=>p.role==='monthly-front');
+  api.apply(project,fronts,preset.id);
+  assert.deepEqual(project.book.events,before.book.events);
+  assert.deepEqual(project.book.school,before.book.school);
+  assert.deepEqual(project.template.masterElements,before.template.masterElements);
+  assert.deepEqual(project.book.elementsByPage.back,before.book.elementsByPage.back);
+  assert.deepEqual(project.book.pageInstances.at(-1),before.book.pageInstances.at(-1));
+  assert.deepEqual(project.template.masters.calendar.rangeEventStyle,before.template.masters.calendar.rangeEventStyle);
+  assert.equal(project.settings.weekStart,'monday');assert.equal(project.settings.calendarRows,6);
+  const grid=project.template.masters.calendar.calendarRegion;
+  for(const page of fronts){
+   assert.equal(page.monthFrontComposition.id,preset.id);
+   assert.equal(page.overrides.calendarRegion,undefined);
+   const list=project.book.elementsByPage[page.id],visible=shared.visibleElements(page,project.template.masterElements.m,list);
+   assert(visible.some(o=>o.id==='master-bg'));
+   assert(!visible.some(o=>o.id==='master-logo'));
+   assert(visible.some(o=>o.id==='bg-'+page.id));
+   assert.equal(new Set(list.map(o=>o.id)).size,list.length);
+   const content=shared.contentFrame(project,page),g=shared.pageFrame(grid,content);
+   for(const o of list.filter(o=>o.monthlyObjectKey)){
+    assert(o.x>=content.x-1e-6&&o.y>=content.y-1e-6&&o.x+o.width<=content.x+content.width+1e-6&&o.y+o.height<=content.y+content.height+1e-6,preset.id+' geometry '+o.id);
+    assert(!(o.x<g.x+g.width-1e-6&&o.x+o.width>g.x+1e-6&&o.y<g.y+g.height-1e-6&&o.y+o.height>g.y+1e-6),preset.id+' overlap '+o.id);
+   }
+   if(preset.id==='calendar-memo-image'){
+    const photo=list.find(o=>o.type==='image-frame');assert.equal(photo.image.src,'real-photo.png');assert.equal(photo.printSource.src,'original.pdf');
+   }
+   if(preset.id==='calendar-goals'){
+    const tracker=list.find(o=>o.memoLayout==='habit-tracker');
+    const markup=globalThis.ACDLSharedMemo.renderMonthlyWriting(tracker,page);
+    assert.match(markup,/습관 기록표/);assert.match(markup,/학습/);assert.match(markup,/독서/);
+   }
+  }
+  const saved=JSON.parse(JSON.stringify(project));assert.deepEqual(saved.book.pageInstances,project.book.pageInstances);
+  api.apply(project,fronts,preset.id);
+  assert(fronts.every(p=>project.book.elementsByPage[p.id].filter(o=>o.type==='image-frame').length===(preset.id==='calendar-memo-image'?1:0)));
+  assert.equal(project.template.masters.calendar.calendarOverrides.gridStyle,preset.id==='number-led'?'number-led-english':'boxed');
+ }
+ const clean=make();clean.book.elementsByPage.f0=clean.book.elementsByPage.f0.filter(e=>e.type!=='image-frame');
+ api.apply(clean,clean.book.pageInstances.filter(p=>p.role==='monthly-front'),'calendar-memo-image');
+ assert.equal(clean.book.elementsByPage.f0.find(e=>e.type==='image-frame').image.src,'');
 });
