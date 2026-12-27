@@ -1,3 +1,4 @@
+import {assetDigest,assetKey,uniqueAsset,quotaMessage} from './blob-storage.ts';
 import {createImageBudget,MAX_PROJECT_IMAGE_BYTES,MAX_TEMPLATE_IMAGE_BYTES,MAX_CUSTOMER_PHOTO_BYTES} from './image-budget.ts';
 import {preserveOriginals,restoreOriginal,type OriginalReference} from './originals.ts';
 import {schoolInformationFields,normalizeSchoolVisibility} from '../api/school-visibility.ts';
@@ -5,7 +6,7 @@ import {applyEditor,type EditorState} from '../editor/session.ts';
 import type {TemplateCard,SchoolInput,ScheduleEvent,PhotoAssignment,PhotoInputMode,PhotoCategory,PhotoSelections} from '@/lib/api/contracts';
 import {assertNativeProject,applyMaterials,type NativeProject} from '../materials/native-project.ts';
 export const PROJECT_SCHEMA='customer-local-project.v1';
-const DATABASE='school-calendar-customer-projects',VERSION=1,MAX_BYTES=MAX_PROJECT_IMAGE_BYTES;
+const DATABASE='school-calendar-customer-projects',VERSION=2,MAX_BYTES=MAX_PROJECT_IMAGE_BYTES;
 export type ResumeStep='school'|'schedule'|'photos'|'input-review'|'editor';
 export type InputPhoto={id:string;file:File;url:string;width:number;height:number;category?:PhotoCategory};
 export type PaperEdits=Record<string,{version:number;state?:EditorState}>;
@@ -15,13 +16,16 @@ export type ProjectRecord={receiptNumber?:string;originals?:OriginalReference;sc
 export type ProjectSummary=Pick<ProjectRecord,'id'|'name'|'revision'|'receiptNumber'|'createdAt'|'updatedAt'|'byteSize'|'step'>&{templateName:string;photoCount:number;eventCount:number;bindingState?:'applied'|'input-only'};
 export type StoredFile={key:string;projectId:string;id:string;kind:'photo'|'template-image';blob:Blob;name:string;type:string;lastModified:number};
 export type Snapshot={record:ProjectRecord;files:StoredFile[]};
+type FileReference=Omit<StoredFile,'blob'>&{assetKey:string};
+type PersistedFile=StoredFile|FileReference;
+type SharedAsset={key:string;blob:Blob};
 const IMAGE_KEYS=new Set(['src','image','dataUrl','imageUrl','coverUrl','largeImageUrl','previewSrc','thumbnailUrl','previewUrl','layoutImageSrc']);
 const PREFIX='customer-local-image://';
 const isId=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
 let databasePromise:Promise<IDBDatabase>|undefined;
 function database(){
  if(typeof indexedDB==='undefined')return Promise.reject(Error('이 브라우저에서 저장 공간을 사용할 수 없어요. 백업 파일로 보관해 주세요.'));
- if(!databasePromise)databasePromise=new Promise<IDBDatabase>((resolve,reject)=>{const request=indexedDB.open(DATABASE,VERSION);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('projects'))db.createObjectStore('projects',{keyPath:'id'});if(!db.objectStoreNames.contains('summaries'))db.createObjectStore('summaries',{keyPath:'id'});if(!db.objectStoreNames.contains('files')){const files=db.createObjectStore('files',{keyPath:'key'});files.createIndex('projectId','projectId');}};request.onerror=()=>{databasePromise=undefined;reject(Error('브라우저 저장 공간을 열지 못했어요. 개인정보 보호 설정을 확인해 주세요.'));};request.onblocked=()=>{databasePromise=undefined;reject(Error('다른 탭을 닫고 다시 저장해 주세요.'));};request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();databasePromise=undefined;};resolve(db);};});
+ if(!databasePromise)databasePromise=new Promise<IDBDatabase>((resolve,reject)=>{const request=indexedDB.open(DATABASE,VERSION);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('projects'))db.createObjectStore('projects',{keyPath:'id'});if(!db.objectStoreNames.contains('summaries'))db.createObjectStore('summaries',{keyPath:'id'});const files=db.objectStoreNames.contains('files')?request.transaction!.objectStore('files'):db.createObjectStore('files',{keyPath:'key'});if(!files.indexNames.contains('projectId'))files.createIndex('projectId','projectId');if(!files.indexNames.contains('assetKey'))files.createIndex('assetKey','assetKey');if(!db.objectStoreNames.contains('assets'))db.createObjectStore('assets',{keyPath:'key'});};request.onerror=()=>{databasePromise=undefined;reject(Error('브라우저 저장 공간을 열지 못했어요. 개인정보 보호 설정을 확인해 주세요.'));};request.onblocked=()=>{databasePromise=undefined;reject(Error('다른 탭을 닫고 다시 저장해 주세요.'));};request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();databasePromise=undefined;};resolve(db);};});
  return databasePromise;
 }
 const result=<T,>(request:IDBRequest<T>)=>new Promise<T>((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||Error('저장 내용을 읽지 못했어요.'));});
@@ -72,7 +76,7 @@ export async function prepareSnapshot(draft:ProjectDraft,templateImageCache?:Map
  visitValues([template,draft.source],collect);
  // User originals are kept once; every applied image reference uses that same durable file.
  for(const photo of draft.photos)urls.delete(photo.url);if(urls.size>600)throw Error('템플릿 이미지가 너무 많아요.');
- const pending=[...urls],loaded=new Map<string,Blob>();
+ const pending=[...urls],loaded=new Map<string,Blob>(),unique=new Map<string,string>();
  let next=0;const budget=createImageBudget(draft.photos.reduce((sum,photo)=>sum+photo.file.size,0));
  await Promise.all(Array.from({length:Math.min(4,pending.length)},async()=>{
   while(next<pending.length){
@@ -85,9 +89,8 @@ export async function prepareSnapshot(draft:ProjectDraft,templateImageCache?:Map
     blob=await response.blob();
    }
    if(!blob.type.startsWith('image/')||!blob.size||blob.size>MAX_TEMPLATE_IMAGE_BYTES)throw Error('템플릿 이미지 형식이나 용량을 확인해 주세요.');
-   budget.add(blob.size);
-   const fileId=crypto.randomUUID();
-   files.push({key:`${id}:${fileId}`,projectId:id,id:fileId,kind:'template-image',blob,name:'템플릿 이미지',type:blob.type,lastModified:0});
+   const key=await assetKey(blob);
+   const fileId=uniqueAsset(unique,key,()=>{budget.add(blob.size);const fileId=crypto.randomUUID();files.push({key:`${id}:${fileId}`,projectId:id,id:fileId,kind:'template-image',blob:blob!,name:'템플릿 이미지',type:blob!.type,lastModified:0});return fileId;});
    replacements.set(url,PREFIX+fileId);
    loaded.set(url,blob);
   }
@@ -102,28 +105,56 @@ export async function prepareSnapshot(draft:ProjectDraft,templateImageCache?:Map
  if(templateImageCache){templateImageCache.clear();for(const [url,blob] of loaded)templateImageCache.set(url,blob);}
  return snapshot;
 }
+// Store immutable binary assets once across saved projects and their recovery snapshots.
+// Existing v1 inline Blob records remain readable, with no background migration or deletion.
+function releaseUnusedAssets(files:IDBObjectStore,assets:IDBObjectStore,keys:Set<string>){
+ for(const key of keys){const count=files.index('assetKey').count(IDBKeyRange.only(key));count.onsuccess=()=>{if(count.result===0)assets.delete(key);};}
+}
 export async function writeSnapshot(snapshot:Snapshot,expectedRevision:number|null,temporary=false):Promise<ProjectRecord>{
  validateSnapshot(snapshot);const db=await database(),r=snapshot.record;
- // Confirm remote originals before starting the local atomic commit.
  const previous=await result<ProjectRecord|undefined>(db.transaction('projects','readonly').objectStore('projects').get(r.id));
  if(expectedRevision===null?Boolean(previous):!previous||previous.revision!==expectedRevision)throw Error('다른 창에서 이 프로젝트가 변경됐어요. 다시 열어 주세요.');
  if(!temporary)r.originals=await preserveOriginals(snapshot.files,previous?.originals||r.originals);
- return new Promise((resolve,reject)=>{const tx=db.transaction(['projects','files','summaries'],'readwrite');let problem='저장하지 못했어요. 브라우저의 저장 공간을 확인해 주세요.';tx.oncomplete=()=>resolve(r);tx.onabort=()=>reject(Error(tx.error?.name==='QuotaExceededError'?'브라우저 저장 공간이 부족해요. 백업 파일을 내려받거나 사용하지 않는 프로젝트를 정리해 주세요.':problem));
- const projects=tx.objectStore('projects'),request=projects.get(r.id);request.onsuccess=()=>{const previous=request.result as ProjectRecord|undefined;if(expectedRevision===null?Boolean(previous):!previous||previous.revision!==expectedRevision){problem='다른 창에서 이 프로젝트가 변경됐거나 삭제됐어요. 현재 내용은 백업한 뒤 내 프로젝트에서 다시 열어 주세요.';tx.abort();return;}if(previous)r.createdAt=previous.createdAt;
- const files=tx.objectStore('files'),cursor=files.index('projectId').openKeyCursor(IDBKeyRange.only(r.id));cursor.onsuccess=()=>{const item=cursor.result;if(item){files.delete(item.primaryKey);item.continue();return;}try{snapshot.files.forEach(file=>files.put(file));projects.put(r);if(!temporary)tx.objectStore('summaries').put(projectSummary(r));}catch{problem='이미지 파일을 저장하지 못했어요. 이전 저장본은 유지됩니다.';tx.abort();}};};});
+ const shared=new Map<string,Blob>(),references:FileReference[]=[];
+ for(const {blob,...file} of snapshot.files){const key=await assetKey(blob);shared.set(key,blob);references.push({...file,assetKey:key});}
+ let pendingBytes=[...shared.values()].reduce((sum,blob)=>sum+blob.size,0);
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(['projects','files','summaries','assets'],'readwrite'),projects=tx.objectStore('projects'),files=tx.objectStore('files'),assets=tx.objectStore('assets');
+  let problem='저장하지 못했어요. 브라우저의 저장 공간을 확인해 주세요.';
+  tx.oncomplete=()=>{resolve(r);void logStorage('saved');};
+  const logStorage=async(status:string)=>{try{const estimate=await navigator.storage?.estimate();console.info('[customer-storage]',{status,temporary,logicalBytes:r.byteSize,uniqueBytes:[...shared.values()].reduce((n,b)=>n+b.size,0),newAssetBytes:Math.max(0,pendingBytes),fileCount:references.length,uniqueAssets:shared.size,quota:estimate?.quota,usage:estimate?.usage});}catch{}};
+  tx.onabort=()=>{void logStorage('aborted');if(tx.error?.name==='QuotaExceededError'){void quotaMessage(Math.max(0,pendingBytes),typeof navigator==='undefined'?undefined:navigator.storage).then(message=>reject(Error(message)));}else reject(Error(problem));};
+  const request=projects.get(r.id);request.onsuccess=()=>{
+   const current=request.result as ProjectRecord|undefined;
+   if(expectedRevision===null?Boolean(current):!current||current.revision!==expectedRevision){problem='다른 창에서 이 프로젝트가 변경됐거나 삭제됐어요. 현재 내용은 백업한 뒤 내 프로젝트에서 다시 열어 주세요.';tx.abort();return;}
+   if(current)r.createdAt=current.createdAt;
+   const obsolete=new Set<string>(),cursor=files.index('projectId').openCursor(IDBKeyRange.only(r.id));
+   cursor.onsuccess=()=>{const item=cursor.result;if(item){const old=item.value as PersistedFile;if('assetKey' in old)obsolete.add(old.assetKey);item.delete();item.continue();return;}
+    try{
+     for(const [key,blob] of shared){const exists=assets.getKey(key);exists.onsuccess=()=>{if(exists.result===undefined)assets.put({key,blob});else pendingBytes-=blob.size;};}
+     references.forEach(file=>files.put(file));
+     projects.put(r);if(!temporary)tx.objectStore('summaries').put(projectSummary(r));
+     releaseUnusedAssets(files,assets,obsolete);
+    }catch{problem='이미지 파일을 저장하지 못했어요. 이전 저장본은 유지됩니다.';tx.abort();}
+   };
+  };
+ });
 }
-export async function readSnapshot(id:string):Promise<Snapshot>{if(!isId(id))throw Error('프로젝트를 찾을 수 없어요.');const db=await database(),tx=db.transaction(['projects','files'],'readonly'),[record,files]=await Promise.all([result(tx.objectStore('projects').get(id)),result(tx.objectStore('files').index('projectId').getAll(IDBKeyRange.only(id)))]);if(!record)throw Error('프로젝트가 삭제됐거나 다른 주소에 저장돼 있어요.');const r=record as ProjectRecord,stored=files as StoredFile[];
- if(r.originals){for(const photo of r.photos){const meta=r.originals.files[photo.fileId],index=stored.findIndex(f=>f.id===photo.fileId),current=stored[index];if(!meta)throw Error('사진 원본 복구 정보가 누락됐어요.');if(!current||current.blob.size!==meta.byteSize||await digest(current.blob)!==meta.sha256){const blob=await restoreOriginal(r.originals,photo.fileId),file:StoredFile={key:`${id}:${photo.fileId}`,projectId:id,id:photo.fileId,kind:'photo',blob,name:photo.name,type:photo.type,lastModified:photo.lastModified};if(index<0)stored.push(file);else stored[index]=file;}}}
- const snapshot={record:r,files:stored};validateSnapshot(snapshot);return snapshot;}
+export async function readSnapshot(id:string):Promise<Snapshot>{if(!isId(id))throw Error('프로젝트를 찾을 수 없어요.');const db=await database(),tx=db.transaction(['projects','files','assets'],'readonly'),[record,entries]=await Promise.all([result(tx.objectStore('projects').get(id)),result<PersistedFile[]>(tx.objectStore('files').index('projectId').getAll(IDBKeyRange.only(id)))]);if(!record)throw Error('프로젝트가 삭제됐거나 다른 주소에 저장돼 있어요.');const r=record as ProjectRecord;
+ const assets=tx.objectStore('assets'),pending=new Map<string,Promise<SharedAsset|undefined>>();
+ const stored=await Promise.all(entries.map(async file=>{if(!('assetKey' in file))return file;const {assetKey:key,...metadata}=file;let asset=pending.get(key);if(!asset){asset=result<SharedAsset|undefined>(assets.get(key));pending.set(key,asset);}const value=await asset;if(!value||!(value.blob instanceof Blob)){if(metadata.kind==='photo'&&r.originals)return null;throw Error('저장한 이미지 원본이 누락됐어요. 백업 파일을 확인해 주세요.');}return {...metadata,blob:value.blob};}));
+ const available=stored.filter((file):file is StoredFile=>file!==null);
+ if(r.originals){for(const photo of r.photos){const meta=r.originals.files[photo.fileId],index=available.findIndex(f=>f.id===photo.fileId),current=available[index];if(!meta)throw Error('사진 원본 복구 정보가 누락됐어요.');if(!current||current.blob.size!==meta.byteSize||await digest(current.blob)!==meta.sha256){const blob=await restoreOriginal(r.originals,photo.fileId),file:StoredFile={key:`${id}:${photo.fileId}`,projectId:id,id:photo.fileId,kind:'photo',blob,name:photo.name,type:photo.type,lastModified:photo.lastModified};if(index<0)available.push(file);else available[index]=file;}}}
+ const snapshot={record:r,files:available};validateSnapshot(snapshot);return snapshot;}
 export function hydrateSnapshot(snapshot:Snapshot){validateSnapshot(snapshot);const urls=new Map(snapshot.files.map(f=>[f.id,URL.createObjectURL(f.blob)])),replace=(v:string)=>v.startsWith(PREFIX)?urls.get(v.slice(PREFIX.length))!:v,r=snapshot.record;
  const photos:InputPhoto[]=r.photos.map(p=>({id:p.id,file:new File([snapshot.files.find(f=>f.id===p.fileId)!.blob],p.name,{type:p.type,lastModified:p.lastModified}),url:urls.get(p.fileId)!,width:p.width,height:p.height,category:p.category}));
  const assignments=Object.fromEntries(Object.entries(r.assignments).map(([slot,a])=>[slot,{photoId:a.photoId,url:photos.find(p=>p.id===a.photoId)!.url}]));
  const photoSelections:PhotoSelections=Object.fromEntries(Object.entries(r.photoSelections||{}).map(([slot,a])=>[slot,a?{photoId:a.photoId,url:photos.find(p=>p.id===a.photoId)!.url}:null]));
  return {record:r,photoSelections,template:mapValues(r.template,replace) as TemplateCard,source:mapValues(r.source,replace) as NativeProject|null,appliedProject:mapValues(r.appliedProject||null,replace) as NativeProject|null,photos,assignments,urls:[...urls.values()]};
 }
-export async function deleteLocalProject(id:string){if(!isId(id))throw Error('프로젝트를 찾을 수 없어요.');const db=await database();await new Promise<void>((resolve,reject)=>{const tx=db.transaction(['projects','files','summaries'],'readwrite');tx.oncomplete=()=>resolve();tx.onabort=()=>reject(Error('삭제하지 못했어요. 다시 시도해 주세요.'));tx.objectStore('projects').delete(id);tx.objectStore('summaries').delete(id);const files=tx.objectStore('files'),cursor=files.index('projectId').openKeyCursor(IDBKeyRange.only(id));cursor.onsuccess=()=>{const item=cursor.result;if(item){files.delete(item.primaryKey);item.continue();}};});}
+export async function deleteLocalProject(id:string){if(!isId(id))throw Error('프로젝트를 찾을 수 없어요.');const db=await database();await new Promise<void>((resolve,reject)=>{const tx=db.transaction(['projects','files','summaries','assets'],'readwrite');tx.oncomplete=()=>resolve();tx.onabort=()=>reject(Error('삭제하지 못했어요. 다시 시도해 주세요.'));tx.objectStore('projects').delete(id);tx.objectStore('summaries').delete(id);const files=tx.objectStore('files'),assets=tx.objectStore('assets'),obsolete=new Set<string>(),cursor=files.index('projectId').openCursor(IDBKeyRange.only(id));cursor.onsuccess=()=>{const item=cursor.result;if(item){const file=item.value as PersistedFile;if('assetKey' in file)obsolete.add(file.assetKey);item.delete();item.continue();}else releaseUnusedAssets(files,assets,obsolete);};});}
 const MAGIC=new TextEncoder().encode('ACDLLOCAL1\n');
-async function digest(blob:Blob){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))).map(v=>v.toString(16).padStart(2,'0')).join('');}
+const digest=assetDigest;
 export async function backupFile(snapshot:Snapshot):Promise<Blob>{validateSnapshot(snapshot);const metadata=[];for(const {blob,...file} of snapshot.files)metadata.push({...file,size:blob.size,sha256:await digest(blob)});const manifest=new TextEncoder().encode(JSON.stringify({schemaVersion:'customer-project-backup.v1',record:snapshot.record,files:metadata}));if(manifest.length>32*1024*1024)throw Error('백업 정보가 너무 커요.');const length=new Uint8Array(4);new DataView(length.buffer).setUint32(0,manifest.length,true);return new Blob([MAGIC,length,manifest,...snapshot.files.map(f=>f.blob)],{type:'application/octet-stream'});}
 export async function restoreBackup(file:File):Promise<Snapshot>{
  if(file.size<15||file.size>MAX_BYTES+32*1024*1024)throw Error('백업 파일의 크기를 확인해 주세요.');const prefix=new Uint8Array(await file.slice(0,MAGIC.length+4).arrayBuffer());if(!MAGIC.every((b,i)=>prefix[i]===b))throw Error('이 앱에서 내려받은 달력 백업 파일을 선택해 주세요.');const length=new DataView(prefix.buffer).getUint32(MAGIC.length,true);if(length>32*1024*1024||length<=0||MAGIC.length+4+length>file.size)throw Error('백업 파일이 손상됐어요.');
