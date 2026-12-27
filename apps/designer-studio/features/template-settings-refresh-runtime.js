@@ -94,7 +94,7 @@
  // Native page configuration: page selection, immutable preset definitions and saved previews.
  // Keep the old design-spec controls for legacy non-desk products only.
  const legacyPageSettingsRender=renderPageSettings;
- let nativeSelection='',nativeType=null,nativeHost=null,nativeRenderToken=0;
+ let nativeSelection='',nativeType=null,nativeHost=null,nativeRenderToken=0,nativeProjectKey=null;
  const nativeBackground=item=>['graphic-package-background','graphic-library-background','ai-design-background','background-decoration','cover-background','page-background'].includes(item.role)||Boolean(item.backgroundPresetId)||item.metadata?.pageBackgroundReplacement===true;
  const nativeLabels={'cover-front':'표지','cover-back':'표지 안쪽면','monthly-front':'월력 앞면','monthly-back':'월력 뒷면','back-cover-front':'뒷표지 안쪽면','back-cover-back':'뒷표지','school-symbols':'학교 상징'};
  const nativeObjectLabels={'text':'텍스트','semantic-object':'연결 개체','shape':'도형','vector':'벡터','event-list':'일정 목록','mini-calendar':'미니 월력','mini-calendar-prev':'전달 미니 월력','mini-calendar-next':'다음 달 미니 월력','school-contact':'학교 연락처','month-label':'월 제목','month-title':'월 제목','month-grid':'날짜 격자',year:'연도','school-building':'학교 전경 사진','school-logo':'교표','school-name':'학교명','school-english-name':'영문 학교명','school-slogan':'슬로건','school-address':'주소','school-contacts':'연락처','school-website':'웹사이트','school-motto':'교훈','school-song':'교가','school-tree':'교목','school-flower':'교화','image-frame':'사진 프레임',image:'사진 프레임','current-calendar':'뒷면 월력','previous-mini-calendar':'전달 미니 월력','next-mini-calendar':'다음 달 미니 월력','month-date-strip':'월력 띠력','academic-schedule':'학사일정','planner-monthly-goal':'월 목표','planner-checklist':'할 일','planner-weekly':'주간 계획',memo:'메모','annual-calendar':'연간 월력','year-calendar':'연간 월력','yearly-plan':'Yearly Plan','schedule-list':'일정 목록',title:'제목',body:'본문'};
@@ -182,18 +182,18 @@
   }
   designSpecApi.write(doc,spec,designTypeCatalog);
  }
- function nativePreview(host,page,doc,token){
+ function nativePreview(host,page,doc,token,allowSavedSnapshot=false){
   host.textContent='저장된 미리보기 확인 중…';
   const entry=doc.template.savedPagePreviews?.pages?.find(x=>x.pageId===page?.id),perf=window.ACDLTemplateSavePerformance;
-  if(!entry?.dataUrl||!perf){host.textContent='저장된 미리보기 없음';return}
-  perf.fingerprints(doc).then(hashes=>{if(nativeRenderToken!==token||!host.isConnected)return;if(!perf.reusable(entry,hashes)){host.textContent='미리보기 갱신 필요 · 템플릿 저장 후 확인';return}const img=document.createElement('img');img.alt='저장된 페이지 미리보기';img.style.cssText='width:100%;height:auto;display:block;object-fit:contain';host.replaceChildren(img);if(window.ACDLTemplateRemotePersistence?.bindDeferredImage)window.ACDLTemplateRemotePersistence.bindDeferredImage(img,entry.dataUrl);else img.src=entry.dataUrl;img.onerror=()=>{host.textContent='저장된 미리보기를 열 수 없습니다.'}}).catch(()=>{if(host.isConnected)host.textContent='미리보기 확인 실패'});
+  if(!entry?.dataUrl){host.textContent='저장된 미리보기 없음';return}
+  (perf?perf.fingerprints(doc):Promise.resolve(null)).then(hashes=>{if(nativeRenderToken!==token||!host.isConnected)return;const fresh=hashes&&perf.reusable(entry,hashes);if(!fresh&&!allowSavedSnapshot){host.textContent='양식 미리보기 갱신 필요 · 저장 후 확인';return}const img=document.createElement('img');img.alt='저장된 페이지 미리보기';img.style.cssText='width:100%;height:auto;display:block;object-fit:contain';host.replaceChildren(img);if(!fresh){const info=document.createElement('small');info.textContent='마지막 저장 시점 · 현재 편집 내용과 다를 수 있음';host.append(info)}if(window.ACDLTemplateRemotePersistence?.bindDeferredImage)window.ACDLTemplateRemotePersistence.bindDeferredImage(img,entry.dataUrl);else img.src=entry.dataUrl;img.onerror=()=>{host.textContent='저장된 미리보기를 열 수 없습니다.'}}).catch(()=>{if(host.isConnected)host.textContent='미리보기 확인 실패'});
  }
  function renderNativePageSettings(){
   const summary=$('pageSettingsRoleSummary');if(!summary)return;
   // No readPageSettings normalization or old composition materialization on open.
   pageSettings.querySelectorAll(':scope > [data-role-composition],#pageSettingsRoleCompositionMount,#pageSettingsMonthBackMount,#pageSettingsDividerMount,.page-settings-actions').forEach(el=>{el.hidden=true;el.style.display='none'});
   window.ACDLPageStructurePolicy?.populate?.(project);
-  const groups=nativePages();if(!groups.some(g=>g.key===nativeSelection)){nativeSelection=groups[0]?.key||'';nativeType=null}
+  const key=project.template?.id||project.template?.remoteId||project.id||project;if(nativeProjectKey!==key){nativeProjectKey=key;nativeSelection='';nativeType=null}const groups=nativePages();if(!groups.some(g=>g.key===nativeSelection)){nativeSelection=groups[0]?.key||'';nativeType=null}
   const group=groups.find(g=>g.key===nativeSelection);
   summary.replaceChildren();
   for(const g of groups){const button=document.createElement('button');button.type='button';button.className='native-page-selector';button.setAttribute('aria-pressed',String(g.key===nativeSelection));button.innerHTML='<strong>'+v21Escape(g.label)+'</strong><b>'+g.pages.length+'면</b>';button.onclick=()=>{nativeSelection=g.key;nativeType=null;renderNativePageSettings()};summary.append(button)}
@@ -204,7 +204,7 @@
   const priorPreset=presets.find(p=>p.id===recorded);
   nativeHost.innerHTML='<div class="settings-section-head"><div><h4>'+v21Escape(group.label)+' 구성</h4><p class="resource-description">현재 구성: '+v21Escape(priorPreset?'양식 적용 기록 · '+priorPreset.label:'현재 구성 / 사용자 정의')+'</p></div><span>'+group.pages.length+'면</span></div><label>페이지 구성 양식<select id="nativePagePreset"><option value="">현재 구성 / 사용자 정의 (변경하지 않음)</option>'+presets.map(p=>'<option value="'+v21Escape(p.id)+'" '+(p.id===nativeType?'selected':'')+'>'+v21Escape(p.label)+'</option>').join('')+'</select></label><h5>포함 개체'+(chosen?' · 양식 기준':' · 대표 페이지 실제 개체')+'</h5><div class="native-object-list">'+(counts.size?[...counts].map(([name,count])=>'<span>'+v21Escape(name)+' '+count+'개</span>').join(''):'<span>포함 개체 없음</span>')+'</div><div class="native-preview-grid"><div><strong>현재 페이지</strong><div class="native-page-preview" data-current-preview></div></div><div><strong>선택 양식</strong><div class="native-page-preview" data-preset-preview></div></div></div><p class="resource-description">'+(group.shared?'공유 면은 기존 물리 구조를 유지합니다.':'양식 변경 시 선택한 '+group.pages.length+'면의 구성 개체를 교체합니다. 배경은 유지됩니다. 개체 스타일은 편집 화면에서 설정합니다.')+'</p><div class="resource-actions"><button type="button" class="save" id="nativeApplyPagePreset" '+(!chosen?'disabled':'')+'>구성 적용</button></div><p class="resource-description">적용한 변경은 템플릿 저장을 눌러 저장합니다.</p>';
   const token=++nativeRenderToken;
-  nativePreview(nativeHost.querySelector('[data-current-preview]'),group.pages[0],project,token);
+  const representative=group.pages.find(p=>project.template.savedPagePreviews?.pages?.some(e=>e.pageId===p.id))||group.pages[0];nativePreview(nativeHost.querySelector('[data-current-preview]'),representative,project,token,true);
   const candidate=chosen&&project.book.pageInstances.find(p=>nativeAppliedPreset(p)===chosen.id&&p.role===group.role&&project.template.savedPagePreviews?.pages?.some(e=>e.pageId===p.id));
   const target=nativeHost.querySelector('[data-preset-preview]');if(candidate)nativePreview(target,candidate,project,token);else target.textContent=chosen?'등록된 양식 미리보기 없음 · 적용 후 저장하면 확인 가능':'현재 구성 유지';
   $('nativePagePreset').onchange=e=>{nativeType=e.target.value||null;renderNativePageSettings()};
