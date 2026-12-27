@@ -836,6 +836,18 @@
     const bottomInset=2;
     const laneGap=1.5;
     const cells=[...page.querySelectorAll('.calendar > .cell:not(.head)')];
+    // In the new number-led preset, date-only weeks can use large numbers.
+    // A week with schedule bars needs a shared compact date band because the
+    // placement solver uses the highest header in the entire week.
+    const grid=page.querySelector('.calendar-region.grid-number-led-english');
+    if(grid&&layer.ownerDocument.defaultView.getComputedStyle(grid).getPropertyValue('--calendar-number-led-schedule-aware').trim()==='1'){
+      const occupied=new Set();
+      cells.forEach((cell,index)=>{
+        const dates=[...cell.querySelectorAll('.day-block[data-date]')].filter(block=>block.children.length).map(block=>block.dataset.date);
+        if(dates.some(date=>events.some(event=>event.startDate<=date&&(event.endDate||event.startDate)>=date)))occupied.add(Math.floor(index/7));
+      });
+      cells.forEach((cell,index)=>cell.toggleAttribute('data-number-led-schedule-row',occupied.has(Math.floor(index/7))));
+    }
     const byDate=new Map();
     const rows=new Map();
     cells.forEach((cell,index)=>{

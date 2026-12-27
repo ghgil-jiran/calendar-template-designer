@@ -88,29 +88,31 @@
     const text=(x,y,value,size=22,color='#24372d')=>`<text x="${x}" y="${y}" fill="${color}" font-size="${size}">${escapeText(value)}</text>`;
     const rect=(x,y,w,h,fill,stroke='none')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}"/>`;
     let content;
-    if(config.memoLayout==='habit-tracker'&&['compact-column','compact-row'].includes(config.style?.habitTrackerLayout)){
+    if(config.memoLayout==='habit-tracker'&&['compact-column','compact-row','compact-column-v2','compact-row-v2'].includes(config.style?.habitTrackerLayout)){
       // Monthly-front variant only: 8-day blocks sized for the side panel,
       // without stretching the established full-page recorder.
-      const cols=config.style.habitTrackerLayout==='compact-column'?1:2;
+      const improved=config.style.habitTrackerLayout.endsWith('-v2');
+      const cols=config.style.habitTrackerLayout.startsWith('compact-column')?1:2;
       const rows=(Array.isArray(config.habitRows)&&config.habitRows.length?config.habitRows:[{label:'학습',mode:'check'},{label:'독서',mode:'check'},{label:'운동',mode:'check'}]).slice(0,3);
       const color=(key,fallback)=>/^#[0-9a-f]{6}$/i.test(config.style?.[key]||'')?config.style[key]:fallback;
       const ink=color('color','#243640'),line=color('lineColor','#b9c5ca'),accent=color('titleColor','#496a78');
-      const bw=496,bh=112,header=24,labelW=88,cell=(bw-labelW)/8;
+      const bw=496,bh=improved?154:112,header=improved?30:24,labelW=improved?72:88,cell=(bw-labelW)/8;
+      const mark=improved?28:14,fs=improved?21:14;
       const blocks=Array.from({length:Math.ceil(dayCount/8)},(_,period)=>{
         const x=period%cols*(bw+8),y=Math.floor(period/cols)*(bh+7),first=period*8+1,count=Math.min(8,dayCount-first+1);
-        let body=rect(x,y,bw,bh,'none',line)+rect(x,y,bw,header,'#eef3f4')+text(x+5,y+17,'일자',14,accent);
+        let body=rect(x,y,bw,bh,'none',line)+rect(x,y,bw,header,'#eef3f4')+text(x+5,y+(improved?22:17),'일자',fs,accent);
         for(let i=0;i<count;i++){
           const cx=x+labelW+i*cell;
-          body+=text(cx+14,y+17,first+i,14,ink);
+          body+=text(cx+14,y+(improved?22:17),first+i,fs,ink);
           body+='<path d="M'+cx+' '+y+'v'+bh+'" stroke="'+line+'" stroke-width=".7"/>';
         }
         const rowH=(bh-header)/rows.length;
         rows.forEach((row,index)=>{
           const ry=y+header+index*rowH;
-          body+='<path d="M'+x+' '+ry+'h'+bw+'" stroke="'+line+'" stroke-width=".7"/>'+text(x+5,ry+rowH*.68,row.label,14,ink);
+          body+='<path d="M'+x+' '+ry+'h'+bw+'" stroke="'+line+'" stroke-width=".7"/>'+text(x+5,ry+rowH*.68,row.label,fs,ink);
           for(let i=0;i<count;i++){
             const cx=x+labelW+i*cell+cell/2;
-            body+=row.mode==='write'?'<path d="M'+(cx-12)+' '+(ry+rowH*.74)+'h24" stroke="'+line+'"/>':rect(cx-7,ry+rowH/2-7,14,14,'none',line);
+            body+=row.mode==='write'?'<path d="M'+(cx-12)+' '+(ry+rowH*.74)+'h24" stroke="'+line+'"/>':rect(cx-mark/2,ry+rowH/2-mark/2,mark,mark,'none',improved?accent:line);
           }
         });
         return body;

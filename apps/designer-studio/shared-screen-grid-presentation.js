@@ -36,6 +36,7 @@
     for(const key of ['weekdayColor','dateColor','lineColor','watermarkColor'])if(/^#[0-9a-f]{6}$/i.test(input[key]))result[key]=input[key];
     for(const key of ['weekdayFont','dateFont','watermarkFont'])if(typeof input[key]==='string'&&/^[a-zA-Z0-9 -]{1,80}$/.test(input[key]))result[key]=input[key];
     for(const key of ['sundayBackground','saturdayBackground','weekdayRuleColor'])if(/^#[0-9a-f]{6}$/i.test(input[key]))result[key]=input[key];
+    if(input.numberLedScheduleAware===true)result.numberLedScheduleAware=true;
     result.frameMode=input.frameMode==='internal'?'internal':'boxed';
     if(input.weekdayRuleWidth!==''&&input.weekdayRuleWidth!=null&&Number.isFinite(Number(input.weekdayRuleWidth)))result.weekdayRuleWidth=Math.max(0,Math.min(8,Number(input.weekdayRuleWidth)));
     return result;
@@ -56,6 +57,7 @@
     if(s.watermarkColor)vars['--calendar-watermark-color']=s.watermarkColor;
     if(s.watermarkFont)vars['--calendar-watermark-font']=s.watermarkFont;
     if(s.dateFitPercent!=null)vars['--calendar-date-fit']=s.dateFitPercent/100;
+    if(s.numberLedScheduleAware)vars['--calendar-number-led-schedule-aware']='1';
     return vars;
   }
   // Measure the actual face, not the character count. Use a reference size so

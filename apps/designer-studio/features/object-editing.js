@@ -1753,7 +1753,7 @@ function setupCalendarFontPreviews(container){
 const calendarGridPanelState={background:true,text:false,lines:false,mini:false};
 function readCalendarGridAppearance(){
  const previous=window.ACDLSharedGridPresentation.normalizeAppearance(project.template.masters.calendar.calendarLayout?.gridAppearance);
- const value={};for(const key of ['weekday','date','mini']){
+ const value=previous.numberLedScheduleAware?{numberLedScheduleAware:true}:{};for(const key of ['weekday','date','mini']){
   const mode=el('grid-'+key+'-mode').value;
   value[key]=mode==='solid'?{mode,color:el('grid-'+key+'-color').value,opacity:Number(el('grid-'+key+'-opacity').value)}:{...previous[key],mode};
  }

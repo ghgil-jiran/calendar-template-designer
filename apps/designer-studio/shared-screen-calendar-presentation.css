@@ -250,3 +250,10 @@
 .calendar-region.grid-number-led-english .calendar>.cell:not(.head):not(.mini-host):not(.compact-pair):not(:has(.calendar-reference,.ann-reference,.event,.range-event-bar,.calendar-overflow-count)){align-content:center;}
 .calendar-region.grid-number-led-english .calendar .cell.compact-pair .day-stack{gap:0}
 .calendar-region.grid-number-led-english .calendar .cell.compact-pair .day-block.compact-extra{margin-top:0;padding-top:0}
+
+/* Opt-in for newly applied number-led recipes only. The schedule solver
+   marks entire weeks before measuring date headers and available space. */
+.calendar-region.grid-number-led-english .calendar>.cell[data-number-led-schedule-row]{
+ --calendar-date-fit:.36;
+ align-content:start!important;
+}
