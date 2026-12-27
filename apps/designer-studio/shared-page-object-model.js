@@ -304,6 +304,15 @@
   }
   return '<div class="school-contact-list" style="display:flex;flex-wrap:wrap;justify-content:inherit;align-content:flex-start;column-gap:.8em;row-gap:0;width:100%;min-width:0;white-space:normal">'+items.map(i=>pair(i)).join('')+'</div>';
  }
- root.ACDLPageObjectModel=Object.freeze({version:'1.1.0',normalizeProject,normalizeWallSampleA,updateBoundSchoolImage,updateSchoolSymbolMetadata,schoolText,connectSymbolText,splitCoverYear,coverYearText,monthText,resolvePageBackground,solidPageBackgroundColor,memoLinePaint,renderPlanLines,schoolContactRows,schoolContactItems,schoolContactsText,renderSchoolContacts,contactLayouts,contactLayout,validTextRuns,textRunPatch,renderTextRuns,centeredLogoLayouts,adjacentTextParts,mergeTextParts});
+ const monthlyColorKeys=new Set(['color','fill','stroke','backgroundColor','strokeColor','numberColor','yearColor','englishColor','textColor','titleColor','lineColor','accentColor','secondaryColor']);
+ const monthlyColorTokens=new Set(['primary','accent','background']);
+ const validMonthlyColor=v=>typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v);
+ function monthKey(page){return page?.monthKey||(page?.calendarYear&&page?.calendarMonth?String(page.calendarYear)+'-'+String(page.calendarMonth).padStart(2,'0'):null);}
+ function monthEntry(project,page){const key=monthKey(page);if(!key)return null;const entries=project?.book?.monthlyStyleOverrides||[];const exact=entries.find(e=>e.monthKey===key);if(exact)return exact;const i=(project?.book?.pageInstances||[]).filter(p=>p.role==='monthly-front').findIndex(p=>monthKey(p)===key);return i>=0&&!entries[i]?.monthKey?entries[i]||null:null;}
+ function monthlyColor(project,page,token){if(!monthKey(page)||!monthlyColorTokens.has(token))return null;const t=monthEntry(project,page)?.tokens||{},common=project?.template?.resources?.colorTheme||{};const candidates=token==='background'?[t.background,t.plannerBackground,common.background,'#ffffff']:token==='accent'?[t.accent,common.accent,t.primary,common.primary,'#315e9e']:[t.primary,common.primary,'#315e9e'];return candidates.find(validMonthlyColor)||null;}
+ function validMonthlyLinks(links){return Object.fromEntries(Object.entries(links||{}).filter(([key,token])=>monthlyColorKeys.has(key)&&monthlyColorTokens.has(token)));}
+ function resolveMonthlyStyle(project,page,style){if(!style?.monthlyColorLinks||!monthKey(page))return style;const result={...style};for(const [key,token] of Object.entries(validMonthlyLinks(style.monthlyColorLinks))){const color=monthlyColor(project,page,token);if(color)result[key]=color;}return result;}
+ function resolveMonthlyElement(project,page,element){const style=resolveMonthlyStyle(project,page,element.style);return style===element.style?element:{...element,style};}
+ root.ACDLPageObjectModel=Object.freeze({monthKey,monthEntry,monthlyColor,validMonthlyLinks,resolveMonthlyStyle,resolveMonthlyElement,version:'1.1.0',normalizeProject,normalizeWallSampleA,updateBoundSchoolImage,updateSchoolSymbolMetadata,schoolText,connectSymbolText,splitCoverYear,coverYearText,monthText,resolvePageBackground,solidPageBackgroundColor,memoLinePaint,renderPlanLines,schoolContactRows,schoolContactItems,schoolContactsText,renderSchoolContacts,contactLayouts,contactLayout,validTextRuns,textRunPatch,renderTextRuns,centeredLogoLayouts,adjacentTextParts,mergeTextParts});
 })(globalThis);
 

@@ -33,6 +33,7 @@
       if(validFamily(input[component+"FontFamily"]))result[component+"FontFamily"]=input[component+"FontFamily"];
       if([100,200,300,400,500,600,700,800,900].includes(Number(input[component+"FontWeight"])))result[component+"FontWeight"]=Number(input[component+"FontWeight"]);
     }
+    if(input.monthlyColorLinks){const links=Object.fromEntries(Object.entries(input.monthlyColorLinks).filter(([k,v])=>["numberColor","yearColor","englishColor","textColor"].includes(k)&&["primary","accent","background"].includes(v)));if(Object.keys(links).length)result.monthlyColorLinks=links;}
     return result;
   }
   function screenLength(value, context) {

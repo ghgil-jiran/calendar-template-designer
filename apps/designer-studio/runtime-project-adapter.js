@@ -52,8 +52,10 @@
   return scheduleEvents.filter(event=>new Date(`${event.startDate}T00:00:00Z`)<=to&&new Date(`${event.endDate||event.startDate}T00:00:00Z`)>=from)
  }
  function legacyObject(element,width,height,index,project,page){
+  element=root.ACDLPageObjectModel?.resolveMonthlyElement?.(project,page,element)??element;
   const sourceStyle=element.style||{},calendar=project?.template?.masters?.calendar||{},isCalendar=["calendar","calendar-grid"].includes(objectType(element.type));
   const style=isCalendar?{...(calendar.design||{}),...sourceStyle,design:{...(calendar.design||{}),...(sourceStyle.design||{})},calendarLayout:{...(calendar.calendarLayout||{}),...(sourceStyle.calendarLayout||{})},calendarPreset:{...(calendar.calendarPreset||{}),...(sourceStyle.calendarPreset||{})},calendarOverrides:{...(calendar.calendarOverrides||{}),...(sourceStyle.calendarOverrides||{})},rangeEventStyle:{...(calendar.rangeEventStyle||{}),...(sourceStyle.rangeEventStyle||{})},monthTitleSize:sourceStyle.monthTitleSize??calendar.monthTitleSize,calendarFontFamily:sourceStyle.calendarFontFamily||project?.template?.resources?.fontTheme?.calendar||project?.template?.resources?.fontTheme?.body||"Arial",monthTitleFontFamily:sourceStyle.monthTitleFontFamily||project?.template?.resources?.fontTheme?.title||"Arial",showAdjacentMonths:sourceStyle.showAdjacentMonths??calendar.showAdjacentMonths}:sourceStyle;
+  if(isCalendar&&root.ACDLPageObjectModel?.resolveMonthlyStyle&&style.calendarLayout?.monthTitle?.style)style.calendarLayout={...style.calendarLayout,monthTitle:{...style.calendarLayout.monthTitle,style:root.ACDLPageObjectModel.resolveMonthlyStyle(project,page,style.calendarLayout.monthTitle.style)}};
   if(isCalendar&&root.ACDLSharedScreenComposition){style.authoredRegionFramePct=root.ACDLSharedScreenComposition.contentRelativeFrame({...element,width:element.width??10,height:element.height??10},root.ACDLSharedScreenComposition.contentFrame(project,page));style.authoredRegionHeightPct=sourceStyle.authoredRegionHeightPct??Number(element.height??10);}
 
   const isLine=element.type==='shape'&&element.shapeType==='line';

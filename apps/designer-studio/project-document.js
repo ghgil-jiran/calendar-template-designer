@@ -1412,6 +1412,37 @@
         if(['preview','unresolved'].includes(element.themeAssetStatus))warnings.push({pageIndex:2,slotId:element.themeOrigin.slotId});
       }
     }
+    // Only new TC specifications explicitly opt into the shared month theme.
+    // A prior imported project or old specification keeps its authored literal colors.
+    const themeMonths=new Map(),validColor=value=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value);
+    for(const {source,target} of mapping){
+      if(!source.monthlyColorTheme||!['monthly-front','monthly-back'].includes(target.role))continue;
+      const key=target.monthKey||`${target.calendarYear}-${String(target.calendarMonth).padStart(2,'0')}`;
+      const entry=themeMonths.get(key)||{monthKey:key,tokens:{}};
+      const t=source.monthlyColorTheme,front=target.role==='monthly-front';
+      if(validColor(t.accent))entry.tokens[front?'primary':'accent']=t.accent;
+      if(validColor(t.background)&&(front? !entry.tokens.background:true))entry.tokens.background=t.background;
+      themeMonths.set(key,entry);
+    }
+    for(const entry of themeMonths.values()){
+      draft.book.monthlyStyleOverrides||=[];
+      const old=draft.book.monthlyStyleOverrides.find(x=>x.monthKey===entry.monthKey);
+      if(old)old.tokens={...old.tokens,...entry.tokens};else draft.book.monthlyStyleOverrides.push(entry);
+    }
+    for(const {source,target} of mapping){
+      if(!source.monthlyColorTheme)continue;
+      const key=target.monthKey||`${target.calendarYear}-${String(target.calendarMonth).padStart(2,'0')}`,tokens=themeMonths.get(key)?.tokens||{};
+      const objects=new Map([...(source.slots||[]),...(source.editorObjects||[])].map(o=>[o.slotId,o]));
+      for(const item of draft.book.elementsByPage[target.id]||[]){
+        const o=objects.get(item.themeOrigin?.slotId),links=o?.style?.monthlyColorLinks||o?.textStyle?.monthlyColorLinks;
+        if(!links||!item.style)continue;
+        // Do not change the generated appearance if front/back use different tints.
+        for(const [property,token] of Object.entries(links)){
+          if(!['color','fill','stroke'].includes(property)||!validColor(tokens[token])||tokens[token].toLowerCase()!==String(item.style[property]).toLowerCase())continue;
+          item.style.monthlyColorLinks={...item.style.monthlyColorLinks,[property]:token};
+        }
+      }
+    }
     applyImportedThemePhotoRights(draft,mapping);
     if (warnings.length) draft.template.themeSource.assetWarnings=warnings;
     if (warnings.length && !allowMissingOriginals) throw new Error('시안 사진 원본을 먼저 확인해 주세요.');

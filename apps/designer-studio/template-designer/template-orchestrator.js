@@ -455,7 +455,7 @@
                 slots.push({slotId:monthLabelId,type:'text',role:'month-label',binding:{source:'template-editor.schedule',field:'currentMonth'},
                     ...(authoredBackLabel?{xPct:3,yPct:3,wPct:26,hPct:11}:{}),
                     textStyle:{sizeCqw:composition.arrangement==='number-month'?22:4.2,weight:composition.arrangement==='number-month'?900:600,
-                        color:pageStyle.accent,align:composition.arrangement==='number-month'?'center':'left'},
+                        color:pageStyle.accent,monthlyColorLinks:{color:page.role==='month-back'?'accent':'primary'},align:composition.arrangement==='number-month'?'center':'left'},
                     defaultText:composition.arrangement==='habit-tracker'?page.month+'월 기록표':
                         composition.arrangement==='number-memo'?new Intl.DateTimeFormat('en',{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2027,page.month-1,1))).toUpperCase():
                         composition.arrangement==='number-month'
@@ -493,7 +493,7 @@
                 });
                 shapes.forEach((shape,index)=>editorSlots.push({slotId:`p${page.number}.interior.${index}`,role:'background-decoration',
                     type:'shape',shapeType:'rect',zIndex:-1,xPct:shape.x,yPct:shape.y,wPct:shape.width,hPct:shape.height,
-                    style:{fill:shape.fill,strokeWidth:0}}));
+                    style:{fill:shape.fill,strokeWidth:0,...(page.month&&index===0?{monthlyColorLinks:{fill:'background'}}:{})}}));
                 if(decoration&&window.DesignerPreviewAssets.importPreviewSource({assetId:decoration.assetId,ratio:1})){
                     editorSlots.push({slotId:`p${page.number}.interior-art`,role:'page-decoration',type:'illustration',
                         xPct:decoration.x,yPct:decoration.y,wPct:decoration.width,hPct:decoration.height,fit:'contain',
@@ -523,6 +523,7 @@
                     ? {calendarSpec:layout.monthGrid(2027, page.month)} : {}),
                 ...(page.role === 'cover' ? {coverYearFormat:draft.cover?.cover_design?.yearFormat ?? curator.coverYearFormat(draft)} : {}),
                 slots, unmappedPreviewObjects, style:pageStyle,
+                ...(page.month&&page.role.startsWith("month-")?{monthlyColorTheme:{accent:pageStyle.accent,background:pageStyle.interior?.shapes?.[0]?.fill}}:{}),
                 editorObjects:editorSlots.map(slot=>{
                     const saved=originalObjects.find(object=>object.slotId===slot.slotId);
                     return describeEditorObject({...slot,...(saved?.yearArtwork?{yearArtwork:saved.yearArtwork}:{}),

@@ -194,7 +194,7 @@
  // Do not replace connected year formats in a workspace-specific wrapper.
 
  // Make text color authoritative for every text role.
- function applyTextColors(){if(!project)return;document.querySelectorAll('.free-element[data-element-type="text"]').forEach(box=>{const arr=box.dataset.scope==='master'?masterElements():pageElements(),item=arr.find(x=>x.id===box.dataset.elementId),text=box.querySelector('.free-text');if(item&&text)text.style.setProperty('color',item.style?.color||'#17202e','important')})}
+ function applyTextColors(){if(!project)return;document.querySelectorAll('.free-element[data-element-type="text"]').forEach(box=>{const arr=box.dataset.scope==='master'?masterElements():pageElements(),item=arr.find(x=>x.id===box.dataset.elementId),text=box.querySelector('.free-text');if(item&&text)text.style.setProperty('color',window.ACDLPageObjectModel.resolveMonthlyStyle(project,selectedPage(),item.style)?.color||'#17202e','important')})}
  const previousRender=window.render;window.render=function(){const r=previousRender.apply(this,arguments);applyTextColors();return r};const previousRenderPage=window.renderPage;window.renderPage=function(){const r=previousRenderPage.apply(this,arguments);applyTextColors();return r};
 
  // Frame bindings resolve school profile and monthly image data instead of only storing a path.
