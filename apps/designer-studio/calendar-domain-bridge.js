@@ -263,10 +263,15 @@
     const dateLength = event => dayOf(event.endDate) - dayOf(event.startDate);
     const isHoliday = typeof options.isHoliday === 'function' ? options.isHoliday : () => false;
     const visibleDates = event => { const dates = new Set(); for(let day=dateFromISO(event.startDate);day<=dateFromISO(event.endDate);day.setDate(day.getDate()+1)){const date=isoDate(day),weekday=day.getDay();if(event.periodDisplay && ((weekday===6&&event.periodDisplay.excludeSaturday===true)||(weekday===0&&event.periodDisplay.excludeSunday===true)||(event.periodDisplay.excludeHolidays===true&&isHoliday(date))))continue;dates.add(date);}return dates;};
-    const saturdayLabelDeferred = event => event.periodDisplay?.deferSaturdayLabel === true && (event.endDate||event.startDate)!==event.startDate && event.startDate >= monthFirst && dateFromISO(event.startDate).getDay() === 6;
+    // The label starts again on each monthly page. Use that page's
+    // clipped start, not only the original event start, to identify Saturday.
+    // A Friday start in April can therefore defer the May 1 Saturday label
+    // without moving the April label or changing the actual event dates.
+    const monthlyLabelStart = event => event.startDate < monthFirst ? monthFirst : event.startDate;
+    const saturdayLabelDeferred = event => event.periodDisplay?.deferSaturdayLabel === true && (event.endDate||event.startDate)!==event.startDate && dateFromISO(monthlyLabelStart(event)).getDay() === 6;
     const deferredBeyondMonth = event => {
       if(!saturdayLabelDeferred(event))return false;
-      const nextWeek=dateFromISO(event.startDate);
+      const nextWeek=dateFromISO(monthlyLabelStart(event));
       nextWeek.setDate(nextWeek.getDate()+(weekStart==='monday'?2:1));
       const end=dateFromISO(event.endDate);
       // Look ahead within the next calendar month, not arbitrary future pages.
@@ -389,3 +394,4 @@
     schedulePriority
   });
 })(typeof window !== 'undefined' ? window : globalThis);
+
