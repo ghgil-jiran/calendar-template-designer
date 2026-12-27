@@ -270,6 +270,7 @@
       .map(event => ({
         ...event,
         periodDisplay: (event.endDate||event.startDate)!==event.startDate ? event.periodDisplay : undefined,
+        deferSaturdayLabel: event.periodDisplay?.deferSaturdayLabel === true && (event.endDate||event.startDate)!==event.startDate && event.startDate >= monthFirst && dateFromISO(event.startDate).getDay() === 6,
         title: String(event.title || ''),
         startDate: event.startDate < monthFirst ? monthFirst : event.startDate,
         endDate: (event.endDate || event.startDate) > monthLast ? monthLast : (event.endDate || event.startDate)
@@ -340,6 +341,7 @@
           lane,
           startDate: event.startDate,
           endDate: event.endDate,
+          ...(event.deferSaturdayLabel ? {labelDeferredFromRow:primaryByDate.get(event.startDate)?.row} : {}),
           ...(event.periodDisplay ? {periodDisplay:event.periodDisplay,visibleDates:Array.from({length:span},(_,i)=>{const day=new Date(cursor);day.setDate(day.getDate()+i);return isoDate(day);})} : {})
         });
         cursor.setDate(cursor.getDate() + span);

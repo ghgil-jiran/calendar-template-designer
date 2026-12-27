@@ -1227,5 +1227,16 @@ html:has(.site-header) {scrollbar-gutter: stable;}
 .editor-order .editor-order-fields select:disabled{opacity:1;background:hsl(var(--muted-foreground)/.07);color:hsl(var(--foreground));cursor:default;}
 @media(min-width:721px) and (max-width:1000px){.editor-workspace:has(.editor-properties>.editor-order){grid-template-columns:190px minmax(0,1fr) 256px;}}
 
-.period-display-options{display:flex;flex-wrap:wrap;gap:6px 12px;border:1px solid #d9e2ef;border-radius:6px;padding:8px;margin:6px 0}.period-display-options label{display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap}.period-display-options input[type=checkbox]{width:15px;height:15px;margin:0}.period-display-options legend{font-size:12px;font-weight:600}
+
+.period-display-options{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;border:1px solid #d9e2ef;border-radius:8px;padding:10px 12px;margin:8px 0;min-width:0;text-align:left}
+.period-display-options legend{font-size:12px;font-weight:600;padding:0 4px}
+.period-display-options .period-display-exclusions{display:flex;flex-wrap:wrap;gap:8px 14px}
+.period-display-options .period-display-check{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;font-size:12px;line-height:1.5;margin:0;white-space:normal;text-align:left}
+.period-display-options .period-display-check input[type=checkbox]{flex:0 0 15px;width:15px;min-width:15px;max-width:15px;height:15px;margin:0;padding:0;accent-color:#2563eb}
+.period-display-options .period-display-defer{border-top:1px solid #e4e9ef;padding-top:8px}
+.period-display-options .period-display-help{font-size:11px;color:#64748b;line-height:1.5;margin-left:21px}
+.period-display-options .period-display-alignment{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;font-size:12px;margin:0}
+.period-display-options .period-display-alignment select{width:auto;min-width:110px;max-width:100%;font-size:12px}
+.schedule-table .schedule-editing-row td{vertical-align:top;padding-top:12px;padding-bottom:12px}
+
 
