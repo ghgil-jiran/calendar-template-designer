@@ -840,7 +840,7 @@
     // A week with schedule bars needs a shared compact date band because the
     // placement solver uses the highest header in the entire week.
     const grid=page.querySelector('.calendar-region.grid-number-led-english');
-    if(grid&&layer.ownerDocument.defaultView.getComputedStyle(grid).getPropertyValue('--calendar-number-led-schedule-aware').trim()==='1'){
+    if(grid&&layer.ownerDocument.defaultView.getComputedStyle(grid).getPropertyValue?.('--calendar-number-led-schedule-aware')?.trim()==='1'){
       const occupied=new Set();
       cells.forEach((cell,index)=>{
         const dates=[...cell.querySelectorAll('.day-block[data-date]')].filter(block=>block.children.length).map(block=>block.dataset.date);
