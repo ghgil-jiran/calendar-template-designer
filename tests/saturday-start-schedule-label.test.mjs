@@ -20,7 +20,9 @@ test('following month retains its own first label; no false Saturday detection a
 });
 test('short Saturday event without a later visible week falls back to normal',()=>{
  assert.equal(render({...event,endDate:'2027-07-17'})[0].label,event.title);
- assert.equal(render({...event,startDate:'2027-07-31',endDate:'2027-08-04'})[0].label,event.title);
+ assert.equal(render({...event,startDate:'2027-07-31',endDate:'2027-08-04'})[0].label,'');
+ assert.equal(render({...event,startDate:'2027-07-31',endDate:'2027-08-04'},8)[0].label,event.title);
+ assert.equal(render({...event,startDate:'2027-07-31',endDate:'2027-08-01',periodDisplay:{deferSaturdayLabel:true,excludeSunday:true}})[0].label,event.title);
 });
 test('Monday week start defers to Monday; exclusions and later label modes remain intact',()=>{
  const next=render(event,7,'monday');assert.equal(next[0].label,'');assert.equal(next[1].label,event.title);assert.equal(next[1].visibleDates[0],'2027-07-19');

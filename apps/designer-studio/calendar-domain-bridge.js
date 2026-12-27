@@ -263,6 +263,22 @@
     const dateLength = event => dayOf(event.endDate) - dayOf(event.startDate);
     const isHoliday = typeof options.isHoliday === 'function' ? options.isHoliday : () => false;
     const visibleDates = event => { const dates = new Set(); for(let day=dateFromISO(event.startDate);day<=dateFromISO(event.endDate);day.setDate(day.getDate()+1)){const date=isoDate(day),weekday=day.getDay();if(event.periodDisplay && ((weekday===6&&event.periodDisplay.excludeSaturday===true)||(weekday===0&&event.periodDisplay.excludeSunday===true)||(event.periodDisplay.excludeHolidays===true&&isHoliday(date))))continue;dates.add(date);}return dates;};
+    const saturdayLabelDeferred = event => event.periodDisplay?.deferSaturdayLabel === true && (event.endDate||event.startDate)!==event.startDate && event.startDate >= monthFirst && dateFromISO(event.startDate).getDay() === 6;
+    const deferredBeyondMonth = event => {
+      if(!saturdayLabelDeferred(event))return false;
+      const nextWeek=dateFromISO(event.startDate);
+      nextWeek.setDate(nextWeek.getDate()+(weekStart==='monday'?2:1));
+      const end=dateFromISO(event.endDate);
+      // Look ahead within the next calendar month, not arbitrary future pages.
+      const nextMonthEnd=new Date(year,month+1,0);
+      const policy=event.periodDisplay;
+      for(let day=nextWeek;day<=end&&day<=nextMonthEnd;day.setDate(day.getDate()+1)){
+        const date=isoDate(day),dow=day.getDay();
+        if((dow===6&&policy.excludeSaturday===true)||(dow===0&&policy.excludeSunday===true)||(policy.excludeHolidays===true&&isHoliday(date)))continue;
+        return date>monthLast;
+      }
+      return false;
+    };
     const overlaps = (left, right) => [...left.visibleDates].some(date => right.visibleDates.has(date));
     const events = (Array.isArray(input) ? input : [])
       .filter(event => event?.id && event?.startDate && (event.endDate || event.startDate) >= event.startDate)
@@ -270,7 +286,8 @@
       .map(event => ({
         ...event,
         periodDisplay: (event.endDate||event.startDate)!==event.startDate ? event.periodDisplay : undefined,
-        deferSaturdayLabel: event.periodDisplay?.deferSaturdayLabel === true && (event.endDate||event.startDate)!==event.startDate && event.startDate >= monthFirst && dateFromISO(event.startDate).getDay() === 6,
+        deferSaturdayLabel: saturdayLabelDeferred(event),
+        deferSaturdayLabelBeyondMonth: deferredBeyondMonth(event),
         title: String(event.title || ''),
         startDate: event.startDate < monthFirst ? monthFirst : event.startDate,
         endDate: (event.endDate || event.startDate) > monthLast ? monthLast : (event.endDate || event.startDate)
@@ -342,6 +359,7 @@
           startDate: event.startDate,
           endDate: event.endDate,
           ...(event.deferSaturdayLabel ? {labelDeferredFromRow:primaryByDate.get(event.startDate)?.row} : {}),
+          ...(event.deferSaturdayLabelBeyondMonth ? {labelDeferredBeyondMonth:true} : {}),
           ...(event.periodDisplay ? {periodDisplay:event.periodDisplay,visibleDates:Array.from({length:span},(_,i)=>{const day=new Date(cursor);day.setDate(day.getDate()+i);return isoDate(day);})} : {})
         });
         cursor.setDate(cursor.getDate() + span);

@@ -175,7 +175,7 @@
     const hiddenByDate = {...layout.hiddenByDate};
     const limit = singleLimit === Infinity ? Infinity : Math.max(1, Math.min(4, Number(singleLimit) || 4));
     for (const seg of layout.segments || []) {firstRows.set(seg.eventId, Math.min(firstRows.get(seg.eventId) ?? Infinity, seg.row));const prev=firstSegments.get(seg.eventId);if(!prev||seg.row<prev.row||seg.row===prev.row&&seg.startCol<prev.startCol)firstSegments.set(seg.eventId,seg);}
-    // Only defer when a later visible row exists in this month. Keep every bar and the original dates.
+    // Defer to the next visible week in this or the following month. Keep every bar and original dates.
     for(const seg of layout.segments || []) {
       if(!Number.isInteger(seg.labelDeferredFromRow)||seg.row<=seg.labelDeferredFromRow)continue;
       const previous=deferredFirstSegments.get(seg.eventId);
@@ -192,7 +192,7 @@
       const deferred=deferredFirstSegments.get(seg.eventId);
       const first = deferred ? seg===deferred : seg.periodDisplay ? seg===firstSegments.get(seg.eventId) : seg.row === firstRows.get(seg.eventId);
       const beforeDeferred=deferred && seg.row<deferred.row;
-      const label = beforeDeferred || style.labelMode === 'none' || style.labelMode === 'first' && !first ? ''
+      const label = seg.labelDeferredBeyondMonth || beforeDeferred || style.labelMode === 'none' || style.labelMode === 'first' && !first ? ''
         : style.labelMode === 'continued' && !first ? seg.title + ' · 계속' : seg.title;
       return {...seg, label};
     });
