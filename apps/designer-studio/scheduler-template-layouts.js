@@ -3,7 +3,7 @@
   const backgroundRoles = new Set(['graphic-package-background','graphic-library-background',
     'background-decoration','ai-design-background']);
   const roles = {'cover-back':'inside-front','back-cover-front':'inside-back','monthly-back':'month-back',
-    'front-insert':'inside-front','rear-insert':'inside-back'};
+    'front-insert':'inside-front','rear-insert':'inside-back','school-symbols':'inside-front'};
   function roleFor(page) {
     return roles[page?.role] ?? roles[page?.role?.replace(/-(front|back)$/, '')];
   }
@@ -280,8 +280,13 @@
       object.monthlyObjectKey="basic:"+layoutId+":"+component;
       if(object.type==="image-frame"){
         const photo=photos[photoIndex++];
-        if(photo?.image)object.image={...object.image,...photo.image};
-        if(photo?.printSource)object.printSource=photo.printSource;
+        if(photo?.image?.src){
+          object.image={...object.image,...photo.image};
+          if(photo.printSource)object.printSource=photo.printSource;
+        }else{
+          object.image={...object.image,src:"",sampleFallback:false};
+          delete object.printSource;
+        }
       }
       return object;
     });
@@ -290,10 +295,10 @@
 
   function commitPlan(project,page,plan) {
     const current=project.book.elementsByPage[page.id]||[];
-    project.book.elementsByPage[page.id]=[...current.filter(object=>backgroundRoles.has(object.role)),...plan.objects];
+    project.book.elementsByPage[page.id]=[...current.filter(object=>backgroundRoles.has(object.role)||object.metadata?.pageBackgroundReplacement===true||object.backgroundPresetId||['page-background','cover-background'].includes(object.role)),...plan.objects];
     if(plan.basic){
       delete page.schedulerLayout;delete page.schedulerMatch;
-      page.aiMonthBackComposition={schemaVersion:"ai-month-back-composition.v1",mode:"generated-layout",layoutId:plan.id,mediaMode:"sample-replaceable",variationMode:"fixed",representativeMonth:page.calendarMonth,components:plan.components,editable:true,designerFinalizationRequired:true,ignoreReferenceComposition:true,samplePhotoFallback:true,protectedCalendarClearArea:true};
+      page.aiMonthBackComposition={schemaVersion:"ai-month-back-composition.v1",mode:"generated-layout",layoutId:plan.id,mediaMode:"sample-replaceable",variationMode:"fixed",representativeMonth:page.calendarMonth,components:plan.components,editable:true,designerFinalizationRequired:true,ignoreReferenceComposition:true,samplePhotoFallback:false,protectedCalendarClearArea:true};
     }else{
       if(page.role==="monthly-back")delete page.aiMonthBackComposition;
       page.schedulerLayout={id:plan.id,replaceMasterContent:true};

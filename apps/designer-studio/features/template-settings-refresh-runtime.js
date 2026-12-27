@@ -85,11 +85,265 @@
  function renderPageSettings(){if(!project||!designSpecApi)return;const spec=designSpecApi.readPageSettings(project,designTypeCatalog),components=spec.pageSettings?.monthBackComponents||designSpecApi.defaultMonthBackComponents||[],context=window.ACDLAIGenerationContext?.build(project),summary=$('pageSettingsRoleSummary'),type=spec.pageTypes['month-back'];renderRoleCompositions(spec);document.querySelectorAll('[data-ai-month-back-component]').forEach(input=>{input.checked=components.includes(input.dataset.aiMonthBackComponent);input.disabled=type==='illustration-led'&&input.dataset.aiMonthBackComponent==='image'});const mediaMode=type==='illustration-led'?'template-design':spec.pageSettings?.monthBackMediaMode||'sample-replaceable',media=document.querySelector(`[name="monthBackMediaMode"][value="${mediaMode}"]`);if(media)media.checked=true;document.querySelectorAll('[name="monthBackMediaMode"]').forEach(input=>input.disabled=type==='illustration-led');if($('monthBackImageCount'))$('monthBackImageCount').value=String(spec.pageSettings.monthBackImageCount||1);if($('monthBackOverlap'))$('monthBackOverlap').checked=spec.pageSettings.monthBackOverlap===true;renderPageSettingsMonthBackLayouts(spec,components);if(summary){const labels={'cover-front':'표지','cover-back':'표지 안쪽면','front-insert-front':'앞 간지 앞면','front-insert-back':'앞 간지 뒷면','rear-insert-front':'뒤 간지 앞면','rear-insert-back':'뒤 간지 뒷면','monthly-front':'월력 앞면','monthly-back':'월력 뒷면','back-cover-front':'뒷표지 안쪽면','back-cover-back':'뒷표지','poster-annual':'연간 벽보'},sharedLabel=page=>page.sharedSurface==='cover-inside'?'표지 안쪽면 · 첫 월력 뒷면 공유':page.sharedSurface?.startsWith('divider-back:')?`${page.sharedSurface.includes(':rear:')?'뒤':'앞'} 간지 ${page.sharedSurface.split(':').at(-1)} 뒷면 · 첫 월력 뒷면 공유`:null,counts=new Map();(project.book?.pageInstances||[]).forEach(page=>{const label=sharedLabel(page)||window.ACDLPageStructurePolicy?.pageLabel?.(project,page)||labels[page.role]||page.role||'미지정 면';counts.set(label,(counts.get(label)||0)+1)});summary.innerHTML=[...counts].map(([label,count])=>`<div><strong>${v21Escape(label)}</strong><b>${count}면</b><small>실제 물리 면</small></div>`).join('')}monthBackMount?.classList.toggle('hidden',!context?.monthlyRoles?.includes('month-back'));window.ACDLPageStructurePolicy?.populate?.(project);window.ACDLDividerComposition?.render?.()}
  function collectRoleCompositions(spec){const result={...spec.pageSettings.roleCompositions};document.querySelectorAll('[data-role-composition]').forEach(card=>{const role=card.dataset.roleComposition,current=result[role]||{};result[role]={...current,typeId:card.querySelector('[data-role-type]')?.value||current.typeId,components:[...card.querySelectorAll('[data-role-component]:checked')].map(input=>input.dataset.roleComponent),layoutId:card.querySelector(`input[name="layout-${role}"]:checked`)?.value||'balanced',yearAlign:card.querySelector('[data-role-year-align]')?.value||current.yearAlign||'center',yearFormat:card.querySelector('[data-role-year-format]')?.value||current.yearFormat||'number',yearLines:card.querySelector('[data-role-year-lines]')?.value||current.yearLines||'one',annualColumns:Number(card.querySelector('[data-annual-columns]')?.value||current.annualColumns||4),annualMonthLabel:card.querySelector('[data-annual-month-label]')?.value||current.annualMonthLabel||'number-ko',annualWeekdays:card.querySelector('[data-annual-weekdays]')?.checked??current.annualWeekdays,annualGrid:card.querySelector('[data-annual-grid]')?.checked??current.annualGrid}});return result}
  function monthBackSettingsSignature(settings={}){return JSON.stringify({components:settings.monthBackComponents||[],mediaMode:settings.monthBackMediaMode||'sample-replaceable',layoutId:settings.monthBackLayoutId||'',imageCount:Number(settings.monthBackImageCount)||1,overlap:settings.monthBackOverlap===true})}
- function savePageSettings(){if(!project||!designSpecApi)return;let spec=designSpecApi.readPageSettings(project,designTypeCatalog),previousMonthBackSignature=monthBackSettingsSignature(spec.pageSettings),frontInsertCount=Number($('resourceFrontInserts')?.value||0),rearInsertCount=Number($('resourceRearInserts')?.value||0),currentPlacement=window.ACDLPageStructurePolicy?.current?.(project)?.firstMonthBackPlacement||'separate',firstMonthBackPlacement=$('firstMonthBackPlacement')?.value||currentPlacement,structureChanged=frontInsertCount!==Number(project.settings.frontInsertCount||0)||rearInsertCount!==Number(project.settings.rearInsertCount||0)||firstMonthBackPlacement!==currentPlacement;spec=window.ACDLDividerComposition?.collect?.(spec)||spec;const invalidDivider=window.ACDLDividerComposition?.targets?.().find(target=>{const entry=spec.dividerPages?.[target.pageId];if(!entry||entry.purpose==='annual-calendar')return false;return !window.ACDLPageCompositionPolicy?.validate('divider',entry.purpose,entry.objects,entry.layoutId).valid});if(invalidDivider){const entry=spec.dividerPages[invalidDivider.pageId],label=window.ACDLDividerComposition.targetLabel(invalidDivider),card=document.querySelector(`[data-divider-page="${CSS.escape(invalidDivider.pageId)}"]`);card?.scrollIntoView({behavior:'smooth',block:'center'});showEditorToast(`${label}: ${entry.purpose==='free'?'사용자 정의 구성은 개체를 하나 이상 선택하거나 빈 페이지를 선택해 주세요.':'선택한 구성에 필요한 개체를 확인해 주세요.'}`);return}const surfaceSnapshot=window.ACDLDividerComposition?.capture?.(project,spec)||{};window.ACDLPageStructurePolicy?.apply?.(project,{firstMonthBackPlacement});if(structureChanged){rebuildProjectFromBasicSettings({...project.settings,frontInsertCount,rearInsertCount});spec=window.ACDLDividerComposition?.restore?.(project,spec,surfaceSnapshot)||spec}const type=spec.pageTypes['month-back'],mediaMode=type==='illustration-led'?'template-design':document.querySelector('[name="monthBackMediaMode"]:checked')?.value||'sample-replaceable',monthBackLayoutId=document.querySelector('[name="monthBackLayoutId"]:checked')?.value||'image-led';spec.pageSettings={...(spec.pageSettings||{}),monthBackComponents:[...document.querySelectorAll('[data-ai-month-back-component]:checked')].map(input=>input.dataset.aiMonthBackComponent).filter(component=>type!=='illustration-led'||component!=='image'),monthBackCustomized:true,monthBackMediaMode:mediaMode,monthBackLayoutId,monthBackImageCount:Number($('monthBackImageCount')?.value||1),monthBackOverlap:$('monthBackOverlap')?.checked===true,roleCompositions:collectRoleCompositions(spec)};const monthBackChanged=previousMonthBackSignature!==monthBackSettingsSignature(spec.pageSettings);designSpecApi.write(project,spec,designTypeCatalog);window.ACDLDividerComposition?.applyToPages?.(project,spec);if(monthBackChanged||structureChanged)window.ACDLMonthBackComposition?.applyConfigured?.(spec,{reapplyEdited:$('monthBackReapplyEdited')?.checked===true});window.ACDLPageStructurePolicy?.apply?.(project,{firstMonthBackPlacement});markDirty();render();populateResourceBasicForm();window.ACDLTemplateTypeRules?.persistCurrentTemplateSettings?.('페이지 설정');renderPageSettings()}
+ function savePageSettings(){if(!project||!designSpecApi)return;if(project.productType?.category==='desk'&&appMode==='designer'){showEditorToast('구성 적용 후 템플릿 저장을 눌러 저장하세요.');return;}let spec=designSpecApi.readPageSettings(project,designTypeCatalog),previousMonthBackSignature=monthBackSettingsSignature(spec.pageSettings),frontInsertCount=Number($('resourceFrontInserts')?.value||0),rearInsertCount=Number($('resourceRearInserts')?.value||0),currentPlacement=window.ACDLPageStructurePolicy?.current?.(project)?.firstMonthBackPlacement||'separate',firstMonthBackPlacement=$('firstMonthBackPlacement')?.value||currentPlacement,structureChanged=frontInsertCount!==Number(project.settings.frontInsertCount||0)||rearInsertCount!==Number(project.settings.rearInsertCount||0)||firstMonthBackPlacement!==currentPlacement;spec=window.ACDLDividerComposition?.collect?.(spec)||spec;const invalidDivider=window.ACDLDividerComposition?.targets?.().find(target=>{const entry=spec.dividerPages?.[target.pageId];if(!entry||entry.purpose==='annual-calendar')return false;return !window.ACDLPageCompositionPolicy?.validate('divider',entry.purpose,entry.objects,entry.layoutId).valid});if(invalidDivider){const entry=spec.dividerPages[invalidDivider.pageId],label=window.ACDLDividerComposition.targetLabel(invalidDivider),card=document.querySelector(`[data-divider-page="${CSS.escape(invalidDivider.pageId)}"]`);card?.scrollIntoView({behavior:'smooth',block:'center'});showEditorToast(`${label}: ${entry.purpose==='free'?'사용자 정의 구성은 개체를 하나 이상 선택하거나 빈 페이지를 선택해 주세요.':'선택한 구성에 필요한 개체를 확인해 주세요.'}`);return}const surfaceSnapshot=window.ACDLDividerComposition?.capture?.(project,spec)||{};window.ACDLPageStructurePolicy?.apply?.(project,{firstMonthBackPlacement});if(structureChanged){rebuildProjectFromBasicSettings({...project.settings,frontInsertCount,rearInsertCount});spec=window.ACDLDividerComposition?.restore?.(project,spec,surfaceSnapshot)||spec}const type=spec.pageTypes['month-back'],mediaMode=type==='illustration-led'?'template-design':document.querySelector('[name="monthBackMediaMode"]:checked')?.value||'sample-replaceable',monthBackLayoutId=document.querySelector('[name="monthBackLayoutId"]:checked')?.value||'image-led';spec.pageSettings={...(spec.pageSettings||{}),monthBackComponents:[...document.querySelectorAll('[data-ai-month-back-component]:checked')].map(input=>input.dataset.aiMonthBackComponent).filter(component=>type!=='illustration-led'||component!=='image'),monthBackCustomized:true,monthBackMediaMode:mediaMode,monthBackLayoutId,monthBackImageCount:Number($('monthBackImageCount')?.value||1),monthBackOverlap:$('monthBackOverlap')?.checked===true,roleCompositions:collectRoleCompositions(spec)};const monthBackChanged=previousMonthBackSignature!==monthBackSettingsSignature(spec.pageSettings);designSpecApi.write(project,spec,designTypeCatalog);window.ACDLDividerComposition?.applyToPages?.(project,spec);if(monthBackChanged||structureChanged)window.ACDLMonthBackComposition?.applyConfigured?.(spec,{reapplyEdited:$('monthBackReapplyEdited')?.checked===true});window.ACDLPageStructurePolicy?.apply?.(project,{firstMonthBackPlacement});markDirty();render();populateResourceBasicForm();window.ACDLTemplateTypeRules?.persistCurrentTemplateSettings?.('페이지 설정');renderPageSettings()}
  function renderRoleCompositionsKeepingScroll(spec){const scroller=pageSettings.closest('.resource-main')||pageSettings,scrollTop=scroller.scrollTop;renderRoleCompositions(spec);scroller.scrollTop=scrollTop;requestAnimationFrame(()=>{scroller.scrollTop=scrollTop;requestAnimationFrame(()=>{scroller.scrollTop=scrollTop})})}
  $('savePageSettingsBtn')?.addEventListener('click',savePageSettings);pageSettings.addEventListener('change',event=>{if(event.target.matches('[name="monthBackMediaMode"]')){const self=event.target.value==='self-directed';if(self){const defaults=new Set(['image','current-calendar','academic-schedule','planner-daily']);document.querySelectorAll('[data-ai-month-back-component]').forEach(input=>input.checked=defaults.has(input.dataset.aiMonthBackComponent));$('monthBackImageCount').value='1';$('monthBackOverlap').checked=false;}renderPageSettingsMonthBackLayouts(designSpecApi.read(project,designTypeCatalog),[...document.querySelectorAll('[data-ai-month-back-component]:checked')].map(input=>input.dataset.aiMonthBackComponent));}if(event.target.matches('[data-ai-month-back-component],#monthBackImageCount,#monthBackOverlap')){event.target.closest('.ai-month-back-options')?.classList.add('is-customized');const spec=designSpecApi.read(project,designTypeCatalog),components=[...document.querySelectorAll('[data-ai-month-back-component]:checked')].map(input=>input.dataset.aiMonthBackComponent);renderPageSettingsMonthBackLayouts(spec,components)}if(event.target.matches('[name="monthBackLayoutId"]'))renderPageSettingsMonthBackLayouts({...designSpecApi.read(project,designTypeCatalog),pageSettings:{...designSpecApi.read(project,designTypeCatalog).pageSettings,monthBackLayoutId:event.target.value}},[...document.querySelectorAll('[data-ai-month-back-component]:checked')].map(input=>input.dataset.aiMonthBackComponent));if(event.target.matches('[data-role-component],[data-role-type],.role-layout-options input,[data-role-year-align],[data-role-year-format],[data-role-year-lines]')){const spec=designSpecApi.read(project,designTypeCatalog);spec.pageSettings.roleCompositions=collectRoleCompositions(spec);renderRoleCompositionsKeepingScroll(spec)}});
  pageSettings.addEventListener('change',event=>{if(!event.target.matches('[data-role-type]'))return;const card=event.target.closest('[data-role-composition]'),role=card?.dataset.roleComposition,kind=role?.startsWith('back-cover-')?'back-cover':role,rule=window.ACDLPageCompositionPolicy?.rule(kind,event.target.value);if(!card||!rule)return;const defaults=new Set(window.ACDLPageCompositionPolicy.initial(kind,event.target.value));card.querySelectorAll('[data-role-component]').forEach(input=>{input.checked=defaults.has(input.dataset.roleComponent)});const firstLayout=rule.layouts[0],layout=card.querySelector(`input[name="layout-${role}"][value="${firstLayout}"]`);if(layout)layout.checked=true},true);
- pageSettings.addEventListener('change',event=>{if(!event.target.matches('#resourceFrontInserts,#resourceRearInserts,#firstMonthBackPlacement')||!project)return;const frontInsertCount=Number($('resourceFrontInserts')?.value||0),rearInsertCount=Number($('resourceRearInserts')?.value||0),currentPlacement=window.ACDLPageStructurePolicy?.current?.(project)?.firstMonthBackPlacement||'separate';let firstMonthBackPlacement=$('firstMonthBackPlacement')?.value||currentPlacement;const dividerMatch=String(firstMonthBackPlacement).match(/^divider-back:(front|rear):(\d+)$/);if(dividerMatch&&Number(dividerMatch[2])>(dividerMatch[1]==='front'?frontInsertCount:rearInsertCount))firstMonthBackPlacement='separate';const structureChanged=frontInsertCount!==Number(project.settings.frontInsertCount||0)||rearInsertCount!==Number(project.settings.rearInsertCount||0)||firstMonthBackPlacement!==currentPlacement;if(structureChanged){let spec=designSpecApi.read(project,designTypeCatalog);const surfaceSnapshot=window.ACDLDividerComposition?.capture?.(project,spec)||{};window.ACDLPageStructurePolicy?.apply?.(project,{firstMonthBackPlacement});rebuildProjectFromBasicSettings({...project.settings,frontInsertCount,rearInsertCount});spec=window.ACDLDividerComposition?.restore?.(project,spec,surfaceSnapshot)||spec;designSpecApi.write(project,spec,designTypeCatalog);window.ACDLDividerComposition?.applyToPages?.(project,spec);window.ACDLMonthBackComposition?.applyConfigured?.(spec,{reapplyEdited:$('monthBackReapplyEdited')?.checked===true});markDirty();render();populateResourceBasicForm()}renderPageSettings()});
+ pageSettings.addEventListener('change',event=>{if(!event.target.matches('#resourceFrontInserts,#resourceRearInserts,#firstMonthBackPlacement')||!project)return;const frontInsertCount=Number($('resourceFrontInserts')?.value||0),rearInsertCount=Number($('resourceRearInserts')?.value||0),currentPlacement=window.ACDLPageStructurePolicy?.current?.(project)?.firstMonthBackPlacement||'separate';let firstMonthBackPlacement=$('firstMonthBackPlacement')?.value||currentPlacement;const dividerMatch=String(firstMonthBackPlacement).match(/^divider-back:(front|rear):(\d+)$/);if(dividerMatch&&Number(dividerMatch[2])>(dividerMatch[1]==='front'?frontInsertCount:rearInsertCount))firstMonthBackPlacement='separate';const structureChanged=frontInsertCount!==Number(project.settings.frontInsertCount||0)||rearInsertCount!==Number(project.settings.rearInsertCount||0)||firstMonthBackPlacement!==currentPlacement;if(structureChanged){let spec=designSpecApi.read(project,designTypeCatalog);const surfaceSnapshot=window.ACDLDividerComposition?.capture?.(project,spec)||{};window.ACDLPageStructurePolicy?.apply?.(project,{firstMonthBackPlacement});rebuildProjectFromBasicSettings({...project.settings,frontInsertCount,rearInsertCount});spec=window.ACDLDividerComposition?.restore?.(project,spec,surfaceSnapshot)||spec;designSpecApi.write(project,spec,designTypeCatalog);if(project.productType?.category!=='desk')window.ACDLDividerComposition?.applyToPages?.(project,spec);if(project.productType?.category!=='desk')window.ACDLMonthBackComposition?.applyConfigured?.(spec,{reapplyEdited:$('monthBackReapplyEdited')?.checked===true});markDirty();render();populateResourceBasicForm()}renderPageSettings()});
+
+ // Native page configuration: page selection, immutable preset definitions and saved previews.
+ // Keep the old design-spec controls for legacy non-desk products only.
+ const legacyPageSettingsRender=renderPageSettings;
+ let nativeSelection='',nativeType=null,nativeHost=null,nativeRenderToken=0,nativeProjectKey=null;
+ const nativeBackground=item=>['graphic-package-background','graphic-library-background','ai-design-background','background-decoration','cover-background','page-background'].includes(item.role)||Boolean(item.backgroundPresetId)||item.metadata?.pageBackgroundReplacement===true;
+ const nativeLabels={'cover-front':'표지','cover-back':'표지 안쪽면','monthly-front':'월력 앞면','monthly-back':'월력 뒷면','back-cover-front':'뒷표지 안쪽면','back-cover-back':'뒷표지','school-symbols':'학교 상징'};
+ const nativeObjectLabels={'text':'텍스트','semantic-object':'연결 개체','shape':'도형','vector':'벡터','event-list':'일정 목록','mini-calendar':'미니 월력','mini-calendar-prev':'전달 미니 월력','mini-calendar-next':'다음 달 미니 월력','school-contact':'학교 연락처','month-label':'월 제목','month-title':'월 제목','month-grid':'날짜 격자',year:'연도','school-building':'학교 전경 사진','school-logo':'교표','school-name':'학교명','school-english-name':'영문 학교명','school-slogan':'슬로건','school-address':'주소','school-contacts':'연락처','school-website':'웹사이트','school-motto':'교훈','school-song':'교가','school-tree':'교목','school-flower':'교화','image-frame':'사진 프레임',image:'사진 프레임','current-calendar':'뒷면 월력','previous-mini-calendar':'전달 미니 월력','next-mini-calendar':'다음 달 미니 월력','month-date-strip':'월력 띠력','academic-schedule':'학사일정','planner-monthly-goal':'월 목표','planner-checklist':'할 일','planner-weekly':'주간 계획',memo:'메모','annual-calendar':'연간 월력','year-calendar':'연간 월력','yearly-plan':'Yearly Plan','schedule-list':'일정 목록',title:'제목',body:'본문'};
+ const nativeLabel=id=>nativeObjectLabels[id]||(/^image-\d+$/.test(id)?'사진 프레임':id);
+ const nativePages=()=>{const groups=new Map();for(const p of project.book?.pageInstances||[]){const monthly=['monthly-front','monthly-back'].includes(p.role)&&!p.sharedSurface,key=monthly?p.role:p.id;const label=p.sharedSurface?'공유 면 · '+(nativeLabels[p.role]||p.role):window.ACDLPageStructurePolicy?.pageLabel?.(project,p)||nativeLabels[p.role]||(/insert/.test(p.role)?window.ACDLDividerComposition?.targetLabel?.({pageId:p.id,sourceRole:p.role,position:p.role.startsWith('rear')?'rear':'front',insertIndex:p.insertIndex,surface:p.role.endsWith('back')?'back':'front'}):p.role);if(!groups.has(key))groups.set(key,{key,role:p.role,label,pages:[],shared:Boolean(p.sharedSurface)});groups.get(key).pages.push(p)}return [...groups.values()]};
+ function nativePresets(group){
+  if(group.shared)return [];
+  const policy=window.ACDLPageCompositionPolicy,cat=designTypeCatalog.roles,items=[];
+  const add=(kind,type,label,layouts)=>{if(!policy?.rule(kind,type))return;(layouts||[]).forEach(([layout,name])=>items.push({id:kind+':'+type+':'+layout,kind,type,layout,label:label+' · '+name,components:kind==='month'?['school-logo','school-name']:policy.initial(kind,type)}))};
+  if(group.role==='monthly-back'){
+   Object.entries(window.ACDLSchedulerTemplateLayouts?.basicPresets||{}).forEach(([id,p])=>items.push({id:'basic:'+id,kind:'basic',type:id,label:p.label,components:p.boxes.map(b=>b[0])}));
+   (window.SchedulerLayouts?.choices('month-back')||[]).forEach(p=>items.push({id:'scheduler:'+p.id,kind:'scheduler',type:p.id,label:'월간 스케줄러 · '+p.title,components:[]}));
+  }else if(group.role==='cover-front'){(cat.cover.options||[]).forEach(([type,label])=>add('cover',type,label,(COVER_LAYOUTS[type]||COVER_LAYOUTS.free).layouts))}
+  else if(group.role==='monthly-front'){add('month','calendar-led','월력 기본 구성',MONTH_FRONT_LAYOUTS)}
+  else if(group.role==='back-cover-back'){(cat['back-cover'].options||[]).forEach(([type,label])=>add('back-cover',type,label,(BACK_COVER_LAYOUTS[type]||BACK_COVER_LAYOUTS['school-information']).layouts))}
+  else if(['cover-back','back-cover-front','school-symbols','front-insert-front','front-insert-back','rear-insert-front','rear-insert-back'].includes(group.role)){
+   const div=window.ACDLDividerComposition;
+   (cat.annual.options||[]).forEach(([type,label])=>items.push({id:'annual:'+type,kind:'annual',type,layout:'centered',label:'연력 · '+label,components:['year','year-calendar']}));
+   for(const [type,label,layouts] of [['school-symbols','학교 상징',div.SCHOOL_SYMBOL_LAYOUTS],['school-introduction','학교 소개',div.SCHOOL_INTRODUCTION_LAYOUTS],['yearly-plan','Yearly Plan',div.YEARLY_PLAN_LAYOUTS],['academic-schedule','학사일정',div.ACADEMIC_SCHEDULE_LAYOUTS]])add('divider',type,label,layouts);
+   items.push({id:'divider:blank',kind:'divider',type:'blank',layout:'',label:'빈 페이지',components:[]});
+   (window.SchedulerLayouts?.choices(window.ACDLSchedulerTemplateLayouts?.roleFor(group.pages[0])||'inside-front')||[]).forEach(p=>items.push({id:'scheduler:'+p.id,kind:'scheduler',type:p.id,label:'연간 스케줄러 · '+p.title,components:[]}));
+  }
+  return items;
+ }
+ function nativeAppliedPreset(page){if(page.schedulerLayout?.id)return 'scheduler:'+page.schedulerLayout.id;const basic=page.aiMonthBackComposition?.layoutId?.match(/^editor-basic-(.+)$/);if(basic)return 'basic:'+basic[1];const layout=page.aiDesignLayout;if(page.contentPurpose==='blank')return 'divider:blank';if(!layout)return '';if(layout.designRole==='annual')return 'annual:'+layout.typeId;if(layout.designRole==='divider')return 'divider:'+page.contentPurpose+':'+layout.typeId;return layout.designRole+':'+layout.typeId+':'+layout.layoutId}
+ function nativeVisible(page,doc=project){return window.ACDLSharedScreenComposition.visibleElements(page,doc.template.masterElements?.[page.masterId]||[],doc.book.elementsByPage?.[page.id]||[]).filter(x=>!nativeBackground(x))}
+ function nativeComponentLabels(preset,group){
+  if(!preset)return nativeVisible(group.pages[0]).map(x=>x.aiDesignComponent||x.role||x.type).map(nativeLabel);
+  if(preset.kind==='scheduler'){try{
+   const clone=structuredClone(project),p=clone.book.pageInstances.find(x=>x.id===group.pages[0].id);
+   return window.ACDLSchedulerTemplateLayouts.create(clone,p,preset.type).objects.map(x=>nativeLabel(x.memoLayout||x.type));
+  }catch(_){return ['선택한 스케줄러의 표준 개체']}}
+  return preset.components.map(nativeLabel).concat(preset.kind==='month'?['월 제목','요일','날짜 격자','일정']:[]);
+ }
+ function nativeResetPhoto(item,original){if(item.type!=='image-frame')return;if(original?.image?.src&&!String(original.image.src).startsWith('assets/sample-three/')){item.image={...item.image,...original.image};if(original.printSource)item.printSource=structuredClone(original.printSource)}else if(item.image?.sampleFallback||String(item.image?.src||'').startsWith('assets/sample-three/')){item.image={...item.image,src:'',sampleFallback:false};delete item.printSource}}
+ function nativeApplyToClone(doc,group,preset){
+  const ids=new Set(group.pages.map(x=>x.id)),targets=doc.book.pageInstances.filter(p=>ids.has(p.id));
+  if(!targets.length)throw Error('선택 페이지가 없습니다.');
+  if(preset.kind==='basic'||preset.kind==='scheduler'){
+   window.ACDLSchedulerTemplateLayouts.applyBatch(doc,targets,{basicId:preset.kind==='basic'?preset.type:null,layoutId:preset.kind==='scheduler'?preset.type:null,makeElement:aiMonthBackElement});
+   
+   return;
+  }
+  const spec=designSpecApi.read(doc,designTypeCatalog);spec.pageSettings=spec.pageSettings||{};spec.pageSettings.roleCompositions=spec.pageSettings.roleCompositions||{};spec.dividerPages=spec.dividerPages||{};
+  if(preset.kind==='month'){
+   spec.pageSettings.roleCompositions.month={...(spec.pageSettings.roleCompositions.month||{}),typeId:preset.type,layoutId:preset.layout,components:preset.components};
+   const headerRoles=new Set(['school-logo','school-name','school-motto','school-slogan','monthly-extra-image']);
+   for(const page of targets){
+    const old=doc.book.elementsByPage[page.id]||[],header=old.filter(x=>headerRoles.has(x.role)),other=old.filter(x=>!headerRoles.has(x.role));
+    // A page-level shadow preserves the shared Master and the actual calendar objects.
+    for(const item of nativeVisible(page,doc).filter(x=>x._scope==='master'&&headerRoles.has(x.role))){
+     const copy=structuredClone(item);delete copy._scope;copy.id=page.id+'.composition.'+item.id;copy.shadowOfMasterElementId=item.id;header.push(copy)
+    }
+    doc.book.elementsByPage[page.id]=header;
+    if(!window.ACDLDesignLayoutApplication.applyPage(doc,page,'month',preset.type,spec))throw Error('월력 앞면 양식을 적용할 수 없습니다.');
+    doc.book.elementsByPage[page.id]=[...other,...doc.book.elementsByPage[page.id]];
+   }
+   designSpecApi.write(doc,spec,designTypeCatalog);return;
+  }
+  // Never rewrite a Master used by a page outside the explicitly selected group.
+  const masterIds=new Set(targets.map(p=>p.masterId).filter(Boolean));
+  for(const id of masterIds){const master=doc.template.masterElements?.[id]||[];if(master.some(x=>!nativeBackground(x))&&doc.book.pageInstances.some(p=>p.masterId===id&&!ids.has(p.id)))throw Error('다른 페이지와 공유하는 Master가 있어 구성 변경을 중단했습니다. 기존 개체는 변경되지 않았습니다.')}
+  const prior=new Map(targets.map(p=>[p.id,nativeVisible(p,doc)]));
+  for(const id of masterIds)if(doc.template.masterElements?.[id])doc.template.masterElements[id]=doc.template.masterElements[id].filter(nativeBackground);
+  for(const page of targets){
+   const old=doc.book.elementsByPage[page.id]||[],backgrounds=old.filter(nativeBackground);
+   doc.book.elementsByPage[page.id]=[];
+   delete page.schedulerLayout;delete page.schedulerMatch;delete page.aiMonthBackComposition;
+   const kind=preset.kind,k=kind==='back-cover'?'back-cover-back':kind;
+   if(kind==='divider'||kind==='annual'){
+    const purpose=kind==='annual'?'annual-calendar':preset.type;
+    spec.dividerPages[page.id]={purpose,layoutId:kind==='annual'?preset.type:preset.layout,objects:kind==='annual'?['annual-calendar']:preset.components,imageSource:'school-assets'};
+    page.contentPurpose=purpose;page.semanticPageRole={'annual-calendar':'yearly-calendar','school-symbols':'school-symbols',blank:'blank'}[purpose]||'divider';
+   }
+   if(kind!=='divider')spec.pageSettings.roleCompositions[k]={...(spec.pageSettings.roleCompositions[k]||{}),typeId:preset.type,layoutId:preset.layout,components:preset.components};
+   doc.template.settings=doc.template.settings||{};doc.template.settings.aiDesignSpec=spec;
+   if(preset.type!=='blank'){
+    const result=window.ACDLDesignLayoutApplication.applyPage(doc,page,kind,kind==='divider'?preset.layout:preset.type,spec);
+    if(!result)throw Error('선택한 페이지 양식을 적용할 수 없습니다.');
+   }else delete page.aiDesignLayout;
+   const next=doc.book.elementsByPage[page.id]||[],oldPhotos=prior.get(page.id).filter(x=>x.type==='image-frame'&&x.image?.src&&!String(x.image.src).startsWith('assets/sample-three/'));let n=0;
+   next.forEach(x=>{if(x.type==='image-frame')nativeResetPhoto(x,oldPhotos[n++])});
+   doc.book.elementsByPage[page.id]=[...backgrounds,...next];
+   
+  }
+  designSpecApi.write(doc,spec,designTypeCatalog);
+ }
+ // Versioned common preview assets. They are derived from the same selectable
+ // preset catalog and apply function, never from a customer's saved document.
+ const nativePreviewVersion='standard-page-composition-v1';
+ const nativePreviewFrameMode=new URLSearchParams(location.search).get('compositionPreviewFrame')==='1';
+ const nativePreviewCache=new Map(),nativePreviewPending=new Map();
+ let nativePreviewFingerprint=null;
+ function nativeAssetVersion(){return nativePreviewFingerprint||(nativePreviewFingerprint=fetch('./calendar-versions.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('version');return r.json()}).then(v=>{const te=v.components?.TE?.fingerprint,rt=v.components?.RT?.fingerprint;return te&&rt?te+'-'+rt:null}).catch(()=>null))}
+ let nativePreviewFrame=null,nativePreviewFrameReady=null,nativePreviewQueue=Promise.resolve(),nativeBulkPreviewJob=null,nativeBulkPreviewStatus='';
+ const nativePreviewKey=(role,id)=>nativePreviewVersion+'/'+role+'/'+id;
+ function nativeStandardDocument(role){
+  const doc=window.makeProject({type:'desk',template:'school-basic',year:2027,startMonth:3,frontInsertCount:1,rearInsertCount:1,calendarRows:5,weekStart:'sunday',showAdjacentMiniCalendars:true,sizePresetId:'desk-standard'});
+  let page=doc.book.pageInstances.find(p=>p.role===role);
+  if(!page&&role==='school-symbols'){page=doc.book.pageInstances.find(p=>p.role==='front-insert-front');if(page)page.role=role}
+  if(!page)throw Error('표준 미리보기 페이지 역할을 찾을 수 없습니다.');
+  // Retain actual default calendar/master objects; isolate the surface so a
+  // preview cannot modify another page or fail on a shared Master.
+  doc.book.pageInstances=[page];
+  doc.book.sheets=(doc.book.sheets||[]).filter(s=>s.surfaces?.some(p=>p.id===page.id)).map(s=>({...s,surfaces:[page]}));
+  doc.book.elementsByPage={[page.id]:(doc.book.elementsByPage[page.id]||[]).filter(x=>!nativeBackground(x))};
+  doc.template.masterElements={[page.masterId]:(doc.template.masterElements?.[page.masterId]||[]).filter(x=>!nativeBackground(x))};
+  delete doc.template.savedPagePreviews;delete doc.template.thumbnail;
+  return {doc,page};
+ }
+ function nativeBuildStandardPreset(role,id){
+  const {doc,page}=nativeStandardDocument(role),group={role,pages:[page],shared:false},preset=nativePresets(group).find(p=>p.id===id);
+  if(!preset)throw Error('현재 선택할 수 없는 페이지 양식입니다.');
+  nativeApplyToClone(doc,group,preset);
+  // New slots remain empty in the editable template. In the standard preview
+  // only, the neutral sample photo makes each frame's size and position clear.
+  const items=doc.book.elementsByPage[page.id]||[];
+  for(const item of items){if(item.type==='image-frame'&&item.image&&!item.image.src){item.image={...item.image,src:AI_MONTH_BACK_SAMPLE_PHOTOS[0],sampleFallback:true};delete item.printSource}}
+  return {doc,page,preset};
+ }
+ async function nativePreviewCapture(doc,index){
+  const previousPreview=preview;
+  try{
+   preview=true;
+   // This runs only in the isolated renderer. The editing window's project,
+   // selected page, undo history, and dirty state are never swapped.
+   for(const id of ['entryScreen','designerHome','setup','userSetup','templateLibraryModal'])document.getElementById(id)?.classList.add('hidden');
+   const source=document.getElementById('page');
+   for(let el=source;el&&el!==document.body;el=el.parentElement)if(getComputedStyle(el).display==='none')el.style.display='block';
+   document.body.classList.add('preview-only');
+   return await window.ACDLRepresentativePreview.capturePage(doc,index);
+  }finally{preview=previousPreview;document.body.classList.remove('preview-only')}
+ }
+ if(nativePreviewFrameMode){
+  window.ACDLStandardCompositionPreview=Object.freeze({
+   async render(role,id){const {doc}=nativeBuildStandardPreset(role,id);return nativePreviewCapture(doc,0)},
+   async current(doc,pageId){const i=doc.book.pageInstances.findIndex(p=>p.id===pageId);if(i<0)throw Error('현재 페이지를 찾을 수 없습니다.');return nativePreviewCapture(doc,i)}
+  });
+ }
+ function nativeGetPreviewFrame(){
+  if(nativePreviewFrameReady)return nativePreviewFrameReady;
+  nativePreviewFrameReady=new Promise((resolve,reject)=>{
+   const frame=document.createElement('iframe');nativePreviewFrame=frame;
+   frame.title='페이지 양식 미리보기 전용 렌더러';frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;
+   frame.style.cssText='position:fixed;left:0;top:0;width:1280px;height:900px;border:0;pointer-events:none;opacity:0;z-index:-1';
+   const url=new URL(location.href);url.searchParams.set('compositionPreviewFrame','1');url.hash='';
+   const timer=setTimeout(()=>finish(Error('미리보기 렌더러 응답 시간 초과')),30000);
+   function finish(error){clearTimeout(timer);if(error){frame.remove();nativePreviewFrame=null;nativePreviewFrameReady=null;reject(error)}else resolve(frame.contentWindow.ACDLStandardCompositionPreview)}
+   frame.onload=()=>{try{if(!frame.contentWindow.ACDLStandardCompositionPreview)throw Error('미리보기 렌더러 초기화 실패');finish()}catch(error){finish(error)}};
+   frame.onerror=()=>finish(Error('미리보기 렌더러를 열 수 없습니다.'));
+   frame.src=url.href;document.body.append(frame);
+  });
+  return nativePreviewFrameReady;
+ }
+ function nativeQueuePreview(task){
+  const result=nativePreviewQueue.then(async()=>{
+   let timer;
+   try{return await Promise.race([task(),new Promise((_,reject)=>{timer=setTimeout(()=>{nativePreviewFrame?.remove();nativePreviewFrame=null;nativePreviewFrameReady=null;reject(Error('페이지 이미지 생성 시간 초과'))},45000)})])}
+   finally{clearTimeout(timer)}
+  });nativePreviewQueue=result.catch(()=>{});return result
+ }
+ function nativeAssetRequest(key,version){return new URL('/__te_composition_preview__/'+encodeURIComponent(version+'/'+key),location.origin).href}
+ async function nativeReadAsset(key){
+  if(nativePreviewCache.has(key))return nativePreviewCache.get(key);
+  try{const version=await nativeAssetVersion();if(!version)return null;const cache=await caches.open(nativePreviewVersion),response=await cache.match(nativeAssetRequest(key,version));if(response){const data=await response.text();if(data.startsWith('data:image/')){nativePreviewCache.set(key,data);return data}}}catch(_){}
+  return null;
+ }
+ async function nativeWriteAsset(key,data){
+  if(typeof data!=='string'||!data.startsWith('data:image/'))throw Error('미리보기 이미지가 생성되지 않았습니다.');
+  nativePreviewCache.set(key,data);
+  try{const version=await nativeAssetVersion();if(!version)return data;const cache=await caches.open(nativePreviewVersion);await cache.put(nativeAssetRequest(key,version),new Response(data,{headers:{'Content-Type':'text/plain'}}))}catch(_){}
+  return data;
+ }
+ function nativePresetAsset(role,preset){
+  const key=nativePreviewKey(role,preset.id);
+  if(nativePreviewPending.has(key))return nativePreviewPending.get(key);
+  const task=nativeQueuePreview(async()=>{const existing=await nativeReadAsset(key);if(existing)return existing;const renderer=await nativeGetPreviewFrame();return nativeWriteAsset(key,await renderer.render(role,preset.id))});
+  nativePreviewPending.set(key,task);task.then(()=>nativePreviewPending.delete(key),()=>nativePreviewPending.delete(key));return task;
+ }
+ function nativeShowImage(host,data,caption,alt){
+  const img=document.createElement('img');img.alt=alt;img.style.cssText='width:100%;height:auto;display:block;object-fit:contain';
+  host.replaceChildren(img);if(caption){const info=document.createElement('small');info.textContent=caption;host.append(info)}
+  img.onerror=()=>{if(host.isConnected)host.textContent='미리보기 이미지를 열 수 없습니다.'};
+  if(window.ACDLTemplateRemotePersistence?.bindDeferredImage)window.ACDLTemplateRemotePersistence.bindDeferredImage(img,data);else img.src=data;
+ }
+ function nativePreview(host,page,doc,token){
+  const active=()=>nativeRenderToken===token&&host.isConnected;
+  const entry=doc.template.savedPagePreviews?.pages?.find(x=>x.pageId===page?.id),perf=window.ACDLTemplateSavePerformance;
+  host.textContent='현재 페이지 미리보기 확인 중…';
+  const renderCurrent=()=>nativeQueuePreview(async()=>{if(!active())return null;const renderer=await nativeGetPreviewFrame();return renderer.current(structuredClone({...doc,template:{...doc.template,savedPagePreviews:undefined,thumbnail:undefined},book:{...doc.book,elementsByPage:{[page.id]:doc.book.elementsByPage[page.id]||[]}}}),page.id)});
+  Promise.resolve().then(async()=>{
+   if(entry?.dataUrl){nativeShowImage(host,entry.dataUrl,'마지막 저장 시점','저장된 현재 페이지 미리보기');
+    const hashes=perf&&await perf.fingerprints(doc);if(!active())return;
+    if(hashes&&perf.reusable(entry,hashes)){nativeShowImage(host,entry.dataUrl,'현재 저장된 페이지','현재 페이지 미리보기');return}
+   }
+   if(!active())return;
+   const data=await renderCurrent();if(data&&active())nativeShowImage(host,data,'현재 편집 내용 · 미저장 변경 포함','현재 페이지 미리보기');
+  }).catch(error=>{if(!active())return;console.warn('Current composition preview failed',error);if(entry?.dataUrl)nativeShowImage(host,entry.dataUrl,'마지막 저장 시점 · 최신 미리보기 생성 실패','저장된 현재 페이지 미리보기');else host.textContent='현재 페이지 미리보기를 생성하지 못했습니다.'});
+ }
+ function nativeSelectedPreview(host,group,preset,token){
+  if(!preset){host.textContent='현재 구성 유지';return}
+  host.textContent='표준 양식 미리보기 준비 중…';
+  const active=()=>nativeRenderToken===token&&host.isConnected;
+  nativePresetAsset(group.role,preset).then(data=>{if(active())nativeShowImage(host,data,'표준 샘플 · 배경 및 개체 스타일은 별도 설정','선택 양식 '+preset.label)}).catch(error=>{
+   if(!active())return;console.warn('Standard composition preview failed',group.role,preset.id,error);
+   host.textContent='양식 미리보기 생성 실패 · ';
+   const retry=document.createElement('button');retry.type='button';retry.textContent='다시 시도';retry.onclick=()=>nativeSelectedPreview(host,group,preset,token);host.append(retry);
+  });
+ }
+ async function nativePrepareAll(groups){
+  if(nativeBulkPreviewJob)return nativeBulkPreviewJob;
+  const unique=new Map();
+  // Include roles with no pages in the active document (optional inserts),
+  // so the common assets can be prepared before any template uses them.
+  const roles=['cover-front','cover-back','monthly-front','monthly-back','back-cover-front','back-cover-back','school-symbols','front-insert-front','front-insert-back','rear-insert-front','rear-insert-back'];
+  for(const role of roles){const group=groups.find(g=>g.role===role&&!g.shared)||{role,pages:[{role}],shared:false};for(const preset of nativePresets(group))unique.set(nativePreviewKey(role,preset.id),{role,preset})}
+  let ready=0,failed=0;
+  const update=()=>{nativeBulkPreviewStatus=ready+' / '+unique.size+'개 준비 · 실패 '+failed+'개';const status=$('nativePreviewProgress'),button=$('nativePrepareAllPreviews');if(status)status.textContent=nativeBulkPreviewStatus;if(button)button.disabled=Boolean(nativeBulkPreviewJob)};
+  nativeBulkPreviewJob=(async()=>{for(const {role,preset} of unique.values()){try{await nativePresetAsset(role,preset);ready++}catch(error){failed++;console.warn('Composition preview unavailable',role,preset.id,error)}update()}})();
+  update();try{await nativeBulkPreviewJob}finally{nativeBulkPreviewJob=null;update()}
+ }
+ function renderNativePageSettings(){
+  const summary=$('pageSettingsRoleSummary');if(!summary)return;
+  // No readPageSettings normalization or old composition materialization on open.
+  pageSettings.querySelectorAll(':scope > [data-role-composition],#pageSettingsRoleCompositionMount,#pageSettingsMonthBackMount,#pageSettingsDividerMount,.page-settings-actions').forEach(el=>{el.hidden=true;el.style.display='none'});
+  window.ACDLPageStructurePolicy?.populate?.(project);
+  const key=project.template?.id||project.template?.remoteId||project.id||project;if(nativeProjectKey!==key){nativeProjectKey=key;nativeSelection='';nativeType=null}const groups=nativePages();if(!groups.some(g=>g.key===nativeSelection)){nativeSelection=groups[0]?.key||'';nativeType=null}
+  const group=groups.find(g=>g.key===nativeSelection);
+  summary.replaceChildren();
+  for(const g of groups){const button=document.createElement('button');button.type='button';button.className='native-page-selector';button.setAttribute('aria-pressed',String(g.key===nativeSelection));button.innerHTML='<strong>'+v21Escape(g.label)+'</strong><b>'+g.pages.length+'면</b>';button.onclick=()=>{nativeSelection=g.key;nativeType=null;renderNativePageSettings()};summary.append(button)}
+  if(!nativeHost||!nativeHost.isConnected){nativeHost=document.createElement('section');nativeHost.className='settings-card native-page-settings';summary.closest('.settings-card').after(nativeHost)}
+  if(!group){nativeHost.hidden=true;return}nativeHost.hidden=false;
+  const presets=nativePresets(group),same=group.pages.every(p=>nativeAppliedPreset(p)===nativeAppliedPreset(group.pages[0])),recorded=same?nativeAppliedPreset(group.pages[0]):'',chosen=presets.find(p=>p.id===nativeType);
+  const labels=nativeComponentLabels(chosen,group),counts=new Map();labels.forEach(l=>counts.set(l,(counts.get(l)||0)+1));
+  const priorPreset=presets.find(p=>p.id===recorded);
+  nativeHost.innerHTML='<div class="settings-section-head"><div><h4>'+v21Escape(group.label)+' 구성</h4><p class="resource-description">현재 구성: '+v21Escape(priorPreset?'양식 적용 기록 · '+priorPreset.label:'현재 구성 / 사용자 정의')+'</p></div><span>'+group.pages.length+'면</span></div><label>페이지 구성 양식<select id="nativePagePreset"><option value="">현재 구성 / 사용자 정의 (변경하지 않음)</option>'+presets.map(p=>'<option value="'+v21Escape(p.id)+'" '+(p.id===nativeType?'selected':'')+'>'+v21Escape(p.label)+'</option>').join('')+'</select></label><h5>포함 개체'+(chosen?' · 양식 기준':' · 대표 페이지 실제 개체')+'</h5><div class="native-object-list">'+(counts.size?[...counts].map(([name,count])=>'<span>'+v21Escape(name)+' '+count+'개</span>').join(''):'<span>포함 개체 없음</span>')+'</div><div class="native-preview-grid"><div><strong>현재 페이지</strong><div class="native-page-preview" data-current-preview></div></div><div><strong>선택 양식</strong><div class="native-page-preview" data-preset-preview></div></div></div><div class="resource-actions"><button type="button" id="nativePrepareAllPreviews">전체 양식 미리보기 준비</button><span id="nativePreviewProgress" role="status"></span></div><p class="resource-description">'+(group.shared?'공유 면은 기존 물리 구조를 유지합니다.':'양식 변경 시 선택한 '+group.pages.length+'면의 구성 개체를 교체합니다. 배경은 유지됩니다. 개체 스타일은 편집 화면에서 설정합니다.')+'</p><div class="resource-actions"><button type="button" class="save" id="nativeApplyPagePreset" '+(!chosen?'disabled':'')+'>구성 적용</button></div><p class="resource-description">적용한 변경은 템플릿 저장을 눌러 저장합니다.</p>';
+  const token=++nativeRenderToken;
+  const representative=group.pages.find(p=>project.template.savedPagePreviews?.pages?.some(e=>e.pageId===p.id))||group.pages[0];
+  nativeSelectedPreview(nativeHost.querySelector('[data-preset-preview]'),group,chosen,token);
+  nativePreview(nativeHost.querySelector('[data-current-preview]'),representative,project,token);
+  $('nativePrepareAllPreviews').disabled=Boolean(nativeBulkPreviewJob);$('nativePreviewProgress').textContent=nativeBulkPreviewStatus;$('nativePrepareAllPreviews').onclick=()=>void nativePrepareAll(groups);
+  $('nativePagePreset').onchange=e=>{nativeType=e.target.value||null;renderNativePageSettings()};
+  $('nativeApplyPagePreset').onclick=()=>{
+   if(!chosen||!confirm(group.label+' '+group.pages.length+'면의 구성 개체를 교체할까요? 배경은 유지됩니다.'))return;
+   try{const doc=structuredClone(project);nativeApplyToClone(doc,group,chosen);snapshot();Object.assign(project,doc);selectedElementId=null;selectedElementScope=null;resetInspectorEditState();markDirty();render();populateResourceBasicForm();nativeType=null;renderNativePageSettings();showEditorToast('페이지 구성 적용 완료 · 템플릿 저장을 눌러 저장하세요.')}catch(error){console.error('Page composition apply failed',error);showEditorToast(error.message||'페이지 구성을 적용하지 못했습니다.')}
+  };
+ }
+ const nativeStyle=document.createElement('style');nativeStyle.textContent='#pageSettingsRoleSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#pageSettingsRoleSummary .native-page-selector{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px;border:1px solid #dfe3e8;border-radius:8px;background:#fff;color:#17243a;cursor:pointer;min-width:0}#pageSettingsRoleSummary .native-page-selector b{font-size:20px}#pageSettingsRoleSummary .native-page-selector[aria-pressed="true"]{background:#eaf2ff;border-color:#3b74bf;color:#245da3}.native-page-settings .native-object-list{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.native-page-settings .native-object-list span{border:1px solid #dfe3e8;border-radius:5px;padding:4px 8px}.native-preview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.native-page-preview{min-height:110px;display:grid;place-items:center;border:1px solid #dfe3e8;border-radius:6px;background:#f4f6f9;color:#596777;font-size:12px;padding:8px;text-align:center}@media(max-width:700px){#pageSettingsRoleSummary{grid-template-columns:repeat(2,minmax(0,1fr))}.native-preview-grid{grid-template-columns:1fr}}';document.head.append(nativeStyle);
+ renderPageSettings=function(){if(!project)return;if(project.productType?.category==='desk'&&appMode==='designer')renderNativePageSettings();else{if(nativeHost)nativeHost.hidden=true;pageSettings.querySelectorAll(':scope > [data-role-composition],#pageSettingsRoleCompositionMount,#pageSettingsMonthBackMount,#pageSettingsDividerMount,.page-settings-actions').forEach(el=>{el.hidden=false;el.style.display=''});legacyPageSettingsRender()}};
  window.ACDLPageSettings=Object.freeze({render:renderPageSettings,save:savePageSettings,defaults:MONTH_BACK_DEFAULTS});
  function installDeskStyleEditor(){
   const oldCards=[...designTypes.querySelectorAll(':scope>.settings-card')],legacyIntro=oldCards[0],pageTypeCard=oldCards.find(card=>card.querySelector('h4')?.textContent.startsWith('2.')),previewCard=oldCards.find(card=>card.querySelector('h4')?.textContent.startsWith('5.'));oldCards.forEach(card=>{const title=card.querySelector('h4')?.textContent||'';if(/^1\.|^3\.|^4\./.test(title))card.classList.add('legacy-design-settings')});
