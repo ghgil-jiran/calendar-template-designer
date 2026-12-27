@@ -318,54 +318,59 @@
       const i=m.index,left=[...text.slice(0,i)].reverse().map(script).find(Boolean),right=[...text.slice(i+1)].map(script).find(Boolean);
       if(left&&right&&left!==right)language.push({at:i,skip:1});
     }
-    const parenthetical=[];
-    const stack=[];
+    const groups=[],stack=[];
     for(let i=0;i<text.length;i++){
       const c=text[i];
       if(c==='('||c==='（')stack.push({i,c});
       if(c===')'||c==='）'){
         const open=stack.pop();
         if(!open||(open.c==='(')!==(c===')')){stack.length=0;continue;}
-        if(!stack.length&&open.i>0&&text.slice(0,open.i).trim()&&!/[·(（]\s*$/u.test(text.slice(0,open.i)))
-          parenthetical.push({at:open.i,skip:0});
+        if(!stack.length)groups.push({start:open.i,end:i+1});
       }
     }
+    // Parentheses are atomic inline groups, never mandatory new lines.
+    // The optional bilingual break is evaluated against the natural layout.
+    const breaks=language.filter(b=>!groups.some(g=>b.at>=g.start&&b.at<g.end));
     const plans=[];
-    const add=(quality,breaks)=>{
-      if(!breaks.length)return;
-      const ordered=[...breaks].sort((a,b)=>a.at-b.at);
-      if(!plans.some(p=>JSON.stringify(p.breaks)===JSON.stringify(ordered)))plans.push({quality,breaks:ordered});
-    };
-    add(3,[...language,...parenthetical]);
-    add(2,language);
-    add(1,parenthetical);
+    if(groups.length)plans.push({quality:1,groups,breaks:[]});
+    if(breaks.length)plans.push({quality:2,groups,breaks});
     return plans;
   }
-  // WBR is the ordinary fallback. Explicit semantic breaks hide only the
-  // bilingual separator at a selected line boundary; textContent stays exact.
+  // An atomic inline group can move to the next line when necessary but
+  // never forces a break in advance. Only selected language separators are
+  // hidden; the complete original label remains in textContent.
   function prepareDeskLabelBreaks(label,plan=null){
     const doc=label.ownerDocument;
     if(!doc?.createElement||!doc?.createTextNode||!label.replaceChildren)return;
     const text=label.textContent||'';
-    const key=JSON.stringify(plan?.breaks||[]);
+    const key=JSON.stringify([plan?.groups||[],plan?.breaks||[]]);
     if(label.dataset?.deskBreakLayout===key)return;
     if(!label.dataset?.deskBreakLayout&&label.children?.length)return;
-    if(plan){
-      const nodes=[];let cursor=0;
-      for(const {at,skip} of plan.breaks){
-        nodes.push(doc.createTextNode(text.slice(cursor,at)));
-        if(skip){
-          const hidden=doc.createElement('span');hidden.style.display='none';
-          hidden.textContent=text.slice(at,at+skip);nodes.push(hidden);
-        }
-        nodes.push(doc.createElement('br'));cursor=at+skip;
-      }
-      nodes.push(doc.createTextNode(text.slice(cursor)));label.replaceChildren(...nodes);
-    }else{
+    const nodes=[];
+    const append=textPart=>{
       const parts=/\p{Script=Hangul}/u.test(text)&&/[\p{Script=Cyrillic}\p{Script=Latin}]/u.test(text)
-        ?text.split(/(?<=·)(?=[\p{Script=Cyrillic}\p{Script=Latin}\p{Script=Hangul}])/u):[text];
-      label.replaceChildren(...parts.flatMap((part,i)=>i?[doc.createElement('wbr'),doc.createTextNode(part)]:[doc.createTextNode(part)]));
+        ?textPart.split(/(?<=·)(?=[\p{Script=Cyrillic}\p{Script=Latin}\p{Script=Hangul}])/u):[textPart];
+      nodes.push(...parts.flatMap((part,i)=>i?[doc.createElement('wbr'),doc.createTextNode(part)]:[doc.createTextNode(part)]));
+    };
+    const tokens=[...(plan?.groups||[]).map(g=>({...g,group:true})),...(plan?.breaks||[]).map(b=>({start:b.at,end:b.at+b.skip}))].sort((a,b)=>a.start-b.start);
+    let cursor=0;
+    for(const token of tokens){
+      append(text.slice(cursor,token.start));
+      if(token.group){
+        const span=doc.createElement('span');
+        // Inline-block makes the group unbreakable, without changing the
+        // outer label font, width or line-height.
+        Object.assign(span.style,{display:'inline-block',whiteSpace:'nowrap',verticalAlign:'baseline',position:'static',width:'auto',height:'auto',maxWidth:'none',padding:'0',margin:'0',font:'inherit',lineHeight:'inherit',overflow:'visible'});
+        span.textContent=text.slice(token.start,token.end);
+        if(token.start>0)nodes.push(doc.createElement('wbr'));
+        nodes.push(span);
+      }else{
+        const hidden=doc.createElement('span');hidden.style.display='none';
+        hidden.textContent=text.slice(token.start,token.end);nodes.push(hidden,doc.createElement('br'));
+      }
+      cursor=token.end;
     }
+    append(text.slice(cursor));label.replaceChildren(...nodes);
     if(label.dataset)label.dataset.deskBreakLayout=key;
   }
   function deskWrapStyle(emergency=false){
@@ -429,24 +434,35 @@
     // Try complete word/eojeol layouts at every allowed size before allowing
     // emergency character breaks, even if the latter could use larger type.
     const fits=[];
+    const plans=label.dataset&&label.ownerDocument?.createElement&&label.ownerDocument?.createTextNode&&label.replaceChildren?deskSemanticLabelPlans(label.textContent):[];
     for(const emergency of [false,true]){
       Object.assign(label.style,deskWrapStyle(emergency));
       for(const size of candidates){
         const lineHeight=Math.ceil(size*1.14);
         if(2*lineHeight+4>maxHeight)continue;
         label.style.fontSize=size+'px';label.style.lineHeight=lineHeight+'px';
-        const lines=Math.max(1,Math.ceil((label.scrollHeight-.5)/lineHeight));
-        const required=Math.max(height,lines*lineHeight+4);
-        if(lines>=2&&lines<=maxLines&&deskLabelFitsWidth(label)&&required<=maxHeight){
-          fits.push({size,lineHeight,lines,required,emergency});
-          if(lines===2&&!preferCompact)break;
+        let naturalLines;
+        for(const breakPlan of [null,...(emergency?[]:plans)]){
+          prepareDeskLabelBreaks(label,breakPlan);
+          for(const wbr of label.querySelectorAll?.('wbr')||[])wbr.style.display='';
+          const lines=Math.max(1,Math.ceil((label.scrollHeight-.5)/lineHeight));
+          const widthFits=deskLabelFitsWidth(label);
+          if(!breakPlan?.breaks.length)naturalLines=widthFits?lines:undefined;
+          if(breakPlan?.breaks.length&&(!Number.isFinite(naturalLines)||lines>naturalLines))continue;
+          const required=Math.max(height,lines*lineHeight+4);
+          if(lines>=2&&lines<=maxLines&&widthFits&&required<=maxHeight)fits.push({size,lineHeight,lines,required,emergency,breakPlan});
         }
+        if(!plans.length&&fits.some(f=>f.lines===2)&&!preferCompact)break;
       }
       if(fits.length)break;
     }
-    fits.sort((a,b)=>(preferCompact?a.required-b.required:0)||a.lines-b.lines||b.size-a.size);
-    const fit=fits[0];
+    const intact=fits.filter(f=>f.breakPlan?.groups?.length);
+    const available=intact.length?intact:fits;
+    available.sort((a,b)=>(preferCompact?a.required-b.required:0)||a.lines-b.lines||b.size-a.size||(b.breakPlan?.quality||0)-(a.breakPlan?.quality||0));
+    const fit=available[0];
     if(fit){
+      prepareDeskLabelBreaks(label,fit.breakPlan);
+      for(const wbr of label.querySelectorAll?.('wbr')||[])wbr.style.display='';
       const bottom=parseFloat(bar.style.top)+height;
       bar.style.height=fit.required+'px';bar.style.top=(bottom-fit.required)+'px';
       bar.dataset.deskLabelLines=String(fit.lines);
@@ -455,6 +471,7 @@
       Object.assign(label.style,deskWrapStyle(fit.emergency),{fontSize:fit.size+'px',lineHeight:fit.lineHeight+'px',overflow:'hidden'});
       return true;
     }
+    prepareDeskLabelBreaks(label);
     label.style.cssText=original;
     return false;
   }
@@ -573,16 +590,22 @@
           fits.push({size,lineHeight,lines,required:measured.content+(compact?2:4),complete:true,compact,shown:1,emergency});
       }
     }
-    // A short label fitting at its configured size keeps the existing layout.
-    // Measure semantic alternatives in the same font/height envelope, never
-    // force a split or truncate just to obtain a more attractive line break.
+    // Prefer intact parenthetical groups, but never add a line solely to
+    // separate languages. Compare at identical font size and spacing.
     if(!emergency&&label.dataset&&label.ownerDocument?.createElement&&label.ownerDocument?.createTextNode&&label.replaceChildren&&!fits.some(f=>f.lines===1&&f.size>=base-1e-8)){
-      for(const breakPlan of deskSemanticLabelPlans(label.textContent)){
-        if(breakPlan.breaks.length+1>options.lineLimit)continue;
-        for(const size of sizes)for(const compact of [false,true]){
-          const lineHeight=Math.ceil(size*(compact?1.05:1.14)*10)/10;
+      const plans=deskSemanticLabelPlans(label.textContent);
+      for(const size of sizes)for(const compact of [false,true]){
+        const lineHeight=Math.ceil(size*(compact?1.05:1.14)*10)/10;
+        const ordinary=fits.find(f=>f.size===size&&f.compact===compact&&f.complete);
+        let naturalLines=ordinary?.lines;
+        for(const breakPlan of plans){
+          if(breakPlan.breaks.length+1>options.lineLimit)continue;
           deskApplyLabelFit(label,{size,lineHeight,lines:2,breakPlan});
           const measured=deskLabelGeometry(bar,label,lineHeight),lines=measured.lines;
+          if(!breakPlan.breaks.length)naturalLines=measured.widthFits?lines:undefined;
+          // Never force a language break if that adds lines. If an atomic
+          // group itself exceeds the available width, use the old fallback.
+          if(breakPlan.breaks.length&&(!Number.isFinite(naturalLines)||lines>naturalLines))continue;
           if(lines>=2&&lines<=options.lineLimit&&measured.widthFits)
             fits.push({size,lineHeight,lines,required:measured.content+(compact?2:4),complete:true,compact,shown:1,breakPlan});
         }
@@ -614,7 +637,7 @@
     const fontSizes=full.map(f=>f.size),min=fontSizes.length?Math.min(...fontSizes):0,max=fontSizes.length?Math.max(...fontSizes):0;
     return [full.length,labels.reduce((sum,f)=>sum+(f.complete?0:f.shown),0),-full.filter(f=>f.emergency).length,min,
       fontSizes.reduce((sum,size)=>sum+size,0),-(max-min),-labels.reduce((sum,f)=>sum+f.lines,0),
-      -labels.filter(f=>f.compact).length,-fits.reduce((sum,f)=>sum+f.required,0)];
+      labels.reduce((sum,f)=>sum+(f.breakPlan?.quality||0),0),-labels.filter(f=>f.compact).length,-fits.reduce((sum,f)=>sum+f.required,0)];
   }
   function deskCompareScore(a,b){
     for(let i=0;i<a.length;i++)if(Math.abs(a[i]-b[i])>1e-7)return a[i]-b[i];
@@ -639,15 +662,15 @@
     let fullLists=group.map(bar=>lists.get(bar).filter(f=>f.complete));
     const pack=fits=>packDeskAdaptiveBars(group,top,bottom,gap,new Map(group.map((bar,i)=>[bar,fits[i].required])),bounds);
     const allFull=fullLists.every(list=>list.length)&&pack(fullLists.map(minimum));
-    // Prefer natural semantic lines only if every event can remain complete
-    // and non-emergency, and the full connected component still packs.
+    // Protect parentheses if a complete solution exists for the group.
+    // One-line fits are already intact. Do not require a language break;
+    // the ordinary font/line objectives rank those optional alternatives.
     if(allFull){
       for(let i=0;i<n;i++){
-        const qualities=[...new Set(fullLists[i].map(f=>f.breakPlan?.quality||0))].filter(q=>q>0).sort((a,b)=>b-a);
-        for(const quality of qualities){
-          const trial=fullLists.map((list,j)=>j===i?list.filter(f=>f.breakPlan?.quality===quality):list.filter(f=>!f.emergency));
-          if(trial.every(list=>list.length)&&pack(trial.map(minimum))){fullLists=trial;break;}
-        }
+        if(!fullLists[i].some(f=>f.breakPlan?.groups?.length))continue;
+        const intact=f=>f.lines===1||!!f.breakPlan?.groups?.length;
+        const trial=fullLists.map((list,j)=>j===i?list.filter(intact):list.filter(f=>!f.emergency));
+        if(trial.every(list=>list.length)&&pack(trial.map(minimum)))fullLists=trial;
       }
     }
     let eligible=allFull?fullLists:group.map(bar=>lists.get(bar));
@@ -675,13 +698,14 @@
     // Suffix upper bound on complete labels; never prune a possible better
     // coverage solution. Minimum feasible future heights prune geometric dead ends.
     const remainingFull=new Array(n+1).fill(0);
-    const suffix=Array.from({length:n+1},()=>({sum:0,min:Infinity,lines:0,compact:0,height:0,emergency:0}));
+    const suffix=Array.from({length:n+1},()=>({sum:0,min:Infinity,lines:0,quality:0,compact:0,height:0,emergency:0}));
     for(let i=n-1;i>=0;i--){
       const list=choices[i],after=suffix[i+1],label=list.some(f=>!f.blank),largest=Math.max(...list.map(f=>f.size||0));
       remainingFull[i]=remainingFull[i+1]+Number(list.some(f=>f.complete&&!f.blank));
       suffix[i]={sum:after.sum+largest,min:label?Math.min(after.min,largest):after.min,
         emergency:after.emergency+Math.min(...list.map(f=>Number(!!f.emergency))),
         lines:after.lines+Math.min(...list.map(f=>f.lines)),
+        quality:after.quality+Math.max(...list.map(f=>f.breakPlan?.quality||0)),
         compact:after.compact+Math.min(...list.map(f=>Number(!!f.compact))),
         height:after.height+Math.min(...list.map(f=>f.required))};
     }
@@ -702,7 +726,7 @@
       if(allFull&&i<n){
         const now=deskFitScore(selected),rest=suffix[i],floor=Math.min(complete?now[3]:Infinity,rest.min);
         const upper=[complete+remainingFull[i],0,now[2]-rest.emergency,Number.isFinite(floor)?floor:0,now[4]+rest.sum,
-          now[5],now[6]-rest.lines,now[7]-rest.compact,now[8]-rest.height];
+          now[5],now[6]-rest.lines,now[7]+rest.quality,now[8]-rest.compact,now[9]-rest.height];
         if(deskCompareScore(upper,bestScore)<=0)return;
       }
       if(i===n){const score=deskFitScore(selected);if(deskCompareScore(score,bestScore)>0){bestScore=score;best=selected.slice();}return;}
@@ -908,9 +932,6 @@
         if(!label?.getBoundingClientRect||!bar.getBoundingClientRect)return false;
         const font=parseFloat(label.style.fontSize)||configured||parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize);
         const lineHeight=parseFloat(bar.ownerDocument.defaultView.getComputedStyle(label).lineHeight)||font*1.14;
-        // For legacy automatic layouts, a long structured label that needed
-        // shrinkage can also try semantic wrapping at the configured size.
-        if(font<(configured||parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize))-1e-8&&deskSemanticLabelPlans(label.textContent).length)return true;
         const measured=deskLabelGeometry(bar,label,lineHeight);
         return measured.lines!==1||measured.placedContent>(parseFloat(bar.style.height)||bar.offsetHeight)+.01;
       });
