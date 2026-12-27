@@ -308,17 +308,65 @@
     return {lines,content,placedContent,widthFits:deskLabelFitsWidth(label)};
   }
 
-  // A bilingual middle-dot separator is an intentional break opportunity.
-  // WBR changes only layout; textContent (including the exact separator) stays
-  // intact for editing, tooltips, PDF extraction and subsequent refits.
-  function prepareDeskLabelBreaks(label){
+  // Presentation-only break plans. Offsets use the original UTF-16 string;
+  // no schedule data, punctuation, or dates are rewritten.
+  function deskSemanticLabelPlans(value){
+    const text=String(value??'');
+    const script=c=>/\p{Script=Hangul}/u.test(c)?'ko':/\p{Script=Cyrillic}/u.test(c)?'cy':/\p{Script=Latin}/u.test(c)?'la':'';
+    const language=[];
+    for(const m of text.matchAll(/·/gu)){
+      const i=m.index,left=[...text.slice(0,i)].reverse().map(script).find(Boolean),right=[...text.slice(i+1)].map(script).find(Boolean);
+      if(left&&right&&left!==right)language.push({at:i,skip:1});
+    }
+    const parenthetical=[];
+    const stack=[];
+    for(let i=0;i<text.length;i++){
+      const c=text[i];
+      if(c==='('||c==='（')stack.push({i,c});
+      if(c===')'||c==='）'){
+        const open=stack.pop();
+        if(!open||(open.c==='(')!==(c===')')){stack.length=0;continue;}
+        if(!stack.length&&open.i>0&&text.slice(0,open.i).trim()&&!/[·(（]\s*$/u.test(text.slice(0,open.i)))
+          parenthetical.push({at:open.i,skip:0});
+      }
+    }
+    const plans=[];
+    const add=(quality,breaks)=>{
+      if(!breaks.length)return;
+      const ordered=[...breaks].sort((a,b)=>a.at-b.at);
+      if(!plans.some(p=>JSON.stringify(p.breaks)===JSON.stringify(ordered)))plans.push({quality,breaks:ordered});
+    };
+    add(3,[...language,...parenthetical]);
+    add(2,language);
+    add(1,parenthetical);
+    return plans;
+  }
+  // WBR is the ordinary fallback. Explicit semantic breaks hide only the
+  // bilingual separator at a selected line boundary; textContent stays exact.
+  function prepareDeskLabelBreaks(label,plan=null){
     const doc=label.ownerDocument;
-    if(!doc?.createElement||!doc?.createTextNode||!label.replaceChildren||label.children?.length)return;
+    if(!doc?.createElement||!doc?.createTextNode||!label.replaceChildren)return;
     const text=label.textContent||'';
-    if(!/\p{Script=Hangul}/u.test(text)||!/[\p{Script=Cyrillic}\p{Script=Latin}]/u.test(text))return;
-    const parts=text.split(/(?<=·)(?=[\p{Script=Cyrillic}\p{Script=Latin}\p{Script=Hangul}])/u);
-    if(parts.length<2)return;
-    label.replaceChildren(...parts.flatMap((part,i)=>i?[doc.createElement('wbr'),doc.createTextNode(part)]:[doc.createTextNode(part)]));
+    const key=JSON.stringify(plan?.breaks||[]);
+    if(label.dataset?.deskBreakLayout===key)return;
+    if(!label.dataset?.deskBreakLayout&&label.children?.length)return;
+    if(plan){
+      const nodes=[];let cursor=0;
+      for(const {at,skip} of plan.breaks){
+        nodes.push(doc.createTextNode(text.slice(cursor,at)));
+        if(skip){
+          const hidden=doc.createElement('span');hidden.style.display='none';
+          hidden.textContent=text.slice(at,at+skip);nodes.push(hidden);
+        }
+        nodes.push(doc.createElement('br'));cursor=at+skip;
+      }
+      nodes.push(doc.createTextNode(text.slice(cursor)));label.replaceChildren(...nodes);
+    }else{
+      const parts=/\p{Script=Hangul}/u.test(text)&&/[\p{Script=Cyrillic}\p{Script=Latin}]/u.test(text)
+        ?text.split(/(?<=·)(?=[\p{Script=Cyrillic}\p{Script=Latin}\p{Script=Hangul}])/u):[text];
+      label.replaceChildren(...parts.flatMap((part,i)=>i?[doc.createElement('wbr'),doc.createTextNode(part)]:[doc.createTextNode(part)]));
+    }
+    if(label.dataset)label.dataset.deskBreakLayout=key;
   }
   function deskWrapStyle(emergency=false){
     return {whiteSpace:'normal',wordBreak:emergency?'normal':'keep-all',overflowWrap:emergency?'anywhere':'normal',hyphens:'manual'};
@@ -326,6 +374,7 @@
 
   function deskApplyLabelFit(label,fit){
     const multi=fit.lines>1;
+    prepareDeskLabelBreaks(label,multi?fit.breakPlan:null);
     Object.assign(label.style,{fontSize:fit.size+'px',lineHeight:fit.lineHeight+'px',height:'auto',maxHeight:'none',
       display:'block',alignSelf:'center',overflow:'visible',textOverflow:'clip',
       ...(multi?deskWrapStyle(fit.emergency):{whiteSpace:'nowrap',wordBreak:'normal',overflowWrap:'normal',hyphens:'manual'})});
@@ -524,6 +573,22 @@
           fits.push({size,lineHeight,lines,required:measured.content+(compact?2:4),complete:true,compact,shown:1,emergency});
       }
     }
+    // A short label fitting at its configured size keeps the existing layout.
+    // Measure semantic alternatives in the same font/height envelope, never
+    // force a split or truncate just to obtain a more attractive line break.
+    if(!emergency&&label.dataset&&label.ownerDocument?.createElement&&label.ownerDocument?.createTextNode&&label.replaceChildren&&!fits.some(f=>f.lines===1&&f.size>=base-1e-8)){
+      for(const breakPlan of deskSemanticLabelPlans(label.textContent)){
+        if(breakPlan.breaks.length+1>options.lineLimit)continue;
+        for(const size of sizes)for(const compact of [false,true]){
+          const lineHeight=Math.ceil(size*(compact?1.05:1.14)*10)/10;
+          deskApplyLabelFit(label,{size,lineHeight,lines:2,breakPlan});
+          const measured=deskLabelGeometry(bar,label,lineHeight),lines=measured.lines;
+          if(lines>=2&&lines<=options.lineLimit&&measured.widthFits)
+            fits.push({size,lineHeight,lines,required:measured.content+(compact?2:4),complete:true,compact,shown:1,breakPlan});
+        }
+      }
+    }
+    prepareDeskLabelBreaks(label);
     // Approximate visible coverage from measured line boxes. Keep original
     // text in the DOM and let the final renderer apply the last-line ellipsis.
     const lineHeight=Math.ceil(minSize*1.05*10)/10;
@@ -539,8 +604,8 @@
   // the objectives. Keep distinct normal/compact line-height tradeoffs.
   function deskParetoCandidates(list){
     const dominates=(a,b)=>a.required<=b.required+1e-8&&Number(a.complete)>=Number(b.complete)&&
-      a.shown>=b.shown&&Number(!!a.emergency)<=Number(!!b.emergency)&&(a.size||0)>=(b.size||0)&&a.lines<=b.lines&&Number(!!a.compact)<=Number(!!b.compact)&&
-      (a.required<b.required-1e-8||Number(a.complete)>Number(b.complete)||a.shown>b.shown||
+      a.shown>=b.shown&&(a.breakPlan?.quality||0)>=(b.breakPlan?.quality||0)&&Number(!!a.emergency)<=Number(!!b.emergency)&&(a.size||0)>=(b.size||0)&&a.lines<=b.lines&&Number(!!a.compact)<=Number(!!b.compact)&&
+      (a.required<b.required-1e-8||Number(a.complete)>Number(b.complete)||a.shown>b.shown||(a.breakPlan?.quality||0)>(b.breakPlan?.quality||0)||
        Number(!!a.emergency)<Number(!!b.emergency)||(a.size||0)>(b.size||0)||a.lines<b.lines||Number(!!a.compact)<Number(!!b.compact));
     return list.filter(b=>!list.some(a=>a!==b&&dominates(a,b)));
   }
@@ -571,9 +636,20 @@
   // layout. Thus the search never loses a possible all-complete solution.
   function deskOptimizeGroup(group,lists,top,bottom,gap,bounds,onFailure){
     const n=group.length,minimum=list=>[...list].sort((a,b)=>a.required-b.required||deskCompareScore(deskFitScore([b]),deskFitScore([a])))[0];
-    const fullLists=group.map(bar=>lists.get(bar).filter(f=>f.complete));
+    let fullLists=group.map(bar=>lists.get(bar).filter(f=>f.complete));
     const pack=fits=>packDeskAdaptiveBars(group,top,bottom,gap,new Map(group.map((bar,i)=>[bar,fits[i].required])),bounds);
     const allFull=fullLists.every(list=>list.length)&&pack(fullLists.map(minimum));
+    // Prefer natural semantic lines only if every event can remain complete
+    // and non-emergency, and the full connected component still packs.
+    if(allFull){
+      for(let i=0;i<n;i++){
+        const qualities=[...new Set(fullLists[i].map(f=>f.breakPlan?.quality||0))].filter(q=>q>0).sort((a,b)=>b-a);
+        for(const quality of qualities){
+          const trial=fullLists.map((list,j)=>j===i?list.filter(f=>f.breakPlan?.quality===quality):list.filter(f=>!f.emergency));
+          if(trial.every(list=>list.length)&&pack(trial.map(minimum))){fullLists=trial;break;}
+        }
+      }
+    }
     let eligible=allFull?fullLists:group.map(bar=>lists.get(bar));
     // Maximize the weakest font exactly whenever every label can be shown.
     // Feasibility is monotone: the smallest-height candidate at a given font
@@ -832,6 +908,9 @@
         if(!label?.getBoundingClientRect||!bar.getBoundingClientRect)return false;
         const font=parseFloat(label.style.fontSize)||configured||parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize);
         const lineHeight=parseFloat(bar.ownerDocument.defaultView.getComputedStyle(label).lineHeight)||font*1.14;
+        // For legacy automatic layouts, a long structured label that needed
+        // shrinkage can also try semantic wrapping at the configured size.
+        if(font<(configured||parseFloat(bar.ownerDocument.defaultView.getComputedStyle(bar).fontSize))-1e-8&&deskSemanticLabelPlans(label.textContent).length)return true;
         const measured=deskLabelGeometry(bar,label,lineHeight);
         return measured.lines!==1||measured.placedContent>(parseFloat(bar.style.height)||bar.offsetHeight)+.01;
       });
@@ -917,7 +996,8 @@
     }
     for(const area of byDate.values())mark(area,hidden[area.date]||0);
   }
-  root.ACDLSharedSchedule = Object.freeze({ version, isVacationRange, vacationOnDate, vacationBackground, vacationColor, deskScheduleDefaults, deskScheduleMetrics, deskTextEventsForDate, fitDeskBarLabel, fitDeskMultilineLabel, finalizeDeskBarLabel, deskLabelOverflows, fitDeskSingleColumnLabels, deskAdaptiveOptions, packDeskAdaptiveBars, fitDeskAdaptiveLabels, fitDeskCalendar, physicalFontPx, fitPhysicalLanes, displayModes, displayStyle, transitionDisplayStyle, fitDisplayLanes, displaySegment, monthSchedule, resolveScheduleEvents, resolveYearScheduleEvents, renderYearScheduleMarkup, renderScheduleMarkup, fitEventList });
+  root.ACDLSharedSchedule = Object.freeze({ version, isVacationRange, vacationOnDate, vacationBackground, vacationColor, deskScheduleDefaults, deskScheduleMetrics, deskTextEventsForDate, fitDeskBarLabel, fitDeskMultilineLabel, finalizeDeskBarLabel, deskLabelOverflows, deskSemanticLabelPlans, fitDeskSingleColumnLabels, deskAdaptiveOptions, packDeskAdaptiveBars, fitDeskAdaptiveLabels, fitDeskCalendar, physicalFontPx, fitPhysicalLanes, displayModes, displayStyle, transitionDisplayStyle, fitDisplayLanes, displaySegment, monthSchedule, resolveScheduleEvents, resolveYearScheduleEvents, renderYearScheduleMarkup, renderScheduleMarkup, fitEventList });
 })(globalThis);
+
 
 
