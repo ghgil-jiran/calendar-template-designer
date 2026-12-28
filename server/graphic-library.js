@@ -210,6 +210,8 @@ export async function duplicateGraphicPackage(body){
   ...(source.pageLayout?{pageLayout:source.pageLayout}:{}),
   ...(source.pdfDocuments||source.mode==='pdf'?{pdfDocuments:source.pdfDocuments||[],referencePdfId:source.referencePdfId||null}:{}),
   ...(source.registeredGraphicIds?{registeredGraphicIds:source.registeredGraphicIds}:{}),
+  ...(source.registeredPdfPages?{registeredPdfPages:source.registeredPdfPages}:{}),
+  ...(source.representativeGraphicId?{representativeGraphicId:source.representativeGraphicId}:{}),
   createdAt:now,updatedAt:now
  });
 }
@@ -219,6 +221,8 @@ export async function updateGraphicPackage(body){const pkg=await packageForUpdat
   if(pkg.size!=='desk-standard'||pkg.status!=='active'||body.pageLayout!==layout32)fail('INVALID_GRAPHIC_PACKAGE');
   changes.pageLayout=layout32;
  }
+ if(Object.hasOwn(body,'representativeGraphicId')){const id=body.representativeGraphicId;if(!packageModel.assetIds(pkg).includes(id))fail('INVALID_GRAPHIC_PACKAGE_ASSET');const g=await getGraphic(id);changes.representativeGraphicId=id;changes.thumbnailDataUrl=g.thumbnailDataUrl||null;}
+ if(Object.hasOwn(body,'removeRegisteredGraphicId')){const id=body.removeRegisteredGraphicId;if(!(pkg.registeredGraphicIds||[]).includes(id)||Object.values(pkg.pages||{}).some(s=>s.graphicId===id))fail('INVALID_GRAPHIC_PACKAGE_ASSET');changes.registeredGraphicIds=pkg.registeredGraphicIds.filter(x=>x!==id);if(pkg.representativeGraphicId===id||!pkg.representativeGraphicId){const next=packageModel.assetIds({...pkg,...changes})[0];changes.representativeGraphicId=next||null;changes.thumbnailDataUrl=next?(await getGraphic(next)).thumbnailDataUrl||null:null;}}
  if(body.status!==undefined){if(!['active','archived'].includes(body.status))fail('INVALID_GRAPHIC_STATUS');changes.status=body.status}if(['name','tags','source','size'].some(k=>Object.hasOwn(body,k)))Object.assign(changes,packageMetadata({...pkg,...body,mode:pkg.mode}));return write({...pkg,...changes,revision:pkg.revision+1,updatedAt:new Date().toISOString()})}
 export async function saveGraphicPackagePage(body){
  const pkg=await packageForUpdate(body),page=body.page;
@@ -232,7 +236,7 @@ export async function saveGraphicPackagePage(body){
   else fail('INVALID_GRAPHIC_PACKAGE_ASSET');
   const latest=await packageForUpdate(body),now=new Date().toISOString(),slot={graphicId:graphic.id,assetKind:'image',derivedFromCoverId:null,updatedAt:now};
   const registeredGraphicIds=[...new Set([...(latest.registeredGraphicIds||[]),graphic.id])];
-  const updated=await write({...latest,registeredGraphicIds,...(!registerOnly?{pages:{...latest.pages,[page]:slot},thumbnailDataUrl:['cover','poster-1'].includes(page)||!latest.thumbnailDataUrl?graphic.thumbnailDataUrl:latest.thumbnailDataUrl}:{}),revision:latest.revision+1,updatedAt:now});
+  const updated=await write({...latest,registeredGraphicIds,...(!registerOnly?{pages:{...latest.pages,[page]:slot}}:{}),thumbnailDataUrl:!latest.thumbnailDataUrl||!latest.representativeGraphicId&&['cover','poster-1'].includes(page)?graphic.thumbnailDataUrl:latest.thumbnailDataUrl,revision:latest.revision+1,updatedAt:now});
   return {graphic,package:updated};
  }
 if(pkg.mode==='pdf'||!packageModel.pages[page]||pkg.status!=='active')fail('INVALID_GRAPHIC_PACKAGE_PAGE');

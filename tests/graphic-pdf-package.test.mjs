@@ -74,3 +74,11 @@ test('legacy image package can receive PDF without changing linked image IDs or 
  assert.equal(result.package.mode,'vector');assert.deepEqual(result.package.pages.cover,old);
  assert.deepEqual(result.package.registeredGraphicIds,[unlinked]);assert.equal(result.package.pages['month-back-01'].pdfSource.sha256,sha(b));
 });
+test('PDF register-only adds reusable pages independently and preserves original source identity',async()=>{
+ const f=fixture(),b=bytes(),m=await start(f,b);await chunk(f,m,b);await complete(f,m);
+ await f.call({operation:'pdf-preview',documentId:m.id,pageNumber:1,width:1300,height:900,dataUrl:'data:image/webp;base64,UklGRg==',thumbnailDataUrl:'thumb'});
+ const first=await f.call({operation:'pdf-assign',documentId:m.id,pageNumber:1,registerOnly:true,expectedRevision:2});
+ assert.deepEqual(first.package.pages,{});assert.deepEqual(first.package.registeredGraphicIds,[first.graphic.id]);assert.equal(first.package.thumbnailDataUrl,'thumb');assert.equal(first.graphic.pdfSource.packageId,f.id);
+ const again=await f.call({operation:'pdf-assign',documentId:m.id,pageNumber:1,registerOnly:true,expectedRevision:3});assert.equal(again.package.revision,3);assert.equal(again.package.registeredGraphicIds.length,1);
+ assert.equal((await f.call({operation:'pdf-source',documentId:m.id})).sha256,sha(b));
+});

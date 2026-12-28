@@ -90,7 +90,7 @@ test("operation status stays outside the scrollable library body",()=>{
  assert.match(css,/\.graphic-library-dialog>\.gl-work-status\{flex:0 0 auto/);
 });
 
-test('four package headings open their own screens; layout cancel and save never edit metadata',async()=>{
+test('three package headings open their own screens; no page-layout editing',async()=>{
  const c=model();
  const nodes=new Map(),make=(id='')=>({id,hidden:false,disabled:false,value:'',textContent:'',innerHTML:'',open:false,events:{},onclick:null,addEventListener(type,fn){this.events[type]=fn},focus(){},select(){},showModal(){this.open=true},close(){this.open=false},querySelector(sel){return get(sel)},querySelectorAll(){return []}});
  const get=id=>{if(!nodes.has(id))nodes.set(id,make(id));return nodes.get(id)};
@@ -106,20 +106,20 @@ test('four package headings open their own screens; layout cancel and save never
  const editor=c.ACDLGraphicLibraryPackages.mount({dialog,api:async request=>{const body=JSON.parse(request.body);requests.push(body);record={...record,revision:record.revision+1,pageLayout:body.pageLayout};return {package:record}},generator:{open(){},hasChanges:()=>false},setBusy(){},feedback:m=>feedback.push(m),getGraphics:()=>[],getPackages:()=>[record],onChanged:async()=>{},showGenerator(){},thumbnail:async()=>''});
  editor.open(record);
  assert.equal(get('#graphicPackageWorkspace').hidden,false);
- get('#graphicPackageEnable32').onclick();
- assert.equal(get('#graphicPackageLayoutDialog').open,true);assert.equal(get('#graphicPackageInfo').hidden,true);
- assert.equal((get('#graphicPackageLayoutPages').innerHTML.match(/<div>/g)||[]).length,32);
- assert.match(get('#graphicPackageLayoutNotice').textContent,/기존 배경 연결 1개/);
- get('#graphicPackageLayoutCancel').onclick();assert.equal(get('#graphicPackageLayoutDialog').open,false);assert.equal(requests.length,0);
+ assert.ok(!c.ACDLGraphicLibraryPackages.markup().includes('graphicPackageEnable32'));
+ assert.ok(!c.ACDLGraphicLibraryPackages.markup().includes('graphicPackageUsage'));
  get('#graphicPackageEditInfo').onclick();assert.equal(get('#graphicPackageInfo').hidden,false);assert.equal(get('#graphicPackageWorkspace').hidden,true);
  get('#graphicPackageInfoBack').onclick();assert.equal(get('#graphicPackageWorkspace').hidden,false);assert.equal(get('#graphicPackageInfo').hidden,true);
  get('#graphicPackageManage').onclick();assert.equal(manageOpens,1);
- get('#graphicPackageEnable32').onclick();await get('#graphicPackageLayoutApply').onclick();
- assert.deepEqual(requests,[{operation:'update-package',id:'p',expectedRevision:4,pageLayout:'desk-2027-01-32'}]);
- assert.equal(get('#graphicPackageLayoutDialog').open,false);assert.match(get('#graphicPackageStatus').textContent,/32면 구성/);
- for(const key of ['name','size','tags','mode','pages','pdfDocuments','registeredGraphicIds'])assert.deepEqual(record[key],original[key]);
+ assert.equal(requests.length,0);assert.deepEqual(record,original);
  homeButton.onclick();assert.equal(get('#graphicPackageHome').hidden,false);assert.equal(get('#graphicPackageWorkspace').hidden,true);
- editor.open(record);get('#graphicPackageEnable32').onclick();assert.equal(get('#graphicPackageLayoutApply').hidden,true);assert.match(get('#graphicPackageLayoutTitle').textContent,/확인/);
- get('#graphicPackageLayoutClose').onclick();assert.equal(requests.length,1);assert.ok(renderCalls>0);
- editor.open({...original,size:'poster-a3'});assert.equal(get('#graphicPackageEnable32').hidden,true);get('#graphicPackageEnable32').onclick();assert.equal(get('#graphicPackageLayoutDialog').open,false);
+ assert.ok(renderCalls>0);
+});
+test('independent assets are captured without requiring slots and bulk role selection survives reload',()=>{
+ const c=model(),m=c.ACDLGraphicTemplateMapping;
+ const img={...raster,name:'표지.png'},pdf={id:'pdf',name:'월력 뒷면 3월.pdf',previewAssetId:'prev',pdfSource:{documentId:'doc',pageNumber:1,packageId:'origin',fileName:'월력 뒷면 3월.pdf',sha256:'hash'},physicalSizeMm:size};
+ const saved=m.capture({id:'p',size:'desk-standard',mode:'pdf',pages:{},registeredGraphicIds:['image','pdf']},[img,pdf],size);
+ const project={settings:{startMonth:3},productType:{category:'desk',pageSize:size},template:{settings:{vectorBackgroundEnabled:true,graphicPackage:saved},masterElements:{}},book:{pageInstances:[{id:'cover',role:'cover-front'},{id:'mar',role:'monthly-back',calendarMonth:3},{id:'apr',role:'monthly-back',calendarMonth:4}],elementsByPage:{cover:[],mar:[],apr:[]}}};
+ assert.deepEqual(Array.from(m.mapping(project),r=>r.key),['asset-image','asset-pdf',null]);m.assignRole(project,'monthly-back','asset-pdf');m.apply(project);const reloaded=JSON.parse(JSON.stringify(project));
+ assert.equal(reloaded.book.elementsByPage.apr[0].graphicSource.pdfSource.packageId,'origin');assert.equal(reloaded.book.elementsByPage.apr[0].graphicSource.pdfSource.sha256,'hash');assert.equal(m.mapping(reloaded)[2].key,'asset-pdf');
 });

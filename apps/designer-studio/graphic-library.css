@@ -300,3 +300,8 @@
 .gl-package-layout-dialog .gl-layout-pages small{color:var(--muted,#526479)}
 .gl-package-layout-dialog .gl-layout-footer{display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid var(--line,#d9e1eb)}
 .gl-package-layout-dialog #graphicPackageLayoutProgress:empty{display:none}
+/* Independent asset registration and template-side mapping */
+.graphic-mapping-thumb{width:88px;height:60px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc}
+.gl-pdf-page>.gl-actions{display:flex;flex-wrap:wrap;gap:6px}
+.gl-pdf-page>.gl-actions button{min-height:34px}
+.gl-pdf-page>strong{overflow-wrap:anywhere}
