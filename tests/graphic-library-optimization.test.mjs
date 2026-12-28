@@ -23,6 +23,7 @@ test('catalog conditional refresh, update, duplication, deletion preserve unrela
  let seq=0,gets=0,deleted=[];
  const json=(v,status=200)=>new Response(JSON.stringify(v),{status});
  globalThis.fetch=async(url,opt={})=>{const p=new URL(url).pathname,method=opt.method||'GET';
+  if(p.includes('/rest/v1/rpc/graphic_package_print_usage_v1'))return json({contract:'graphic-package-print-usage.v1',packageId:JSON.parse(opt.body).target_package_id,verified:true,templates:[],historyTemplates:[]});
   if(p.includes('/rest/v1/'))return json([]);
   if(p.includes('/bucket/'))return json({id:'common-graphics'});
   if(p.includes('/object/list/')){let {limit,offset}=JSON.parse(opt.body);return json([...objects].filter(([k])=>k.startsWith('graphics-library/')).sort(([a],[b])=>a.localeCompare(b)).slice(offset,offset+limit).map(([k,v])=>({name:k.split('/').at(-1),updated_at:v.rev,metadata:{size:v.body.length}})));}
@@ -67,4 +68,19 @@ test('representative thumbnail reflects registered backgrounds without changing 
  assert.equal(model.representative({pdfDocuments:[{kind:'reference'}]},()=>null).label,'참고 시안 등록됨');
  assert.equal(model.representative({},()=>null).label,'배경 미등록');
  assert.equal(p.thumbnailDataUrl,null);
+});
+
+test('compact server-only output maps current/history exactly and fails closed on incomplete, mismatched or failed responses',async()=>{
+ const {withPackagePrintUsage,assertPackagePrintUnused}=await import('../server/graphic-package-usage.js');
+ const id=randomUUID(),t={id:randomUUID(),name:'fixture',state:'published'},calls=[];
+ const ok={contract:'graphic-package-print-usage.v1',packageId:id,verified:true,templates:[t],historyTemplates:[t]};
+ const [blocked]=await withPackagePrintUsage([{id}],{rpc:async (path,options)=>{calls.push({path,options});return ok}});
+ assert.equal(calls.length,1);assert.equal(calls[0].path,'rpc/graphic_package_print_usage_v1');assert.deepEqual(JSON.parse(calls[0].options.body),{target_package_id:id});
+ assert.throws(()=>assertPackagePrintUnused(blocked),{code:'GRAPHIC_PACKAGE_IN_USE'});
+ const [allowed]=await withPackagePrintUsage([{id}],{rpc:async()=>({...ok,templates:[],historyTemplates:[]})});
+ assert.doesNotThrow(()=>assertPackagePrintUnused(allowed));
+ for(const result of [null,[],{...ok,verified:false},{...ok,packageId:randomUUID()},{...ok,historyTemplates:null},{...ok,templates:[{id:'broken',name:'bad'}]}]){
+  await assert.rejects(()=>withPackagePrintUsage([{id}],{rpc:async()=>result}));
+ }
+ await assert.rejects(()=>withPackagePrintUsage([{id}],{rpc:async()=>{throw Error('timeout')}}));
 });

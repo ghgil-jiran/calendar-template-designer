@@ -301,10 +301,12 @@ async function checkPackageDeletion(pkg){
   const owned=new Set();
   // A copy must not be blocked merely because it lists the same document.
   // Determine the actual owner from the immutable original manifest.
-  for(const id of shared){
-   const m=await graphicPdfDependencies.readJson('graphics-pdf-sources/'+id+'/manifest.json');
-   if(m.schemaVersion!=='graphic-pdf-document.v1'||m.id!==id||!UUID.test(m.packageId||''))fail('GRAPHIC_PACKAGE_USAGE_UNKNOWN',409);
-   if(m.packageId===pkg.id)owned.add(id);
+  for(let offset=0;offset<shared.length;offset+=8){
+   await Promise.all(shared.slice(offset,offset+8).map(async id=>{
+    const m=await graphicPdfDependencies.readJson('graphics-pdf-sources/'+id+'/manifest.json');
+    if(m.schemaVersion!=='graphic-pdf-document.v1'||m.id!==id||!UUID.test(m.packageId||''))fail('GRAPHIC_PACKAGE_USAGE_UNKNOWN',409);
+    if(m.packageId===pkg.id)owned.add(id);
+   }));
   }
   const dependent=other.filter(p=>(p.pdfDocuments||[]).some(d=>owned.has(d.id))||Object.values(p.pages||{}).some(slot=>slot.pdfSource?.packageId===pkg.id));
   if(dependent.length)return {allowed:false,message:'다른 패키지에서 PDF 원본을 공유하고 있습니다: '+dependent.map(p=>p.name).join(', ')+'. 삭제 대신 보관해 주세요.'};

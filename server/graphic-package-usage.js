@@ -71,7 +71,28 @@ export function assertPackageUnused(pkg){if(!pkg.usage?.verified||pkg.usage.hist
 
 
 export async function withPackagePrintUsage(packages,options={}){
- return withPackageUsage(packages,{...options,includeHistory:true,references:packagePrintReferences});
+ // The legacy full projection remains the fallback for environments without
+ // the additive RPC, and the reference implementation for parity tests.
+ if(options.query)return withPackageUsage(packages,{...options,includeHistory:true,references:packagePrintReferences});
+ const rpc=options.rpc||supabaseRequest;
+ return Promise.all(packages.map(async pkg=>{
+  if(!uuid.test(pkg.id))throw Error('INVALID_GRAPHIC_PACKAGE');
+  let result;
+  try {
+   result=await rpc('rpc/graphic_package_print_usage_v1',{
+    method:'POST',body:JSON.stringify({target_package_id:pkg.id}),signal:AbortSignal.timeout(30000)
+   });
+  } catch(error) {
+   // No stale or partial lookup may authorize deletion. Only the explicit
+   // "function not installed" response permits the original exact verifier.
+   if(!['PGRST202','42883'].includes(error.supabaseCode))throw error;
+   return (await withPackageUsage([pkg],{includeHistory:true,references:packagePrintReferences}))[0];
+  }
+  const validRows=rows=>Array.isArray(rows)&&rows.every(row=>row&&uuid.test(row.id)&&typeof row.name==='string'&&typeof row.state==='string');
+  if(result?.contract!=='graphic-package-print-usage.v1'||result.packageId!==pkg.id||result.verified!==true||!validRows(result.templates)||!validRows(result.historyTemplates))throw Error('패키지 인쇄 원본 의존 관계 응답을 확인하지 못했습니다.');
+  const {templates,historyTemplates}=result;
+  return {...pkg,usage:{verified:true,historyVerified:true,templates,historyTemplates,count:templates.length,historyCount:historyTemplates.length}};
+ }));
 }
 export function assertPackagePrintUnused(pkg){
  if(!pkg.usage?.verified||pkg.usage.historyVerified!==true)throw Object.assign(Error('인쇄 원본 의존 관계를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'),{statusCode:409,code:'GRAPHIC_PACKAGE_USAGE_UNKNOWN'});
