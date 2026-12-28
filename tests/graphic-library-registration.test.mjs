@@ -83,3 +83,9 @@ test('package management separates overview and mixed multi-file registrations w
  assert.match(ui,/batch\.files\.shift\(\)/);assert.match(ui,/registerOnly:true/);
  assert.match(packages,/id="graphicPackageManage"/);
 });
+
+test("operation status stays outside the scrollable library body",()=>{
+ const ui=source("graphic-library-runtime.js"),css=source("graphic-library.css");
+ assert.match(ui,/<section class="gl-work-status"[^>]*>.*?<\/section><div class="gl-body">/s);
+ assert.match(css,/\.graphic-library-dialog>\.gl-work-status\{flex:0 0 auto/);
+});

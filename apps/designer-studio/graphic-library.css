@@ -286,3 +286,8 @@
 .gl-existing-list{max-height:300px;overflow:auto;margin:10px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.gl-existing-entry{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line,#d9e1eb);border-radius:8px;font-size:12px}.gl-existing-entry img{width:54px;height:42px;object-fit:contain}.gl-existing-entry span{overflow-wrap:anywhere}
 .graphic-library-dialog .gl-work-status.gl-operation-progress{position:relative;overflow:hidden;padding-bottom:12px}.gl-work-status.gl-operation-progress::after{content:"";position:absolute;bottom:0;left:0;width:35%;height:4px;background:#2563eb;border-radius:5px;animation:gl-delete-progress 1.4s ease-in-out infinite alternate}@keyframes gl-delete-progress{from{transform:translateX(-30%)}to{transform:translateX(220%)}}
 @media(prefers-reduced-motion:reduce){.gl-work-status.gl-operation-progress::after{animation:none;width:100%}}
+
+/* Keep operation feedback visible even while a long package list is scrolled. */
+.graphic-library-dialog>.gl-work-status{flex:0 0 auto;margin:12px 24px 0}
+.graphic-library-dialog>.gl-work-status.gl-quiet-status{margin:12px 24px 0}
+@media(max-width:720px){.graphic-library-dialog>.gl-work-status,.graphic-library-dialog>.gl-work-status.gl-quiet-status{margin:8px 12px 0}}
