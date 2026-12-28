@@ -93,10 +93,13 @@
   return [...groups.values()].sort((a,b)=>a.severity===b.severity?b.count-a.count:a.severity==='error'?-1:1);
  }
  // Non-PDF full-page backgrounds also print into the configured bleed.
- // Only explicit solid rectangular backgrounds qualify; content outside trim still warns.
+ // Only explicit full-page backgrounds qualify; content outside trim still warns.
  function isBackgroundWithinBleed(project,page,objectId){
   const element=elementsFor(project,page).find(element=>element?.id===objectId);
-  if(!element||element.visible===false||element.role!=='background-decoration'||elementType(element)!=='shape'||element?.graphicSource?.pdfSource)return false;
+  if(!element||element.visible===false||element.hidden===true||element?.graphicSource?.pdfSource)return false;
+  const shared=globalThis.ACDLSharedScreenComposition,type=elementType(element);
+  const replacement=element.role==='graphic-library-background'&&element.metadata?.pageBackgroundReplacement===true&&element.style?.exactFrame===true&&['shape','image'].includes(type)&&shared?.backgroundMode(page)!=='original';
+  if(!replacement&&(element.role!=='background-decoration'||type!=='shape'))return false;
   if(elementType(element)==='shape'&&element.shapeType!=='rect')return false;
   const style=objectOf(element.style);
   if([element.rotation,style.rotation,style.rotate].some(value=>value!=null&&(!Number.isFinite(Number(value))||Number(value)%360!==0))||style.transform||style.shadow||style.boxShadow||style.shadowBlur)return false;
@@ -105,6 +108,10 @@
   if(size?.unit&&size.unit!=='mm'||!(w>0&&h>0&&bleed>0&&Number.isFinite(bleed)))return false;
   const [x,y,width,height]=[element.x,element.y,element.width,element.height].map(Number);
   if(![x,y,width,height].every(Number.isFinite)||width<=0||height<=0)return false;
+  if(replacement){
+   if(!shared?.productionFrame)return false;
+   try{const frame=shared.productionFrame(project);if(![x,y,width,height].every((value,index)=>Math.abs(value-[frame.x,frame.y,frame.width,frame.height][index])<=.001))return false;}catch{return false;}
+  }
   const left=x*w/100,top=y*h/100,right=(x+width)*w/100,bottom=(y+height)*h/100,tolerance=.02;
   return left<=tolerance&&top<=tolerance&&right>=w-tolerance&&bottom>=h-tolerance&&left>=-bleed-tolerance&&top>=-bleed-tolerance&&right<=w+bleed+tolerance&&bottom<=h+bleed+tolerance;
  }
@@ -119,7 +126,12 @@
    const sourceRole=text(page.surfaceRole||page.role||'page'),resolvedRole=text(resolved.surfaceRole||resolved.role||'page');
    if(sourceRole!==resolvedRole)problems.push(issue('error','RUNTIME_SURFACE_ROLE_MISMATCH',`페이지 역할이 달라졌습니다: ${sourceRole} → ${resolvedRole}`,`runtime.pages[${pageIndex}].role`));
    const ids=new Set(listOf(resolved.objects).map(object=>text(object.sourceObjectId||object.id)));
-   listOf(project?.book?.elementsByPage?.[sourceId]).filter(element=>element?.visible!==false).forEach(element=>{const id=text(element?.id);if(id&&!ids.has(id))problems.push(issue('error','RUNTIME_OBJECT_MISSING',`Runtime에서 개체가 누락됐습니다: ${id}`,`pages[${pageIndex}].elements`));});
+   const pageElements=objectOf(project?.book?.elementsByPage),local=listOf(Object.hasOwn(pageElements,page.id)?pageElements[page.id]:pageElements[sourceId]);
+   const composition=globalThis.ACDLPageCompositionRuntime||globalThis.ACDLSharedScreenComposition;
+   // Background replacement preserves the original source objects for restoration.
+   // Check only the local objects the shared renderer actually intends to display.
+   const expected=composition?.visibleElements?composition.visibleElements(page,listOf(project?.template?.masterElements?.[page.masterId]),local).filter(element=>element._scope==='page'):local.filter(element=>element?.visible!==false&&element?.hidden!==true);
+   expected.forEach(element=>{const id=text(element?.id);if(id&&!ids.has(id))problems.push(issue('error','RUNTIME_OBJECT_MISSING',`Runtime에서 개체가 누락됐습니다: ${id}`,`pages[${pageIndex}].elements`));});
   });
   listOf(runtimeDocument.diagnostics).forEach((item,index)=>{
    // Percentage bounds are trim bounds. Eligible backgrounds may occupy declared bleed.
@@ -201,5 +213,3 @@
  }
  globalThis.ACDLTemplatePrintPreflight=Object.freeze({analyze,catalog:Object.freeze({pageRoles:[...PAGE_ROLES],elementTypes:[...ELEMENT_TYPES],styleKeys:[...STYLE_KEYS],contactTextStyleKeys:[...CONTACT_TEXT_STYLE_KEYS],fixedTextRunStyleKeys:[...FIXED_TEXT_RUN_KEYS]})});
 })();
-
-

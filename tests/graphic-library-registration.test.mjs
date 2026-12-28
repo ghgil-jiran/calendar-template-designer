@@ -37,3 +37,26 @@ test('catalog has no special ZIP or auto-mutation on read; multiple uploads use 
  const s=source('graphic-library-runtime.js');
  assert.ok(!s.includes('테마 이미지 ZIP 가져오기'));assert.ok(!s.includes("'&install=1'"));assert.match(s,/type="file" multiple/);assert.match(s,/operation:'chunk'/);assert.match(s,/publicationState/);assert.match(s,/graphicBackgroundScope/);
 });
+
+test('print preparation uses the shared visible page composition, preserving genuine omission detection',()=>{
+ const c=model();vm.runInContext(source('template-print-preflight.js'),c);
+ const page={id:'cover',role:'cover',masterId:'m'};
+ const original={id:'original-bg',type:'image',role:'graphic-package-background',src:'old'};
+ const title={id:'title',type:'text',content:'Title'};
+ const project={productType:{pageSize:{...size,unit:'mm'}},template:{id:'fixture',print:{bleed:3},masterElements:{m:[]}},book:{pageInstances:[page],elementsByPage:{cover:[original,title]}}};
+ const shared=c.ACDLSharedScreenComposition;shared.setPageBackground(project,[page],{mode:'image'}, {id:'new',src:'acdl-asset://new'});
+ const actual=()=>shared.visibleElements(page,[],project.book.elementsByPage.cover).map(e=>({sourceObjectId:e.id}));
+ const analyze=(objects,diagnostics=[])=>c.ACDLTemplatePrintPreflight.analyze(project,{runtimeDocument:{pages:[{id:'cover',role:'cover',objects}],diagnostics}});
+ const missing=report=>report.issues.filter(i=>i.code==='RUNTIME_OBJECT_MISSING');
+ const replacement=project.book.elementsByPage.cover.find(e=>e.metadata?.pageBackgroundReplacement&&e.type==='image');
+ assert.equal(missing(analyze(actual())).length,0);
+ assert.equal(missing(analyze(actual().filter(o=>o.sourceObjectId!=='title'))).length,1);
+ assert.equal(missing(analyze(actual().filter(o=>o.sourceObjectId!==replacement.id))).length,1);
+ const diagnostic={code:'OBJECT_OUT_OF_BOUNDS',severity:'warning',pageId:'cover',objectId:replacement.id};
+ assert.equal(analyze(actual(),[diagnostic]).issues.filter(i=>i.code==='RUNTIME_OBJECT_OUT_OF_BOUNDS').length,0);
+ replacement.width+=10;
+ assert.equal(analyze(actual(),[diagnostic]).issues.filter(i=>i.code==='RUNTIME_OBJECT_OUT_OF_BOUNDS').length,1);
+ shared.setPageBackground(project,[page],{mode:'original'});
+ assert.ok(actual().some(e=>e.sourceObjectId==='original-bg'));
+ assert.equal(missing(analyze(actual().filter(o=>o.sourceObjectId!=='original-bg'))).length,1);
+});
