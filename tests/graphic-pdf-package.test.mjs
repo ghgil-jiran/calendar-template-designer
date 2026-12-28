@@ -82,3 +82,15 @@ test('PDF register-only adds reusable pages independently and preserves original
  const again=await f.call({operation:'pdf-assign',documentId:m.id,pageNumber:1,registerOnly:true,expectedRevision:3});assert.equal(again.package.revision,3);assert.equal(again.package.registeredGraphicIds.length,1);
  assert.equal((await f.call({operation:'pdf-source',documentId:m.id})).sha256,sha(b));
 });
+
+test('batch PDF membership uses one revision, preserves legacy slots and is idempotent',async()=>{
+ const f=fixture(),old={graphicId:randomUUID(),assetKind:'image'};
+ f.records.set(f.id,{...f.records.get(f.id),pages:{cover:old}});
+ const b=bytes(),m=await start(f,b,'background',{pages:[{widthPt:737,heightPt:510},{widthPt:737,heightPt:510}]});await chunk(f,m,b);await complete(f,m);
+ for(const pageNumber of [1,2])await f.call({operation:'pdf-preview',documentId:m.id,pageNumber,width:1300,height:900,dataUrl:'data:image/webp;base64,UklGRg==',thumbnailDataUrl:'thumb'});
+ const result=await f.call({operation:'pdf-assign',documentId:m.id,pageNumbers:[1,2],registerOnly:true,expectedRevision:2});
+ assert.equal(result.package.revision,3);assert.deepEqual(result.package.pages,{cover:old});assert.equal(result.graphics.length,2);
+ assert.deepEqual(result.graphics.map(g=>g.pdfSource.pageNumber),[1,2]);assert.ok(result.graphics.every(g=>g.pdfSource.sha256===sha(b)&&g.pdfSource.packageId===f.id));
+ const repeat=await f.call({operation:'pdf-assign',documentId:m.id,pageNumbers:[1,2],registerOnly:true,expectedRevision:3});assert.equal(repeat.package.revision,3);assert.equal(repeat.graphics.length,0);
+ await assert.rejects(()=>f.call({operation:'pdf-assign',documentId:m.id,pageNumbers:[3],registerOnly:true,expectedRevision:3}),e=>e.code==='INVALID_PDF_PAGE_ASSIGNMENT');
+});

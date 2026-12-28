@@ -63,6 +63,22 @@ export async function pdfPackageOperation(body,d){
  if(op==='pdf-source'){
   const {m}=await linked(d,body);const chunks=[];for(let offset=0;offset<m.chunkCount;offset+=8)chunks.push(...await Promise.all(Array.from({length:Math.min(8,m.chunkCount-offset)},async(_,n)=>{const i=offset+n;return {index:i,url:await d.sign(key(m.id,`chunk-${i}.bin`))};})));return {fileName:m.fileName,sha256:m.sha256,byteSize:m.byteSize,chunks};
  }
+ if(op==='pdf-assign'&&body.registerOnly===true&&Array.isArray(body.pageNumbers)){
+  const {m,p}=await linked(d,body),numbers=[...new Set(body.pageNumbers)];
+  if(m.kind!=='background'||!numbers.length||numbers.length>model.MAX_PAGES||numbers.some(n=>!Number.isInteger(n)||!m.pages[n-1]))fail('INVALID_PDF_PAGE_ASSIGNMENT');
+  await packageOf(d,body.packageId,body.expectedRevision);
+  const slots=Object.values(p.pages||{}),known=p.registeredPdfPages||{},registered=new Set(p.registeredGraphicIds||[]),pending=numbers.filter(n=>!slots.some(s=>s.pdfSource?.documentId===m.id&&s.pdfSource.pageNumber===n)&&!registered.has(known[m.id+':'+n]));
+  if(!pending.length)return {package:p,graphics:[]};
+  const now=new Date().toISOString(),graphics=[];
+  // Prepare independently, but publish the complete membership in one revision.
+  for(let offset=0;offset<pending.length;offset+=4)graphics.push(...await Promise.all(pending.slice(offset,offset+4).map(async n=>{
+   const preview=await d.readJson(key(m.id,`preview-${n}.json`)),pdfSource={...model.sourceRef(m,n),packageId:m.packageId};
+   const graphic={schemaVersion:'graphic-library.v1',id:randomUUID(),name:(m.fileName.replace(/\.pdf$/i,'')+' · '+n+'면').slice(0,120),category:'background',width:preview.width,height:preview.height,tags:p.tags||'',source:m.fileName,mimeType:'application/pdf',originalAssetId:null,previewAssetId:preview.previewAssetId,thumbnailDataUrl:preview.thumbnailDataUrl,pdfSource,registrationMethod:'package-pdf',ownership:{kind:'background-package',id:p.id},physicalSizeMm:{width:pdfSource.widthPt*25.4/72,height:pdfSource.heightPt*25.4/72},status:'active',revision:1,createdAt:now,updatedAt:now};
+   await d.putRecord(graphic);return graphic;
+  })));
+  const latest=await packageOf(d,body.packageId,body.expectedRevision),updated={...latest,registeredGraphicIds:[...new Set([...(latest.registeredGraphicIds||[]),...graphics.map(g=>g.id)])],registeredPdfPages:{...latest.registeredPdfPages,...Object.fromEntries(graphics.map(g=>[m.id+':'+g.pdfSource.pageNumber,g.id]))},thumbnailDataUrl:latest.thumbnailDataUrl||graphics[0].thumbnailDataUrl,revision:latest.revision+1,updatedAt:now};
+  await d.putRecord(updated);return {graphics,package:updated};
+ }
  if(op==='pdf-assign'){
   const {m,p:pkg}=await linked(d,body),registerOnly=body.registerOnly===true;if(m.kind!=='background'||(!registerOnly&&!Object.hasOwn(model.packageSlots(pkg),body.slot))||!Number.isInteger(body.pageNumber)||!m.pages[body.pageNumber-1])fail('INVALID_PDF_PAGE_ASSIGNMENT');const p=await packageOf(d,body.packageId,body.expectedRevision);if(registerOnly){const slots=Object.values(p.pages||{});const existing=slots.find(s=>s.pdfSource?.documentId===m.id&&s.pdfSource.pageNumber===body.pageNumber);if(existing)return {package:p};const known=p.registeredPdfPages?.[m.id+':'+body.pageNumber];if(known&&(p.registeredGraphicIds||[]).includes(known))return {package:p};}const preview=await d.readJson(key(m.id,`preview-${body.pageNumber}.json`));const pdfSource={...model.sourceRef(m,body.pageNumber),packageId:m.packageId},now=new Date().toISOString();
   const graphic={schemaVersion:'graphic-library.v1',id:randomUUID(),name:(m.fileName.replace(/\.pdf$/i,'')+' · '+body.pageNumber+'면').slice(0,120),category:'background',width:preview.width,height:preview.height,tags:p.tags||'',source:m.fileName,mimeType:'application/pdf',originalAssetId:null,previewAssetId:preview.previewAssetId,thumbnailDataUrl:preview.thumbnailDataUrl,pdfSource,registrationMethod:'package-pdf',ownership:{kind:'background-package',id:p.id},physicalSizeMm:{width:pdfSource.widthPt*25.4/72,height:pdfSource.heightPt*25.4/72},status:'active',revision:1,createdAt:now,updatedAt:now};
@@ -70,3 +86,4 @@ export async function pdfPackageOperation(body,d){
  }
  fail('INVALID_PDF_OPERATION');
 }
+

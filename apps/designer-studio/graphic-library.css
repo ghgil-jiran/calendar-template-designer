@@ -305,3 +305,22 @@
 .gl-pdf-page>.gl-actions{display:flex;flex-wrap:wrap;gap:6px}
 .gl-pdf-page>.gl-actions button{min-height:34px}
 .gl-pdf-page>strong{overflow-wrap:anywhere}
+
+
+/* Consistent package metadata modal and visible registration progress. */
+.graphic-library-dialog:has(#graphicPackagePanel:not([hidden]) #graphicPackageHome:not([hidden])) > .gl-quiet-status{display:none}
+.graphic-library-dialog .gl-package-filters{border-block:1px solid var(--line,#d9e1eb);padding:14px 0;margin:12px 0 16px}
+.graphic-library-dialog .gl-package-info-dialog{width:min(560px,94vw);padding:22px;margin:auto!important}
+.graphic-library-dialog .gl-package-info-dialog .gl-upload{display:grid;gap:14px;padding:0;background:transparent;border:0;max-width:none}
+.gl-package-manage-dialog .gl-manage-progress{position:sticky;top:53px;z-index:1;background:var(--panel,#fff)}
+.gl-package-manage-dialog progress{width:100%;height:10px;accent-color:#2563eb;margin:6px 0;display:block}
+.gl-package-manage-dialog progress[hidden],.gl-package-manage-dialog [hidden]{display:none!important}
+.gl-batch-rows{max-height:130px;overflow:auto;border:1px solid #d9e1eb;border-radius:8px;margin:6px 0;padding:6px 10px}
+.gl-batch-line{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:12px;border-bottom:1px solid #edf0f4}
+.gl-batch-line span{overflow-wrap:anywhere}.gl-batch-line small{text-align:right;color:#64748b}
+.gl-batch-line[data-state=done] small{color:#16803c}.gl-batch-line[data-state=working] small{color:#2563eb}.gl-batch-line[data-state=failed] small{color:#b42318}
+.gl-existing-sources{display:flex;gap:8px;margin:12px 0}.gl-package-manage-dialog #graphicExistingPanel label{display:grid;gap:6px;margin:8px 0;font-size:13px}
+.gl-package-manage-dialog #graphicExistingPanel select{min-height:38px;border:1px solid var(--line,#d9e1eb);border-radius:7px;padding:8px;background:white}
+.gl-package-manage-dialog #graphicExistingList .gl-existing-entry{display:grid;grid-template-columns:20px 1fr;align-items:center;margin:0;min-width:0}
+.gl-existing-entry img{width:100%;height:90px;grid-column:2;object-fit:contain}.gl-existing-entry span{grid-column:2}
+#graphicBatchResult{margin-top:18px;border-top:1px solid #d9e1eb;padding-top:12px}
