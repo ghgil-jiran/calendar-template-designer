@@ -80,7 +80,7 @@ test('package management separates overview and mixed multi-file registrations w
  assert.match(ui,/graphicPackageManageDialog/);
  assert.match(ui,/id="graphicPdfReferenceInput"[^>]*multiple/);
  assert.match(ui,/id="graphicPdfBackgroundInput"[^>]*application\/pdf[^>]*image\/png[^>]*multiple/);
- assert.match(ui,/batch\.files\.shift\(\)/);assert.match(ui,/registerOnly:true/);
+ assert.match(ui,/if\(item\.state==='done'\)\{n\+\+;continue;\}/);assert.match(ui,/item\.state='failed'/);assert.match(ui,/registerOnly:true/);
  assert.match(packages,/id="graphicPackageManage"/);
 });
 
@@ -103,13 +103,13 @@ test('three package headings open their own screens; no page-layout editing',asy
  vm.runInContext(source('graphic-library-packages.js'),c);
  const original={id:'p',name:'existing',size:'desk-standard',mode:'pdf',status:'active',revision:4,tags:'original',pages:{cover:{graphicId:'c'},'interleaf-back':{graphicId:'legacy'},'month-back-01':{graphicId:'pdf',pdfSource:{documentId:'d',pageNumber:1}}},pdfDocuments:[{id:'d'}],registeredGraphicIds:['c']};
  let record=structuredClone(original);
- const editor=c.ACDLGraphicLibraryPackages.mount({dialog,api:async request=>{const body=JSON.parse(request.body);requests.push(body);record={...record,revision:record.revision+1,pageLayout:body.pageLayout};return {package:record}},generator:{open(){},hasChanges:()=>false},setBusy(){},feedback:m=>feedback.push(m),getGraphics:()=>[],getPackages:()=>[record],onChanged:async()=>{},showGenerator(){},thumbnail:async()=>''});
+ const editor=c.ACDLGraphicLibraryPackages.mount({dialog,api:async request=>{const body=JSON.parse(request.body);requests.push(body);record={...record,revision:record.revision+1,pageLayout:body.pageLayout};return {package:record}},generator:{open(){},hasChanges:()=>false},setBusy(){},feedback:m=>feedback.push(m),getGraphics:()=>[],getPackages:()=>[record],getAssetCount:()=>0,onChanged:async()=>{},showGenerator(){},thumbnail:async()=>''});
  editor.open(record);
  assert.equal(get('#graphicPackageWorkspace').hidden,false);
  assert.ok(!c.ACDLGraphicLibraryPackages.markup().includes('graphicPackageEnable32'));
  assert.ok(!c.ACDLGraphicLibraryPackages.markup().includes('graphicPackageUsage'));
- get('#graphicPackageEditInfo').onclick();assert.equal(get('#graphicPackageInfo').hidden,false);assert.equal(get('#graphicPackageWorkspace').hidden,true);
- get('#graphicPackageInfoBack').onclick();assert.equal(get('#graphicPackageWorkspace').hidden,false);assert.equal(get('#graphicPackageInfo').hidden,true);
+ get('#graphicPackageEditInfo').onclick();assert.equal(get('#graphicPackageInfo').open,true);assert.equal(get('#graphicPackageWorkspace').hidden,false);
+ get('#graphicPackageInfoBack').onclick();assert.equal(get('#graphicPackageWorkspace').hidden,false);assert.equal(get('#graphicPackageInfo').open,false);
  get('#graphicPackageManage').onclick();assert.equal(manageOpens,1);
  assert.equal(requests.length,0);assert.deepEqual(record,original);
  homeButton.onclick();assert.equal(get('#graphicPackageHome').hidden,false);assert.equal(get('#graphicPackageWorkspace').hidden,true);
@@ -123,3 +123,4 @@ test('independent assets are captured without requiring slots and bulk role sele
  assert.deepEqual(Array.from(m.mapping(project),r=>r.key),['asset-image','asset-pdf',null]);m.assignRole(project,'monthly-back','asset-pdf');m.apply(project);const reloaded=JSON.parse(JSON.stringify(project));
  assert.equal(reloaded.book.elementsByPage.apr[0].graphicSource.pdfSource.packageId,'origin');assert.equal(reloaded.book.elementsByPage.apr[0].graphicSource.pdfSource.sha256,'hash');assert.equal(m.mapping(reloaded)[2].key,'asset-pdf');
 });
+
