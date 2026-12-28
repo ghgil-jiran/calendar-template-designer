@@ -6,7 +6,7 @@ const idOf=id=>{if(!UUID.test(String(id)))fail('INVALID_PDF_ID');return id};
 const key=(id,file)=>`${ROOT}/${idOf(id)}/${file}`;
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 async function manifest(d,id){const m=await d.readJson(key(id,'manifest.json'));if(m.schemaVersion!=='graphic-pdf-document.v1')fail('INVALID_PDF_DOCUMENT');return m;}
-async function packageOf(d,id,expected,readOnly=false){const p=await d.getRecord(idOf(id));if(p.schemaVersion!=='graphic-package.v1'||p.mode!=='pdf'||!(p.status==='active'||readOnly&&p.status==='archived'))fail('INVALID_PDF_PACKAGE');if(expected!==undefined&&p.revision!==expected)fail('GRAPHIC_PACKAGE_CONFLICT',409);return p;}
+async function packageOf(d,id,expected,readOnly=false){const p=await d.getRecord(idOf(id));if(p.schemaVersion!=='graphic-package.v1'||!(p.status==='active'||readOnly&&p.status==='archived'))fail('INVALID_PDF_PACKAGE');if(expected!==undefined&&p.revision!==expected)fail('GRAPHIC_PACKAGE_CONFLICT',409);return p;}
 function publicDocument(m){const {schemaVersion,id,packageId,fileName,byteSize,sha256,kind,chunkCount,pages,createdAt,verifiedAt,uploadedAt}=m;return {schemaVersion,id,packageId,fileName,byteSize,sha256,kind,chunkCount,pages,createdAt,verifiedAt,uploadedAt};}
 async function linked(d,body){const p=await packageOf(d,body.packageId,undefined,body.operation==='pdf-source'),m=await manifest(d,body.documentId);if(!p.pdfDocuments?.some(x=>x.id===m.id)||!m.verifiedAt)fail('PDF_NOT_REGISTERED');return {p,m};}
 export async function pdfPackageOperation(body,d){

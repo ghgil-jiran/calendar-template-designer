@@ -60,3 +60,26 @@ test('print preparation uses the shared visible page composition, preserving gen
  assert.ok(actual().some(e=>e.sourceObjectId==='original-bg'));
  assert.equal(missing(analyze(actual().filter(o=>o.sourceObjectId!=='original-bg'))).length,1);
 });
+
+test('mixed package captures image and PDF per slot with original print metadata intact',()=>{
+ const c=model(),m=c.ACDLGraphicTemplateMapping;
+ const pdf={id:'pdf',name:'PDF',previewAssetId:'prev',pdfSource:{documentId:'doc',pageNumber:1,sha256:'hash'},physicalSizeMm:size};
+ for(const mode of ['vector','pdf']){
+  const pkg={id:'p',mode,size:'desk-standard',revision:2,pages:{cover:{graphicId:pdf.id,pdfSource:pdf.pdfSource},'month-front-01':{graphicId:raster.id,assetKind:'image'}}};
+  const saved=m.capture(pkg,[pdf,raster],size);
+  assert.equal(saved.entries.cover.pdfSource.sha256,'hash');assert.equal(saved.entries.cover.previewAssetId,'prev');
+  assert.equal(saved.entries['month-front-01'].originalAssetId,raster.originalAssetId);
+  assert.equal(c.ACDLGraphicPackageModel.count(pkg),2);
+ }
+ assert.ok(c.ACDLGraphicPackageModel.imageSlots({size:'desk-standard',pageLayout:'desk-2027-01-32'})['month-front-2027-01']);
+ assert.ok(c.ACDLGraphicPackageModel.imageSlots({size:'poster-a3'})['poster-1']);
+ assert.equal(c.ACDLGraphicPackageModel.imageSlots({size:'poster-a3'}).cover,undefined);
+});
+test('package management separates overview and mixed multi-file registrations with retry',()=>{
+ const ui=source('graphic-pdf-package-ui.js'),packages=source('graphic-library-packages.js');
+ assert.match(ui,/graphicPackageManageDialog/);
+ assert.match(ui,/id="graphicPdfReferenceInput"[^>]*multiple/);
+ assert.match(ui,/id="graphicPdfBackgroundInput"[^>]*application\/pdf[^>]*image\/png[^>]*multiple/);
+ assert.match(ui,/batch\.files\.shift\(\)/);assert.match(ui,/registerOnly:true/);
+ assert.match(packages,/id="graphicPackageManage"/);
+});

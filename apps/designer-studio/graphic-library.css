@@ -268,3 +268,21 @@
 .graphic-library-dialog .gl-package-groups small{color:var(--muted);font-size:12px}
 .graphic-library-dialog .gl-ue-select{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
 .graphic-library-dialog .gl-ue-select input{width:16px;height:16px;margin:0}
+
+/* Unified package management: retain the overview and isolate editing in a modal. */
+.graphic-library-dialog .gl-package-notice{font-size:12px;color:var(--muted);margin:0 0 12px}.gl-package-notice summary{cursor:pointer;display:list-item;width:max-content;padding:4px 0}.gl-package-notice p{margin:7px 0;line-height:1.5}
+.graphic-library-dialog #graphicPdfWorkspace{padding:0}
+.gl-package-manage-dialog{box-sizing:border-box;width:min(1100px,95vw);max-height:88vh;padding:22px;border:1px solid var(--line,#d9e1eb);border-radius:14px;background:var(--panel,#fff);color:var(--text,#182131);box-shadow:0 12px 48px #172b4d33;overflow:auto}
+.gl-package-manage-dialog::backdrop{background:#16223566}
+.gl-package-manage-dialog .gl-manage-tabs{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:14px;border-bottom:1px solid var(--line,#d9e1eb);position:sticky;top:0;background:var(--panel,#fff);z-index:2}
+.gl-package-manage-dialog button{font:inherit;font-size:13px;min-height:38px;padding:8px 12px;border:1px solid var(--line,#d9e1eb);border-radius:8px;background:#fff;color:var(--text,#182131);cursor:pointer}
+.gl-package-manage-dialog button[aria-pressed=true],.gl-package-manage-dialog button.primary{background:#2563eb;color:#fff;border-color:#2563eb}
+.gl-package-manage-dialog button:disabled{opacity:.5;cursor:default}
+.gl-package-manage-dialog .gl-manage-content{padding:12px 0;min-height:240px}.gl-manage-content h4{font-size:15px;margin:8px 0 12px}
+.gl-package-manage-dialog #graphicPdfProgress:empty{display:none}.gl-package-manage-dialog #graphicPdfProgress{font-size:13px;margin:12px 0}
+.gl-register-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:16px 0}.gl-package-manage-dialog .gl-register-options button{display:grid;gap:8px;text-align:left;padding:20px;min-height:86px}.gl-register-options small{color:var(--muted,#526479)}
+.gl-package-manage-dialog #graphicReferenceDocuments details,.gl-package-manage-dialog #graphicPdfDocuments details{border:1px solid var(--line,#d9e1eb);border-radius:8px;padding:12px;margin:10px 0;font-size:13px}.gl-package-manage-dialog details summary{cursor:pointer}
+.gl-managed-image{display:grid;grid-template-columns:104px 1fr;gap:14px;padding:12px;border:1px solid var(--line,#d9e1eb);border-radius:8px;margin:10px 0;align-items:center}.gl-managed-image-thumb{aspect-ratio:13/9;background:#f3f5f8;display:grid;place-items:center;border-radius:5px;overflow:hidden}.gl-managed-image-thumb img{width:100%;height:100%;object-fit:contain}.gl-managed-image strong,.gl-managed-image small{display:block;overflow-wrap:anywhere;margin-bottom:6px}.gl-managed-image small{color:var(--muted,#526479);font-size:12px}.gl-managed-image .gl-actions{align-items:end}.gl-managed-image label{display:grid;gap:4px;flex:1;min-width:160px;font-size:12px}.gl-managed-image select,.gl-package-manage-dialog input[type=search]{padding:8px;min-height:38px;border:1px solid var(--line,#d9e1eb);border-radius:7px;font:inherit;background:white}
+.gl-existing-list{max-height:300px;overflow:auto;margin:10px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.gl-existing-entry{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line,#d9e1eb);border-radius:8px;font-size:12px}.gl-existing-entry img{width:54px;height:42px;object-fit:contain}.gl-existing-entry span{overflow-wrap:anywhere}
+.graphic-library-dialog .gl-work-status.gl-operation-progress{position:relative;overflow:hidden;padding-bottom:12px}.gl-work-status.gl-operation-progress::after{content:"";position:absolute;bottom:0;left:0;width:35%;height:4px;background:#2563eb;border-radius:5px;animation:gl-delete-progress 1.4s ease-in-out infinite alternate}@keyframes gl-delete-progress{from{transform:translateX(-30%)}to{transform:translateX(220%)}}
+@media(prefers-reduced-motion:reduce){.gl-work-status.gl-operation-progress::after{animation:none;width:100%}}

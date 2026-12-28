@@ -64,3 +64,13 @@ test('registered originals can be prepared from storage before full verification
 test('whole-source verification reads bounded parallel batches and keeps byte order',async()=>{const f=fixture(),b=bytes(10*1048576+17),m=await start(f,b);for(let i=0;i<m.chunkCount;i++)await chunk(f,m,b,i);const read=f.d.readBytes;let active=0,peak=0;f.d.readBytes=async k=>{active++;peak=Math.max(peak,active);await new Promise(r=>setTimeout(r,1));const bytes=await read(k);active--;return bytes};const result=await complete(f,m);assert.ok(peak>1);assert.ok(peak<=8);assert.equal(result.document.sha256,sha(b));assert.ok(result.document.verifiedAt);});
 
 test('archived PDF originals remain readable for existing templates while new assignments and uploads are blocked',async()=>{const f=fixture(),b=bytes(),m=await start(f,b);await chunk(f,m,b);await complete(f,m);const record=f.records.get(f.id);record.status='archived';const source=await f.call({operation:'pdf-source',documentId:m.id});assert.equal(source.sha256,sha(b));assert.equal((await f.call({operation:'pdf-document',documentId:m.id})).document.id,m.id);await assert.rejects(()=>f.call({operation:'pdf-assign',documentId:m.id,pageNumber:1,slot:'poster-1'}),e=>e.code==='INVALID_PDF_PACKAGE');await assert.rejects(()=>start(f,b),e=>e.code==='INVALID_PDF_PACKAGE');});
+
+test('legacy image package can receive PDF without changing linked image IDs or mode',async()=>{
+ const f=fixture(),old={graphicId:randomUUID(),assetKind:'image'},unlinked=randomUUID();
+ f.records.set(f.id,{...f.records.get(f.id),mode:'vector',size:'desk-standard',pages:{cover:old},registeredGraphicIds:[unlinked]});
+ const b=bytes(),m=await start(f,b);await chunk(f,m,b);await complete(f,m);
+ await f.call({operation:'pdf-preview',documentId:m.id,pageNumber:1,width:1300,height:900,dataUrl:'data:image/webp;base64,UklGRg==',thumbnailDataUrl:'thumbnail'});
+ const result=await f.call({operation:'pdf-assign',documentId:m.id,pageNumber:1,slot:'month-back-01',expectedRevision:2});
+ assert.equal(result.package.mode,'vector');assert.deepEqual(result.package.pages.cover,old);
+ assert.deepEqual(result.package.registeredGraphicIds,[unlinked]);assert.equal(result.package.pages['month-back-01'].pdfSource.sha256,sha(b));
+});
