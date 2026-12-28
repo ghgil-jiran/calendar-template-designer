@@ -89,3 +89,37 @@ test("operation status stays outside the scrollable library body",()=>{
  assert.match(ui,/<section class="gl-work-status"[^>]*>.*?<\/section><div class="gl-body">/s);
  assert.match(css,/\.graphic-library-dialog>\.gl-work-status\{flex:0 0 auto/);
 });
+
+test('four package headings open their own screens; layout cancel and save never edit metadata',async()=>{
+ const c=model();
+ const nodes=new Map(),make=(id='')=>({id,hidden:false,disabled:false,value:'',textContent:'',innerHTML:'',open:false,events:{},onclick:null,addEventListener(type,fn){this.events[type]=fn},focus(){},select(){},showModal(){this.open=true},close(){this.open=false},querySelector(sel){return get(sel)},querySelectorAll(){return []}});
+ const get=id=>{if(!nodes.has(id))nodes.set(id,make(id));return nodes.get(id)};
+ const form=get('#graphicPackageForm'),fields=new Map(['name','size','tags','mode'].map(k=>[k,make(k)]));
+ form.elements={namedItem:k=>fields.get(k)};form.reset=()=>fields.forEach(f=>f.value='');
+ for(const id of ['graphicPackageSize','graphicPackageState','graphicPackageUsage'])get('#'+id).value='all';
+ const homeButton=make('home'),dialog={querySelector:get,querySelectorAll:()=>[homeButton]};
+ let manageOpens=0,renderCalls=0;const requests=[],feedback=[];
+ Object.assign(c,{window:c,confirm:()=>true,ACDLGraphicPdfPackageUI:{markup:()=>'',mount:()=>({open(){manageOpens++},render(){renderCalls++},hasChanges:()=>false})}});
+ vm.runInContext(source('graphic-library-packages.js'),c);
+ const original={id:'p',name:'existing',size:'desk-standard',mode:'pdf',status:'active',revision:4,tags:'original',pages:{cover:{graphicId:'c'},'interleaf-back':{graphicId:'legacy'},'month-back-01':{graphicId:'pdf',pdfSource:{documentId:'d',pageNumber:1}}},pdfDocuments:[{id:'d'}],registeredGraphicIds:['c']};
+ let record=structuredClone(original);
+ const editor=c.ACDLGraphicLibraryPackages.mount({dialog,api:async request=>{const body=JSON.parse(request.body);requests.push(body);record={...record,revision:record.revision+1,pageLayout:body.pageLayout};return {package:record}},generator:{open(){},hasChanges:()=>false},setBusy(){},feedback:m=>feedback.push(m),getGraphics:()=>[],getPackages:()=>[record],onChanged:async()=>{},showGenerator(){},thumbnail:async()=>''});
+ editor.open(record);
+ assert.equal(get('#graphicPackageWorkspace').hidden,false);
+ get('#graphicPackageEnable32').onclick();
+ assert.equal(get('#graphicPackageLayoutDialog').open,true);assert.equal(get('#graphicPackageInfo').hidden,true);
+ assert.equal((get('#graphicPackageLayoutPages').innerHTML.match(/<div>/g)||[]).length,32);
+ assert.match(get('#graphicPackageLayoutNotice').textContent,/기존 배경 연결 1개/);
+ get('#graphicPackageLayoutCancel').onclick();assert.equal(get('#graphicPackageLayoutDialog').open,false);assert.equal(requests.length,0);
+ get('#graphicPackageEditInfo').onclick();assert.equal(get('#graphicPackageInfo').hidden,false);assert.equal(get('#graphicPackageWorkspace').hidden,true);
+ get('#graphicPackageInfoBack').onclick();assert.equal(get('#graphicPackageWorkspace').hidden,false);assert.equal(get('#graphicPackageInfo').hidden,true);
+ get('#graphicPackageManage').onclick();assert.equal(manageOpens,1);
+ get('#graphicPackageEnable32').onclick();await get('#graphicPackageLayoutApply').onclick();
+ assert.deepEqual(requests,[{operation:'update-package',id:'p',expectedRevision:4,pageLayout:'desk-2027-01-32'}]);
+ assert.equal(get('#graphicPackageLayoutDialog').open,false);assert.match(get('#graphicPackageStatus').textContent,/32면 구성/);
+ for(const key of ['name','size','tags','mode','pages','pdfDocuments','registeredGraphicIds'])assert.deepEqual(record[key],original[key]);
+ homeButton.onclick();assert.equal(get('#graphicPackageHome').hidden,false);assert.equal(get('#graphicPackageWorkspace').hidden,true);
+ editor.open(record);get('#graphicPackageEnable32').onclick();assert.equal(get('#graphicPackageLayoutApply').hidden,true);assert.match(get('#graphicPackageLayoutTitle').textContent,/확인/);
+ get('#graphicPackageLayoutClose').onclick();assert.equal(requests.length,1);assert.ok(renderCalls>0);
+ editor.open({...original,size:'poster-a3'});assert.equal(get('#graphicPackageEnable32').hidden,true);get('#graphicPackageEnable32').onclick();assert.equal(get('#graphicPackageLayoutDialog').open,false);
+});

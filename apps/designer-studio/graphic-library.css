@@ -291,3 +291,12 @@
 .graphic-library-dialog>.gl-work-status{flex:0 0 auto;margin:12px 24px 0}
 .graphic-library-dialog>.gl-work-status.gl-quiet-status{margin:12px 24px 0}
 @media(max-width:720px){.graphic-library-dialog>.gl-work-status,.graphic-library-dialog>.gl-work-status.gl-quiet-status{margin:8px 12px 0}}
+
+/* Independent page-composition confirmation, separate from package metadata. */
+.gl-package-layout-dialog{width:min(920px,95vw)}
+.gl-package-layout-dialog .gl-layout-summary{padding:12px 14px;background:#f0f6fb;border:1px solid #d5e4f1;border-radius:8px;font-size:14px;font-weight:600}
+.gl-package-layout-dialog .gl-layout-pages{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:8px;margin:16px 0}
+.gl-package-layout-dialog .gl-layout-pages>div{display:grid;gap:5px;padding:10px;border:1px solid var(--line,#d9e1eb);border-radius:8px;font-size:12px}
+.gl-package-layout-dialog .gl-layout-pages small{color:var(--muted,#526479)}
+.gl-package-layout-dialog .gl-layout-footer{display:flex;justify-content:flex-end;gap:8px;padding-top:12px;border-top:1px solid var(--line,#d9e1eb)}
+.gl-package-layout-dialog #graphicPackageLayoutProgress:empty{display:none}
