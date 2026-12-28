@@ -26,7 +26,7 @@ async function storageRequest(path,options={}){
   const {url,key}=supabaseConfig();
   const response=await fetch(`${url}/storage/v1/${path}`,{...options,headers:{apikey:key,Authorization:`Bearer ${key}`,...options.headers}});
   const text=await response.text(),body=text?JSON.parse(text):null;
-  if(!response.ok){const error=new Error(body?.message||'Supabase storage request failed');error.statusCode=502;error.code='SUPABASE_STORAGE_FAILED';error.storageStatus=response.status;console.error('[template-persistence] storage request rejected',{operation:options.method||'GET',stage:path.split('/')[0],status:response.status,message:body?.message||body?.error});throw error}
+  if(!response.ok){const error=new Error(body?.message||'Supabase storage request failed');error.statusCode=502;error.code='SUPABASE_STORAGE_FAILED';error.storageStatus=response.status;error.storageErrorCode=String(body?.error||body?.code||'').slice(0,80);console.error('[template-persistence] storage request rejected',{operation:options.method||'GET',stage:path.split('/')[0],status:response.status,message:body?.message||body?.error});throw error}
   return body;
 }
 
@@ -61,17 +61,20 @@ async function signedAsset(row){
   const {url}=supabaseConfig();return {id:row.id,url:resolveSignedAssetUrl(url,signedPath),mimeType:row.mime_type,byteSize:Number(row.byte_size)};
 }
 
-export async function storeTemplateAsset(dataUrl){
-  const {mimeType,bytes}=decodeDataUrl(dataUrl),contentHash=createHash('sha256').update(bytes).digest('hex');
+export async function storeTemplateAsset(dataUrl,options){const {mimeType,bytes}=decodeDataUrl(dataUrl);return storeTemplateAssetBytes(bytes,mimeType,options);}
+export async function storeTemplateAssetBytes(bytes,mimeType,{sign=true}={}){
+  if(!ALLOWED_IMAGE_TYPES.has(mimeType)||!Buffer.isBuffer(bytes)||!bytes.length||bytes.length>25*1024*1024)throw Object.assign(Error('Invalid image'),{statusCode:400,code:'INVALID_IMAGE'});
+  const contentHash=createHash('sha256').update(bytes).digest('hex');
   if(bytes.length>20*1024*1024){const bucket=await storageRequest(`bucket/${ASSET_BUCKET}`);if(bucket.file_size_limit!=null&&Number(bucket.file_size_limit)<25*1024*1024)await storageRequest(`bucket/${ASSET_BUCKET}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({public:bucket.public,allowed_mime_types:bucket.allowed_mime_types,file_size_limit:25*1024*1024})});}
   let rows=await supabaseRequest(`template_assets?select=*&content_hash=eq.${contentHash}&limit=1`);let row=rows[0];
   if(!row){
     const storagePath=`sha256/${contentHash}.${extensionFor(mimeType)}`;
-    try{await storageRequest(`object/${ASSET_BUCKET}/${storagePath}`,{method:'POST',headers:{'Content-Type':mimeType,'x-upsert':'false'},body:bytes})}catch(error){if(error.storageStatus!==409)throw error}
+    try{await storageRequest(`object/${ASSET_BUCKET}/${storagePath}`,{method:'POST',headers:{'Content-Type':mimeType,'x-upsert':'false'},body:bytes})}catch(error){if(error.storageStatus!==409&&!(error.storageStatus===400&&error.storageErrorCode==='Duplicate'))throw error}
     rows=await supabaseRequest('template_assets?on_conflict=content_hash',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},body:JSON.stringify({content_hash:contentHash,storage_bucket:ASSET_BUCKET,storage_path:storagePath,mime_type:mimeType,byte_size:bytes.length})});
     row=rows[0]||(await supabaseRequest(`template_assets?select=*&content_hash=eq.${contentHash}&limit=1`))[0];
   }
-  return signedAsset(row);
+  if(!row)throw Object.assign(Error('Asset registration failed'),{statusCode:502,code:'ASSET_REGISTRATION_FAILED'});
+  return sign?signedAsset(row):{id:row.id,mimeType:row.mime_type,byteSize:Number(row.byte_size)};
 }
 
 // Original images use bounded requests; final assembly verifies completeness and byte size.
@@ -499,4 +502,5 @@ export async function createThemeProfile(profile) {
   }
   return profile;
 }
+
 
