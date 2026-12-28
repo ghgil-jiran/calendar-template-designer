@@ -1,5 +1,5 @@
 import {legacyVectorIllustrations} from './legacy-illustration-catalog.js';
-import {withPackageUsage,assertPackageUnused} from './graphic-package-usage.js';
+import {withPackagePrintUsage,assertPackagePrintUnused} from './graphic-package-usage.js';
 import {installGardenIllustrations} from './graphic-garden-illustrations.js';
 import {installLearningGarden,gardenAssetSvg,GARDEN_ASSET_ID} from './graphic-learning-garden.js';
 import {installPhotoFrames} from './graphic-photo-frames.js';
@@ -283,10 +283,39 @@ if(pkg.mode==='pdf'||!packageModel.pages[page]||pkg.status!=='active')fail('INVA
  const updated=await write({...latest,pages:{...latest.pages,[page]:slot},thumbnailDataUrl:page==='cover'?graphic.thumbnailDataUrl:latest.thumbnailDataUrl,revision:latest.revision+1,updatedAt:now});return {graphic,package:updated};
 }
 
-export async function deleteGraphicPackage(body){const pkg=await packageForUpdate(body);assertPackageUnused((await withPackageUsage([pkg]))[0]);
- // PDF copies can still resolve an original through this package even before a template uses them.
- if((pkg.pdfDocuments||[]).length){const documents=new Set(pkg.pdfDocuments.map(d=>d.id));const other=(await listGraphicRecords()).filter(p=>p.schemaVersion==='graphic-package.v1'&&p.id!==pkg.id);if(other.some(p=>(p.pdfDocuments||[]).some(d=>documents.has(d.id))||Object.values(p.pages||{}).some(slot=>slot.pdfSource?.packageId===pkg.id)))fail('GRAPHIC_PACKAGE_IN_USE',409);}
- await packageForUpdate(body);await storage(`object/${BUCKET}`,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[path(pkg.id)]})});return {deletedPackageId:pkg.id}}
+export async function inspectGraphicPackageDeletion(id){
+ const pkg=await getGraphic(id);if(pkg.schemaVersion!=='graphic-package.v1')fail('INVALID_GRAPHIC_PACKAGE');return checkPackageDeletion(pkg);
+}
+async function checkPackageDeletion(pkg){
+ try{assertPackagePrintUnused((await withPackagePrintUsage([pkg]))[0]);}
+ catch(error){
+  if(error.code==='GRAPHIC_PACKAGE_IN_USE')return {allowed:false,message:error.message};
+  throw Object.assign(Error('인쇄 원본 의존 관계를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'),{statusCode:409,code:'GRAPHIC_PACKAGE_USAGE_UNKNOWN'});
+ }
+ // Keep the original PDF package when other packages still share its documents
+ // or source slots. No image, PDF manifest or chunk is ever removed here.
+ if((pkg.pdfDocuments||[]).length){
+  const documents=new Set(pkg.pdfDocuments.map(d=>d.id));
+  const other=(await listGraphicRecords()).filter(p=>p.schemaVersion==='graphic-package.v1'&&p.id!==pkg.id);
+  const shared=[...new Set(other.flatMap(p=>(p.pdfDocuments||[]).filter(d=>documents.has(d.id)).map(d=>d.id)))];
+  const owned=new Set();
+  // A copy must not be blocked merely because it lists the same document.
+  // Determine the actual owner from the immutable original manifest.
+  for(const id of shared){
+   const m=await graphicPdfDependencies.readJson('graphics-pdf-sources/'+id+'/manifest.json');
+   if(m.schemaVersion!=='graphic-pdf-document.v1'||m.id!==id||!UUID.test(m.packageId||''))fail('GRAPHIC_PACKAGE_USAGE_UNKNOWN',409);
+   if(m.packageId===pkg.id)owned.add(id);
+  }
+  const dependent=other.filter(p=>(p.pdfDocuments||[]).some(d=>owned.has(d.id))||Object.values(p.pages||{}).some(slot=>slot.pdfSource?.packageId===pkg.id));
+  if(dependent.length)return {allowed:false,message:'다른 패키지에서 PDF 원본을 공유하고 있습니다: '+dependent.map(p=>p.name).join(', ')+'. 삭제 대신 보관해 주세요.'};
+ }
+ return {allowed:true,message:'삭제할 수 있습니다. 연결된 개별 이미지와 PDF 원본은 유지됩니다.'};
+}
+export async function deleteGraphicPackage(body){
+ const pkg=await packageForUpdate(body),check=await checkPackageDeletion(pkg);
+ if(!check.allowed)throw Object.assign(Error(check.message),{statusCode:409,code:'GRAPHIC_PACKAGE_IN_USE'});
+ await packageForUpdate(body);await storage(`object/${BUCKET}`,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[path(pkg.id)]})});return {deletedPackageId:pkg.id}
+}
 
 const illustrationModel=globalThis.ACDLGraphicIllustrationModel;
 function themeMetadata(body){try{return illustrationModel.metadata(body)}catch{fail('INVALID_ILLUSTRATION_THEME')}}

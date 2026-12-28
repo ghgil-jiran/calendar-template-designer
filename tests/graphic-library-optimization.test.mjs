@@ -42,3 +42,29 @@ test('catalog conditional refresh, update, duplication, deletion preserve unrela
   const after=await listGraphicCatalog({knownRevision:next.revision});assert.equal(after.packages.length,2);assert.ok(!after.packages.some(x=>x.id===copy.id));
  }finally{globalThis.fetch=fetch;delete process.env.SUPABASE_URL;delete process.env.SUPABASE_SERVICE_ROLE_KEY;}
 });
+
+test('print deletion guard ignores selection provenance and independent images, protects native PDF current/history and unresolved legacy links',async()=>{
+ const {withPackagePrintUsage,assertPackagePrintUnused,packagePrintReferences}=await import('../server/graphic-package-usage.js');
+ const img=randomUUID(),pdf=randomUUID(),copy=randomUUID(),missing=randomUUID(),t=randomUUID(),old=randomUUID(),latest=randomUUID();
+ const templates=[{id:t,name:'Print fixture',state:'published',latest_version_id:latest}];
+ const versions=[{id:latest,template_id:t,capturedPackageId:img,elements:{a:[{graphicSource:{packageId:img,originalAssetId:randomUUID()}},{graphicSource:{packageId:copy,pdfSource:{schemaVersion:'graphic-pdf-source.v1',packageId:pdf,documentId:randomUUID()}}}]}},{id:old,template_id:t,masterElements:{a:[{graphicSource:{packageId:pdf,pdfSource:{documentId:randomUUID()}}},{graphicSource:{packageId:missing}}]}}];
+ const drafts=[{template_id:t,capturedPackageId:copy}];
+ const query=async path=>path.startsWith('template_projects')?templates:path.startsWith('template_versions')?versions:drafts;
+ const result=await withPackagePrintUsage([img,pdf,copy,missing].map(id=>({id})),{query});
+ assert.doesNotThrow(()=>assertPackagePrintUnused(result[0]));
+ assert.equal(result[1].usage.count,1);assert.equal(result[1].usage.historyCount,1);
+ assert.throws(()=>assertPackagePrintUnused(result[1]),/Print fixture/);
+ assert.doesNotThrow(()=>assertPackagePrintUnused(result[2]));
+ assert.throws(()=>assertPackagePrintUnused(result[3]),{code:'GRAPHIC_PACKAGE_IN_USE'});
+ assert.deepEqual([...packagePrintReferences({graphicSource:{packageId:img},src:'data:image/png;base64,AAAA'})],[]);
+ await assert.rejects(()=>withPackagePrintUsage([{id:pdf}],{query:async path=>path.startsWith('template_projects')?[]:versions}));
+});
+test('representative thumbnail reflects registered backgrounds without changing records',()=>{
+ const model=globalThis.ACDLGraphicPackageModel, id=randomUUID(),p={registeredGraphicIds:[id],thumbnailDataUrl:null};
+ assert.deepEqual(model.representative(p,()=>null),{thumbnail:null,label:'대표 이미지 없음'});
+ assert.deepEqual(model.representative(p,()=>({thumbnailDataUrl:'data:image/webp;base64,AAAA'})),{thumbnail:'data:image/webp;base64,AAAA',label:'대표 이미지'});
+ assert.equal(model.representative({pdfDocuments:[{kind:'background'}]},()=>null).label,'PDF 배경 준비 대기');
+ assert.equal(model.representative({pdfDocuments:[{kind:'reference'}]},()=>null).label,'참고 시안 등록됨');
+ assert.equal(model.representative({},()=>null).label,'배경 미등록');
+ assert.equal(p.thumbnailDataUrl,null);
+});
