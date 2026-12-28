@@ -219,13 +219,25 @@ export async function updateGraphicPackage(body){const pkg=await packageForUpdat
  }
  if(body.status!==undefined){if(!['active','archived'].includes(body.status))fail('INVALID_GRAPHIC_STATUS');changes.status=body.status}if(['name','tags','source','size'].some(k=>Object.hasOwn(body,k)))Object.assign(changes,packageMetadata({...pkg,...body,mode:pkg.mode}));return write({...pkg,...changes,revision:pkg.revision+1,updatedAt:new Date().toISOString()})}
 export async function saveGraphicPackagePage(body){
- const pkg=await packageForUpdate(body),page=body.page;if(pkg.mode==='pdf')fail('PDF_PACKAGE_USE_PDF_ASSIGNMENT');if(!packageModel.pages[page]||pkg.status!=='active')fail('INVALID_GRAPHIC_PACKAGE_PAGE');
- if(page!=='cover'&&!pkg.pages.cover?.graphicId)fail('GRAPHIC_PACKAGE_COVER_REQUIRED');
+ const pkg=await packageForUpdate(body),page=body.page;if(pkg.mode==='pdf')fail('PDF_PACKAGE_USE_PDF_ASSIGNMENT');
+ // New image slots explicitly store the original asset. Older vector/PDF slots are unchanged.
+ if(body.assetKind==='image'){
+  if(pkg.status!=='active'||(!packageModel.pages[page]&&!/^month-(front|back)-(0[1-9]|1[0-2])$/.test(page)))fail('INVALID_GRAPHIC_PACKAGE_PAGE');
+  let graphic;
+  if(body.graphicId){graphic=await getGraphic(body.graphicId);if(graphic.schemaVersion!=='graphic-library.v1'||graphic.status!=='active'||graphic.category!=='background'||graphic.pdfSource||!UUID.test(graphic.originalAssetId))fail('INVALID_GRAPHIC_PACKAGE_ASSET');}
+  else if(body.uploadId){graphic=await createGraphic({...body,category:'background'});graphic=await write({...graphic,registrationMethod:'package-image-upload',ownership:{kind:'background-package',id:pkg.id}});}
+  else fail('INVALID_GRAPHIC_PACKAGE_ASSET');
+  const latest=await packageForUpdate(body),now=new Date().toISOString(),slot={graphicId:graphic.id,assetKind:'image',derivedFromCoverId:null,updatedAt:now};
+  const updated=await write({...latest,pages:{...latest.pages,[page]:slot},thumbnailDataUrl:page==='cover'||!latest.thumbnailDataUrl?graphic.thumbnailDataUrl:latest.thumbnailDataUrl,revision:latest.revision+1,updatedAt:now});
+  return {graphic,package:updated};
+ }
+if(!packageModel.pages[page]||pkg.status!=='active')fail('INVALID_GRAPHIC_PACKAGE_PAGE');
+ if(page!=='cover'&&!pkg.pages.cover?.graphicId&&!body.graphicId)fail('GRAPHIC_PACKAGE_COVER_REQUIRED');
  let graphic;if(body.graphicId){graphic=await getGraphic(body.graphicId);if(graphic.schemaVersion!=='graphic-library.v1'||graphic.status!=='active'||graphic.design?.page!==page||graphic.design?.kind!=='background')fail('INVALID_GRAPHIC_PACKAGE_ASSET')}
  else if(body.uploadId){if(!['image/png','image/jpeg','image/webp'].includes(body.mimeType))fail('INVALID_GRAPHIC_UPLOAD');const uploaded=await createGraphic({...body,category:'background'});graphic=await write({...uploaded,registrationMethod:'package-upload',design:globalThis.ACDLGraphicVectorDesign.normalize({page,kind:'background'}),ownership:{kind:'background-package',id:pkg.id},physicalSizeMm:{width:260,height:180}})}
  else {let design;try{design=globalThis.ACDLGraphicVectorDesign.normalize(body.design)}catch{fail('INVALID_VECTOR_DESIGN')}if(design.page!==page||design.kind!=='background')fail('INVALID_GRAPHIC_PACKAGE_ASSET');graphic=await generateGraphic({...body,design},{packageOwnerId:pkg.id})}
  // Each page points to an immutable asset. Replacing a page never overwrites its previous asset.
- const latest=await packageForUpdate(body),now=new Date().toISOString(),slot={graphicId:graphic.id,derivedFromCoverId:page==='cover'?null:pkg.pages.cover.graphicId,updatedAt:now};
+ const latest=await packageForUpdate(body),now=new Date().toISOString(),slot={graphicId:graphic.id,derivedFromCoverId:page==='cover'?null:pkg.pages.cover?.graphicId||null,updatedAt:now};
  const updated=await write({...latest,pages:{...latest.pages,[page]:slot},thumbnailDataUrl:page==='cover'?graphic.thumbnailDataUrl:latest.thumbnailDataUrl,revision:latest.revision+1,updatedAt:now});return {graphic,package:updated};
 }
 
@@ -262,3 +274,4 @@ export const graphicPdfDependencies={
  storePreview:storeTemplateAsset,validateThumbnail,
  sign:async path=>{const value=await storage(`object/sign/${BUCKET}/${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:900})}).then(r=>r.json()),signed=value.signedURL||value.signedUrl;if(!signed)fail('PDF_SOURCE_URL_FAILED',502);return signed.startsWith('http')?signed:process.env.SUPABASE_URL.replace(/\/$/,'')+(signed.startsWith('/storage/v1/')?'':'/storage/v1')+signed;}
 };
+

@@ -17,7 +17,7 @@
   const fileLabel=(p,slot)=>slot?.pdfSource?.fileName||(p.pdfDocuments||[]).find(d=>d.id===slot?.pdfSource?.documentId)?.fileName||getGraphics().find(g=>g.id===slot?.graphicId)?.name||'등록된 배경';
   function renderConnections(p){
    const host=$('graphicPdfConnections');
-   host.hidden=p.pageLayout!==model.layout32;
+   host.hidden=false;
    if(host.hidden)return;
    const rows=targets(p),graphics=new Map(getGraphics().map(g=>[g.id,g]));
    host.innerHTML='<h4>페이지별 배경 연결</h4><div class="gl-pdf-pages">'+rows.map(([key,label])=>{
@@ -74,3 +74,4 @@
  }
  root.ACDLGraphicPdfPackageUI=Object.freeze({markup,mount});
 })(window);
+

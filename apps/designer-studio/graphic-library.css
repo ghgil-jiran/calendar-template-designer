@@ -214,3 +214,57 @@
 }
 .template-designer-header h2 { margin: 0; font-size: 17px; }
 .template-designer-dialog iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
+
+
+/* Common catalog layout: consistent controls, cards and registration surfaces. */
+.graphic-library-dialog{width:min(1440px,96vw);height:92dvh;max-height:92dvh;--gl-control-height:38px;--gl-space:12px;--gl-radius:8px}
+.graphic-library-dialog>.gl-header{padding:18px 24px;min-height:0;height:auto}
+.graphic-library-dialog>.gl-tabs{padding:12px 24px;height:auto;min-height:0;align-items:center;flex-wrap:wrap}
+.graphic-library-dialog>#graphicAddMenu{display:none!important}
+.graphic-library-dialog .gl-body{padding:20px 24px;max-height:none}
+.graphic-library-dialog .gl-work-status{padding:8px 12px;margin-bottom:12px}
+.graphic-library-dialog .gl-quiet-status{border:0;background:transparent;padding:0;margin-bottom:8px}
+.graphic-library-dialog .gl-quiet-status strong{display:none}
+.graphic-library-dialog .gl-list-heading,.graphic-library-dialog .gl-package-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+.graphic-library-dialog .gl-list-heading h3,.graphic-library-dialog .gl-package-heading h3{font-size:18px;margin:0 0 4px}
+.graphic-library-dialog #graphicContextAdd{margin-left:auto}
+.graphic-library-dialog .gl-tabs button,.graphic-library-dialog .gl-actions button,.graphic-library-dialog .gl-package-heading button,.graphic-library-dialog .gl-card-footer button,.graphic-library-dialog .gl-upload button,.graphic-library-dialog .gl-more-actions button{min-height:var(--gl-control-height);padding:7px 12px;border:1px solid var(--line);border-radius:var(--gl-radius);font-size:13px;line-height:1.3;background:var(--panel,#fff);color:var(--text);cursor:pointer;box-sizing:border-box}
+.graphic-library-dialog button.primary,.graphic-library-dialog .gl-tabs button[aria-pressed="true"]{background:var(--primary,#2563eb);color:white;border-color:var(--primary,#2563eb)}
+.graphic-library-dialog .gl-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}
+.graphic-library-dialog .gl-filters input,.graphic-library-dialog .gl-filters select,.graphic-library-dialog .gl-upload input:not([type=checkbox]),.graphic-library-dialog .gl-upload select,.graphic-library-dialog .gl-inline-filter select,.graphic-library-dialog .gl-file-row select{height:var(--gl-control-height);border:1px solid var(--line);border-radius:var(--gl-radius);padding:6px 10px;font:inherit;color:var(--text);background:var(--panel,#fff);box-sizing:border-box;min-width:0}
+.graphic-library-dialog .gl-filters label,.graphic-library-dialog .gl-upload label,.graphic-library-dialog .gl-inline-filter{font-size:13px;gap:6px}
+.graphic-library-dialog .gl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;align-items:stretch;overflow:visible;max-height:none}
+.graphic-library-dialog .gl-card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:visible;min-width:0}
+.graphic-library-dialog .gl-thumb{width:100%;height:auto;aspect-ratio:4/3;min-height:0;overflow:hidden;border:0;border-radius:9px 9px 0 0;padding:6px;box-sizing:border-box;cursor:pointer}
+.graphic-library-dialog .gl-thumb img{width:100%;height:100%;object-fit:contain}
+.graphic-library-dialog .gl-card-body{display:flex;flex-direction:column;flex:1;padding:12px;gap:6px;min-width:0}
+.graphic-library-dialog .gl-card-body strong{font-size:14px;line-height:1.35;min-height:38px}
+.graphic-library-dialog .gl-card-body small{font-size:12px;line-height:1.45}
+.graphic-library-dialog .gl-card-body .gl-actions,.graphic-library-dialog .gl-card-footer{margin-top:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.graphic-library-dialog .gl-card-footer>button{flex:1;text-align:left}
+.graphic-library-dialog .gl-card-more{position:relative;flex:none}
+.graphic-library-dialog .gl-card-more summary{list-style:none;display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-weight:bold}
+.graphic-library-dialog .gl-card-more summary::-webkit-details-marker{display:none}
+.graphic-library-dialog .gl-more-actions{position:absolute;right:0;top:42px;z-index:10;min-width:175px;padding:8px;display:grid;gap:6px;border:1px solid var(--line);border-radius:8px;background:var(--panel,#fff);box-shadow:0 8px 22px #17203320}
+.graphic-library-dialog .gl-package-id{overflow-wrap:anywhere;white-space:normal!important}
+.graphic-library-dialog .gl-publication-label{align-self:start;border-radius:5px;padding:3px 7px;background:var(--bg,#eef2f7)}
+.graphic-library-dialog .gl-publication-label[data-state="registered"]{background:#e7f5ee;color:#176741}
+.graphic-library-dialog .gl-publication-label[data-state="pending"],.graphic-library-dialog .gl-publication-label[data-state="removing"]{background:#fff5dc;color:#855c15}
+.graphic-library-dialog .gl-package-membership{color:var(--muted)}
+.graphic-library-dialog .gl-inline-filter{display:flex;align-items:center;gap:6px}
+.graphic-library-dialog .gl-upload-queue{display:grid;gap:8px;max-height:280px;overflow:auto}
+.graphic-library-dialog .gl-file-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,1fr);align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.graphic-library-dialog .gl-drop-zone{border:1px dashed var(--line);background:var(--panel,#fff);border-radius:10px;padding:18px;gap:12px}
+.graphic-library-dialog .gl-check-field{display:flex;flex-direction:row;align-items:center;gap:8px}
+.graphic-library-dialog .gl-package-pages{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.graphic-library-dialog .gl-package-page{font-size:13px;padding:10px;min-height:120px}
+.graphic-library-dialog .gl-package-page strong,.graphic-library-dialog .gl-package-page small{font-size:12px}
+.graphic-library-dialog .gl-package-image-preview{margin:14px 0}
+.graphic-library-dialog .gl-batch-panel{border:1px solid var(--line);border-radius:10px;padding:16px;margin:16px 0;background:var(--panel,#fff)}
+.graphic-library-dialog .gl-batch-panel h4{margin-top:0}
+@media(max-width:720px){.graphic-library-dialog>.gl-header,.graphic-library-dialog>.gl-tabs,.graphic-library-dialog .gl-body{padding:12px}.graphic-library-dialog .gl-grid{grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}.graphic-library-dialog .gl-file-row{grid-template-columns:1fr}.graphic-library-dialog #graphicContextAdd{margin-left:0}.graphic-library-dialog .gl-card-more{position:static}.graphic-library-dialog .gl-more-actions{position:static}}
+.graphic-library-dialog .gl-package-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.graphic-library-dialog .gl-package-groups button{display:grid;gap:8px;text-align:left;background:var(--panel,#fff);border:1px solid var(--line);border-radius:10px;padding:16px;font:inherit;color:var(--text);cursor:pointer}
+.graphic-library-dialog .gl-package-groups small{color:var(--muted);font-size:12px}
+.graphic-library-dialog .gl-ue-select{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.graphic-library-dialog .gl-ue-select input{width:16px;height:16px;margin:0}
