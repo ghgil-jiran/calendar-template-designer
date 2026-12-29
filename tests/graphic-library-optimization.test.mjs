@@ -64,9 +64,9 @@ test('representative thumbnail reflects registered backgrounds without changing 
  const model=globalThis.ACDLGraphicPackageModel, id=randomUUID(),p={registeredGraphicIds:[id],thumbnailDataUrl:null};
  assert.deepEqual(model.representative(p,()=>null),{thumbnail:null,label:'대표 이미지 없음'});
  assert.deepEqual(model.representative(p,()=>({thumbnailDataUrl:'data:image/webp;base64,AAAA'})),{thumbnail:'data:image/webp;base64,AAAA',label:'대표 이미지'});
- assert.equal(model.representative({pdfDocuments:[{kind:'background'}]},()=>null).label,'PDF 배경 준비 대기');
+ assert.equal(model.representative({pdfDocuments:[{kind:'background'}]},()=>null).label,'PDF 원본 등록됨 · 미리보기 미준비');
  assert.equal(model.representative({pdfDocuments:[{kind:'reference'}]},()=>null).label,'참고 시안 등록됨');
- assert.equal(model.representative({},()=>null).label,'배경 미등록');
+ assert.equal(model.representative({},()=>null).label,'등록된 배경 없음');
  assert.equal(p.thumbnailDataUrl,null);
 });
 
