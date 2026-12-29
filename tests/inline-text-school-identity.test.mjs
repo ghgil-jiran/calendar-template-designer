@@ -31,3 +31,34 @@ test('logo group translation centers bounding box, keeps relative positions and 
  const a={id:'logo',x:40,y:20,width:5,height:5,metadata:{logoGroupId:'g'}},b={...a,id:'name',x:46,width:28},c={...b,id:'english',y:24,width:25},other={...a,id:'other',metadata:{}};
  const original=JSON.stringify([a,b,c,other]),result=m.centeredLogoLayouts([a,b,c,other],'g');assert.equal(result.length,3);assert.equal(result[0].x,33);assert.equal(result[1].x,39);assert.equal(result[2].y,24);assert.equal((result[0].x+result[1].x+result[1].width)/2,50);assert.equal(JSON.stringify([a,b,c,other]),original);assert.equal(m.centeredLogoLayouts([a,{...b,locked:true},c],'g').length,0);
 });
+
+test('reference-sized text tracking retains authoring appearance and scales in customer/print',()=>{
+ const fitCtx={};runInNewContext(readFileSync(new URL('../apps/designer-studio/editor-canvas-fit.js',import.meta.url),'utf8'),fitCtx);
+ const fit=fitCtx.ACDLEditorCanvasFit;
+ const values=[7.9,-0.4,0,3.25],near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
+ for(const productType of [{category:'desk',pageSize:{width:260,height:180}},{category:'desk',pageSize:{width:180,height:260}},{category:'poster',pageSize:{width:420,height:297}}]){
+  const {width,height}=productType.pageSize;
+  const author=fit.fixedCanvasViewport({pageWidth:width,pageHeight:height,availableWidth:1200,availableHeight:800,physicalSize:productType.category==='poster'}).designWidth;
+  const print=width*96/25.4;
+  for(const spacing of values)for(const align of ['left','center','right','justify','distributed']){
+   const style={fontReferenceWidthPx:982.6771653543308,fontSize:22.5,letterSpacing:spacing,textAlign:align},before=JSON.stringify(style);
+   const css=m.textLetterSpacingCss(style,productType),basis=['justify','distributed'].includes(align)?style.fontReferenceWidthPx:author;
+   assert.match(css,/cqw$/);near(parseFloat(css)*author/100,spacing*author/basis);
+   near(parseFloat(css)*print/100,spacing*print/basis);assert.equal(JSON.stringify(style),before);
+  }
+ }
+});
+test('tracking keeps explicit em and unscaled legacy styles, and handles invalid values',()=>{
+ const p={category:'desk',pageSize:{width:260,height:180}};
+ assert.equal(m.textLetterSpacingCss({letterSpacing:5},p),'5px');
+ assert.equal(m.textLetterSpacingCss({fontReferenceWidthPx:0,letterSpacing:-2},p),'-2px');
+ assert.equal(m.textLetterSpacingCss({fontReferenceWidthPx:980,letterSpacingEm:-0.02,letterSpacing:5},p),'-0.02em');
+ assert.equal(m.textLetterSpacingCss({fontReferenceWidthPx:980,letterSpacing:'bad'},p),'0cqw');
+ assert.equal(m.textLetterSpacingCss({fontReferenceWidthPx:980,letterSpacing:5},{}),'5px');
+});
+test('TE and generated UE use the common tracking function without alignment-specific replacement',()=>{
+ const src=readFileSync(new URL('../apps/designer-studio/features/object-editing.js',import.meta.url),'utf8');
+ const fn=src.slice(src.indexOf('function applyTextElementStyles('),src.indexOf('function startElementPointer('));
+ assert.match(fn,/node\.style\.letterSpacing=window\.ACDLPageObjectModel\.textLetterSpacingCss\(style,project\.productType\)/);
+ assert.equal((fn.match(/node\.style\.letterSpacing=/g)||[]).length,1);
+});

@@ -313,6 +313,21 @@
  function validMonthlyLinks(links){return Object.fromEntries(Object.entries(links||{}).filter(([key,token])=>monthlyColorKeys.has(key)&&monthlyColorTokens.has(token)));}
  function resolveMonthlyStyle(project,page,style){if(!style?.monthlyColorLinks||!monthKey(page))return style;const result={...style};for(const [key,token] of Object.entries(validMonthlyLinks(style.monthlyColorLinks))){const color=monthlyColor(project,page,token);if(color)result[key]=color;}return result;}
  function resolveMonthlyElement(project,page,element){const style=resolveMonthlyStyle(project,page,element.style);return style===element.style?element:{...element,style};}
- root.ACDLPageObjectModel=Object.freeze({monthKey,monthEntry,monthlyColor,validMonthlyLinks,resolveMonthlyStyle,resolveMonthlyElement,version:'1.1.0',normalizeProject,normalizeWallSampleA,updateBoundSchoolImage,updateSchoolSymbolMetadata,schoolText,connectSymbolText,splitCoverYear,coverYearText,monthText,resolvePageBackground,solidPageBackgroundColor,memoLinePaint,renderPlanLines,schoolContactRows,schoolContactItems,schoolContactsText,renderSchoolContacts,contactLayouts,contactLayout,validTextRuns,textRunPatch,renderTextRuns,centeredLogoLayouts,adjacentTextParts,mergeTextParts});
+ // Saved ordinary-alignment spacing is in legacy authoring canvas pixels, not
+ // fontReferenceWidthPx pixels. Keep the editor appearance and scale it with
+ // the same page container as the reference-sized text in UE and print.
+ function textLetterSpacingCss(style={},productType={}){
+  if(Number.isFinite(style.letterSpacingEm))return style.letterSpacingEm+'em';
+  const raw=Number(style.letterSpacing||0),spacing=Number.isFinite(raw)?raw:0;
+  const ref=Number(style.fontReferenceWidthPx);
+  if(!Number.isFinite(ref)||ref<=0)return spacing+'px';
+  if(style.textAlign==='justify'||style.textAlign==='distributed')return spacing/ref*100+'cqw';
+  const width=Number(productType?.pageSize?.width),height=Number(productType?.pageSize?.height);
+  if(!(Number.isFinite(width)&&width>0&&Number.isFinite(height)&&height>0))return spacing+'px';
+  // Same fixed authoring viewport as editor-canvas-fit.js. Posters use physical CSS pixels.
+  const authorWidth=productType.category==='poster'?width*96/25.4:width>=height?850:720;
+  return spacing/authorWidth*100+'cqw';
+ }
+ root.ACDLPageObjectModel=Object.freeze({textLetterSpacingCss,monthKey,monthEntry,monthlyColor,validMonthlyLinks,resolveMonthlyStyle,resolveMonthlyElement,version:'1.1.0',normalizeProject,normalizeWallSampleA,updateBoundSchoolImage,updateSchoolSymbolMetadata,schoolText,connectSymbolText,splitCoverYear,coverYearText,monthText,resolvePageBackground,solidPageBackgroundColor,memoLinePaint,renderPlanLines,schoolContactRows,schoolContactItems,schoolContactsText,renderSchoolContacts,contactLayouts,contactLayout,validTextRuns,textRunPatch,renderTextRuns,centeredLogoLayouts,adjacentTextParts,mergeTextParts});
 })(globalThis);
 
