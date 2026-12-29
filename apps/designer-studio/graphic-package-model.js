@@ -8,15 +8,40 @@
  function imageSlots(pkg){const physical=root.ACDLGraphicPdfPackageModel?.packageSlots(pkg)||{};return pkg.size?.startsWith('poster-')?physical:{...physical,...pages}}
  function assetIds(pkg){return [...new Set([...Object.values(pkg.pages||{}).map(slot=>slot?.graphicId).filter(Boolean),...(pkg.registeredGraphicIds||[])])]}
  function count(pkg){return assetIds(pkg).length}
+ function pdfCount(pkg){return (pkg.pdfDocuments||[]).filter(d=>d.kind==='background').length}
+ function summary(pkg){return [count(pkg)+'개 이미지 배경',pdfCount(pkg)+'개 배경 PDF',(pkg.pdfDocuments||[]).filter(d=>d.kind==='reference').length+'개 참고 시안'].join(' · ')}
+ function nameKey(name){return String(name||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()}
+ function sameName(a,b){return a.id!==b.id&&a.size===b.size&&nameKey(a.name)===nameKey(b.name)}
+ // Only a candidate: matching immutable assets and arrangement, not a visual
+ // comparison. Empty packages are never considered identical content.
+ function contentKey(pkg,findGraphic){
+  const image=id=>id?(findGraphic(id)?.originalAssetId||id):'';
+  const docs=pkg.pdfDocuments||[],pdf=id=>docs.find(d=>d.id===id)?.sha256||id||'';
+  const background=docs.filter(d=>d.kind==='background').map(d=>pdf(d.id)).sort();
+  const assets=assetIds(pkg).map(image).sort();
+  const slots=Object.entries(pkg.pages||{}).sort(([a],[b])=>a.localeCompare(b)).map(([key,v])=>[key,image(v?.graphicId),v?.pdfSource?[pdf(v.pdfSource.documentId),v.pdfSource.pageNumber]:null]);
+  const registered=Object.entries(pkg.registeredPdfPages||{}).sort(([a],[b])=>a.localeCompare(b)).map(([key,value])=>[key,value]);
+  if(!assets.length&&!background.length&&!slots.some(v=>v[2]))return null;
+  return JSON.stringify([pkg.size,pkg.pageLayout||null,assets,background,slots,registered]);
+ }
+ function duplicateGroups(packages,findGraphic){
+  const byName=new Map(),byContent=new Map(),result=new Map();
+  const add=(map,key,pkg)=>{if(key===null)return;const group=map.get(key)||[];group.push(pkg);map.set(key,group)};
+  const keys=packages.map(pkg=>[pkg,JSON.stringify([pkg.size,nameKey(pkg.name)]),contentKey(pkg,findGraphic)]);
+  for(const [pkg,name,key] of keys){add(byName,name,pkg);add(byContent,key,pkg)}
+  for(const [pkg,name,key] of keys)result.set(pkg.id,[...new Set([...(byName.get(name)||[]),...(byContent.get(key)||[])])].filter(other=>other.id!==pkg.id));
+  return result;
+ }
  function representative(pkg,findGraphic){
   const ids=assetIds(pkg),preferred=pkg.representativeGraphicId;
   const thumbnail=(preferred&&findGraphic(preferred)?.thumbnailDataUrl)||pkg.thumbnailDataUrl||ids.map(id=>findGraphic(id)?.thumbnailDataUrl).find(Boolean);
   if(thumbnail)return {thumbnail,label:'대표 이미지'};
-  return {thumbnail:null,label:ids.length?'대표 이미지 없음':(pkg.pdfDocuments||[]).some(d=>d.kind==='background')?'PDF 배경 준비 대기':(pkg.pdfDocuments||[]).some(d=>d.kind==='reference')?'참고 시안 등록됨':'배경 미등록'};
+  return {thumbnail:null,label:pdfCount(pkg)?'PDF 원본 등록됨 · 미리보기 미준비':ids.length?'대표 이미지 없음':(pkg.pdfDocuments||[]).some(d=>d.kind==='reference')?'참고 시안 등록됨':'등록된 배경 없음'};
  }
  function outdated(pkg,page){const slot=pkg.pages?.[page];return Boolean(page!=='cover'&&slot?.derivedFromCoverId&&slot.derivedFromCoverId!==pkg.pages?.cover?.graphicId)}
- root.ACDLGraphicPackageModel=Object.freeze({pages,metadata,derive,count,assetIds,representative,outdated,imageSlots});
+ root.ACDLGraphicPackageModel=Object.freeze({pages,metadata,derive,count,assetIds,pdfCount,summary,nameKey,sameName,duplicateGroups,representative,outdated,imageSlots});
 })(typeof window==='undefined'?globalThis:window);
+
 
 
 

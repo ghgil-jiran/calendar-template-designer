@@ -231,11 +231,16 @@ export async function generateGraphic(body,{packageOwnerId=null}={}){
 
 const packageModel=globalThis.ACDLGraphicPackageModel;
 function packageMetadata(body){try{return packageModel.metadata(body)}catch{fail('INVALID_GRAPHIC_PACKAGE')}}
-export async function createGraphicPackage(body){await ensureGraphicBucket();const metadata=packageMetadata(body),now=new Date().toISOString();return write({schemaVersion:'graphic-package.v1',id:randomUUID(),...metadata,mode:body.mode==='pdf'?'pdf':'vector',status:'active',revision:1,pages:{},thumbnailDataUrl:null,createdAt:now,updatedAt:now})}
+async function assertUniquePackageName(metadata,id){
+ const proposed={...metadata,id};
+ const records=await listGraphicRecords();
+ if(records.some(p=>p.schemaVersion==='graphic-package.v1'&&packageModel.sameName(proposed,p)))fail('GRAPHIC_PACKAGE_NAME_CONFLICT',409);
+}
+export async function createGraphicPackage(body){await ensureGraphicBucket();const metadata=packageMetadata(body);await assertUniquePackageName(metadata);const now=new Date().toISOString();return write({schemaVersion:'graphic-package.v1',id:randomUUID(),...metadata,mode:body.mode==='pdf'?'pdf':'vector',status:'active',revision:1,pages:{},thumbnailDataUrl:null,createdAt:now,updatedAt:now})}
 async function packageForUpdate(body){const pkg=await getGraphic(body.packageId||body.id);if(pkg.schemaVersion!=='graphic-package.v1')fail('INVALID_GRAPHIC_PACKAGE');if(!Number.isInteger(body.expectedRevision)||pkg.revision!==body.expectedRevision)fail('GRAPHIC_PACKAGE_CONFLICT',409);return pkg}
 export async function duplicateGraphicPackage(body){
  const source=await packageForUpdate(body);
- const metadata=packageMetadata({...source,name:body.name});
+ const metadata=packageMetadata({...source,name:body.name});await assertUniquePackageName(metadata);
  const now=new Date().toISOString();
  const pages=Object.fromEntries(Object.entries(source.pages||{}).map(([key,slot])=>[key,slot.pdfSource?{...slot,pdfSource:{...slot.pdfSource,packageId:slot.pdfSource.packageId||source.id}}:slot]));
  return write({
@@ -257,7 +262,7 @@ export async function updateGraphicPackage(body){const pkg=await packageForUpdat
  }
  if(Object.hasOwn(body,'representativeGraphicId')){const id=body.representativeGraphicId;if(!packageModel.assetIds(pkg).includes(id))fail('INVALID_GRAPHIC_PACKAGE_ASSET');const g=await getGraphic(id);changes.representativeGraphicId=id;changes.thumbnailDataUrl=g.thumbnailDataUrl||null;}
  if(Object.hasOwn(body,'removeRegisteredGraphicId')){const id=body.removeRegisteredGraphicId;if(!(pkg.registeredGraphicIds||[]).includes(id)||Object.values(pkg.pages||{}).some(s=>s.graphicId===id))fail('INVALID_GRAPHIC_PACKAGE_ASSET');changes.registeredGraphicIds=pkg.registeredGraphicIds.filter(x=>x!==id);if(pkg.representativeGraphicId===id||!pkg.representativeGraphicId){const next=packageModel.assetIds({...pkg,...changes})[0];changes.representativeGraphicId=next||null;changes.thumbnailDataUrl=next?(await getGraphic(next)).thumbnailDataUrl||null:null;}}
- if(body.status!==undefined){if(!['active','archived'].includes(body.status))fail('INVALID_GRAPHIC_STATUS');changes.status=body.status}if(['name','tags','source','size'].some(k=>Object.hasOwn(body,k)))Object.assign(changes,packageMetadata({...pkg,...body,mode:pkg.mode}));return write({...pkg,...changes,revision:pkg.revision+1,updatedAt:new Date().toISOString()})}
+ if(body.status!==undefined){if(!['active','archived'].includes(body.status))fail('INVALID_GRAPHIC_STATUS');changes.status=body.status}if(['name','tags','source','size'].some(k=>Object.hasOwn(body,k)))Object.assign(changes,packageMetadata({...pkg,...body,mode:pkg.mode}));if((changes.name&&packageModel.nameKey(changes.name)!==packageModel.nameKey(pkg.name))||(changes.size&&changes.size!==pkg.size))await assertUniquePackageName({...pkg,...changes},pkg.id);return write({...pkg,...changes,revision:pkg.revision+1,updatedAt:new Date().toISOString()})}
 export async function saveGraphicPackagePage(body){
  const pkg=await packageForUpdate(body),page=body.page;
  // New image slots explicitly store the original asset. Older vector/PDF slots are unchanged.
@@ -287,9 +292,9 @@ export async function inspectGraphicPackageDeletion(id){
  const pkg=await getGraphic(id);if(pkg.schemaVersion!=='graphic-package.v1')fail('INVALID_GRAPHIC_PACKAGE');return checkPackageDeletion(pkg);
 }
 async function checkPackageDeletion(pkg){
- try{assertPackagePrintUnused((await withPackagePrintUsage([pkg]))[0]);}
+ let usage;try{const checked=(await withPackagePrintUsage([pkg]))[0];usage=checked.usage;assertPackagePrintUnused(checked);}
  catch(error){
-  if(error.code==='GRAPHIC_PACKAGE_IN_USE')return {allowed:false,message:error.message};
+  if(error.code==='GRAPHIC_PACKAGE_IN_USE')return {allowed:false,message:error.message,reason:'template',templates:usage.templates,historyTemplates:usage.historyTemplates};
   throw Object.assign(Error('인쇄 원본 의존 관계를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'),{statusCode:409,code:'GRAPHIC_PACKAGE_USAGE_UNKNOWN'});
  }
  // Keep the original PDF package when other packages still share its documents
@@ -309,9 +314,9 @@ async function checkPackageDeletion(pkg){
    }));
   }
   const dependent=other.filter(p=>(p.pdfDocuments||[]).some(d=>owned.has(d.id))||Object.values(p.pages||{}).some(slot=>slot.pdfSource?.packageId===pkg.id));
-  if(dependent.length)return {allowed:false,message:'다른 패키지에서 PDF 원본을 공유하고 있습니다: '+dependent.map(p=>p.name).join(', ')+'. 삭제 대신 보관해 주세요.'};
+  if(dependent.length)return {allowed:false,reason:'shared-package',templates:[],historyTemplates:[],dependentPackages:dependent.map(p=>({id:p.id,name:p.name,status:p.status})),message:'다른 패키지에서 PDF 원본을 공유하고 있습니다: '+dependent.map(p=>p.name).join(', ')+'. 삭제 대신 보관해 주세요.'};
  }
- return {allowed:true,message:'삭제할 수 있습니다. 연결된 개별 이미지와 PDF 원본은 유지됩니다.'};
+ return {allowed:true,reason:'unused',templates:[],historyTemplates:[],message:'삭제할 수 있습니다. 연결된 개별 이미지와 PDF 원본은 유지됩니다.'};
 }
 export async function deleteGraphicPackage(body){
  const pkg=await packageForUpdate(body),check=await checkPackageDeletion(pkg);
@@ -350,5 +355,6 @@ export const graphicPdfDependencies={
  storePreview:storeTemplateAsset,validateThumbnail,
  sign:async path=>{const value=await storage(`object/sign/${BUCKET}/${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:900})}).then(r=>r.json()),signed=value.signedURL||value.signedUrl;if(!signed)fail('PDF_SOURCE_URL_FAILED',502);return signed.startsWith('http')?signed:process.env.SUPABASE_URL.replace(/\/$/,'')+(signed.startsWith('/storage/v1/')?'':'/storage/v1')+signed;}
 };
+
 
 
