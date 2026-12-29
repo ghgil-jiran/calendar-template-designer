@@ -78,6 +78,8 @@
         item.shadow = values.shadow === true || values.shadow === 'true';
         item.shadowColor = values.shadowColor || item.shadowColor || '#000000';
         item.shadowBlur = Number(values.shadowBlur ?? item.shadowBlur ?? 0);
+        if(values.shadowX!=null) item.shadowX = Number(values.shadowX);
+        if(values.shadowY!=null) item.shadowY = Number(values.shadowY);
       }
       if (item.type === 'image-frame') {
         item.frameType = values.frameType || item.frameType;

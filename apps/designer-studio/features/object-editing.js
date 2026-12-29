@@ -724,16 +724,17 @@ function applyTextOutline(css, style){
  const width=Number(style.strokeWidth??style.textStrokeWidth??0);
  const outside=style.strokeAlignment==="outside";
  // Stroke straddles the glyph edge. Painting the fill over it leaves half visible.
- css.webkitTextStroke=(outside?width*2:width)+"px "+(style.strokeColor??style.textStrokeColor??"transparent");
+ const length=value=>window.ACDLPageObjectModel.textEffectLengthCss(value,style,project.productType);
+ css.webkitTextStroke=length(outside?width*2:width)+" "+(style.strokeColor??style.textStrokeColor??"transparent");
  css.paintOrder=outside?"stroke fill":"normal";
  if(outside&&width>0){
   css.overflow="clip";
-  css.overflowClipMargin=width+"px";
+  css.overflowClipMargin=length(width);
  }
 }
 function applyTextElementStyles(node,view){
  const style=view.style||{},size=style.fontSize||project.template.masters.cover.titleSize||18,align=style.textAlign||"left",vertical=style.verticalAlign||"top";
- if(style.padding!=null)node.style.padding=Number(style.padding)+"px";node.style.fontSize=Number(style.fontReferenceWidthPx)>0?(size/Number(style.fontReferenceWidthPx)*100)+"cqw":size+"px";node.style.setProperty("--element-font-size",String(size));node.style.fontFamily=style.fontFamily||(["year","school-name"].includes(view.role)?"var(--tpl-title-font)":"var(--tpl-body-font)");node.style.fontWeight=String(style.fontWeight||"normal");node.style.fontStyle=style.fontStyle||"normal";node.style.textDecoration=style.textDecoration||"none";node.style.textDecorationColor=style.textDecorationColor||"currentColor";node.style.textDecorationThickness=style.textDecorationThickness?style.textDecorationThickness+"px":"auto";node.style.textUnderlineOffset=style.textUnderlineOffset?style.textUnderlineOffset+"px":"auto";node.style.textAlign=align;node.style.justifyContent=align==="center"?"center":align==="right"?"flex-end":"flex-start";node.style.alignItems=vertical==="middle"?"center":vertical==="bottom"?"flex-end":"flex-start";node.style.whiteSpace=style.whiteSpace||"pre-line";node.style.color=style.color||"#17202e";node.style.letterSpacing=window.ACDLPageObjectModel.textLetterSpacingCss(style,project.productType);node.style.lineHeight=String(style.lineHeight||1.2);node.style.opacity=String(style.opacity??1);node.style.background=style.background?(style.backgroundColor||"#ffffff"):"transparent";applyTextOutline(node.style,style);if(view.binding==="school.contacts"&&view.bindingEnabled!==false){const contacts=window.ACDLPageObjectModel.renderSchoolContacts(project.book.school,view);if(contacts)node.innerHTML=contacts;}node.style.textShadow=style.shadow?`${Number(style.shadowX||0)}px ${Number(style.shadowY||0)}px ${Number(style.shadowBlur||0)}px ${style.shadowColor||"#000000"}`:"none"
+ if(style.padding!=null)node.style.padding=Number(style.padding)+"px";node.style.fontSize=Number(style.fontReferenceWidthPx)>0?(size/Number(style.fontReferenceWidthPx)*100)+"cqw":size+"px";node.style.setProperty("--element-font-size",String(size));node.style.fontFamily=style.fontFamily||(["year","school-name"].includes(view.role)?"var(--tpl-title-font)":"var(--tpl-body-font)");node.style.fontWeight=String(style.fontWeight||"normal");node.style.fontStyle=style.fontStyle||"normal";node.style.textDecoration=style.textDecoration||"none";node.style.textDecorationColor=style.textDecorationColor||"currentColor";node.style.textDecorationThickness=style.textDecorationThickness?window.ACDLPageObjectModel.textEffectLengthCss(style.textDecorationThickness,style,project.productType):"auto";node.style.textUnderlineOffset=style.textUnderlineOffset?window.ACDLPageObjectModel.textEffectLengthCss(style.textUnderlineOffset,style,project.productType):"auto";node.style.textAlign=align;node.style.justifyContent=align==="center"?"center":align==="right"?"flex-end":"flex-start";node.style.alignItems=vertical==="middle"?"center":vertical==="bottom"?"flex-end":"flex-start";node.style.whiteSpace=style.whiteSpace||"pre-line";node.style.color=style.color||"#17202e";node.style.letterSpacing=window.ACDLPageObjectModel.textLetterSpacingCss(style,project.productType);node.style.lineHeight=String(style.lineHeight||1.2);node.style.opacity=String(style.opacity??1);node.style.background=style.background?(style.backgroundColor||"#ffffff"):"transparent";applyTextOutline(node.style,style);if(view.binding==="school.contacts"&&view.bindingEnabled!==false){const contacts=window.ACDLPageObjectModel.renderSchoolContacts(project.book.school,view);if(contacts)node.innerHTML=contacts;}node.style.textShadow=style.shadow?`${window.ACDLPageObjectModel.textEffectLengthCss(style.shadowX,style,project.productType)} ${window.ACDLPageObjectModel.textEffectLengthCss(style.shadowY,style,project.productType)} ${window.ACDLPageObjectModel.textEffectLengthCss(style.shadowBlur,style,project.productType)} ${style.shadowColor||"#000000"}`:"none"
  if(align==="justify"||align==="distributed"){
   // A flex anonymous text item can shrink to its content. Use the full-width grid item
   // for alignment, and keep reference-pixel spacing proportional during PDF rendering.
@@ -836,12 +837,17 @@ function canPromoteSelectedToMonthlyMaster(){
 function applySelectedMonthlySettings(kind){
  const item=sourceElement(),page=selectedPage();if(!item||!['monthly-front','monthly-back'].includes(page.role))return;
  if(inspectorDirty){showEditorToast('먼저 변경한 설정을 저장한 뒤 전체 월에 적용하세요.');return;}
- const fields=kind==='geometry'?['x','y','width','height']:['style','colors','fontSize','minFontSize','autoShrink','columns','fit','opacity','imageStyle','lockAspect','layoutPreset','showTitle','showWeekdayHeader','monthLabelStyle','memoLayout','lineCount','weekCount','showMemo','itemCount','yearlyColumns','linesPerMonth','monthLabelStyle','yearlyLayoutType','yearlyGroupSize','layoutType','scheduleLayoutType'];
+ const fields=kind==='geometry'?['x','y','width','height','rotation']:['style','colors','fontSize','minFontSize','autoShrink','columns','fit','opacity','imageStyle','lockAspect','layoutPreset','showTitle','showWeekdayHeader','monthLabelStyle','memoLayout','lineCount','weekCount','showMemo','itemCount','yearlyColumns','linesPerMonth','monthLabelStyle','yearlyLayoutType','yearlyGroupSize','layoutType','scheduleLayoutType'];
  const matches=matchingMonthlyObjectsFor(item);
  if(matches.length<2&&page.role==="monthly-back"&&canPromoteSelectedToMonthlyMaster()){promoteSelectedToMonthlyMaster();return;}
  if(matches.length<2){showEditorToast('대응 개체를 하나로 구분할 수 없습니다. 선택한 개체의 설정은 유지됩니다.');return;}
  snapshot();
- for(const other of matches){if(other===item)continue;for(const key of fields){if(Object.hasOwn(item,key))other[key]=structuredClone(item[key]);else delete other[key];}}
+ for(const other of matches){
+  if(other===item)continue;
+  const graphicFields=kind==='style'&&item.type==='vector'?['flipX','flipY','shadow','shadowBlur','shadowColor','shadowX','shadowY']:kind==='style'&&item.type==='image-frame'?['frameType']:[];
+  for(const key of [...fields,...graphicFields]){if(Object.hasOwn(item,key))other[key]=structuredClone(item[key]);else delete other[key];}
+  if(kind==='style')window.ACDLPageObjectModel.copyImagePresentation(item,other);
+ }
  if(kind==="style"&&item.type==="memo")window.ACDLSharedScreenComposition.propagateMemoHeadingStyle(project,page,item,matches);
  markDirty();render();showEditorToast(`저장된 ${kind==='geometry'?'배치':'스타일'}을 ${monthlyMasterLabel(page)}의 대응 개체에 적용했습니다. (${matches.length}개 개체)`);
 }

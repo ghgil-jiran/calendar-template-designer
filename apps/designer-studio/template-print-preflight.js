@@ -57,7 +57,12 @@
   if(key==='fillSoftEdgePt')return element.type==='shape'&&Number.isFinite(value)&&value>=0&&value<=50;
   if(key==='cornerRadiusMm')return element.type==='shape'&&element.shapeType==='rounded'&&Number.isFinite(value)&&value>0;
   if(key==='lineWidthMm')return element.type==='shape'&&Number.isFinite(value)&&value>=.01&&value<=20;
-  if(key==='dash')return element.type==='shape'&&['solid','dashed'].includes(value);
+  if(key==='dash')return element.type==='shape'&&['solid','dashed','dotted'].includes(value);
+  if(key==='monthTitleRule'){
+   if(element.type!=='year-calendar'||!value||typeof value!=='object'||Array.isArray(value))return false;
+   const limits={width:[.05,3],accentWidth:[.05,3],accentLength:[1,100],offset:[-5,5]};
+   return ['none','line','accent'].includes(value.mode)&&Object.entries(value).every(([k,v])=>k==='mode'||(['color','accentColor'].includes(k)?typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v):Object.hasOwn(limits,k)&&Number.isFinite(v)&&v>=limits[k][0]&&v<=limits[k][1]));
+  }
   // Some published school photos retain a legacy setting next to the active pt value.
   if(key==='edgeFeather')return element.type==='semantic-object'&&element.role==='school-building'&&Number.isFinite(value)&&value>=0&&supportedAuthoredStyle(element,'softEdgePt',element.style?.softEdgePt);
   if(key==='softEdgePt')return (element.type==='image-frame'||element.type==='semantic-object'&&element.role==='school-building')&&Number.isFinite(value)&&value>=0&&value<=80;

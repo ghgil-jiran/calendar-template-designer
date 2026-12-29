@@ -328,6 +328,26 @@
   const authorWidth=productType.category==='poster'?width*96/25.4:width>=height?850:720;
   return spacing/authorWidth*100+'cqw';
  }
- root.ACDLPageObjectModel=Object.freeze({textLetterSpacingCss,monthKey,monthEntry,monthlyColor,validMonthlyLinks,resolveMonthlyStyle,resolveMonthlyElement,version:'1.1.0',normalizeProject,normalizeWallSampleA,updateBoundSchoolImage,updateSchoolSymbolMetadata,schoolText,connectSymbolText,splitCoverYear,coverYearText,monthText,resolvePageBackground,solidPageBackgroundColor,memoLinePaint,renderPlanLines,schoolContactRows,schoolContactItems,schoolContactsText,renderSchoolContacts,contactLayouts,contactLayout,validTextRuns,textRunPatch,renderTextRuns,centeredLogoLayouts,adjacentTextParts,mergeTextParts});
+ // Image fitting is presentation, not photo identity or print provenance.
+ const imagePresentationKeys=['fit','scale','offsetX','offsetY','brightness','contrast','saturation','flipX','flipY'];
+ function copyImagePresentation(source,target){
+  if(!source||!target||!['image','image-frame','semantic-object'].includes(source.type)||source.type!==target.type)return;
+  const from=source.image||{},to={...target.image};
+  for(const key of imagePresentationKeys){
+   if(Object.hasOwn(from,key))to[key]=structuredClone(from[key]);
+   else delete to[key];
+  }
+  if(Object.keys(to).length||target.image)target.image=to;
+ }
+ // The existing editor uses fixed authoring viewport pixels for effect inputs.
+ // Keep unreferenced legacy text unchanged; scale reference-sized text with the page.
+ function textEffectLengthCss(value,style={},productType={}){
+  const n=Number(value),size=Number.isFinite(n)?n:0;
+  const ref=Number(style.fontReferenceWidthPx),w=Number(productType?.pageSize?.width),h=Number(productType?.pageSize?.height);
+  if(!(ref>0&&w>0&&h>0&&Number.isFinite(ref)&&Number.isFinite(w)&&Number.isFinite(h)))return size+'px';
+  const authorWidth=productType.category==='poster'?w*96/25.4:w>=h?850:720;
+  return size/authorWidth*100+'cqw';
+ }
+ root.ACDLPageObjectModel=Object.freeze({copyImagePresentation,textEffectLengthCss,textLetterSpacingCss,monthKey,monthEntry,monthlyColor,validMonthlyLinks,resolveMonthlyStyle,resolveMonthlyElement,version:'1.1.0',normalizeProject,normalizeWallSampleA,updateBoundSchoolImage,updateSchoolSymbolMetadata,schoolText,connectSymbolText,splitCoverYear,coverYearText,monthText,resolvePageBackground,solidPageBackgroundColor,memoLinePaint,renderPlanLines,schoolContactRows,schoolContactItems,schoolContactsText,renderSchoolContacts,contactLayouts,contactLayout,validTextRuns,textRunPatch,renderTextRuns,centeredLogoLayouts,adjacentTextParts,mergeTextParts});
 })(globalThis);
 

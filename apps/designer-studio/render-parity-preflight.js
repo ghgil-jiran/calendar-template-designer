@@ -9,9 +9,16 @@
   if(!line)return null;
   return [...line.childNodes].map(child=>({text:child.textContent||'',fontFamily:child.style?.fontFamily||'',fontSize:child.style?.fontSize||'',fontWeight:child.style?.fontWeight||'',color:child.style?.color||''}));
  }
+ // Compare CSS actually assigned to authored elements (not viewport-dependent matrices).
+ function paintSnapshot(node){
+  const filter=value=>{const v=text(value);return !v||v==='none'||/^(?:brightness\((?:1(?:\.0+)?|100%)\)\s*|contrast\((?:1(?:\.0+)?|100%)\)\s*|saturate\((?:1(?:\.0+)?|100%)\)\s*)+$/.test(v)?'none':v;};
+  const read=(el,keys)=>el?Object.fromEntries(keys.map(key=>[key,key==='filter'?filter(el.style?.filter):text(el.style?.[key])])):null;
+  const image=node.querySelector('img'),graphic=node.querySelector('.free-shape,.free-vector'),frame=node.querySelector('.frame-shell'),txt=node.querySelector('.free-text');
+  return {image:read(image,['filter','opacity','objectFit','objectPosition','transform']),graphic:read(graphic,['filter','opacity','transform']),frame:read(frame,['filter','opacity','transform','background','clipPath']),text:read(txt,['fontSize','fontFamily','fontWeight','fontStyle','textDecoration','textDecorationColor','textDecorationThickness','textUnderlineOffset','letterSpacing','lineHeight','textShadow','webkitTextStroke','paintOrder','opacity','background','textAlign'])};
+ }
  function nodeSnapshot(node){
   const image=node.querySelector('img'),style=node.style;
-  return {id:text(node.dataset.elementId),type:text(node.dataset.elementType),role:text(node.dataset.elementRole),scope:text(node.dataset.scope),geometry:{left:text(style.left),top:text(style.top),width:text(style.width),height:text(style.height),transform:text(style.transform)},image:image?{src:text(image.currentSrc||image.src),loaded:Boolean(image.complete&&image.naturalWidth>0)}:null,textRuns:textRunSnapshot(node)};
+  return {id:text(node.dataset.elementId),type:text(node.dataset.elementType),role:text(node.dataset.elementRole),scope:text(node.dataset.scope),geometry:{left:text(style.left),top:text(style.top),width:text(style.width),height:text(style.height),transform:text(style.transform)},image:image?{src:text(image.currentSrc||image.src),loaded:Boolean(image.complete&&image.naturalWidth>0)}:null,textRuns:textRunSnapshot(node),paint:paintSnapshot(node)};
  }
  function pageSnapshot(page,pageInfo){
   const rect=page.getBoundingClientRect(),objects=[...page.querySelectorAll('.free-element[data-element-id]')].filter(node=>getComputedStyle(node).display!=='none').map(nodeSnapshot);
@@ -29,6 +36,7 @@
    if(object.type!==resolved.type)problems.push(issue('error','RGB_OBJECT_TYPE_MISMATCH',`화면과 RGB PDF의 개체 종류가 다릅니다: ${object.id}`,objectPath));
    if(JSON.stringify(object.geometry)!==JSON.stringify(resolved.geometry))problems.push(issue('error','RGB_OBJECT_GEOMETRY_MISMATCH',`화면과 RGB PDF의 개체 위치 또는 크기가 다릅니다: ${object.id}`,objectPath));
    if(JSON.stringify(object.textRuns??null)!==JSON.stringify(resolved.textRuns??null))problems.push(issue('error','RGB_TEXT_RUN_MISMATCH',`화면과 RGB PDF의 부분 글꼴 또는 문구가 다릅니다: ${object.id}`,objectPath));
+   if(object.paint&&resolved.paint&&JSON.stringify(object.paint)!==JSON.stringify(resolved.paint))problems.push(issue('error','RGB_OBJECT_STYLE_MISMATCH',`화면과 RGB PDF의 개체 스타일 또는 이미지 효과가 다릅니다: ${object.id}`,objectPath));
    if(object.image&&!object.image.loaded)problems.push(issue('error','SCREEN_IMAGE_NOT_READY',`화면 이미지가 로드되지 않았습니다: ${object.id}`,objectPath));
    if(resolved.image&&!resolved.image.loaded)problems.push(issue('error','RGB_IMAGE_NOT_READY',`RGB PDF 출력 이미지가 로드되지 않았습니다: ${object.id}`,objectPath));
   });

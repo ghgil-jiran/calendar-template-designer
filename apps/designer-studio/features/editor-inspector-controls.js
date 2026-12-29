@@ -104,6 +104,9 @@
   };
   if(panel.children.length===1&&panel.firstElementChild.classList.contains('inspector-tab-empty'))panel.replaceChildren(group);
   else panel.append(group);
+  // Scope action comes after every editable presentation group.
+  const monthly=panel.querySelector('#applyMonthlyObjectStyle')?.closest('.master-apply-card');
+  if(monthly)panel.append(monthly);
   return result;
  };
 })();

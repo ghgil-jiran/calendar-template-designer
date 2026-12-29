@@ -22,7 +22,7 @@ const frame = { type: 'image-frame', frameType: 'rect', style: { stroke: '#fffff
 apply(frame, 'style', { frameType: 'rounded', stroke: '#333333', strokeWidth: '4' });
 apply(frame, 'frame', { binding: 'school.profile.logo', fit: 'contain', scale: '1.5', offsetX: '-10', offsetY: '5' });
 assert.deepEqual(frame, {
-  type: 'image-frame', frameType: 'rounded', style: { stroke: '#333333', strokeWidth: 4, background: '#eef2f7', shadow: false, shadowColor: '#000000', shadowBlur: 0 },
+  type: 'image-frame', frameType: 'rounded', style: { stroke: '#333333', strokeWidth: 4, background: '#eef2f7', shadow: false, shadowColor: '#000000', shadowBlur: 0, shadowX: 0, shadowY: 0 },
   image: { binding: 'school.profile.logo', fit: 'contain', scale: 1.5, offsetX: -10, offsetY: 5, flipX: false, flipY: false, brightness: 100, contrast: 100, saturation: 100 }
 });
 
