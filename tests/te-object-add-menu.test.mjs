@@ -82,7 +82,7 @@ test('TE and UE share the compact picker render contract and preset creation',()
  const context={};runInNewContext(read('apps/designer-studio/photo-frame-model.js'),context);
  runInNewContext(read('apps/designer-studio/editor-session.js'),context);
  const model=context.ACDLEditorSession,shape=model.objectOptions('shape'),frames=model.objectOptions('frame',{author:true});
- assert.equal(shape.length,20);assert.equal(frames.length,22);assert.equal(model.objectOptions('frame').length,4);
+ assert.equal(shape.length,20);assert.equal(frames.length,23);assert.ok(frames.some(item=>item[0]==='asymmetric-geometric-wide'||item.id==='asymmetric-geometric-wide'));assert.equal(model.objectOptions('frame').length,4);
  const pageSize={width:260,height:180};
  const frame=model.createPresetElement('frame','circle',pageSize,{author:true});
  assert.equal(frame.type,'image-frame');assert.ok(Math.abs(frame.width*260-frame.height*180)<1e-8);assert.equal(frame.frameType,'circle');
@@ -91,6 +91,7 @@ test('TE and UE share the compact picker render contract and preset creation',()
  }
  assert.throws(()=>model.createPresetElement('frame','heart',pageSize));
  assert.equal(model.createPresetElement('frame','heart',pageSize,{author:true}).frameType,'heart');
+ assert.equal(model.createPresetElement('frame','asymmetric-geometric-wide',pageSize,{author:true}).frameType,'asymmetric-geometric-wide');
  const doc={createElement(tag){return {tag,children:[],classList:{add(){}},setAttribute(){},append(...nodes){for(const n of nodes){this.children.push(n);if(typeof n==='object')n.parentNode=this;}},replaceChildren(...nodes){this.children=[];this.append(...nodes);},addEventListener(k,v){this[k]=v;},remove(){this.parentNode.children=this.parentNode.children.filter(n=>n!==this);}}},createTextNode(s){return s;}};
  const host=doc.createElement('div');host.ownerDocument=doc;let picks=[],closes=0;
  let dispose=model.mountObjectPicker(host,{kind:'shape',options:shape,onPick:id=>picks.push(id),onClose:()=>closes++});
